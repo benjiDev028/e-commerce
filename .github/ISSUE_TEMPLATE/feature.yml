@@ -1,6 +1,6 @@
 name: Feature
 description: New feature request
-title: "[TCF-XXX] "
+title: "[MULTI-XXX] "
 labels: ["type:feature"]
 body:
   - type: textarea
