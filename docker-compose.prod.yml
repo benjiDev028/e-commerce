@@ -1,0 +1,85 @@
+
+
+services:
+  # PostgreSQL for User Service
+  postgres_user:
+    image: postgres:16-alpine
+    container_name: tcf_postgres_user
+    environment:
+      POSTGRES_USER: tcf
+      POSTGRES_PASSWORD: tcf
+      POSTGRES_DB: tcf_user
+    volumes:
+      - pg_user_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tcf -d tcf_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - tcf_network
+
+
+
+  # RabbitMQ Message Broker
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: tcf_rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      tcf_network:
+        aliases:
+          - rabbitmq
+
+  # User Service API
+  user_api:
+    image: ghcr.io/benjidev028/tcf-user:latest
+    container_name: tcf_user_api
+    env_file:
+      - .env.user
+    environment:
+      # Override reload for production
+      UVICORN_RELOAD: "0"
+      RUN_MIGRATIONS: "1"
+      DB_WAIT_SECONDS: "60"
+      RABBIT_WAIT_SECONDS: "60"
+    entrypoint: ["/app/entrypoint.sh"]
+    ports:
+      - "9000:9000"
+    depends_on:
+      postgres_user:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - tcf_network
+
+  
+volumes:
+  pg_user_data:
+    driver: local
+
+networks:
+  tcf_network:
+    driver: bridge

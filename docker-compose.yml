@@ -1,0 +1,62 @@
+services:
+  postgres_user:
+    image: postgres:16-alpine
+    container_name: tcf_postgres_user
+    environment:
+      POSTGRES_USER: tcf
+      POSTGRES_PASSWORD: tcf_password
+      POSTGRES_DB: tcf_user
+    volumes:
+      - pg_user_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tcf -d tcf_user"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - tcf_network
+
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: tcf_rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    restart: unless-stopped
+    networks:
+      tcf_network:
+        aliases:
+          - rabbitmq
+
+  tcf_user:
+    build:
+      context: ./tcf-user
+      dockerfile: dockerfile
+    container_name: tcf_user_api
+    env_file:
+      - ${USER_ENV_FILE:-.env.user.ci.example}
+    environment:
+      UVICORN_RELOAD: "1"
+    ports:
+      - "9000:9000"
+    volumes:
+      - ./tcf-user:/app
+    depends_on:
+      postgres_user:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - tcf_network
+
+
+volumes:
+  pg_user_data:
+
+
+networks:
+  tcf_network:
+    driver: bridge
