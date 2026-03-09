@@ -47,7 +47,7 @@ jobs:
           done
           echo "API did not start in time"
           docker compose ps
-          docker compose logs tcf_user
+          docker compose logs multi_user
           exit 1
 
       

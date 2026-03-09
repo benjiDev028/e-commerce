@@ -1,40 +1,40 @@
 services:
   postgres_user:
     image: postgres:16-alpine
-    container_name: tcf_postgres_user
+    container_name: multi_postgres_user
     environment:
-      POSTGRES_USER: tcf
-      POSTGRES_PASSWORD: tcf_password
-      POSTGRES_DB: tcf_user
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi_password
+      POSTGRES_DB: multi_user
     volumes:
       - pg_user_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tcf -d tcf_user"]
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_user"]
       interval: 5s
       timeout: 3s
       retries: 20
     restart: unless-stopped
     networks:
-      - tcf_network
+      - multi_network
 
 
   rabbitmq:
     image: rabbitmq:3-management
-    container_name: tcf_rabbitmq
+    container_name: multi_rabbitmq
     ports:
       - "5672:5672"
       - "15672:15672"
     restart: unless-stopped
     networks:
-      tcf_network:
+      multi_network:
         aliases:
           - rabbitmq
 
-  tcf_user:
+  multi_user:
     build:
-      context: ./tcf-user
+      context: ./multi-user
       dockerfile: dockerfile
-    container_name: tcf_user_api
+    container_name: multi_user_api
     env_file:
       - ${USER_ENV_FILE:-.env.user.ci.example}
     environment:
@@ -42,7 +42,7 @@ services:
     ports:
       - "9000:9000"
     volumes:
-      - ./tcf-user:/app
+      - ./multi-user:/app
     depends_on:
       postgres_user:
         condition: service_healthy
@@ -50,7 +50,7 @@ services:
         condition: service_started
     restart: unless-stopped
     networks:
-      - tcf_network
+      - multi_network
 
 
 volumes:
@@ -58,5 +58,5 @@ volumes:
 
 
 networks:
-  tcf_network:
+  multi_network:
     driver: bridge

@@ -24,9 +24,9 @@ body:
     attributes:
       label: Service
       options:
-        - svc:tcf-user
+        - svc:multi-user
 
-        - svc:tcf-www
+        - svc:multi-www
     validations:
       required: true
   - type: dropdown
