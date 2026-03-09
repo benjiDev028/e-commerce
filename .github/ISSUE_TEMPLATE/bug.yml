@@ -1,6 +1,6 @@
 name: Bug
 description: Bug report
-title: "[tcf-XXX] "
+title: "[multi-XXX] "
 labels: ["type:bug"]
 body:
   - type: textarea
@@ -30,8 +30,8 @@ body:
     attributes:
       label: Service
       options:
-        - svc:tcf-user
-        - svc:tcf-www
+        - svc:multi-user
+        - svc:multi-www
     validations:
       required: true
   - type: dropdown
