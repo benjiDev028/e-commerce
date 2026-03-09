@@ -4,29 +4,29 @@ services:
   # PostgreSQL for User Service
   postgres_user:
     image: postgres:16-alpine
-    container_name: tcf_postgres_user
+    container_name: multi_postgres_user
     environment:
-      POSTGRES_USER: tcf
-      POSTGRES_PASSWORD: tcf
-      POSTGRES_DB: tcf_user
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi
+      POSTGRES_DB: multi_user
     volumes:
       - pg_user_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tcf -d tcf_user"]
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_user"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 30s
     restart: unless-stopped
     networks:
-      - tcf_network
+      - multi_network
 
 
 
   # RabbitMQ Message Broker
   rabbitmq:
     image: rabbitmq:3-management-alpine
-    container_name: tcf_rabbitmq
+    container_name: multi_rabbitmq
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -41,14 +41,14 @@ services:
       start_period: 30s
     restart: unless-stopped
     networks:
-      tcf_network:
+      multi_network:
         aliases:
           - rabbitmq
 
   # User Service API
   user_api:
-    image: ghcr.io/benjidev028/tcf-user:latest
-    container_name: tcf_user_api
+    image: ghcr.io/benjidev028/multi-user:latest
+    container_name: multi_user_api
     env_file:
       - .env.user
     environment:
@@ -73,7 +73,7 @@ services:
       start_period: 60s
     restart: unless-stopped
     networks:
-      - tcf_network
+      - multi_network
 
   
 volumes:
@@ -81,5 +81,5 @@ volumes:
     driver: local
 
 networks:
-  tcf_network:
+  multi_network:
     driver: bridge
