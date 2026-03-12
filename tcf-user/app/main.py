@@ -17,6 +17,6 @@ app.add_middleware(
 )
 
 
-@app.get("health")
+@app.get("/health")
 def health():
     return {"status":"Ok  user service is up and running"}
