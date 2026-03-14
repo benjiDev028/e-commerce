@@ -1,0 +1,197 @@
+# Identity Service
+
+## Overview
+
+The **Identity Service** is a microservice responsible for authentication and user identity management within the platform.
+It is built with **FastAPI** and follows an **async architecture** designed for scalability and microservice-based systems.
+
+This service provides the foundation for:
+
+* Authentication
+* User management
+* Token generation
+* Identity verification
+
+---
+
+# Tech Stack
+
+* Python 3.11+
+* FastAPI
+* SQLAlchemy (Async)
+* PostgreSQL
+* Alembic
+* Docker
+
+---
+
+# Project Structure
+
+```
+app
+├── api                # API endpoints
+│   └── v1
+│       └── health.py
+│
+├── core               # Core application logic
+│   ├── config.py
+│   ├── security.py
+│   └── logging.py
+│
+├── db                 # Database layer
+│   ├── base.py
+│   ├── database.py
+│   ├── models
+│   └── schemas
+│
+├── service            # Business logic
+│
+└── main.py            # Application entry point
+
+alembic                # Database migrations
+tests                  # Unit and integration tests
+logs                   # Application logs
+
+.env.user.ci.example   # Environment variables template
+```
+
+---
+
+# Environment Variables
+
+Create a `.env` file based on `.env.user.ci.example`.
+
+Required variables:
+
+```
+DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/identity_db
+
+JWT_SECRET=change_this_secret
+
+ACCESS_TOKEN_TTL=900
+REFRESH_TOKEN_TTL=604800
+
+JWT_ISSUER=identity-service
+
+RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
+
+ENVIRONMENT=development
+```
+
+Security rule:
+
+* Secrets must **never be hardcoded**
+* The service will **refuse to start in production** if `DATABASE_URL` or `JWT_SECRET` is missing
+
+---
+
+# Running the Service (Local)
+
+Install dependencies:
+
+```
+pip install -r requirements.txt
+```
+
+Start the server:
+
+```
+uvicorn app.main:app --reload
+```
+
+Server will run on:
+
+```
+http://localhost:8000
+```
+
+---
+
+# Health Check Endpoint
+
+Endpoint used for service monitoring and container orchestration.
+
+```
+GET /v1/health
+```
+
+Example response:
+
+```json
+{
+  "status": "ok",
+  "service": "identity-service"
+}
+```
+
+This endpoint will be used by:
+
+* Docker Compose
+* Reverse proxy
+* CI/CD pipelines
+* Monitoring systems
+
+---
+
+# Logging
+
+The service implements centralized logging.
+
+Logs are written to:
+
+```
+logs/app.log
+```
+
+Features:
+
+* Console logging
+* File logging
+* Automatic log rotation
+
+---
+
+# Docker
+
+Build and start the service:
+
+```
+docker compose up --build
+```
+
+---
+
+# Testing
+
+Manual test of the health endpoint:
+
+```
+curl http://localhost:8000/v1/health
+```
+
+Expected response:
+
+```
+{
+  "status": "ok",
+  "service": "identity-service"
+}
+```
+
+---
+
+# Future Features
+
+This microservice will later include:
+
+* JWT authentication
+* Refresh token management
+* User registration
+* Role and permission management
+* Event-driven communication (RabbitMQ)
+
+---
+
+# Author
+
+Netcheyo Daniel
