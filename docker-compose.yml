@@ -1,4 +1,7 @@
+version: "3.9"
+
 services:
+
   postgres_user:
     image: postgres:16-alpine
     container_name: multi_postgres_user
@@ -17,7 +20,6 @@ services:
     networks:
       - multi_network
 
-
   rabbitmq:
     image: rabbitmq:3-management
     container_name: multi_rabbitmq
@@ -26,36 +28,40 @@ services:
       - "15672:15672"
     restart: unless-stopped
     networks:
-      multi_network:
-        aliases:
-          - rabbitmq
+      - multi_network       # <- attention au tiret
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmqctl status"]
+      interval: 10s
+      retries: 20
 
   multi_user:
     build:
       context: ./multi-user
-      dockerfile: dockerfile
+      dockerfile: Dockerfile
     container_name: multi_user_api
     env_file:
       - ${USER_ENV_FILE:-.env.user.ci.example}
     environment:
       UVICORN_RELOAD: "1"
+      API_PORT: "9000"
+      RUN_MIGRATIONS: "1"
     ports:
-      - "9000:9000"
+      - "${API_PORT:-9000}:9000"
     volumes:
       - ./multi-user:/app
+      - logs_multi_user:/app/logs
     depends_on:
       postgres_user:
         condition: service_healthy
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     restart: unless-stopped
     networks:
       - multi_network
 
-
 volumes:
   pg_user_data:
-
+  logs_multi_user:
 
 networks:
   multi_network:
