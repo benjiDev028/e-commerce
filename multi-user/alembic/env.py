@@ -1,69 +1,100 @@
 import asyncio
 from logging.config import fileConfig
+
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy import pool
+
 from alembic import context
-from dotenv import load_dotenv
-import os
 
-# Charger les variables d'environnement (.env)
-load_dotenv()
+from app.core.config import settings
+from app.db.base import Base
 
-# Configuration Alembic
+# Import all models so Alembic can detect them automatically
+import app.db.models
+
+
+# Alembic configuration object
 config = context.config
 
-# Lecture du fichier de config (alembic.ini)
+
+# Configure Python logging
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# URL de la base de données (doit commencer par postgresql+asyncpg)
-DATABASE_URL = os.getenv("DATABASE_URL")
+
+# Database URL from application settings
+DATABASE_URL = settings.DATABASE_URL
+
+if not DATABASE_URL:
+    raise ValueError("DATABASE_URL is not set")
+
+
+# Inject DB URL into Alembic config
 config.set_main_option("sqlalchemy.url", DATABASE_URL)
 
-# Importer les modèles SQLAlchemy
-from app.db.base import Base
-
-
-# Cible des métadonnées pour Alembic (autogenerate)
+# Metadata for autogenerate
 target_metadata = Base.metadata
 
-# --- MIGRATIONS OFFLINE ---
+
+# ---------------------------
+# OFFLINE MIGRATIONS
+# ---------------------------
 def run_migrations_offline():
-    """Exécuter les migrations en mode offline (sans DB réelle)."""
+    """
+    Run migrations without a live database connection.
+    Used for generating SQL scripts.
+    """
+
     context.configure(
         url=DATABASE_URL,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
+
     with context.begin_transaction():
         context.run_migrations()
 
-# --- MIGRATIONS ONLINE (ASYNC) ---
+
+# ---------------------------
+# ONLINE MIGRATIONS (ASYNC)
+# ---------------------------
 async def run_migrations_online():
-    """Exécuter les migrations en mode online (asyncpg)."""
+    """
+    Run migrations with an async database connection.
+    """
+
     connectable = create_async_engine(
         DATABASE_URL,
         poolclass=pool.NullPool,
     )
-    
+
     async with connectable.connect() as connection:
+
         await connection.run_sync(do_run_migrations)
-    
+
     await connectable.dispose()
 
+
 def do_run_migrations(connection):
+    """
+    Configure Alembic migration context.
+    """
+
     context.configure(
         connection=connection,
         target_metadata=target_metadata,
         compare_type=True,
+        compare_server_default=True,
     )
-    
+
     with context.begin_transaction():
         context.run_migrations()
 
-# Lancer le bon mode
+
+# Run correct migration mode
 if context.is_offline_mode():
     run_migrations_offline()
 else:
     asyncio.run(run_migrations_online())
+    
