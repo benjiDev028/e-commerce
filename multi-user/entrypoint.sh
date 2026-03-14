@@ -1,28 +1,26 @@
 #!/usr/bin/env sh
 set -eu
 
-echo "✅ Starting User Service entrypoint..."
+echo "✅ Starting Multi-User Service..."
 
 # --- Required environment variables ---
 : "${DATABASE_URL:?DATABASE_URL is not set}"
+: "${JWT_SECRET:?JWT_SECRET is not set}"
 
 # Optional RabbitMQ URL
 RABBITMQ_URL="${RABBITMQ_URL:-}"
 
-# --- Configuration ---
-RUN_MIGRATIONS="${RUN_MIGRATIONS:-1}"
-LOCK_KEY="${MIGRATION_LOCK_KEY:-987654321}"
-DB_WAIT_SECONDS="${DB_WAIT_SECONDS:-60}"
-RABBIT_WAIT_SECONDS="${RABBIT_WAIT_SECONDS:-60}"
-MAX_RETRIES="${MIGRATION_MAX_RETRIES:-30}"
-SLEEP_SECONDS="${MIGRATION_RETRY_SLEEP:-2}"
+# Configuration
+export RUN_MIGRATIONS="${RUN_MIGRATIONS:-1}"
+export LOCK_KEY="${MIGRATION_LOCK_KEY:-987654321}"
+export DB_WAIT_SECONDS="${DB_WAIT_SECONDS:-60}"
+export RABBIT_WAIT_SECONDS="${RABBIT_WAIT_SECONDS:-60}"
+export MAX_RETRIES="${MIGRATION_MAX_RETRIES:-30}"
+export SLEEP_SECONDS="${MIGRATION_RETRY_SLEEP:-2}"
+export API_PORT="${API_PORT:-9000}"
 
-# Convert async URL to sync URL for SQLAlchemy
+# Convert async DB URL to sync for Alembic
 export SYNC_DB_URL="$(echo "$DATABASE_URL" | sed 's/postgresql+asyncpg/postgresql+psycopg/g')"
-export LOCK_KEY
-export DB_WAIT_SECONDS
-export RABBITMQ_URL
-export RABBIT_WAIT_SECONDS
 
 # ---------------------------
 # 1) Wait for PostgreSQL
@@ -34,8 +32,7 @@ import sqlalchemy as sa
 from sqlalchemy import text
 
 url = os.environ["SYNC_DB_URL"]
-wait_s = int(os.environ.get("DB_WAIT_SECONDS", "60"))
-
+wait_s = int(os.environ.get("DB_WAIT_SECONDS", 60))
 engine = sa.create_engine(url, pool_pre_ping=True)
 deadline = time.time() + wait_s
 
@@ -62,20 +59,14 @@ import os, time, socket, sys
 from urllib.parse import urlparse
 
 url = os.environ.get("RABBITMQ_URL", "")
-wait_s = int(os.environ.get("RABBIT_WAIT_SECONDS", "60"))
+wait_s = int(os.environ.get("RABBIT_WAIT_SECONDS", 60))
 
-# Default RabbitMQ connection
-host = "rabbitmq"
-port = 5672
-
-# Parse URL if provided
+host, port = "rabbitmq", 5672
 if url:
     try:
         u = urlparse(url)
-        if u.hostname:
-            host = u.hostname
-        if u.port:
-            port = u.port
+        host = u.hostname or host
+        port = u.port or port
     except Exception:
         pass
 
@@ -99,7 +90,7 @@ else
 fi
 
 # ---------------------------
-# 3) Run Migrations with Advisory Lock
+# 3) Run Migrations
 # ---------------------------
 if [ "$RUN_MIGRATIONS" = "1" ]; then
   echo "🔒 Acquiring advisory lock $LOCK_KEY..."
@@ -117,7 +108,7 @@ with engine.begin() as conn:
     print("✅ Lock acquired.")
 PY
 
-  echo "🚀 Running migrations with retry logic..."
+  echo "🚀 Running Alembic migrations..."
   i=1
   while [ $i -le "$MAX_RETRIES" ]; do
     if alembic upgrade head; then
@@ -153,14 +144,11 @@ else
 fi
 
 # ---------------------------
-# 4) Start API Server
+# 4) Start FastAPI
 # ---------------------------
-echo "🚀 Starting User Service API on port 9000..."
-
+echo "🚀 Starting Multi-User API on port $API_PORT..."
 if [ "${UVICORN_RELOAD:-0}" = "1" ]; then
-  echo "🔄 Development mode: Hot reload enabled"
-  exec uvicorn app.main:app --host 0.0.0.0 --port 9000 --reload
+  exec uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT" --reload
 else
-  echo "🏭 Production mode: Hot reload disabled"
-  exec uvicorn app.main:app --host 0.0.0.0 --port 9000
+  exec uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT"
 fi
