@@ -2,3 +2,5 @@
 .env.user.local
 .env.*.local
 .env
+logs/
+*.log
