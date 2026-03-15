@@ -12,6 +12,13 @@ from app.db.base import Base
 # Import all models so Alembic can detect them automatically
 import app.db.models
 
+# multi-user/alembic/env.py
+from dotenv import load_dotenv
+import os
+
+load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), '../../.env.user.ci.example'))
+
+
 
 # Alembic configuration object
 config = context.config

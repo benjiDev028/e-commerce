@@ -88,60 +88,64 @@ PY
 else
   echo "⚠️ RABBITMQ_URL not set => skipping RabbitMQ wait."
 fi
-
 # ---------------------------
 # 3) Run Migrations
 # ---------------------------
 if [ "$RUN_MIGRATIONS" = "1" ]; then
-  echo "🔒 Acquiring advisory lock $LOCK_KEY..."
+  echo "🔒 Starting migrations with advisory lock..."
+
+  # Export LOCK_KEY si pas défini
+  export LOCK_KEY="${MIGRATION_LOCK_KEY:-987654321}"
+
+  # Vérification rapide des variables
+  echo "🔹 SYNC_DB_URL=$SYNC_DB_URL"
+  echo "🔹 LOCK_KEY=$LOCK_KEY"
+  echo "🔹 MAX_RETRIES=${MAX_RETRIES:-30}"
+  echo "🔹 SLEEP_SECONDS=${SLEEP_SECONDS:-2}"
+
+  # Fonction Python pour lock / upgrade / unlock
   python - <<'PY'
 import os
 import sqlalchemy as sa
 from sqlalchemy import text
+import subprocess
+import sys
+import time
 
 lock_key = int(os.environ["LOCK_KEY"])
-url = os.environ["SYNC_DB_URL"]
-engine = sa.create_engine(url, pool_pre_ping=True)
+db_url = os.environ["SYNC_DB_URL"]
+max_retries = int(os.environ.get("MAX_RETRIES", "30"))
+sleep_s = int(os.environ.get("SLEEP_SECONDS", "2"))
+
+engine = sa.create_engine(db_url, pool_pre_ping=True)
 
 with engine.begin() as conn:
+    # Acquire advisory lock
     conn.execute(text("SELECT pg_advisory_lock(:k)"), {"k": lock_key})
-    print("✅ Lock acquired.")
-PY
+    print("✅ Advisory lock acquired.")
 
-  echo "🚀 Running Alembic migrations..."
-  i=1
-  while [ $i -le "$MAX_RETRIES" ]; do
-    if alembic upgrade head; then
-      echo "✅ Migrations completed successfully"
-      break
-    fi
-    echo "⚠️ Migrations failed, retrying... ($i/$MAX_RETRIES)"
-    i=$((i+1))
-    sleep "$SLEEP_SECONDS"
-  done
+    # Retry loop for Alembic upgrade
+    for attempt in range(1, max_retries + 1):
+        try:
+            subprocess.run(["alembic", "upgrade", "head"], check=True)
+            print("✅ Migrations applied successfully")
+            break
+        except subprocess.CalledProcessError as e:
+            print(f"⚠️ Migration attempt {attempt}/{max_retries} failed: {e}")
+            if attempt == max_retries:
+                print("❌ Maximum retries reached. Exiting.")
+                sys.exit(1)
+            time.sleep(sleep_s)
 
-  if [ $i -gt "$MAX_RETRIES" ]; then
-    echo "❌ Migrations failed after $MAX_RETRIES retries"
-    exit 1
-  fi
-
-  echo "🔓 Releasing advisory lock..."
-  python - <<'PY'
-import os
-import sqlalchemy as sa
-from sqlalchemy import text
-
-lock_key = int(os.environ["LOCK_KEY"])
-url = os.environ["SYNC_DB_URL"]
-engine = sa.create_engine(url, pool_pre_ping=True)
-
-with engine.begin() as conn:
+    # Release advisory lock
     conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": lock_key})
-    print("✅ Lock released.")
+    print("✅ Advisory lock released.")
 PY
+
 else
   echo "⚠️ RUN_MIGRATIONS=$RUN_MIGRATIONS => skipping migrations."
 fi
+
 
 # ---------------------------
 # 4) Start FastAPI
