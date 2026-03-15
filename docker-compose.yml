@@ -4,7 +4,7 @@ services:
 
   postgres_user:
     image: postgres:16-alpine
-    container_name: multi_postgres_user
+    container_name: postgres_user
     environment:
       POSTGRES_USER: multi
       POSTGRES_PASSWORD: multi_password
@@ -28,7 +28,7 @@ services:
       - "15672:15672"
     restart: unless-stopped
     networks:
-      - multi_network       # <- attention au tiret
+      - multi_network       
     healthcheck:
       test: ["CMD-SHELL", "rabbitmqctl status"]
       interval: 10s
@@ -38,7 +38,7 @@ services:
     build:
       context: ./multi-user
       dockerfile: Dockerfile
-    container_name: multi_user_api
+    container_name: user_api
     env_file:
       - ${USER_ENV_FILE:-.env.user.ci.example}
     environment:
