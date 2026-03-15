@@ -2,15 +2,18 @@
 
 ## Overview
 
-The **Identity Service** is a microservice responsible for authentication and user identity management within the platform.
-It is built with **FastAPI** and follows an **async architecture** designed for scalability and microservice-based systems.
+The **Identity Service** is a microservice responsible for **authentication and identity management** within the platform.
+
+It is built using **FastAPI** and follows an **asynchronous architecture** designed for scalability and microservice-based systems.
 
 This service provides the foundation for:
 
-* Authentication
+* User authentication
 * User management
 * Token generation
 * Identity verification
+
+The service is designed to integrate with other services in a **microservice architecture**.
 
 ---
 
@@ -21,7 +24,7 @@ This service provides the foundation for:
 * SQLAlchemy (Async)
 * PostgreSQL
 * Alembic
-* Docker
+* Docker / Docker Compose
 
 ---
 
@@ -57,49 +60,24 @@ logs                   # Application logs
 
 ---
 
-# Environment Variables
+# Running the Service
 
-Create a `.env` file based on `.env.user.ci.example`.
+The service runs **inside Docker containers**.
 
-Required variables:
+## Start the service
 
-```
-DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/identity_db
-
-JWT_SECRET=change_this_secret
-
-ACCESS_TOKEN_TTL=900
-REFRESH_TOKEN_TTL=604800
-
-JWT_ISSUER=identity-service
-
-RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
-
-ENVIRONMENT=development
+```bash
+docker compose up --build
 ```
 
-Security rule:
+This command will:
 
-* Secrets must **never be hardcoded**
-* The service will **refuse to start in production** if `DATABASE_URL` or `JWT_SECRET` is missing
+1. Build the application image
+2. Start the PostgreSQL database
+3. Run database migrations automatically
+4. Start the FastAPI application
 
----
-
-# Running the Service (Local)
-
-Install dependencies:
-
-```
-pip install -r requirements.txt
-```
-
-Start the server:
-
-```
-uvicorn app.main:app --reload
-```
-
-Server will run on:
+The API will be available at:
 
 ```
 http://localhost:8000
@@ -107,91 +85,85 @@ http://localhost:8000
 
 ---
 
-# Health Check Endpoint
+# Environment Variables
 
-Endpoint used for service monitoring and container orchestration.
+Create a `.env` file from the template:
+
+```bash
+cp .env.user.ci.example .env
+```
+
+Example configuration:
 
 ```
-GET /v1/health
+DATABASE_URL=postgresql+asyncpg://user:password@postgres:5432/identity_db
+RUN_MIGRATIONS=1
+LOG_LEVEL=INFO
+```
+
+---
+
+# Database Migrations
+
+This project uses **Alembic** for database migrations.
+
+## Generate a migration
+
+```bash
+docker compose exec multi_user alembic revision --autogenerate -m "create users table"
+```
+
+## Apply migrations
+
+```bash
+docker compose exec multi_user alembic upgrade head
+```
+
+The container also applies migrations automatically at startup.
+
+---
+
+# Health Check Endpoint
+
+```
+GET /api/v1/health
 ```
 
 Example response:
 
-```json
+```
 {
-  "status": "ok",
-  "service": "identity-service"
+  "status": "ok"
 }
 ```
 
-This endpoint will be used by:
-
-* Docker Compose
-* Reverse proxy
-* CI/CD pipelines
-* Monitoring systems
+This endpoint is used by monitoring systems and container orchestration tools.
 
 ---
 
 # Logging
 
-The service implements centralized logging.
+Logs are stored in the `logs` directory.
 
-Logs are written to:
-
-```
-logs/app.log
-```
-
-Features:
-
-* Console logging
-* File logging
-* Automatic log rotation
-
----
-
-# Docker
-
-Build and start the service:
+Logging configuration is defined in:
 
 ```
-docker compose up --build
+app/core/logging.py
 ```
 
 ---
 
-# Testing
-
-Manual test of the health endpoint:
-
-```
-curl http://localhost:8000/v1/health
-```
-
-Expected response:
-
-```
-{
-  "status": "ok",
-  "service": "identity-service"
-}
-```
-
----
-
-# Future Features
-
-This microservice will later include:
+# Future Improvements
 
 * JWT authentication
-* Refresh token management
-* User registration
-* Role and permission management
-* Event-driven communication (RabbitMQ)
+* OAuth2 support
+* Role-based access control (RBAC)
+* Refresh tokens
+* Email verification workflow
+* Rate limiting
 
 ---
 
-# Author
+# License
 
-Netcheyo Daniel
+Internal project – not for public distribution.
