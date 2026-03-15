@@ -12,6 +12,9 @@ class UserAddress(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), nullable=False)
+    label = Column(String(50), nullable=True)
+    street = Column(String(255), nullable=True)
+    number = Column(String(20), nullable=True)
 
     city = Column(String(100), nullable=False)
     province = Column(String(100), nullable=True)

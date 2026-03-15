@@ -38,7 +38,10 @@ class AddressUpdate(BaseModel):
     country_code: Optional[str] = Field(None, min_length=2, max_length=3)
     delivery_instructions: Optional[str] = Field(None, max_length=500)
     is_default: Optional[bool] = None
-
+    
+    label: Optional[str] = Field(None, max_length=50)
+    street: Optional[str] = Field(None, max_length=255)
+    number: Optional[str] = Field(None, max_length=20)
     @field_validator("postal_code")
     @classmethod
     def postal_code_not_blank(cls, v: Optional[str]) -> Optional[str]:
@@ -52,5 +55,20 @@ class AddressRead(AddressBase):
     user_id: UUID
     created_at: datetime
     updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+class AddressResponse(BaseModel):
+    id: UUID
+    label: Optional[str]
+    street: Optional[str]
+    number: Optional[str]
+    city: str
+    province: Optional[str]
+    postal_code: str
+    country_code: str
+    delivery_instructions: Optional[str]
+    is_default: bool
+    created_at: datetime
 
     model_config = {"from_attributes": True}
