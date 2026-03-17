@@ -1,31 +1,60 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Optional
 
 
 class Settings(BaseSettings):
+    """
+    Configuration globale du microservice.
+    Toutes les variables doivent être fournies via l'environnement 
+    """
 
-    DATABASE_URL: str
-    JWT_SECRET: str
+    # ----------------------
+    # Database
+    # ----------------------
+    DATABASE_URL: str  
 
-    ACCESS_TOKEN_TTL: int
-    REFRESH_TOKEN_TTL: int
+    # ----------------------
+    # JWT
+    # ----------------------
+    JWT_SECRET: str  # utilisé pour JWT
+    ALGORITHM: str = "HS256"
+    JWT_ISSUER: str = "multi-user-service"
 
-    JWT_ISSUER: str
+    # ----------------------
+    # Token expiration (minutes)
+    # ----------------------
+    ACCESS_TOKEN_TTL: int  
+    REFRESH_TOKEN_TTL: int  
 
-    RABBITMQ_URL: str | None = None
+    # ----------------------
+    # RabbitMQ
+    # ----------------------
+    RABBITMQ_URL: Optional[str] = None
 
+    # ----------------------
+    # Environment
+    # ----------------------
     ENVIRONMENT: str = "development"
 
-    class Config:
-        env_file = ".env"
+    # ----------------------
+    # Pydantic configuration
+    # ----------------------
+    model_config = SettingsConfigDict(
+        env_file=".env.user.ci.example",
+        case_sensitive=True
+    )
+
+    # ----------------------
+    # Validation des variables critiques
+    # ----------------------
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        if self.ENVIRONMENT == "production":
+            if not self.JWT_SECRET:
+                raise RuntimeError("⚠️ SECRET_KEY must be defined in production")
+            if not self.DATABASE_URL:
+                raise RuntimeError("⚠️ DATABASE_URL must be defined in production")
 
 
+# Instanciation globale pour le projet
 settings = Settings()
-
-
-if settings.ENVIRONMENT == "production":
-
-    if not settings.JWT_SECRET:
-        raise RuntimeError("JWT_SECRET must be defined")
-
-    if not settings.DATABASE_URL:
-        raise RuntimeError("DATABASE_URL must be defined")
