@@ -1,81 +1,90 @@
 from datetime import datetime, timedelta
 from passlib.context import CryptContext
 from jose import JWTError, jwt
-from datetime import datetime, timedelta
-from dotenv import load_dotenv
-import os
-import bcrypt
 from app.core.config import settings
 
-load_dotenv()
-
-def create_access_token(data: dict, expires_delta: timedelta = None):
-    to_encode = data.copy()
-    expire = datetime.now() + (expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
-    to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
-    return encoded_jwt
-
-
-# Configuration du secret JWT
-SECRET_KEY = os.getenv("JWT_SECRET_KEY")
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
-
-# Configuration bcrypt pour le hachage des mots de passe
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-# def verify_password(plain_password: str, hashed_password: str, salt: str) -> bool:
-#     """
-#     Vérifie si le mot de passe en clair correspond au mot de passe haché en utilisant le salt.
-#     """
-#     salted_password = plain_password + salt
-#     return pwd_context.verify(salted_password, hashed_password)
+# ----------------------
+# Password hashing
+# ----------------------
+pwd_context = CryptContext(
+    schemes=["bcrypt"],
+    deprecated="auto"
+)
 
 
-
+# ----------------------
+# Password Utilities
+# ----------------------
 def hash_password(password: str) -> str:
+    """
+    Hash a plain password using bcrypt.
+    """
     return pwd_context.hash(password)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """
+    Verify a plain password against a hashed password.
+    """
     return pwd_context.verify(plain_password, hashed_password)
 
 
-def get_password_hash(password: str) -> (str):
+# ----------------------
+# JWT Token Utilities
+# ----------------------
+def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     """
-    Génère un "salt" et hache le mot de passe en utilisant bcrypt avec le "salt".
+    Create an access JWT token.
     """
-    salt = bcrypt.gensalt().decode()
-    salted_password = (password + salt).encode('utf-8')
-    hashed_password = pwd_context.hash(salted_password)
-    return hashed_password, salt
-
-def create_access_token(data: dict):
     to_encode = data.copy()
-    expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    expire = datetime.utcnow() + (
+        expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_TTL)
+    )
+    to_encode.update({
+        "exp": expire,
+        "type": "access",
+        "iss": settings.JWT_ISSUER
+    })
+    encoded_jwt = jwt.encode(
+        to_encode,
+        settings.JWT_SECRET,
+        algorithm=settings.ALGORITHM
+    )
     return encoded_jwt
 
 
-def create_refresh_token(data: dict, expires_delta: timedelta = None) -> str:
+def create_refresh_token(data: dict, expires_delta: timedelta | None = None) -> str:
     """
-    Crée un refresh token sous forme de JWT.
+    Create a refresh JWT token.
     """
     to_encode = data.copy()
-    expire = datetime.utcnow() + (expires_delta if expires_delta else timedelta(days=7))
-    to_encode.update({"exp": expire, "type": "refresh"})
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    expire = datetime.utcnow() + (
+        expires_delta or timedelta(minutes=settings.REFRESH_TOKEN_TTL)
+    )
+    to_encode.update({
+        "exp": expire,
+        "type": "refresh",
+        "iss": settings.JWT_ISSUER
+    })
+    encoded_jwt = jwt.encode(
+        to_encode,
+        settings.JWT_SECRET,
+        algorithm=settings.ALGORITHM
+    )
     return encoded_jwt
 
 
-def decode_access_token(token: str) -> dict:
+def decode_token(token: str) -> dict | None:
     """
-    Décode un token JWT et retourne les données.
+    Decode a JWT token and return the payload.
+    Returns None if the token is invalid or expired.
     """
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(
+            token,
+            settings.JWT_SECRET,
+            algorithms=[settings.ALGORITHM]
+        )
         return payload
     except JWTError:
         return None
