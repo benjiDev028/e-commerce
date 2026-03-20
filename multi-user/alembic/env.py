@@ -11,6 +11,7 @@ from app.db.base import Base
 
 # Import all models so Alembic can detect them automatically
 import app.db.models
+from app.db.models.address import UserAddress  # noqa
 
 # multi-user/alembic/env.py
 from dotenv import load_dotenv
