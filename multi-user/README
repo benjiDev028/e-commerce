@@ -12,6 +12,7 @@ This service provides the foundation for:
 * User management
 * Token generation
 * Identity verification
+* Address management
 
 The service is designed to integrate with other services in a **microservice architecture**.
 
@@ -29,12 +30,13 @@ The service is designed to integrate with other services in a **microservice arc
 ---
 
 # Project Structure
-
 ```
 app
 ├── api                # API endpoints
-│   └── v1
-│       └── health.py
+│   └── endpoints
+│       ├── health.py
+│       ├── user_router.py
+│       └── address_router.py   # Endpoints CRUD des adresses (MULTI-022)
 │
 ├── core               # Core application logic
 │   ├── config.py
@@ -45,9 +47,19 @@ app
 │   ├── base.py
 │   ├── database.py
 │   ├── models
+│   │   ├── user.py
+│   │   └── address.py          # Modèle UserAddress (MULTI-014)
 │   └── schemas
+│       ├── user.py
+│       └── address.py          # Schémas Pydantic des adresses (MULTI-014)
 │
-├── service            # Business logic
+├── repositories       # Couche d'accès aux données
+│   ├── user_repository.py
+│   └── address_repository.py   # CRUD adresses en base de données (MULTI-022)
+│
+├── services           # Business logic
+│   ├── user_service.py
+│   └── address_service.py      # Logique métier des adresses (MULTI-022)
 │
 └── main.py            # Application entry point
 
@@ -65,7 +77,6 @@ logs                   # Application logs
 The service runs **inside Docker containers**.
 
 ## Start the service
-
 ```bash
 docker compose up --build
 ```
@@ -78,9 +89,8 @@ This command will:
 4. Start the FastAPI application
 
 The API will be available at:
-
 ```
-http://localhost:8000
+http://localhost:9000
 ```
 
 ---
@@ -88,17 +98,19 @@ http://localhost:8000
 # Environment Variables
 
 Create a `.env` file from the template:
-
 ```bash
 cp .env.user.ci.example .env
 ```
 
 Example configuration:
-
 ```
-DATABASE_URL=postgresql+asyncpg://user:password@postgres:5432/identity_db
+DATABASE_URL=postgresql+asyncpg://multi:multi_password@postgres_user:5432/multi_user
+JWT_SECRET=your_secret_key
+JWT_SECRET_KEY=your_secret_key
+ACCESS_TOKEN_TTL=3600
+REFRESH_TOKEN_TTL=86400
+RABBITMQ_URL=amqp://guest:guest@multi_rabbitmq:5672/
 RUN_MIGRATIONS=1
-LOG_LEVEL=INFO
 ```
 
 ---
@@ -108,36 +120,54 @@ LOG_LEVEL=INFO
 This project uses **Alembic** for database migrations.
 
 ## Generate a migration
-
 ```bash
-docker compose exec multi_user alembic revision --autogenerate -m "create users table"
+docker exec -it user_api alembic revision --autogenerate -m "description"
 ```
 
 ## Apply migrations
-
 ```bash
-docker compose exec multi_user alembic upgrade head
+docker exec -it user_api alembic upgrade head
 ```
 
 The container also applies migrations automatically at startup.
 
 ---
 
-# Health Check Endpoint
+# API Endpoints
 
+## Health Check
 ```
-GET /api/v1/health
-```
-
-Example response:
-
-```
-{
-  "status": "ok"
-}
+GET /v1/health
 ```
 
-This endpoint is used by monitoring systems and container orchestration tools.
+## Users
+```
+POST /v1/users/signup    — Créer un utilisateur
+POST /v1/users/login     — Authentifier un utilisateur
+```
+
+## Addresses (MULTI-022)
+```
+POST   /v1/addresses/{user_id}                    — Créer une adresse
+GET    /v1/addresses/{user_id}                    — Consulter toutes les adresses
+PUT    /v1/addresses/{user_id}/{address_id}       — Modifier une adresse
+DELETE /v1/addresses/{user_id}/{address_id}       — Supprimer une adresse
+PATCH  /v1/addresses/{user_id}/{address_id}/default — Définir adresse par défaut
+```
+
+---
+
+# Tickets implémentés
+
+## MULTI-014 — Modèle et schémas des adresses
+- Création du modèle SQLAlchemy `UserAddress` avec les champs : `label`, `street`, `number`, `city`, `province`, `postal_code`, `country_code`, `delivery_instructions`, `is_default`
+- Création des schémas Pydantic : `AddressCreate`, `AddressUpdate`, `AddressRead`, `AddressResponse`
+- Migration Alembic pour la table `user_addresses`
+
+## MULTI-022 — Gestion complète des adresses utilisateur
+- Endpoints CRUD complets pour les adresses
+- Logique métier : une seule adresse par défaut à la fois
+- Quand une adresse est définie par défaut, toutes les autres passent automatiquement à `is_default = false`
 
 ---
 
@@ -146,21 +176,9 @@ This endpoint is used by monitoring systems and container orchestration tools.
 Logs are stored in the `logs` directory.
 
 Logging configuration is defined in:
-
 ```
 app/core/logging.py
 ```
-
----
-
-# Future Improvements
-
-* JWT authentication
-* OAuth2 support
-* Role-based access control (RBAC)
-* Refresh tokens
-* Email verification workflow
-* Rate limiting
 
 ---
 
