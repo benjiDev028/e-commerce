@@ -2,7 +2,7 @@
 import logging
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.schemas.address import AddressCreate, AddressUpdate, AddressResponse
@@ -20,12 +20,7 @@ logger = logging.getLogger("address_api")
 async def create_address(user_id: UUID, data: AddressCreate, db: AsyncSession = Depends(get_db)):
     """Crée une nouvelle adresse pour un utilisateur."""
     service = AddressService(db)
-    try:
-        address = await service.create_address(user_id, data)
-        return address
-    except Exception as e:
-        logger.error(f"Erreur création adresse: {e}")
-        raise HTTPException(status_code=500, detail="Erreur interne du serveur")
+    return await service.create_address(user_id, data)
 
 
 # -------------------------
@@ -45,12 +40,7 @@ async def get_addresses(user_id: UUID, db: AsyncSession = Depends(get_db)):
 async def update_address(user_id: UUID, address_id: UUID, data: AddressUpdate, db: AsyncSession = Depends(get_db)):
     """Met à jour une adresse existante."""
     service = AddressService(db)
-    try:
-        return await service.update_address(user_id, address_id, data)
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    except PermissionError as e:
-        raise HTTPException(status_code=403, detail=str(e))
+    return await service.update_address(user_id, address_id, data)
 
 
 # -------------------------
@@ -60,12 +50,7 @@ async def update_address(user_id: UUID, address_id: UUID, data: AddressUpdate, d
 async def delete_address(user_id: UUID, address_id: UUID, db: AsyncSession = Depends(get_db)):
     """Supprime une adresse."""
     service = AddressService(db)
-    try:
-        await service.delete_address(user_id, address_id)
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    except PermissionError as e:
-        raise HTTPException(status_code=403, detail=str(e))
+    await service.delete_address(user_id, address_id)
 
 
 # -------------------------
@@ -75,9 +60,4 @@ async def delete_address(user_id: UUID, address_id: UUID, db: AsyncSession = Dep
 async def set_default_address(user_id: UUID, address_id: UUID, db: AsyncSession = Depends(get_db)):
     """Définit une adresse comme adresse par défaut."""
     service = AddressService(db)
-    try:
-        return await service.set_default(user_id, address_id)
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    except PermissionError as e:
-        raise HTTPException(status_code=403, detail=str(e))
+    return await service.set_default(user_id, address_id)

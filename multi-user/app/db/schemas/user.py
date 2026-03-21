@@ -1,33 +1,64 @@
-from pydantic import BaseModel
+# app/db/schemas/user.py
+
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
 from datetime import datetime
+from enum import Enum
 import uuid
 
+
+# -------------------------
+# Role enum (IMPORTANT)
+# -------------------------
+class UserRole(str, Enum):
+    customer = "customer"
+    admin = "admin"
+
+
+# -------------------------
+# READ MODEL (API response)
+# -------------------------
 class UserRead(BaseModel):
     id: uuid.UUID
-    email: str
-    role: str
+    email: EmailStr
+    role: UserRole
     is_active: bool
     email_verified: bool
-    first_name: Optional[str]
-    last_name: Optional[str]
-    phone_number: Optional[str]
+
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    phone_number: Optional[str] = None
+
     created_at: datetime
     updated_at: datetime
 
-    # ✅ Pydantic v2 config
-    model_config = {
-        "from_attributes": True  # nécessaire pour .from_orm()
-    }
+    model_config = {"from_attributes": True}
 
 
+# -------------------------
+# CREATE MODEL (signup)
+# -------------------------
 class UserCreate(BaseModel):
-    email: str
-    password: str
-    first_name: Optional[str]
-    last_name: Optional[str]
-    phone_number: Optional[str]
+    email: EmailStr
 
-    model_config = {
-        "from_attributes": True
-    }
+    password: str = Field(
+        ...,
+        min_length=8,
+        max_length=128
+    )
+
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+
+    phone_number: Optional[str] = Field(
+        default=None,
+        pattern=r"^\+?[0-9]{8,15}$"
+    )
+
+
+# -------------------------
+# LOGIN MODEL
+# -------------------------
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str = Field(..., min_length=8)
