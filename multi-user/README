@@ -1,187 +1,31 @@
-# Identity Service
+# 🔐 Identity Service
 
 ## Overview
 
-The **Identity Service** is a microservice responsible for **authentication and identity management** within the platform.
+The **Identity Service** is a microservice responsible for **authentication and identity management** within a distributed system.
 
-It is built using **FastAPI** and follows an **asynchronous architecture** designed for scalability and microservice-based systems.
+It is built with **FastAPI (async)** and designed for **scalable microservice architectures**.
 
-This service provides the foundation for:
+### Main responsibilities:
+- User authentication
+- User management
+- JWT token generation
+- Identity verification
+- Address management
 
-* User authentication
-* User management
-* Token generation
-* Identity verification
-* Address management
-
-The service is designed to integrate with other services in a **microservice architecture**.
-
----
-
-# Tech Stack
-
-* Python 3.11+
-* FastAPI
-* SQLAlchemy (Async)
-* PostgreSQL
-* Alembic
-* Docker / Docker Compose
+It is designed to integrate seamlessly with other backend services.
 
 ---
 
-# Project Structure
-```
-app
-├── api                # API endpoints
-│   └── endpoints
-│       ├── health.py
-│       ├── user_router.py
-│       └── address_router.py   # Endpoints CRUD des adresses (MULTI-022)
-│
-├── core               # Core application logic
-│   ├── config.py
-│   ├── security.py
-│   └── logging.py
-│
-├── db                 # Database layer
-│   ├── base.py
-│   ├── database.py
-│   ├── models
-│   │   ├── user.py
-│   │   └── address.py          # Modèle UserAddress (MULTI-014)
-│   └── schemas
-│       ├── user.py
-│       └── address.py          # Schémas Pydantic des adresses (MULTI-014)
-│
-├── repositories       # Couche d'accès aux données
-│   ├── user_repository.py
-│   └── address_repository.py   # CRUD adresses en base de données (MULTI-022)
-│
-├── services           # Business logic
-│   ├── user_service.py
-│   └── address_service.py      # Logique métier des adresses (MULTI-022)
-│
-└── main.py            # Application entry point
+# 🧱 Tech Stack
 
-alembic                # Database migrations
-tests                  # Unit and integration tests
-logs                   # Application logs
-
-.env.user.ci.example   # Environment variables template
-```
+- Python 3.11+
+- FastAPI (async)
+- SQLAlchemy (Async ORM)
+- PostgreSQL
+- Alembic (migrations)
+- Docker & Docker Compose
 
 ---
 
-# Running the Service
-
-The service runs **inside Docker containers**.
-
-## Start the service
-```bash
-docker compose up --build
-```
-
-This command will:
-
-1. Build the application image
-2. Start the PostgreSQL database
-3. Run database migrations automatically
-4. Start the FastAPI application
-
-The API will be available at:
-```
-http://localhost:9000
-```
-
----
-
-# Environment Variables
-
-Create a `.env` file from the template:
-```bash
-cp .env.user.ci.example .env
-```
-
-Example configuration:
-```
-DATABASE_URL=postgresql+asyncpg://multi:multi_password@postgres_user:5432/multi_user
-JWT_SECRET=your_secret_key
-JWT_SECRET_KEY=your_secret_key
-ACCESS_TOKEN_TTL=3600
-REFRESH_TOKEN_TTL=86400
-RABBITMQ_URL=amqp://guest:guest@multi_rabbitmq:5672/
-RUN_MIGRATIONS=1
-```
-
----
-
-# Database Migrations
-
-This project uses **Alembic** for database migrations.
-
-## Generate a migration
-```bash
-docker exec -it user_api alembic revision --autogenerate -m "description"
-```
-
-## Apply migrations
-```bash
-docker exec -it user_api alembic upgrade head
-```
-
-The container also applies migrations automatically at startup.
-
----
-
-# API Endpoints
-
-## Health Check
-```
-GET /v1/health
-```
-
-## Users
-```
-POST /v1/users/signup    — Créer un utilisateur
-POST /v1/users/login     — Authentifier un utilisateur
-```
-
-## Addresses (MULTI-022)
-```
-POST   /v1/addresses/{user_id}                    — Créer une adresse
-GET    /v1/addresses/{user_id}                    — Consulter toutes les adresses
-PUT    /v1/addresses/{user_id}/{address_id}       — Modifier une adresse
-DELETE /v1/addresses/{user_id}/{address_id}       — Supprimer une adresse
-PATCH  /v1/addresses/{user_id}/{address_id}/default — Définir adresse par défaut
-```
-
----
-
-# Tickets implémentés
-
-## MULTI-014 — Modèle et schémas des adresses
-- Création du modèle SQLAlchemy `UserAddress` avec les champs : `label`, `street`, `number`, `city`, `province`, `postal_code`, `country_code`, `delivery_instructions`, `is_default`
-- Création des schémas Pydantic : `AddressCreate`, `AddressUpdate`, `AddressRead`, `AddressResponse`
-- Migration Alembic pour la table `user_addresses`
-
-## MULTI-022 — Gestion complète des adresses utilisateur
-- Endpoints CRUD complets pour les adresses
-- Logique métier : une seule adresse par défaut à la fois
-- Quand une adresse est définie par défaut, toutes les autres passent automatiquement à `is_default = false`
-
----
-
-# Logging
-
-Logs are stored in the `logs` directory.
-
-Logging configuration is defined in:
-```
-app/core/logging.py
-```
-
----
-
-# License
-
-Internal project – not for public distribution.
+# 📁 Project Structure

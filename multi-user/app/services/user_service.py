@@ -1,51 +1,72 @@
-# app/service/user_service.py
-import logging
+# app/services/user_service.py
+
+from uuid import uuid4, UUID
+from datetime import datetime, timezone
+from fastapi import HTTPException, status
+
 from sqlalchemy.ext.asyncio import AsyncSession
-from uuid import uuid4
-from datetime import datetime
 
 from app.db.models.user import User, UserRole
 from app.repositories.user_repository import UserRepository
 from app.db.schemas.user import UserCreate
 from app.core.security import hash_password
+from app.core.logging import get_logger
 
-logger = logging.getLogger("user_service")
+logger = get_logger("user_service")
+
 
 class UserService:
-    """
-    Service pour la logique métier de l'utilisateur.
-    """
-
     def __init__(self, db: AsyncSession):
         self.repo = UserRepository(db)
 
     async def create_user(self, user_data: UserCreate) -> User:
         """
-        Crée un utilisateur en hachant le mot de passe et en ajoutant les timestamps.
+        Création d'un utilisateur (signup)
         """
-        logger.info(f"Création utilisateur: {user_data.email}")
 
-        existing_user = await self.repo.get_by_email(user_data.email)
-        if existing_user:
-            logger.warning(f"Email déjà utilisé: {user_data.email}")
-            raise ValueError("Email already exists")
+        email = user_data.email.lower().strip()
+        masked = f"***{email[-4:]}" if len(email) >= 4 else "***"
 
-        hashed_pwd = hash_password(user_data.password)
+        logger.info(f"Création utilisateur: {masked}")
+
+        # 🔐 validation password minimale
+        if len(user_data.password) < 8:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Password must be at least 8 characters"
+            )
+
+        now = datetime.now(timezone.utc)
 
         user = User(
             id=uuid4(),
-            email=user_data.email,
-            password_hash=hashed_pwd,
+            email=email,
+            password_hash=hash_password(user_data.password),
             role=UserRole.customer,
             is_active=True,
             email_verified=False,
             first_name=user_data.first_name,
             last_name=user_data.last_name,
             phone_number=user_data.phone_number,
-            created_at=datetime.utcnow(),
-            updated_at=datetime.utcnow()
+            created_at=now,
+            updated_at=now,
         )
 
-        created_user = await self.repo.create(user)
-        logger.info(f"Utilisateur créé avec succès: {created_user.email} (id={created_user.id})")
-        return created_user
+        try:
+            created = await self.repo.create(user)
+
+        except RuntimeError as e:
+            if "already exists" in str(e):
+                logger.warning("Email déjà utilisé")
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Email already exists"
+                )
+            raise
+
+        logger.info(f"Utilisateur créé id={created.id}")
+
+        return created
+
+    async def get_by_id(self, user_id: UUID) -> User | None:
+        return await self.repo.get_by_id(user_id)
