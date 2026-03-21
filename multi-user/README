@@ -1,58 +1,66 @@
-# Identity Service
+# 🔐 Identity Service
 
 ## Overview
 
-The **Identity Service** is a microservice responsible for **authentication and identity management** within the platform.
+The **Identity Service** is a microservice responsible for **authentication and identity management** within a distributed system.
 
-It is built using **FastAPI** and follows an **asynchronous architecture** designed for scalability and microservice-based systems.
+It is built with **FastAPI (async)** and designed for **scalable microservice architectures**.
 
-This service provides the foundation for:
+### Main responsibilities:
+- User authentication
+- User management
+- JWT token generation
+- Identity verification
 
-* User authentication
-* User management
-* Token generation
-* Identity verification
-
-The service is designed to integrate with other services in a **microservice architecture**.
-
----
-
-# Tech Stack
-
-* Python 3.11+
-* FastAPI
-* SQLAlchemy (Async)
-* PostgreSQL
-* Alembic
-* Docker / Docker Compose
+It is designed to integrate seamlessly with other backend services.
 
 ---
 
-# Project Structure
+# 🧱 Tech Stack
 
+- Python 3.11+
+- FastAPI (async)
+- SQLAlchemy (Async ORM)
+- PostgreSQL
+- Alembic (migrations)
+- Docker & Docker Compose
+
+---
+
+# 📁 Project Structure
 ```
-app
-├── api                # API endpoints
-│   └── v1
+app/
+│
+├── api/
+│   └── endpoints/
+│       ├── auth_router.py
+│       ├── user_router.py
 │       └── health.py
 │
-├── core               # Core application logic
+├── core/
 │   ├── config.py
 │   ├── security.py
-│   └── logging.py
+│   ├── logging.py
+│   ├── auth_middleware.py
+│   └── utils.py   (optionnel)
 │
-├── db                 # Database layer
-│   ├── base.py
+├── db/
 │   ├── database.py
-│   ├── models
-│   └── schemas
+│   ├── models/
+│   │   └── user.py
+│   ├── schemas/
+│   │   ├── user.py
+│   │   └── auth.py   ← RefreshRequest ici
+│   └── repositories/
+│       └── user_repository.py
 │
-├── service            # Business logic
+├── services/
+│   ├── auth_service.py
+│   └── user_service.py
 │
-└── main.py            # Application entry point
+├── main.py
 
 alembic                # Database migrations
-tests                  # Unit and integration tests
 logs                   # Application logs
 
 .env.user.ci.example   # Environment variables template
@@ -80,7 +88,7 @@ This command will:
 The API will be available at:
 
 ```
-http://localhost:8000
+http://127.0.0.1:9000
 ```
 
 ---
@@ -155,10 +163,6 @@ app/core/logging.py
 
 # Future Improvements
 
-* JWT authentication
-* OAuth2 support
-* Role-based access control (RBAC)
-* Refresh tokens
 * Email verification workflow
 * Rate limiting
 
