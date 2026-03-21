@@ -21,7 +21,7 @@ const registerSchema = z
   });
 
 export default function RegisterForm() {
-  const { mutate: register: registerUser, isPending, error } = useRegister();
+  const { mutate: registerUser, isPending, error } = useRegister();
 
   const {
     register,
