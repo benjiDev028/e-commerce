@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     JWT_SECRET: str  # utilisé pour JWT
     ALGORITHM: str = "HS256"
     JWT_ISSUER: str = "multi-user-service"
+    JWT_AUDIENCE: str = "identity-service-users"
 
     # ----------------------
     # Token expiration (minutes)
