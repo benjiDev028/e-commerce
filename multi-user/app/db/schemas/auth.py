@@ -1,0 +1,28 @@
+# app/db/schemas/auth.py
+
+from pydantic import BaseModel, Field
+from typing import Optional
+
+
+# -------------------------
+# LOGIN REQUEST
+# -------------------------
+class LoginRequest(BaseModel):
+    email: str
+    password: str = Field(..., min_length=8)
+
+
+# -------------------------
+# REFRESH TOKEN REQUEST
+# -------------------------
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(..., min_length=10)
+
+
+# -------------------------
+# AUTH RESPONSE
+# -------------------------
+class AuthResponse(BaseModel):
+    access_token: str
+    refresh_token: Optional[str] = None
+    token_type: str = "bearer"

@@ -1,71 +1,77 @@
 # app/api/v1/user_router.py
-import logging
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from fastapi.security import OAuth2PasswordRequestForm
+from typing import Dict, Any
+from uuid import UUID
 
+from app.db.database import get_db
 from app.db.schemas.user import UserCreate, UserRead
 from app.services.user_service import UserService
-from app.db.database import get_db
-from app.core.security import verify_password, create_access_token, create_refresh_token
+from app.core.security import require_roles
+from app.core.logging import get_logger
 
-router = APIRouter()
-logger = logging.getLogger("user_api")
+logger = get_logger("user_router")
 
-# -------------------------
-# Signup Endpoint
-# -------------------------
-@router.post("/signup", response_model=UserRead, status_code=status.HTTP_201_CREATED)
-async def signup(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
+router = APIRouter(prefix="/users", tags=["users"])
+
+
+@router.post("/signup", response_model=UserRead)
+async def signup(
+    user_data: UserCreate,
+    db: AsyncSession = Depends(get_db)
+):
     """
-    Endpoint pour créer un nouvel utilisateur.
-    - Vérifie si l'email est déjà utilisé
-    - Hache le mot de passe
-    - Retourne l'utilisateur sans le password_hash
+    Création d’un compte utilisateur.
     """
+    logger.info("Signup attempt")
+
     service = UserService(db)
+    user = await service.create_user(user_data)
 
-    try:
-        created_user = await service.create_user(user_data)
-        logger.info(f"Utilisateur créé: {created_user.email}")
-        return created_user
-    except ValueError as ve:
-        logger.warning(f"Échec création utilisateur {user_data.email}: {ve}")
-        raise HTTPException(status_code=400, detail=str(ve))
-    except Exception as e:
-        logger.error(f"Erreur inattendue lors de la création de {user_data.email}: {e}")
-        raise HTTPException(status_code=500, detail="Internal server error")
+    logger.info(f"User created id={user.id}")
+
+    return user
 
 
-# -------------------------
-# Login Endpoint
-# -------------------------
-@router.post("/login")
-async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
+@router.get("/me", response_model=UserRead)
+async def me(
+    payload: Dict[str, Any] = Depends(require_roles("customer", "admin")),
+    db: AsyncSession = Depends(get_db)
+):
     """
-    Endpoint pour authentifier un utilisateur.
-    - Vérifie que l'utilisateur existe
-    - Vérifie le mot de passe
-    - Retourne un access token et refresh token JWT
+    Récupère le profil utilisateur connecté.
     """
+
+    user_id = UUID(payload["sub"])
+    logger.debug(f"Fetching current user id={user_id}")
+
     service = UserService(db)
-    user = await service.repo.get_by_email(form_data.username)
+    user = await service.get_by_id(user_id)
 
     if not user:
-        logger.warning(f"Login échoué: utilisateur non trouvé {form_data.username}")
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+        logger.warning(f"User not found id={user_id}")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
 
-    if not verify_password(form_data.password, user.password_hash):
-        logger.warning(f"Login échoué: mot de passe incorrect pour {form_data.username}")
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+    return user
 
-    access_token = create_access_token({"sub": str(user.id), "role": user.role.value})
-    refresh_token = create_refresh_token({"sub": str(user.id)})
 
-    logger.info(f"Utilisateur connecté: {user.email}")
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "bearer",
-        "user": UserRead.from_orm(user)
-    }
+@router.get("/admin/me", response_model=UserRead)
+async def admin_me(
+    payload: Dict[str, Any] = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Endpoint réservé aux admins.
+    """
+
+    user_id = UUID(payload["sub"])
+    logger.info(f"Admin access user_id={user_id}")
+
+    service = UserService(db)
+    user = await service.get_by_id(user_id)
+
+    return user
