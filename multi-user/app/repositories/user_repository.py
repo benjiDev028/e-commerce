@@ -1,12 +1,15 @@
 # app/repositories/user_repository.py
-import logging
+
+from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 
 from app.db.models.user import User
+from app.core.logging import get_logger
 
-logger = logging.getLogger("user_repository")
+logger = get_logger("user_repository")
+
 
 class UserRepository:
     """
@@ -16,30 +19,56 @@ class UserRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
+    # -------------------------
+    # GET BY EMAIL
+    # -------------------------
     async def get_by_email(self, email: str) -> User | None:
-        """
-        Récupère un utilisateur par email.
-        """
         try:
-            result = await self.db.execute(select(User).where(User.email == email))
-            user = result.scalars().first()
-            logger.info(f"Recherche user email={email} -> {'trouvé' if user else 'non trouvé'}")
+            stmt = select(User).where(User.email == email)
+            result = await self.db.execute(stmt)
+            user = result.scalar_one_or_none()
+
+            masked = f"***{email[-4:]}" if len(email) >= 4 else "***"
+            logger.debug(f"Recherche user email={masked} -> {'trouvé' if user else 'non trouvé'}")
+
             return user
+
         except SQLAlchemyError as e:
             logger.error(f"Erreur get_by_email: {e}")
-            return None
+            raise RuntimeError("Database error while fetching user by email") from e
 
+    # -------------------------
+    # GET BY ID
+    # -------------------------
+    async def get_by_id(self, user_id: UUID) -> User | None:
+        try:
+            stmt = select(User).where(User.id == user_id)
+            result = await self.db.execute(stmt)
+            return result.scalar_one_or_none()
+
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_by_id: {e}")
+            raise RuntimeError("Database error while fetching user by id") from e
+
+    # -------------------------
+    # CREATE USER
+    # -------------------------
     async def create(self, user: User) -> User:
-        """
-        Crée un nouvel utilisateur.
-        """
         try:
             self.db.add(user)
             await self.db.commit()
             await self.db.refresh(user)
-            logger.info(f"Utilisateur créé: {user.email} (id={user.id})")
+
+            logger.info(f"Utilisateur créé id={user.id}")
+
             return user
+
+        except IntegrityError:
+            await self.db.rollback()
+            logger.warning("Tentative de création avec email déjà existant")
+            raise RuntimeError("User already exists")
+
         except SQLAlchemyError as e:
             await self.db.rollback()
-            logger.error(f"Erreur create user {user.email}: {e}")
-            raise
+            logger.error(f"Erreur create user: {e}")
+            raise RuntimeError("Database error while creating user") from e
