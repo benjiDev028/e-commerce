@@ -1,0 +1,22 @@
+export const ROUTES = {
+  // Publiques
+  HOME: "/",
+  LOGIN: "/login",
+  REGISTER: "/register",
+
+  // Boutiques & produits
+  SHOPS: "/shops",
+  SHOP: (slug) => `/shops/${slug}`,
+  PRODUCT: (shopSlug, productId) => `/shops/${shopSlug}/${productId}`,
+
+  // Achat
+  CART: "/cart",
+  CHECKOUT: "/checkout",
+
+  // Espace personnel
+  ACCOUNT: "/account",
+  ACCOUNT_PROFILE: "/account/profile",
+  ACCOUNT_ADDRESSES: "/account/addresses",
+  ACCOUNT_ORDERS: "/account/orders",
+  ACCOUNT_ORDER_DETAIL: (id) => `/account/orders/${id}`,
+};

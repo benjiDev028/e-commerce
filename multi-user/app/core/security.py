@@ -1,90 +1,160 @@
-from datetime import datetime, timedelta
+# app/core/security.py
+
+from datetime import datetime, timedelta, timezone
+from fastapi import HTTPException, status, Depends
+from fastapi.security import OAuth2PasswordBearer
+from jose import jwt, JWTError, ExpiredSignatureError
 from passlib.context import CryptContext
-from jose import JWTError, jwt
+import uuid
+
 from app.core.config import settings
+from app.core.logging import get_logger
 
-# ----------------------
-# Password hashing
-# ----------------------
-pwd_context = CryptContext(
-    schemes=["bcrypt"],
-    deprecated="auto"
-)
+logger = get_logger("security")
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/v1/auth/login")
 
 
-# ----------------------
-# Password Utilities
-# ----------------------
+# -------------------------
+# Password utils
+# -------------------------
+
 def hash_password(password: str) -> str:
     """
-    Hash a plain password using bcrypt.
+    Hash sécurisé avec bcrypt
     """
+    if len(password.encode("utf-8")) > 72:
+        raise ValueError("Password too long (max 72 bytes)")
     return pwd_context.hash(password)
 
 
-def verify_password(plain_password: str, hashed_password: str) -> bool:
+def verify_password(plain: str, hashed: str) -> bool:
     """
-    Verify a plain password against a hashed password.
+    Vérifie un mot de passe
     """
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        return pwd_context.verify(plain, hashed)
+    except Exception:
+        return False
 
 
-# ----------------------
-# JWT Token Utilities
-# ----------------------
-def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
-    """
-    Create an access JWT token.
-    """
-    to_encode = data.copy()
-    expire = datetime.utcnow() + (
-        expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_TTL)
-    )
-    to_encode.update({
-        "exp": expire,
+# -------------------------
+# Utils
+# -------------------------
+
+def _now():
+    return datetime.now(timezone.utc)
+
+
+# -------------------------
+# JWT creation
+# -------------------------
+
+def create_access_token(data: dict) -> str:
+    now = _now()
+
+    payload = {
+        "jti": str(uuid.uuid4()),  # unique token id
+        "sub": str(data["sub"]),
+        "role": data.get("role"),
         "type": "access",
-        "iss": settings.JWT_ISSUER
-    })
-    encoded_jwt = jwt.encode(
-        to_encode,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=settings.ACCESS_TOKEN_TTL)).timestamp()),
+        "iss": settings.JWT_ISSUER,
+        "aud": settings.JWT_AUDIENCE,
+    }
+
+    logger.info(f"Access token créé pour user={data['sub']} role={data.get('role')}")
+
+    return jwt.encode(
+        payload,
         settings.JWT_SECRET,
         algorithm=settings.ALGORITHM
     )
-    return encoded_jwt
 
 
-def create_refresh_token(data: dict, expires_delta: timedelta | None = None) -> str:
-    """
-    Create a refresh JWT token.
-    """
-    to_encode = data.copy()
-    expire = datetime.utcnow() + (
-        expires_delta or timedelta(minutes=settings.REFRESH_TOKEN_TTL)
-    )
-    to_encode.update({
-        "exp": expire,
+def create_refresh_token(data: dict) -> str:
+    now = _now()
+
+    payload = {
+        "jti": str(uuid.uuid4()),
+        "sub": str(data["sub"]),
         "type": "refresh",
-        "iss": settings.JWT_ISSUER
-    })
-    encoded_jwt = jwt.encode(
-        to_encode,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=settings.REFRESH_TOKEN_TTL)).timestamp()),
+        "iss": settings.JWT_ISSUER,
+        "aud": settings.JWT_AUDIENCE,
+    }
+
+    logger.info(f"Refresh token créé pour user={data['sub']}")
+
+    return jwt.encode(
+        payload,
         settings.JWT_SECRET,
         algorithm=settings.ALGORITHM
     )
-    return encoded_jwt
 
 
-def decode_token(token: str) -> dict | None:
-    """
-    Decode a JWT token and return the payload.
-    Returns None if the token is invalid or expired.
-    """
+# -------------------------
+# JWT decode & validation
+# -------------------------
+
+def decode_token(token: str, expected_type: str = "access") -> dict:
     try:
         payload = jwt.decode(
             token,
             settings.JWT_SECRET,
-            algorithms=[settings.ALGORITHM]
+            algorithms=[settings.ALGORITHM],
+            issuer=settings.JWT_ISSUER,
+            audience=settings.JWT_AUDIENCE,
         )
+
+        if payload.get("type") != expected_type:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid token type"
+            )
+
         return payload
+
+    except ExpiredSignatureError:
+        logger.warning("Token expiré")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token expired"
+        )
+
     except JWTError:
-        return None
+        logger.warning("Token invalide")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unauthorized"
+        )
+
+
+# -------------------------
+# FastAPI dependencies
+# -------------------------
+
+def get_current_user_payload(token: str = Depends(oauth2_scheme)):
+    """
+    Récupère le payload utilisateur depuis le token
+    """
+    return decode_token(token, expected_type="access")
+
+
+def require_roles(*allowed_roles):
+    """
+    RBAC : vérifie les rôles autorisés
+    """
+    def checker(payload=Depends(get_current_user_payload)):
+        if payload.get("role") not in allowed_roles:
+            logger.warning(f"Accès refusé : rôle={payload.get('role')}")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions"
+            )
+        return payload
+
+    return checker
