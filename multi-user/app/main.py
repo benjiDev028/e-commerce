@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from app.api.endpoints.health import router as health_router
 from app.api.endpoints.user_router import router as user_router
 from app.core.logging import setup_logging, get_logger
-
+from app.api.endpoints.address_router import router as address_router
 # --- Setup Logging ---
 setup_logging()
 logger = get_logger(__name__)
@@ -26,7 +26,11 @@ app.include_router(
     prefix="/v1/users",
     tags=["users"]
 )
-
+app.include_router(
+    address_router,
+    prefix="/v1/addresses",
+    tags=["addresses"]
+)
 # --- Startup Event ---
 @app.on_event("startup")
 async def startup():
