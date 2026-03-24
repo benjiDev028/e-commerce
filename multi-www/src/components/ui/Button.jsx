@@ -1,20 +1,33 @@
 import { cva } from "class-variance-authority";
-import { cn } from "../../lib/utils";
+
+function cn(...classes) {
+  return classes.filter(Boolean).join(" ");
+}
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none",
+  [
+    "inline-flex items-center justify-center",
+    "font-medium transition-all duration-150",
+    "focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] focus-visible:ring-offset-2",
+    "disabled:opacity-50 disabled:pointer-events-none",
+    "select-none",
+  ].join(" "),
   {
     variants: {
       variant: {
-        default: "bg-primary-600 text-white hover:bg-primary-700",
-        outline: "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50",
-        ghost: "hover:bg-gray-100 text-gray-700",
-        danger: "bg-red-600 text-white hover:bg-red-700",
+        default:
+          "bg-[#0071e3] text-white hover:bg-[#0077ed] active:bg-[#006cda] active:scale-[0.99] rounded-[10px]",
+        outline:
+          "border border-[#d2d2d7] bg-white text-[#1d1d1f] hover:bg-[#f5f5f7] rounded-[10px]",
+        ghost:
+          "text-[#0071e3] hover:bg-[#f5f5f7] rounded-[8px]",
+        danger:
+          "bg-[#ff3b30] text-white hover:bg-[#ff2d20] rounded-[10px]",
       },
       size: {
-        sm: "h-8 px-3",
-        md: "h-10 px-4",
-        lg: "h-12 px-6 text-base",
+        sm: "h-8 px-3 text-sm",
+        md: "h-10 px-4 text-[15px]",
+        lg: "h-[50px] px-6 text-[17px] w-full",
       },
     },
     defaultVariants: {
@@ -26,7 +39,10 @@ const buttonVariants = cva(
 
 export function Button({ className, variant, size, children, ...props }) {
   return (
-    <button className={cn(buttonVariants({ variant, size }), className)} {...props}>
+    <button
+      className={cn(buttonVariants({ variant, size }), className)}
+      {...props}
+    >
       {children}
     </button>
   );
