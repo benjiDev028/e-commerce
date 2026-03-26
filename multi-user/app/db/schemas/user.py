@@ -12,6 +12,7 @@ import uuid
 # -------------------------
 class UserRole(str, Enum):
     customer = "customer"
+    owner = "owner"
     admin = "admin"
 
 
