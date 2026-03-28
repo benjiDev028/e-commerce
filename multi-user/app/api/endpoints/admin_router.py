@@ -7,7 +7,7 @@ from uuid import UUID
 from app.db.database import get_db
 from app.db.schemas.user import UserRead
 from app.services.user_service import UserService
-from app.core.security import require_roles
+from app.core.dependencies.auth import require_roles
 from app.core.logging import get_logger
 
 logger = get_logger("admin_router")
