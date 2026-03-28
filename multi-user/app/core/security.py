@@ -1,8 +1,7 @@
 # app/core/security.py
 
 from datetime import datetime, timedelta, timezone
-from fastapi import HTTPException, status, Depends
-from fastapi.security import OAuth2PasswordBearer
+from fastapi import HTTPException, status
 from jose import jwt, JWTError, ExpiredSignatureError
 from passlib.context import CryptContext
 import uuid
@@ -13,19 +12,20 @@ from app.core.logging import get_logger
 logger = get_logger("security")
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/v1/auth/login")
 
 
-# -------------------------
-# Password utils
-# -------------------------
+# =========================================================
+# 🔐 PASSWORD UTILS
+# =========================================================
 
 def hash_password(password: str) -> str:
     """
-    Hash sécurisé avec bcrypt
+    Hash sécurisé avec bcrypt (limite 72 bytes)
     """
     if len(password.encode("utf-8")) > 72:
+        logger.warning("SECURITY password_too_long")
         raise ValueError("Password too long (max 72 bytes)")
+
     return pwd_context.hash(password)
 
 
@@ -36,28 +36,30 @@ def verify_password(plain: str, hashed: str) -> bool:
     try:
         return pwd_context.verify(plain, hashed)
     except Exception:
+        logger.warning("SECURITY password_verification_failed")
         return False
 
 
-# -------------------------
-# Utils
-# -------------------------
+# =========================================================
+# ⏱ UTILS
+# =========================================================
 
 def _now():
     return datetime.now(timezone.utc)
 
 
-# -------------------------
-# JWT creation
-# -------------------------
+# =========================================================
+# 🔑 JWT CREATION
+# =========================================================
 
 def create_access_token(data: dict) -> str:
     now = _now()
 
     payload = {
-        "jti": str(uuid.uuid4()),  # unique token id
+        "jti": str(uuid.uuid4()),
         "sub": str(data["sub"]),
         "role": data.get("role"),
+        "email": data.get("email"),
         "type": "access",
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=settings.ACCESS_TOKEN_TTL)).timestamp()),
@@ -65,7 +67,9 @@ def create_access_token(data: dict) -> str:
         "aud": settings.JWT_AUDIENCE,
     }
 
-    logger.info(f"Access token créé pour user={data['sub']} role={data.get('role')}")
+    logger.info(
+        f"AUDIT access_token_created user_id={data['sub']} role={data.get('role')}"
+    )
 
     return jwt.encode(
         payload,
@@ -87,7 +91,7 @@ def create_refresh_token(data: dict) -> str:
         "aud": settings.JWT_AUDIENCE,
     }
 
-    logger.info(f"Refresh token créé pour user={data['sub']}")
+    logger.info(f"AUDIT refresh_token_created user_id={data['sub']}")
 
     return jwt.encode(
         payload,
@@ -96,9 +100,9 @@ def create_refresh_token(data: dict) -> str:
     )
 
 
-# -------------------------
-# JWT decode & validation
-# -------------------------
+# =========================================================
+# 🔍 JWT VALIDATION
+# =========================================================
 
 def decode_token(token: str, expected_type: str = "access") -> dict:
     try:
@@ -111,50 +115,24 @@ def decode_token(token: str, expected_type: str = "access") -> dict:
         )
 
         if payload.get("type") != expected_type:
+            logger.warning("SECURITY invalid_token_type")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid token type"
+                detail="Unauthorized"
             )
 
         return payload
 
     except ExpiredSignatureError:
-        logger.warning("Token expiré")
+        logger.warning("SECURITY token_expired")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token expired"
         )
 
     except JWTError:
-        logger.warning("Token invalide")
+        logger.warning("SECURITY invalid_token")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Unauthorized"
         )
-
-
-# -------------------------
-# FastAPI dependencies
-# -------------------------
-
-def get_current_user_payload(token: str = Depends(oauth2_scheme)):
-    """
-    Récupère le payload utilisateur depuis le token
-    """
-    return decode_token(token, expected_type="access")
-
-
-def require_roles(*allowed_roles):
-    """
-    RBAC : vérifie les rôles autorisés
-    """
-    def checker(payload=Depends(get_current_user_payload)):
-        if payload.get("role") not in allowed_roles:
-            logger.warning(f"Accès refusé : rôle={payload.get('role')}")
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions"
-            )
-        return payload
-
-    return checker
