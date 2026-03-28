@@ -1,5 +1,3 @@
-# app/core/auth_middleware.py
-
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 import time
@@ -12,36 +10,71 @@ logger = get_logger("auth_middleware")
 
 class AuthLoggingMiddleware(BaseHTTPMiddleware):
     """
-    Middleware qui :
-    - Log chaque requête
-    - Attache le user au request.state si token valide
+    Middleware global :
+    - Attache user au request.state (si token valide)
+    - Ne bloque JAMAIS la requête (auth gérée ailleurs)
+    - Log toutes les requêtes (audit + perf)
     """
 
     async def dispatch(self, request: Request, call_next):
+
         auth = request.headers.get("Authorization")
         user_id = None
 
+        # 🔥 Toujours défini pour éviter les crashes
+        request.state.user = None
+
+        # =====================================================
+        # 🔐 TOKEN PARSING (NON BLOQUANT)
+        # =====================================================
         if auth and auth.startswith("Bearer "):
             token = auth.split(" ", 1)[1]
 
             try:
                 payload = decode_token(token, expected_type="access")
+
                 user_id = payload.get("sub")
 
-                # 🔥 Attacher user au request
-                request.state.user = payload
+                # 🔥 contexte user minimal (safe)
+                request.state.user = {
+                    "user_id": user_id,
+                    "role": payload.get("role"),
+                    "email": payload.get("email"),
+                    "jti": payload.get("jti"),
+                }
 
             except Exception as e:
-                logger.debug(f"Token invalide dans middleware: {e}")
+                # ❗ volontairement silencieux (pas de blocage)
+                logger.debug(f"SECURITY invalid_token middleware: {e}")
 
-        #  mesurer temps de réponse
+        # =====================================================
+        # ⏱ PERFORMANCE TRACKING
+        # =====================================================
         start = time.time()
-        response = await call_next(request)
+
+        try:
+            response = await call_next(request)
+
+        except Exception as e:
+            duration = round((time.time() - start) * 1000, 2)
+
+            logger.error(
+                f"ERROR {request.method} {request.url.path} "
+                f"user={user_id or 'anonymous'} "
+                f"time={duration}ms error={str(e)}"
+            )
+            raise
+
         duration = round((time.time() - start) * 1000, 2)
 
+        # =====================================================
+        # 📊 LOG FINAL (AUDIT)
+        # =====================================================
         logger.info(
             f"{request.method} {request.url.path} "
-            f"user={user_id} status={response.status_code} time={duration}ms"
+            f"user={user_id or 'anonymous'} "
+            f"status={response.status_code} "
+            f"time={duration}ms"
         )
 
         return response
