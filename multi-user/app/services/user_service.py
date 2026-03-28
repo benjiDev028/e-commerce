@@ -70,3 +70,31 @@ class UserService:
 
     async def get_by_id(self, user_id: UUID) -> User | None:
         return await self.repo.get_by_id(user_id)
+
+    async def get_all_users(self) -> list[User]:
+        """
+        Récupère tous les utilisateurs (admin seulement)
+        """
+        logger.info("Récupération de tous les utilisateurs")
+        return await self.repo.get_all()
+
+    async def promote_to_owner(self, user_id: UUID) -> User:
+        """
+        Promotion d'un utilisateur en owner (admin seulement)
+        """
+        user = await self.repo.get_by_id(user_id)
+
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Utilisateur introuvable"
+            )
+
+        if user.role == UserRole.owner:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="L'utilisateur est déjà owner"
+            )
+
+        user.role = UserRole.owner
+        return await self.repo.update(user)

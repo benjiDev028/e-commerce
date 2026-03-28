@@ -72,3 +72,29 @@ class UserRepository:
             await self.db.rollback()
             logger.error(f"Erreur create user: {e}")
             raise RuntimeError("Database error while creating user") from e
+        
+        # -------------------------
+    # GET ALL USERS
+    # -------------------------
+    async def get_all(self) -> list[User]:
+        try:
+            stmt = select(User)
+            result = await self.db.execute(stmt)
+            return list(result.scalars().all())
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_all: {e}")
+            raise RuntimeError("Database error while fetching all users") from e
+
+    # -------------------------
+    # UPDATE USER
+    # -------------------------
+    async def update(self, user: User) -> User:
+        try:
+            await self.db.commit()
+            await self.db.refresh(user)
+            logger.info(f"Utilisateur mis à jour id={user.id}")
+            return user
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur update user: {e}")
+            raise RuntimeError("Database error while updating user") from e
