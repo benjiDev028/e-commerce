@@ -31,26 +31,49 @@ The service is designed to integrate with other services in a **microservice arc
 # Project Structure
 
 ```
-app
-├── api                # API endpoints
-│   └── v1
-│       └── health.py
+app/
 │
-├── core               # Core application logic
-│   ├── config.py
-│   ├── security.py
-│   └── logging.py
+├── api/
+│   └── v1/
+│       ├── auth_router.py          # 🔐 login / refresh / logout / verify email
+│       ├── user_router.py          # 👤 user endpoints (me, admin, signup)
+│       └── health.py               # ❤️ health check
 │
-├── db                 # Database layer
-│   ├── base.py
-│   ├── database.py
-│   ├── models
-│   └── schemas
+├── core/
+│   ├── config.py                  # ⚙️ settings (env, JWT, DB...)
+│   ├── logging.py                 # 📊 logging centralisé
+│   ├── security.py                # 🔐 JWT + password hashing
+│   │
+│   ├── dependencies/
+│   │   └── auth.py                # 🔥 get_current_user / admin_only
+│   │
+│   └── auth_middleware.py         # 🚀 middleware (attach user + logs)
 │
-├── service            # Business logic
+├── db/
+│   ├── base.py                    # 🧱 Base SQLAlchemy
+│   ├── database.py                # 🔌 connexion DB
+│   │
+│   ├── models/
+│   │   ├── user.py                # 👤 User
+│   │   ├── refresh_token.py       # 🔁 RefreshToken
+│   │   └── email_verification.py  # 📧 EmailVerification
+│   │
+│   ├── schemas/
+│   │   ├── user.py                # 📦 UserRead / UserCreate
+│   │   └── auth.py                # 🔐 AuthResponse / RefreshRequest / etc
 │
-└── main.py            # Application entry point
-
+├── repositories/
+│   ├── user_repository.py
+│   ├── refresh_token_repository.py
+│   └── email_verification_repository.py
+│
+├── services/
+│   ├── user_service.py            # 🧠 logique métier user
+│   └── auth_service.py            # 🔥 logique auth (login, refresh, logout, verify)
+│
+├── main.py                        # 🚀 entrypoint FastAPI
+│
+└── __init__.py
 alembic                # Database migrations
 tests                  # Unit and integration tests
 logs                   # Application logs
