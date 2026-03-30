@@ -4,7 +4,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
-
+from sqlalchemy import select, func
 from app.db.models.user import User
 from app.core.logging import get_logger
 
@@ -76,11 +76,15 @@ class UserRepository:
         # -------------------------
     # GET ALL USERS
     # -------------------------
-    async def get_all(self) -> list[User]:
+    async def get_all(self, limit: int = 50, offset: int = 0) -> tuple[list[User], int]:
         try:
-            stmt = select(User)
+            count_stmt = select(func.count()).select_from(User)
+            count_result = await self.db.execute(count_stmt)
+            total = count_result.scalar()
+
+            stmt = select(User).limit(limit).offset(offset)
             result = await self.db.execute(stmt)
-            return list(result.scalars().all())
+            return list(result.scalars().all()), total
         except SQLAlchemyError as e:
             logger.error(f"Erreur get_all: {e}")
             raise RuntimeError("Database error while fetching all users") from e
