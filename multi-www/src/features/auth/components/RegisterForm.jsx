@@ -2,8 +2,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link } from "react-router-dom";
-import { Input } from "../../../components/ui/Input";
-import { Button } from "../../../components/ui/Button";
 import { useRegister } from "../hooks/useRegister";
 import { ROUTES } from "../../../constants/routes";
 
@@ -12,13 +10,23 @@ const registerSchema = z
     first_name: z.string().min(2, "Prénom requis"),
     last_name: z.string().min(2, "Nom requis"),
     email: z.string().email("Email invalide"),
-    password: z.string().min(6, "Minimum 6 caractères"),
+    password: z.string().min(8, "Minimum 8 caractères"),
     confirm_password: z.string(),
   })
   .refine((data) => data.password === data.confirm_password, {
     message: "Les mots de passe ne correspondent pas",
     path: ["confirm_password"],
   });
+
+function Field({ label, id, error, children }) {
+  return (
+    <div className="auth-field">
+      <label htmlFor={id} className="auth-field__label">{label}</label>
+      {children}
+      {error && <p className="auth-field__error">{error}</p>}
+    </div>
+  );
+}
 
 export default function RegisterForm() {
   const { mutate: registerUser, isPending, error } = useRegister();
@@ -35,65 +43,79 @@ export default function RegisterForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3">
-        <Input
-          id="first_name"
-          label="Prénom"
-          placeholder="Jean"
-          error={errors.first_name?.message}
-          {...register("first_name")}
-        />
-        <Input
-          id="last_name"
-          label="Nom"
-          placeholder="Dupont"
-          error={errors.last_name?.message}
-          {...register("last_name")}
-        />
+    <form onSubmit={handleSubmit(onSubmit)} className="auth-form">
+
+      {/* Prénom + Nom */}
+      <div className="auth-row">
+        <Field label="Prénom" id="first_name" error={errors.first_name?.message}>
+          <input
+            id="first_name"
+            placeholder="Jean"
+            className={`auth-field__input${errors.first_name ? " auth-field__input--error" : ""}`}
+            {...register("first_name")}
+          />
+        </Field>
+        <Field label="Nom" id="last_name" error={errors.last_name?.message}>
+          <input
+            id="last_name"
+            placeholder="Dupont"
+            className={`auth-field__input${errors.last_name ? " auth-field__input--error" : ""}`}
+            {...register("last_name")}
+          />
+        </Field>
       </div>
 
-      <Input
-        id="email"
-        label="Email"
-        type="email"
-        placeholder="vous@exemple.com"
-        error={errors.email?.message}
-        {...register("email")}
-      />
-      <Input
-        id="password"
-        label="Mot de passe"
-        type="password"
-        placeholder="••••••••"
-        error={errors.password?.message}
-        {...register("password")}
-      />
-      <Input
-        id="confirm_password"
-        label="Confirmer le mot de passe"
-        type="password"
-        placeholder="••••••••"
-        error={errors.confirm_password?.message}
-        {...register("confirm_password")}
-      />
+      {/* Email */}
+      <Field label="Adresse e-mail" id="email" error={errors.email?.message}>
+        <input
+          id="email"
+          type="email"
+          placeholder="exemple@domaine.com"
+          className={`auth-field__input${errors.email ? " auth-field__input--error" : ""}`}
+          {...register("email")}
+        />
+      </Field>
 
+      {/* Mot de passe */}
+      <Field label="Mot de passe" id="password" error={errors.password?.message}>
+        <input
+          id="password"
+          type="password"
+          placeholder="Minimum 8 caractères"
+          className={`auth-field__input${errors.password ? " auth-field__input--error" : ""}`}
+          {...register("password")}
+        />
+      </Field>
+
+      {/* Confirmer */}
+      <Field label="Confirmer le mot de passe" id="confirm_password" error={errors.confirm_password?.message}>
+        <input
+          id="confirm_password"
+          type="password"
+          placeholder="••••••••"
+          className={`auth-field__input${errors.confirm_password ? " auth-field__input--error" : ""}`}
+          {...register("confirm_password")}
+        />
+      </Field>
+
+      {/* Erreur API */}
       {error && (
-        <p className="text-sm text-red-500">
-          {error.response?.data?.detail || "Une erreur est survenue."}
+        <p className="auth-error">
+          {error.response?.data?.detail || "Une erreur est survenue. Réessayez."}
         </p>
       )}
 
-      <Button type="submit" disabled={isPending} className="w-full mt-2">
-        {isPending ? "Création du compte..." : "Créer mon compte"}
-      </Button>
+      {/* Bouton */}
+      <button type="submit" disabled={isPending} className="auth-submit">
+        {isPending ? "Création en cours…" : "Créer mon compte"}
+      </button>
 
-      <p className="text-sm text-center text-gray-500">
-        Déjà un compte ?{" "}
-        <Link to={ROUTES.LOGIN} className="text-primary-600 hover:underline">
-          Se connecter
-        </Link>
+      {/* Lien connexion */}
+      <p className="auth-footer">
+        Vous avez déjà un compte ?{" "}
+        <Link to={ROUTES.LOGIN}>Se connecter</Link>
       </p>
+
     </form>
   );
 }

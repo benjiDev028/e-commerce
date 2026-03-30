@@ -9,6 +9,8 @@ services:
       POSTGRES_USER: multi
       POSTGRES_PASSWORD: multi_password
       POSTGRES_DB: multi_user
+    ports:
+      - "5433:5432"
     volumes:
       - pg_user_data:/var/lib/postgresql/data
     healthcheck:
