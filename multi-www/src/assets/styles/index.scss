@@ -2,6 +2,7 @@
 @use 'variables';
 @use 'base';
 @use 'forms';
+@use 'auth';
 
 // ─── Tailwind ─────────────────────────────────────────────────────────────────
 @tailwind base;

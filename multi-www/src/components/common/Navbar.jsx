@@ -136,8 +136,8 @@ export function Navbar({ variant = "default", links = [], className }) {
           {/* Compte */}
           {user ? (
             <div className="relative group">
-              <button className={cn("flex items-center", iconVariants({ variant }))}>
-                <User size={22} strokeWidth={1.5} />
+              <button className={cn("flex items-center gap-1 text-sm font-medium", linkVariants({ variant }))}>
+                {user.first_name}
               </button>
               <div className="absolute right-0 top-8 w-44 bg-white border border-gray-100 rounded-xl shadow-lg py-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
                 <Link
