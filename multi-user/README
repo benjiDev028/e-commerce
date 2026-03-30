@@ -1,31 +1,192 @@
-# 🔐 Identity Service
+# Identity Service
 
 ## Overview
 
-The **Identity Service** is a microservice responsible for **authentication and identity management** within a distributed system.
+The **Identity Service** is a microservice responsible for **authentication and identity management** within the platform.
 
-It is built with **FastAPI (async)** and designed for **scalable microservice architectures**.
+It is built using **FastAPI** and follows an **asynchronous architecture** designed for scalability and microservice-based systems.
 
-### Main responsibilities:
-- User authentication
-- User management
-- JWT token generation
-- Identity verification
-- Address management
+This service provides the foundation for:
 
-It is designed to integrate seamlessly with other backend services.
+* User authentication
+* User management
+* Token generation
+* Identity verification
 
----
-
-# 🧱 Tech Stack
-
-- Python 3.11+
-- FastAPI (async)
-- SQLAlchemy (Async ORM)
-- PostgreSQL
-- Alembic (migrations)
-- Docker & Docker Compose
+The service is designed to integrate with other services in a **microservice architecture**.
 
 ---
 
-# 📁 Project Structure
+# Tech Stack
+
+* Python 3.11+
+* FastAPI
+* SQLAlchemy (Async)
+* PostgreSQL
+* Alembic
+* Docker / Docker Compose
+
+---
+
+# Project Structure
+
+```
+app/
+│
+├── api/
+│   └── v1/
+│       ├── auth_router.py          # 🔐 login / refresh / logout / verify email
+│       ├── user_router.py          # 👤 user endpoints (me, admin, signup)
+│       └── health.py               # ❤️ health check
+│
+├── core/
+│   ├── config.py                  # ⚙️ settings (env, JWT, DB...)
+│   ├── logging.py                 # 📊 logging centralisé
+│   ├── security.py                # 🔐 JWT + password hashing
+│   │
+│   ├── dependencies/
+│   │   └── auth.py                # 🔥 get_current_user / admin_only
+│   │
+│   └── auth_middleware.py         # 🚀 middleware (attach user + logs)
+│
+├── db/
+│   ├── base.py                    # 🧱 Base SQLAlchemy
+│   ├── database.py                # 🔌 connexion DB
+│   │
+│   ├── models/
+│   │   ├── user.py                # 👤 User
+│   │   ├── refresh_token.py       # 🔁 RefreshToken
+│   │   └── email_verification.py  # 📧 EmailVerification
+│   │
+│   ├── schemas/
+│   │   ├── user.py                # 📦 UserRead / UserCreate
+│   │   └── auth.py                # 🔐 AuthResponse / RefreshRequest / etc
+│
+├── repositories/
+│   ├── user_repository.py
+│   ├── refresh_token_repository.py
+│   └── email_verification_repository.py
+│
+├── services/
+│   ├── user_service.py            # 🧠 logique métier user
+│   └── auth_service.py            # 🔥 logique auth (login, refresh, logout, verify)
+│
+├── main.py                        # 🚀 entrypoint FastAPI
+│
+└── __init__.py
+alembic                # Database migrations
+tests                  # Unit and integration tests
+logs                   # Application logs
+
+.env.user.ci.example   # Environment variables template
+```
+
+---
+
+# Running the Service
+
+The service runs **inside Docker containers**.
+
+## Start the service
+
+```bash
+docker compose up --build
+```
+
+This command will:
+
+1. Build the application image
+2. Start the PostgreSQL database
+3. Run database migrations automatically
+4. Start the FastAPI application
+
+The API will be available at:
+
+```
+http://localhost:8000
+```
+
+---
+
+# Environment Variables
+
+Create a `.env` file from the template:
+
+```bash
+cp .env.user.ci.example .env
+```
+
+Example configuration:
+
+```
+DATABASE_URL=postgresql+asyncpg://user:password@postgres:5432/identity_db
+RUN_MIGRATIONS=1
+LOG_LEVEL=INFO
+```
+
+---
+
+# Database Migrations
+
+This project uses **Alembic** for database migrations.
+
+## Generate a migration
+
+```bash
+docker compose exec multi_user alembic revision --autogenerate -m "create users table"
+```
+
+## Apply migrations
+
+```bash
+docker compose exec multi_user alembic upgrade head
+```
+
+The container also applies migrations automatically at startup.
+
+---
+
+# Health Check Endpoint
+
+```
+GET /api/v1/health
+```
+
+Example response:
+
+```
+{
+  "status": "ok"
+}
+```
+
+This endpoint is used by monitoring systems and container orchestration tools.
+
+---
+
+# Logging
+
+Logs are stored in the `logs` directory.
+
+Logging configuration is defined in:
+
+```
+app/core/logging.py
+```
+
+---
+
+# Future Improvements
+
+* JWT authentication
+* OAuth2 support
+* Role-based access control (RBAC)
+* Refresh tokens
+* Email verification workflow
+* Rate limiting
+
+---
+
+# License
+
+Internal project – not for public distribution.
