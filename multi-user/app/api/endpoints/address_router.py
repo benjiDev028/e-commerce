@@ -2,7 +2,7 @@
 import logging
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.schemas.address import AddressCreate, AddressUpdate, AddressResponse
@@ -26,11 +26,16 @@ async def create_address(user_id: UUID, data: AddressCreate, db: AsyncSession = 
 # -------------------------
 # Consulter toutes les adresses
 # -------------------------
-@router.get("/{user_id}", response_model=list[AddressResponse])
-async def get_addresses(user_id: UUID, db: AsyncSession = Depends(get_db)):
-    """Récupère toutes les adresses d'un utilisateur."""
+@router.get("/{user_id}")
+async def get_addresses(
+    user_id: UUID,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: AsyncSession = Depends(get_db)
+):
+    """Récupère toutes les adresses d'un utilisateur avec pagination."""
     service = AddressService(db)
-    return await service.get_addresses(user_id)
+    return await service.get_addresses(user_id, limit=limit, offset=offset)
 
 
 # -------------------------
