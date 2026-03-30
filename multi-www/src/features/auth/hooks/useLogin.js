@@ -12,7 +12,7 @@ export function useLogin() {
     mutationFn: authApi.login,
     onSuccess: (data) => {
       setAuth(data.user, data.access_token);
-      navigate(ROUTES.HOME);
+      navigate(ROUTES.WELCOME);
     },
   });
 }

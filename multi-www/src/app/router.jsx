@@ -3,10 +3,12 @@ import { useAuthStore } from "../store/authStore";
 
 import AppLayout from "../layouts/AppLayout";
 import AuthLayout from "../layouts/AuthLayout";
+import LoginLayout from "../layouts/LoginLayout";
 import AccountLayout from "../features/account/layouts/AccountLayout";
 
 import LoginPage from "../features/auth/pages/LoginPage";
 import RegisterPage from "../features/auth/pages/RegisterPage";
+import WelcomePage from "../pages/WelcomePage";
 import HomePage from "../pages/HomePage";
 import CategoryPage from "../pages/CategoryPage";
 import ShopsPage from "../features/shops/pages/ShopsPage";
@@ -26,11 +28,18 @@ function ProtectedRoute({ children }) {
 }
 
 export const router = createBrowserRouter([
-  // Routes auth
+  // Login — avec header
+  {
+    element: <LoginLayout />,
+    children: [
+      { path: "/login", element: <LoginPage /> },
+    ],
+  },
+
+  // Register — sans header (page gère son propre fond)
   {
     element: <AuthLayout />,
     children: [
-      { path: "/login", element: <LoginPage /> },
       { path: "/register", element: <RegisterPage /> },
     ],
   },
@@ -40,6 +49,14 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { path: "/", element: <HomePage /> },
+      {
+        path: "/welcome",
+        element: (
+          <ProtectedRoute>
+            <WelcomePage />
+          </ProtectedRoute>
+        ),
+      },
       { path: "/shops", element: <ShopsPage /> },
       { path: "/categories/:slug", element: <CategoryPage /> },
       { path: "/shops/:shopSlug", element: <ShopPage /> },
