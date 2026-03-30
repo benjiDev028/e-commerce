@@ -2,8 +2,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link } from "react-router-dom";
-import { Input } from "../../../components/ui/Input";
-import { Button } from "../../../components/ui/Button";
 import { useLogin } from "../hooks/useLogin";
 import { ROUTES } from "../../../constants/routes";
 
@@ -11,6 +9,16 @@ const loginSchema = z.object({
   email: z.string().email("Email invalide"),
   password: z.string().min(6, "Minimum 6 caractères"),
 });
+
+function Field({ label, id, error, children }) {
+  return (
+    <div className="auth-field">
+      <label htmlFor={id} className="auth-field__label">{label}</label>
+      {children}
+      {error && <p className="auth-field__error">{error}</p>}
+    </div>
+  );
+}
 
 export default function LoginForm() {
   const { mutate: login, isPending, error } = useLogin();
@@ -24,40 +32,43 @@ export default function LoginForm() {
   const onSubmit = (data) => login(data);
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-      <Input
-        id="email"
-        label="Email"
-        type="email"
-        placeholder="vous@exemple.com"
-        error={errors.email?.message}
-        {...register("email")}
-      />
-      <Input
-        id="password"
-        label="Mot de passe"
-        type="password"
-        placeholder="••••••••"
-        error={errors.password?.message}
-        {...register("password")}
-      />
+    <form onSubmit={handleSubmit(onSubmit)} className="auth-form">
+
+      <Field label="Adresse e-mail" id="email" error={errors.email?.message}>
+        <input
+          id="email"
+          type="email"
+          placeholder="exemple@domaine.com"
+          className={`auth-field__input${errors.email ? " auth-field__input--error" : ""}`}
+          {...register("email")}
+        />
+      </Field>
+
+      <Field label="Mot de passe" id="password" error={errors.password?.message}>
+        <input
+          id="password"
+          type="password"
+          placeholder="••••••••"
+          className={`auth-field__input${errors.password ? " auth-field__input--error" : ""}`}
+          {...register("password")}
+        />
+      </Field>
 
       {error && (
-        <p className="text-sm text-red-500">
-          {error.response?.data?.detail || "Identifiants incorrects."}
+        <p className="auth-error">
+          {error.response?.data?.detail || "Email ou mot de passe incorrect."}
         </p>
       )}
 
-      <Button type="submit" disabled={isPending} className="w-full mt-2">
-        {isPending ? "Connexion..." : "Se connecter"}
-      </Button>
+      <button type="submit" disabled={isPending} className="auth-submit">
+        {isPending ? "Connexion en cours…" : "Se connecter"}
+      </button>
 
-      <p className="text-sm text-center text-gray-500">
+      <p className="auth-footer">
         Pas encore de compte ?{" "}
-        <Link to={ROUTES.REGISTER} className="text-primary-600 hover:underline">
-          S'inscrire
-        </Link>
+        <Link to={ROUTES.REGISTER}>Créer un compte</Link>
       </p>
+
     </form>
   );
 }

@@ -1,18 +1,31 @@
-import { Card, CardHeader, CardBody } from "../../../components/ui/Card";
 import RegisterForm from "../components/RegisterForm";
 
 export default function RegisterPage() {
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader>
-        <h1 className="text-2xl font-bold text-gray-900">Créer un compte</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Rejoignez MultiShop et ouvrez votre boutique
+    <div className="auth-page">
+      <div className="auth-card">
+
+        {/* Logo */}
+        <span className="auth-logo">MultiShop</span>
+
+        {/* Titre */}
+        <h1 className="auth-title">Créer votre identifiant MultiShop</h1>
+        <p className="auth-subtitle">
+          Un compte pour accéder à toutes les boutiques,<br />
+          vos commandes et votre espace personnel.
         </p>
-      </CardHeader>
-      <CardBody>
+
+        {/* Formulaire */}
         <RegisterForm />
-      </CardBody>
-    </Card>
+
+        {/* Mentions légales */}
+        <p className="auth-legal">
+          En créant un compte, vous acceptez nos{" "}
+          <a href="#">Conditions d'utilisation</a> et notre{" "}
+          <a href="#">Politique de confidentialité</a>.
+        </p>
+
+      </div>
+    </div>
   );
 }

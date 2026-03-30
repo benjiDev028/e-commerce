@@ -1,0 +1,75 @@
+@use 'variables' as *;
+
+// ─── Champs ───────────────────────────────────────────────────────────────────
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-1;
+
+  &__label {
+    font-size: $font-size-sm;
+    font-weight: 500;
+    color: $color-gray-700;
+  }
+
+  &__input {
+    height: 2.5rem; // h-10
+    width: 100%;
+    border-radius: $radius-md;
+    border: 1px solid $color-gray-200;
+    background-color: #fff;
+    padding: 0 $spacing-3;
+    font-size: $font-size-sm;
+    color: $color-gray-900;
+    transition: border-color 0.15s, box-shadow 0.15s;
+
+    &::placeholder {
+      color: $color-gray-400;
+    }
+
+    &:focus {
+      outline: none;
+      border-color: $color-primary-500;
+      box-shadow: 0 0 0 3px rgba($color-primary-500, 0.15);
+    }
+
+    &--error {
+      border-color: $color-red-500;
+
+      &:focus {
+        box-shadow: 0 0 0 3px rgba($color-red-500, 0.15);
+      }
+    }
+  }
+
+  &__error {
+    font-size: $font-size-xs;
+    color: $color-red-500;
+  }
+}
+
+// ─── Formulaire générique ────────────────────────────────────────────────────
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-4;
+
+  &__row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: $spacing-3;
+
+    @media (max-width: $breakpoint-sm) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__error-global {
+    font-size: $font-size-sm;
+    color: $color-red-500;
+    padding: $spacing-3;
+    background-color: #fef2f2;
+    border-radius: $radius-md;
+    border: 1px solid #fecaca;
+  }
+}
