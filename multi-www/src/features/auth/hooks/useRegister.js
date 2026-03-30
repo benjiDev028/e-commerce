@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { authService } from "../../../api/services/auth.service";
+import { authApi } from "../../../lib/api/auth.api";
 import { useAuthStore } from "../../../store/authStore";
 import { ROUTES } from "../../../constants/routes";
 
@@ -9,10 +9,10 @@ export function useRegister() {
   const navigate = useNavigate();
 
   return useMutation({
-    mutationFn: authService.register,
+    mutationFn: authApi.register,
     onSuccess: (data) => {
       setAuth(data.user, data.access_token);
-      navigate(ROUTES.DASHBOARD);
+      navigate(ROUTES.HOME);
     },
   });
 }
