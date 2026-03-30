@@ -1,0 +1,10 @@
+// ─── Imports SCSS (doivent être avant @tailwind) ─────────────────────────────
+@use 'variables';
+@use 'base';
+@use 'forms';
+@use 'auth';
+
+// ─── Tailwind ─────────────────────────────────────────────────────────────────
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
