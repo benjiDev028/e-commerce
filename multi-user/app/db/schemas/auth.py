@@ -1,6 +1,6 @@
 # app/db/schemas/auth.py
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field , EmailStr
 from typing import Optional
 
 
@@ -26,3 +26,15 @@ class AuthResponse(BaseModel):
     access_token: str
     refresh_token: Optional[str] = None
     token_type: str = "bearer"
+
+
+# -------------------------
+# LOgOUT
+# -------------------------
+class LogoutRequest(BaseModel):
+    refresh_token: str
+
+
+class EmailVerificationRequest(BaseModel):
+    email: EmailStr
+    code: Optional[str] = None
