@@ -1,9 +1,9 @@
 # app/api/endpoints/admin_router.py
-from fastapi import APIRouter, Depends
+
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Dict, Any
 from uuid import UUID
-
+from fastapi import APIRouter, Depends, Query
 from app.db.database import get_db
 from app.db.schemas.user import UserRead
 from app.services.user_service import UserService
@@ -18,14 +18,16 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 # -------------------------
 # GET tous les utilisateurs
 # -------------------------
-@router.get("/users", response_model=list[UserRead])
+@router.get("/users")
 async def get_all_users(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     payload: Dict[str, Any] = Depends(require_roles("admin")),
     db: AsyncSession = Depends(get_db)
 ):
-    """Récupère la liste de tous les utilisateurs — admin seulement."""
+    """Récupère la liste paginée de tous les utilisateurs — admin seulement."""
     service = UserService(db)
-    return await service.get_all_users()
+    return await service.get_all_users(limit=limit, offset=offset)
 
 
 # -------------------------

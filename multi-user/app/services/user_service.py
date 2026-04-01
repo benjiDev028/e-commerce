@@ -3,7 +3,7 @@
 from uuid import uuid4, UUID
 from datetime import datetime, timezone
 from fastapi import HTTPException, status
-
+from app.db.schemas.user import UserCreate, UserRead
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.user import User, UserRole
@@ -71,12 +71,26 @@ class UserService:
     async def get_by_id(self, user_id: UUID) -> User | None:
         return await self.repo.get_by_id(user_id)
 
-    async def get_all_users(self) -> list[User]:
+    
+    async def get_all_users(self, limit: int = 50, offset: int = 0) -> dict:
         """
-        Récupère tous les utilisateurs (admin seulement)
+        Récupère tous les utilisateurs avec pagination (admin seulement)
         """
-        logger.info("Récupération de tous les utilisateurs")
-        return await self.repo.get_all()
+        logger.info(f"Récupération utilisateurs limit={limit} offset={offset}")
+        
+        users, total = await self.repo.get_all(limit=limit, offset=offset)
+        
+        total_pages = (total + limit - 1) // limit
+        current_page = (offset // limit) + 1
+
+        return {
+            "data": [UserRead.model_validate(u) for u in users],
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "page": current_page,
+            "pages": total_pages
+        }
 
     async def promote_to_owner(self, user_id: UUID) -> User:
         """
