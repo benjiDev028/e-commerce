@@ -5,14 +5,16 @@ import { useAuthStore } from "../../../store/authStore";
 import { ROUTES } from "../../../constants/routes";
 
 export function useLogin() {
-  const { setAuth } = useAuthStore();
+  const { setAuth, setUser } = useAuthStore();
   const navigate = useNavigate();
 
   return useMutation({
     mutationFn: authApi.login,
-    onSuccess: (data) => {
-      setAuth(data.user, data.access_token);
-      navigate(ROUTES.WELCOME);
+    onSuccess: async (data) => {
+      setAuth(data.access_token);
+      const user = await authApi.me();
+      setUser(user);
+      navigate(ROUTES.HOME);
     },
   });
 }

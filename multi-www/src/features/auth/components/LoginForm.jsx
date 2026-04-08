@@ -6,7 +6,7 @@ import { useLogin } from "../hooks/useLogin";
 import { ROUTES } from "../../../constants/routes";
 
 const loginSchema = z.object({
-  email: z.string().email("Email invalide"),
+  username: z.string().email("Email invalide"),
   password: z.string().min(6, "Minimum 6 caractères"),
 });
 
@@ -34,13 +34,13 @@ export default function LoginForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="auth-form">
 
-      <Field label="Adresse e-mail" id="email" error={errors.email?.message}>
+      <Field label="Adresse e-mail" id="email" error={errors.username?.message}>
         <input
           id="email"
           type="email"
           placeholder="exemple@domaine.com"
-          className={`auth-field__input${errors.email ? " auth-field__input--error" : ""}`}
-          {...register("email")}
+          className={`auth-field__input${errors.username ? " auth-field__input--error" : ""}`}
+          {...register("username")}
         />
       </Field>
 
@@ -56,7 +56,9 @@ export default function LoginForm() {
 
       {error && (
         <p className="auth-error">
-          {error.response?.data?.detail || "Email ou mot de passe incorrect."}
+          {Array.isArray(error.response?.data?.detail)
+            ? error.response.data.detail.map((e) => e.msg).join(", ")
+            : error.response?.data?.detail || "Email ou mot de passe incorrect."}
         </p>
       )}
 
