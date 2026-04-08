@@ -12,6 +12,7 @@ const registerSchema = z
     email: z.string().email("Email invalide"),
     password: z.string().min(8, "Minimum 8 caractères"),
     confirm_password: z.string(),
+    number_phone: z.string().min(10, "Numéro de téléphone requis"),
   })
   .refine((data) => data.password === data.confirm_password, {
     message: "Les mots de passe ne correspondent pas",
@@ -76,6 +77,17 @@ export default function RegisterForm() {
         />
       </Field>
 
+      {/* number phone  */}
+      <Field label="Numéro de téléphone" id="number_phone" error={errors.number_phone?.message}>
+        <input
+          id="number_phone"
+          type="tel"
+          placeholder="+5142342121"
+          className={`auth-field__input${errors.number_phone ? " auth-field__input--error" : ""}`}
+          {...register("number_phone")}
+        />
+      </Field>
+
       {/* Mot de passe */}
       <Field label="Mot de passe" id="password" error={errors.password?.message}>
         <input
@@ -87,12 +99,14 @@ export default function RegisterForm() {
         />
       </Field>
 
+    
+
       {/* Confirmer */}
       <Field label="Confirmer le mot de passe" id="confirm_password" error={errors.confirm_password?.message}>
         <input
           id="confirm_password"
           type="password"
-          placeholder="••••••••"
+          placeholder=""
           className={`auth-field__input${errors.confirm_password ? " auth-field__input--error" : ""}`}
           {...register("confirm_password")}
         />
@@ -101,7 +115,10 @@ export default function RegisterForm() {
       {/* Erreur API */}
       {error && (
         <p className="auth-error">
-          {error.response?.data?.detail || "Une erreur est survenue. Réessayez."}
+          {Array.isArray(error.response?.data?.detail)
+            ? error.response.data.detail.map((e) => e.msg).join(", ")
+            : error.response?.data?.detail || "Une erreur est survenue. Réessayez."}
+      
         </p>
       )}
 
