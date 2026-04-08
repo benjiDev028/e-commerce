@@ -42,9 +42,23 @@ class AddressService:
 
         return await self.repo.create(address)
 
-    async def get_addresses(self, user_id: UUID) -> list[UserAddress]:
-        """Récupère toutes les adresses d'un utilisateur."""
-        return await self.repo.get_all_by_user(user_id)
+    async def get_addresses(self, user_id: UUID, limit: int = 50, offset: int = 0) -> dict:
+        """Récupère toutes les adresses d'un utilisateur avec pagination."""
+        logger.info(f"Récupération adresses user={user_id} limit={limit} offset={offset}")
+        
+        addresses, total = await self.repo.get_all_by_user(user_id, limit=limit, offset=offset)
+        
+        total_pages = (total + limit - 1) // limit
+        current_page = (offset // limit) + 1
+
+        return {
+            "data": addresses,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "page": current_page,
+            "pages": total_pages
+        }
 
     async def update_address(self, user_id: UUID, address_id: UUID, data: AddressUpdate) -> UserAddress:
         """Met à jour une adresse existante."""
