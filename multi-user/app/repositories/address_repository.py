@@ -2,7 +2,7 @@
 import logging
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.models.address import UserAddress
@@ -40,16 +40,19 @@ class AddressRepository:
             logger.error(f"Erreur get_by_id: {e}")
             return None
 
-    async def get_all_by_user(self, user_id: UUID) -> list[UserAddress]:
-        """Récupère toutes les adresses d'un utilisateur."""
+    async def get_all_by_user(self, user_id: UUID, limit: int = 50, offset: int = 0) -> tuple[list[UserAddress], int]:
+        """Récupère toutes les adresses d'un utilisateur avec pagination."""
         try:
-            result = await self.db.execute(
-                select(UserAddress).where(UserAddress.user_id == user_id)
-            )
-            return list(result.scalars().all())
+            count_stmt = select(func.count()).select_from(UserAddress).where(UserAddress.user_id == user_id)
+            count_result = await self.db.execute(count_stmt)
+            total = count_result.scalar()
+
+            stmt = select(UserAddress).where(UserAddress.user_id == user_id).limit(limit).offset(offset)
+            result = await self.db.execute(stmt)
+            return list(result.scalars().all()), total
         except SQLAlchemyError as e:
             logger.error(f"Erreur get_all_by_user: {e}")
-            return []
+            return [], 0
 
     async def update(self, address: UserAddress) -> UserAddress:
         """Met à jour une adresse existante."""

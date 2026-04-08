@@ -1,14 +1,13 @@
-# app/api/v1/user_router.py
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import Dict, Any
 from uuid import UUID
+from typing import Dict, Any
 
 from app.db.database import get_db
 from app.db.schemas.user import UserCreate, UserRead
 from app.services.user_service import UserService
-from app.core.security import require_roles
+
+from app.core.dependencies.auth import get_current_user, admin_only
 from app.core.logging import get_logger
 
 logger = get_logger("user_router")
@@ -16,6 +15,9 @@ logger = get_logger("user_router")
 router = APIRouter(prefix="/users", tags=["users"])
 
 
+# =========================
+# 🆕 SIGNUP
+# =========================
 @router.post("/signup", response_model=UserRead)
 async def signup(
     user_data: UserCreate,
@@ -29,49 +31,50 @@ async def signup(
     service = UserService(db)
     user = await service.create_user(user_data)
 
-    logger.info(f"User created id={user.id}")
+    logger.info(f"User created user_id={user.id}")
 
     return user
 
 
+# =========================
+# 👤 ME
+# =========================
 @router.get("/me", response_model=UserRead)
 async def me(
-    payload: Dict[str, Any] = Depends(require_roles("customer", "admin")),
+    user: Dict[str, Any] = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    """
-    Récupère le profil utilisateur connecté.
-    """
+    user_id: UUID = user["user_id"]
 
-    user_id = UUID(payload["sub"])
-    logger.debug(f"Fetching current user id={user_id}")
+    logger.debug(f"Fetching current user user_id={user_id}")
 
     service = UserService(db)
-    user = await service.get_by_id(user_id)
+    result = await service.get_by_id(user_id)
 
-    if not user:
-        logger.warning(f"User not found id={user_id}")
+    if not result:
+        logger.warning(f"User not found user_id={user_id}")
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found"
         )
 
-    return user
+    return result
 
 
-@router.get("/admin/me", response_model=UserRead)
-async def admin_me(
-    payload: Dict[str, Any] = Depends(require_roles("admin")),
+# =========================
+# 👑 ADMIN ONLY
+# =========================
+@router.get("/admin", response_model=list[UserRead])
+async def admin_panel(
+    user: Dict[str, Any] = Depends(admin_only),
     db: AsyncSession = Depends(get_db)
 ):
-    """
-    Endpoint réservé aux admins.
-    """
-
-    user_id = UUID(payload["sub"])
-    logger.info(f"Admin access user_id={user_id}")
+    logger.info(f"Admin access user_id={user['user_id']}")
 
     service = UserService(db)
-    user = await service.get_by_id(user_id)
 
-    return user
+    users = await service.list_users()
+
+    logger.debug(f"Admin fetched {len(users)} users")
+
+    return users
