@@ -1,15 +1,30 @@
 import client from "./client";
 
 export const authApi = {
-  login: (credentials) =>
-    client.post("/api/auth/login", credentials).then((r) => r.data),
+  login: (credentials) => {
+    console.log("API login called with:", credentials);
+    const form = new URLSearchParams();
+    form.append("username", credentials.username);
+    form.append("password", credentials.password);
+    return client.post("/v1/auth/login", form, {
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    }).then(r => r.data);
+  },
+    
 
   register: (data) =>
-    client.post("/api/auth/register", data).then((r) => r.data),
-
+    client.post("/v1/users/signup", {
+      first_name: data.first_name,
+      last_name: data.last_name,
+      email: data.email,
+      password: data.password,
+      phone_number: data.number_phone,
+    }).then((r) => r.data),
+    
+   
   logout: () =>
     client.post("/api/auth/logout").then((r) => r.data),
 
   me: () =>
-    client.get("/api/auth/me").then((r) => r.data),
+    client.get("/v1/users/me").then((r) => r.data),
 };

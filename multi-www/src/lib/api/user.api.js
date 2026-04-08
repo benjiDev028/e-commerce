@@ -2,8 +2,24 @@ import client from "./client";
 
 export const userApi = {
   getProfile: () =>
-    client.get("/api/users/me").then((r) => r.data),
+    client.get("/v1/users/me").then((r) => r.data),
 
   updateProfile: (data) =>
-    client.put("/api/users/me", data).then((r) => r.data),
+    client.put("/v1/users/me", data).then((r) => r.data),
+
+  // Adresses
+  getAddresses: (userId) =>
+    client.get(`/v1/addresses/${userId}`).then((r) => r.data),
+
+  createAddress: ({ userId, data }) =>
+    client.post(`/v1/addresses/${userId}`, data).then((r) => r.data),
+
+  updateAddress: ({ userId, addressId, data }) =>
+    client.put(`/v1/addresses/${userId}/${addressId}`, data).then((r) => r.data),
+
+  deleteAddress: ({ userId, addressId }) =>
+    client.delete(`/v1/addresses/${userId}/${addressId}`).then((r) => r.data),
+
+  setDefaultAddress: ({ userId, addressId }) =>
+    client.patch(`/v1/addresses/${userId}/${addressId}/default`).then((r) => r.data),
 };
