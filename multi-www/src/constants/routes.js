@@ -4,6 +4,7 @@ export const ROUTES = {
   LOGIN: "/login",
   REGISTER: "/register",
   WELCOME: "/welcome",
+  CUSTOMER_REGISTER: "/register/customer",
 
   // Catégories
   CATEGORY: (slug) => `/categories/${slug}`,

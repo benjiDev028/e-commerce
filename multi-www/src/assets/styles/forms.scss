@@ -1,27 +1,30 @@
 @use 'variables' as *;
 
 // ─── Champs ───────────────────────────────────────────────────────────────────
-.field {
+.auth-field {
   display: flex;
   flex-direction: column;
   gap: $spacing-1;
 
   &__label {
-    font-size: $font-size-sm;
-    font-weight: 500;
-    color: $color-gray-700;
+    font-size: $font-size-xs;
+    font-weight: 600;
+    color: $color-gray-500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
 
   &__input {
-    height: 2.5rem; // h-10
+    height: 2.75rem;
     width: 100%;
-    border-radius: $radius-md;
-    border: 1px solid $color-gray-200;
-    background-color: #fff;
+    border-radius: $radius-lg;
+    border: 1.5px solid $color-gray-200;
+    background-color: $color-gray-100;
     padding: 0 $spacing-3;
     font-size: $font-size-sm;
     color: $color-gray-900;
-    transition: border-color 0.15s, box-shadow 0.15s;
+    font-family: $font-family-base;
+    transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 
     &::placeholder {
       color: $color-gray-400;
@@ -29,15 +32,16 @@
 
     &:focus {
       outline: none;
+      background-color: #fff;
       border-color: $color-primary-500;
-      box-shadow: 0 0 0 3px rgba($color-primary-500, 0.15);
+      box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
     }
 
     &--error {
       border-color: $color-red-500;
 
       &:focus {
-        box-shadow: 0 0 0 3px rgba($color-red-500, 0.15);
+        box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
       }
     }
   }
@@ -45,31 +49,166 @@
   &__error {
     font-size: $font-size-xs;
     color: $color-red-500;
+    display: flex;
+    align-items: center;
+    gap: $spacing-1;
+
+    &::before {
+      content: '';
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      background-color: $color-red-500;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
   }
 }
 
-// ─── Formulaire générique ────────────────────────────────────────────────────
-.form {
+// ─── Téléphone ────────────────────────────────────────────────────────────────
+.auth-phone {
   display: flex;
-  flex-direction: column;
-  gap: $spacing-4;
+  align-items: center;
+  height: 2.75rem;
+  border: 1.5px solid $color-gray-200;
+  border-radius: $radius-lg;
+  background-color: $color-gray-100;
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 
-  &__row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: $spacing-3;
+  &:focus-within {
+    background-color: #fff;
+    border-color: $color-primary-500;
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
+  }
 
-    @media (max-width: $breakpoint-sm) {
-      grid-template-columns: 1fr;
+  &--error {
+    border-color: $color-red-500;
+
+    &:focus-within {
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
     }
   }
 
-  &__error-global {
+  &__prefix {
+    padding: 0 $spacing-2 0 $spacing-3;
     font-size: $font-size-sm;
-    color: $color-red-500;
-    padding: $spacing-3;
-    background-color: #fef2f2;
-    border-radius: $radius-md;
-    border: 1px solid #fecaca;
+    color: $color-gray-500;
+    border-right: 1px solid $color-gray-200;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    height: 100%;
+  }
+
+  &__input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    height: 100%;
+    padding: 0 $spacing-3;
+    font-size: $font-size-sm;
+    color: $color-gray-900;
+    font-family: $font-family-base;
+    outline: none;
+
+    &::placeholder {
+      color: $color-gray-400;
+    }
+  }
+}
+
+// ─── Indicateur de force ──────────────────────────────────────────────────────
+.auth-pw-strength {
+  display: flex;
+  gap: $spacing-1;
+  margin-top: $spacing-1;
+
+  &__bar {
+    height: 3px;
+    flex: 1;
+    border-radius: 2px;
+    background-color: $color-gray-200;
+    transition: background-color 0.2s;
+
+    &--weak   { background-color: $color-red-500; }
+    &--medium { background-color: #f59e0b; }
+    &--strong { background-color: #22c55e; }
+  }
+}
+
+// ─── Formulaire ───────────────────────────────────────────────────────────────
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-4;
+}
+
+.auth-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-3;
+
+  @media (max-width: $breakpoint-sm) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// ─── Erreur globale API ───────────────────────────────────────────────────────
+.auth-error {
+  font-size: $font-size-sm;
+  color: $color-red-500;
+  padding: $spacing-3;
+  background-color: #fef2f2;
+  border-radius: $radius-lg;
+  border: 1px solid #fecaca;
+}
+
+// ─── Bouton submit ────────────────────────────────────────────────────────────
+.auth-submit {
+  height: 2.75rem;
+  width: 100%;
+  background-color: $color-primary-500;
+  color: #fff;
+  border: none;
+  border-radius: $radius-full;
+  font-size: $font-size-base;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: $font-family-base;
+  letter-spacing: -0.2px;
+  transition: background-color 0.15s, transform 0.1s;
+
+  &:hover:not(:disabled) {
+    background-color: $color-primary-600;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+    background-color: $color-primary-700;
+  }
+
+  &:disabled {
+    background-color: $color-primary-100;
+    color: $color-primary-500;
+    cursor: default;
+  }
+}
+
+// ─── Footer ───────────────────────────────────────────────────────────────────
+.auth-footer {
+  font-size: $font-size-sm;
+  color: $color-gray-500;
+  text-align: center;
+
+  a {
+    color: $color-primary-500;
+    text-decoration: none;
+    font-weight: 500;
+
+    &:hover {
+      color: $color-primary-600;
+      text-decoration: underline;
+    }
   }
 }
