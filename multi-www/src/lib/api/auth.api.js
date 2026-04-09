@@ -12,4 +12,7 @@ export const authApi = {
 
   me: () =>
     client.get("/api/auth/me").then((r) => r.data),
+
+  customerRegister: (data) =>
+    client.post("/api/auth/register/customer", data).then((r) => r.data),
 };
