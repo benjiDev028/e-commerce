@@ -5,7 +5,7 @@ import { useAuthStore } from "../../../store/authStore";
 import { ROUTES } from "../../../constants/routes";
 
 export function useRegister() {
-  const { setAuth, setUser } = useAuthStore();
+  const { setTokens, setUser } = useAuthStore();
   const navigate = useNavigate();
 
   return useMutation({
@@ -15,7 +15,7 @@ export function useRegister() {
         username: variables.email,
         password: variables.password,
       });
-      setAuth(loginData.access_token);
+      setTokens(loginData.access_token, loginData.refresh_token);
       const user = await authApi.me();
       setUser(user);
       navigate(ROUTES.HOME);
