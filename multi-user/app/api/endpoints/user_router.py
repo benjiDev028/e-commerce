@@ -23,6 +23,9 @@ async def signup(
     user_data: UserCreate,
     db: AsyncSession = Depends(get_db)
 ):
+    """
+    Création d'un compte utilisateur.
+    """
     logger.info("Signup attempt")
 
     service = UserService(db)
