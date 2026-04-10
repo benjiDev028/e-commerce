@@ -1,16 +1,25 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useRegister } from "../hooks/useRegister";
 import { ROUTES } from "../../../constants/routes";
+import { phoneRegex } from "../../../utils/validators";
+import PasswordStrength from "../../../components/Passwordstrength";
+import PhoneField from "../../../components/Phonefield";
+
+// ─── Validation Schema ────────────────────────────────────────────────────────
+
 
 const registerSchema = z
   .object({
-    first_name: z.string().min(2, "Prénom requis"),
-    last_name: z.string().min(2, "Nom requis"),
-    email: z.string().email("Email invalide"),
-    password: z.string().min(8, "Minimum 8 caractères"),
+    first_name: z.string().min(2, "Prénom requis (min. 2 caractères)"),
+    last_name: z.string().min(2, "Nom requis (min. 2 caractères)"),
+    email: z.string().email("Adresse e-mail invalide"),
+    phone: z
+      .string()
+      .regex(phoneRegex, "Format invalide (ex: (514) 123-4567)"),
+    password: z.string().min(8, "Minimum 8 caractères requis"),
     confirm_password: z.string(),
     number_phone: z.string().min(10, "Numéro de téléphone requis"),
   })
@@ -19,32 +28,55 @@ const registerSchema = z
     path: ["confirm_password"],
   });
 
+// ─── Field wrapper ────────────────────────────────────────────────────────────
 function Field({ label, id, error, children }) {
   return (
     <div className="auth-field">
-      <label htmlFor={id} className="auth-field__label">{label}</label>
+      <label htmlFor={id} className="auth-field__label">
+        {label}
+      </label>
       {children}
       {error && <p className="auth-field__error">{error}</p>}
     </div>
   );
 }
 
+
+// ─── Main Form ────────────────────────────────────────────────────────────────
 export default function RegisterForm() {
+  const navigate = useNavigate();
   const { mutate: registerUser, isPending, error } = useRegister();
 
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm({ resolver: zodResolver(registerSchema) });
 
+  const passwordValue = watch("password", "");
+
   const onSubmit = (data) => {
     const { confirm_password, ...payload } = data;
-    registerUser(payload);
+    registerUser(payload, {
+      onSuccess: (response) => {
+        // Stocker l'utilisateur en session/store avant redirect
+        // ex: setUser(response.user)  ou  queryClient.setQueryData(...)
+        navigate(ROUTES.HOME, {
+          state: {
+            user: {
+              first_name: payload.first_name,
+              last_name: payload.last_name,
+              email: payload.email,
+            },
+          },
+        });
+      },
+    });
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="auth-form">
+    <form onSubmit={handleSubmit(onSubmit)} className="auth-form" noValidate>
 
       {/* Prénom + Nom */}
       <div className="auth-row">
@@ -52,6 +84,7 @@ export default function RegisterForm() {
           <input
             id="first_name"
             placeholder="Jean"
+            autoComplete="given-name"
             className={`auth-field__input${errors.first_name ? " auth-field__input--error" : ""}`}
             {...register("first_name")}
           />
@@ -60,6 +93,7 @@ export default function RegisterForm() {
           <input
             id="last_name"
             placeholder="Dupont"
+            autoComplete="family-name"
             className={`auth-field__input${errors.last_name ? " auth-field__input--error" : ""}`}
             {...register("last_name")}
           />
@@ -72,6 +106,7 @@ export default function RegisterForm() {
           id="email"
           type="email"
           placeholder="exemple@domaine.com"
+          autoComplete="email"
           className={`auth-field__input${errors.email ? " auth-field__input--error" : ""}`}
           {...register("email")}
         />
@@ -94,19 +129,26 @@ export default function RegisterForm() {
           id="password"
           type="password"
           placeholder="Minimum 8 caractères"
+          autoComplete="new-password"
           className={`auth-field__input${errors.password ? " auth-field__input--error" : ""}`}
           {...register("password")}
         />
+        {passwordValue && <PasswordStrength value={passwordValue} />}
       </Field>
 
     
 
       {/* Confirmer */}
-      <Field label="Confirmer le mot de passe" id="confirm_password" error={errors.confirm_password?.message}>
+      <Field
+        label="Confirmer le mot de passe"
+        id="confirm_password"
+        error={errors.confirm_password?.message}
+      >
         <input
           id="confirm_password"
           type="password"
-          placeholder=""
+          placeholder="••••••••"
+          autoComplete="new-password"
           className={`auth-field__input${errors.confirm_password ? " auth-field__input--error" : ""}`}
           {...register("confirm_password")}
         />
@@ -132,7 +174,6 @@ export default function RegisterForm() {
         Vous avez déjà un compte ?{" "}
         <Link to={ROUTES.LOGIN}>Se connecter</Link>
       </p>
-
     </form>
   );
 }
