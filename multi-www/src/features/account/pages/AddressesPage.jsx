@@ -1,8 +1,363 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuthStore } from "../../../store/authStore";
+import { userApi } from "../../../lib/api/user.api";
+import { MapPin, Plus, Pencil, Trash2, Star } from "lucide-react";
+
+// ─── Modal ajout / modification ───────────────────────────────────────────────
+
+const EMPTY_FORM = {
+  label: "",
+  number: "",
+  street: "",
+  city: "",
+  province: "",
+  postal_code: "",
+  country_code: "",
+  delivery_instructions: "",
+};
+
+function AddressModal({ initial, onClose, onSubmit, isPending }) {
+  const [form, setForm] = useState(initial ?? EMPTY_FORM);
+
+  const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onSubmit(form);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
+        <h3 className="text-lg font-semibold text-gray-900 mb-5">
+          {initial ? "Modifier l'adresse" : "Nouvelle adresse"}
+        </h3>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Étiquette */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Étiquette <span className="text-gray-400 font-normal">(ex: Maison, Bureau)</span>
+            </label>
+            <input
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+              placeholder="Maison"
+              value={form.label}
+              onChange={set("label")}
+            />
+          </div>
+
+          {/* Numéro + Rue */}
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Numéro</label>
+              <input
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+                placeholder="123"
+                value={form.number}
+                onChange={set("number")}
+              />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Rue</label>
+              <input
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+                placeholder="Rue de la Paix"
+                value={form.street}
+                onChange={set("street")}
+              />
+            </div>
+          </div>
+
+          {/* Ville + Province */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Ville <span className="text-red-400">*</span></label>
+              <input
+                required
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+                placeholder="Montréal"
+                value={form.city}
+                onChange={set("city")}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Province</label>
+              <input
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+                placeholder="Québec"
+                value={form.province}
+                onChange={set("province")}
+              />
+            </div>
+          </div>
+
+          {/* Code postal + Pays */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Code postal <span className="text-red-400">*</span></label>
+              <input
+                required
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+                placeholder="H1A 1A1"
+                value={form.postal_code}
+                onChange={set("postal_code")}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Pays (code) <span className="text-red-400">*</span></label>
+              <input
+                required
+                maxLength={3}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 uppercase"
+                placeholder="CA"
+                value={form.country_code}
+                onChange={set("country_code")}
+              />
+            </div>
+          </div>
+
+          {/* Instructions livraison */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Instructions de livraison</label>
+            <textarea
+              rows={2}
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 resize-none"
+              placeholder="Sonner à l'interphone..."
+              value={form.delivery_instructions}
+              onChange={set("delivery_instructions")}
+            />
+          </div>
+
+          {/* Actions */}
+          <div className="flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900 rounded-lg hover:bg-gray-100 transition-colors"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={isPending}
+              className="px-5 py-2 text-sm font-medium bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors disabled:opacity-50"
+            >
+              {isPending ? "Enregistrement…" : "Enregistrer"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Page principale ───────────────────────────────────────────────────────────
+
 export default function AddressesPage() {
+  const user = useAuthStore((s) => s.user);
+  const qc = useQueryClient();
+  const userId = user?.id;
+
+  const [modal, setModal] = useState(null); // null | { mode: "create" | "edit", address?: {} }
+  const [deleteId, setDeleteId] = useState(null);
+
+  const { data: addresses = [], isLoading } = useQuery({
+    queryKey: ["addresses", userId],
+    queryFn: () => userApi.getAddresses(userId),
+    enabled: !!userId,
+  });
+
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["addresses", userId] });
+
+  const createMut = useMutation({
+    mutationFn: (data) => userApi.createAddress({ userId, data }),
+    onSuccess: () => { invalidate(); setModal(null); },
+  });
+
+  const updateMut = useMutation({
+    mutationFn: ({ addressId, data }) => userApi.updateAddress({ userId, addressId, data }),
+    onSuccess: () => { invalidate(); setModal(null); },
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (addressId) => userApi.deleteAddress({ userId, addressId }),
+    onSuccess: () => { invalidate(); setDeleteId(null); },
+  });
+
+  const defaultMut = useMutation({
+    mutationFn: (addressId) => userApi.setDefaultAddress({ userId, addressId }),
+    onSuccess: invalidate,
+  });
+
+  const handleSubmit = (form) => {
+    if (modal.mode === "create") {
+      createMut.mutate(form);
+    } else {
+      updateMut.mutate({ addressId: modal.address.id, data: form });
+    }
+  };
+
+  const formatAddress = (a) =>
+    [a.number, a.street].filter(Boolean).join(" ") || "—";
+
   return (
     <div>
-      <h2 className="text-xl font-semibold text-gray-900 mb-6">Mes adresses</h2>
-      <p className="text-gray-500">Gestion des adresses — à implémenter.</p>
+      {/* En-tête */}
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-xl font-semibold text-gray-900">Mes adresses</h2>
+        <button
+          onClick={() => setModal({ mode: "create" })}
+          className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors"
+        >
+          <Plus size={15} />
+          Ajouter une adresse
+        </button>
+      </div>
+
+      {/* Chargement */}
+      {isLoading && (
+        <p className="text-sm text-gray-400">Chargement…</p>
+      )}
+
+      {/* État vide */}
+      {!isLoading && addresses.length === 0 && (
+        <div className="flex flex-col items-center justify-center py-20 text-center border-2 border-dashed border-gray-200 rounded-2xl">
+          <MapPin size={36} className="text-gray-300 mb-4" />
+          <p className="text-gray-500 font-medium mb-1">Aucune adresse enregistrée</p>
+          <p className="text-sm text-gray-400 mb-6">Ajoutez une adresse pour faciliter vos commandes.</p>
+          <button
+            onClick={() => setModal({ mode: "create" })}
+            className="flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors"
+          >
+            <Plus size={15} />
+            Ajouter une adresse
+          </button>
+        </div>
+      )}
+
+      {/* Table */}
+      {!isLoading && addresses.length > 0 && (
+        <div className="overflow-x-auto rounded-xl border border-gray-100">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-gray-50 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                <th className="px-4 py-3">Étiquette</th>
+                <th className="px-4 py-3">Adresse</th>
+                <th className="px-4 py-3">Ville</th>
+                <th className="px-4 py-3">Code postal</th>
+                <th className="px-4 py-3">Pays</th>
+                <th className="px-4 py-3">Statut</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {addresses.map((a) => (
+                <tr key={a.id} className="hover:bg-gray-50 transition-colors">
+                  <td className="px-4 py-3 font-medium text-gray-900">
+                    {a.label || <span className="text-gray-400">—</span>}
+                  </td>
+                  <td className="px-4 py-3 text-gray-600">{formatAddress(a)}</td>
+                  <td className="px-4 py-3 text-gray-600">{a.city}</td>
+                  <td className="px-4 py-3 text-gray-600">{a.postal_code}</td>
+                  <td className="px-4 py-3 text-gray-600 uppercase">{a.country_code}</td>
+                  <td className="px-4 py-3">
+                    {a.is_default ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-900 text-white">
+                        <Star size={10} fill="currentColor" /> Par défaut
+                      </span>
+                    ) : (
+                      <span className="text-gray-400 text-xs">—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center justify-end gap-2">
+                      {/* Définir par défaut */}
+                      {!a.is_default && (
+                        <button
+                          onClick={() => defaultMut.mutate(a.id)}
+                          disabled={defaultMut.isPending}
+                          title="Définir par défaut"
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+                        >
+                          <Star size={15} />
+                        </button>
+                      )}
+
+                      {/* Modifier */}
+                      <button
+                        onClick={() => setModal({ mode: "edit", address: a })}
+                        title="Modifier"
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+                      >
+                        <Pencil size={15} />
+                      </button>
+
+                      {/* Supprimer */}
+                      <button
+                        onClick={() => setDeleteId(a.id)}
+                        title="Supprimer"
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Modal ajout / modification */}
+      {modal && (
+        <AddressModal
+          initial={
+            modal.mode === "edit"
+              ? {
+                  label: modal.address.label ?? "",
+                  number: modal.address.number ?? "",
+                  street: modal.address.street ?? "",
+                  city: modal.address.city ?? "",
+                  province: modal.address.province ?? "",
+                  postal_code: modal.address.postal_code ?? "",
+                  country_code: modal.address.country_code ?? "",
+                  delivery_instructions: modal.address.delivery_instructions ?? "",
+                }
+              : null
+          }
+          onClose={() => setModal(null)}
+          onSubmit={handleSubmit}
+          isPending={createMut.isPending || updateMut.isPending}
+        />
+      )}
+
+      {/* Confirmation suppression */}
+      {deleteId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 text-center">
+            <p className="font-semibold text-gray-900 mb-2">Supprimer cette adresse ?</p>
+            <p className="text-sm text-gray-500 mb-6">Cette action est irréversible.</p>
+            <div className="flex justify-center gap-3">
+              <button
+                onClick={() => setDeleteId(null)}
+                className="px-4 py-2 text-sm text-gray-600 rounded-lg hover:bg-gray-100 transition-colors"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={() => deleteMut.mutate(deleteId)}
+                disabled={deleteMut.isPending}
+                className="px-4 py-2 text-sm font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50"
+              >
+                {deleteMut.isPending ? "Suppression…" : "Supprimer"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
