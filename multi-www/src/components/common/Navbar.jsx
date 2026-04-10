@@ -5,6 +5,7 @@ import { cn } from "../../utils/cn";
 import { useAuthStore } from "../../store/authStore";
 import { useCartStore } from "../../store/cartStore";
 import { ROUTES } from "../../constants/routes";
+import { authApi } from "../../lib/api/auth.api";
 
 // ─── Variantes CVA ────────────────────────────────────────────────────────────
 
@@ -91,7 +92,11 @@ export function Navbar({ variant = "default", links = [], className }) {
     s.items.reduce((acc, i) => acc + i.quantity, 0)
   );
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const refreshToken = localStorage.getItem("refresh_token");
+    if (refreshToken) {
+      await authApi.logout(refreshToken).catch(() => {});
+    }
     logout();
     navigate(ROUTES.LOGIN);
   };
