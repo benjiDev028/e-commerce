@@ -29,6 +29,15 @@ class UserService:
 
         logger.info(f"Création utilisateur: {masked}")
 
+        # 🔐 vérification email unique
+        existing = await self.repo.get_by_email(email)
+        if existing:
+            logger.warning(f"Email déjà utilisé: {masked}")
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Email already exists"
+            )
+
         # 🔐 validation password minimale
         if len(user_data.password) < 8:
             raise HTTPException(
