@@ -162,6 +162,7 @@ export default function AddressesPage() {
 
   const [modal, setModal] = useState(null); // null | { mode: "create" | "edit", address?: {} }
   const [deleteId, setDeleteId] = useState(null);
+  const [error, setError] = useState(null);
 
   const { data: addresses = [], isLoading } = useQuery({
     queryKey: ["addresses", userId],
@@ -170,25 +171,30 @@ export default function AddressesPage() {
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["addresses", userId] });
+  const onError = (e) => setError(e?.response?.data?.detail || "Une erreur est survenue.");
 
   const createMut = useMutation({
     mutationFn: (data) => userApi.createAddress({ userId, data }),
-    onSuccess: () => { invalidate(); setModal(null); },
+    onSuccess: () => { invalidate(); setModal(null); setError(null); },
+    onError,
   });
 
   const updateMut = useMutation({
     mutationFn: ({ addressId, data }) => userApi.updateAddress({ userId, addressId, data }),
-    onSuccess: () => { invalidate(); setModal(null); },
+    onSuccess: () => { invalidate(); setModal(null); setError(null); },
+    onError,
   });
 
   const deleteMut = useMutation({
     mutationFn: (addressId) => userApi.deleteAddress({ userId, addressId }),
     onSuccess: () => { invalidate(); setDeleteId(null); },
+    onError,
   });
 
   const defaultMut = useMutation({
     mutationFn: (addressId) => userApi.setDefaultAddress({ userId, addressId }),
     onSuccess: invalidate,
+    onError,
   });
 
   const handleSubmit = (form) => {
@@ -216,13 +222,20 @@ export default function AddressesPage() {
         </button>
       </div>
 
+      {/* Erreur globale */}
+      {error && (
+        <p className="mb-4 text-sm text-red-500 bg-red-50 border border-red-100 rounded-lg px-4 py-2">
+          {error}
+        </p>
+      )}
+
       {/* Chargement */}
-      {isLoading && (
+      {(!userId || isLoading) && (
         <p className="text-sm text-gray-400">Chargement…</p>
       )}
 
       {/* État vide */}
-      {!isLoading && addresses.length === 0 && (
+      {userId && !isLoading && addresses.length === 0 && (
         <div className="flex flex-col items-center justify-center py-20 text-center border-2 border-dashed border-gray-200 rounded-2xl">
           <MapPin size={36} className="text-gray-300 mb-4" />
           <p className="text-gray-500 font-medium mb-1">Aucune adresse enregistrée</p>
@@ -238,7 +251,7 @@ export default function AddressesPage() {
       )}
 
       {/* Table */}
-      {!isLoading && addresses.length > 0 && (
+      {userId && !isLoading && addresses.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-gray-100">
           <table className="w-full text-sm">
             <thead>
