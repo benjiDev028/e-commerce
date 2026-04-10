@@ -9,7 +9,7 @@ export const userApi = {
 
   // Adresses
   getAddresses: (userId) =>
-    client.get(`/v1/addresses/${userId}`).then((r) => r.data),
+    client.get(`/v1/addresses/${userId}`).then((r) => r.data.data ?? r.data),
 
   createAddress: ({ userId, data }) =>
     client.post(`/v1/addresses/${userId}`, data).then((r) => r.data),

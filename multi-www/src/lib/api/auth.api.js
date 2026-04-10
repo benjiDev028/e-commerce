@@ -22,8 +22,11 @@ export const authApi = {
     }).then((r) => r.data),
     
    
-  logout: () =>
-    client.post("/api/auth/logout").then((r) => r.data),
+  refresh: (refreshToken) =>
+    client.post("/v1/auth/refresh", { refresh_token: refreshToken }).then((r) => r.data),
+
+  logout: (refreshToken) =>
+    client.post("/v1/auth/logout", { refresh_token: refreshToken }).then((r) => r.data),
 
   me: () =>
     client.get("/v1/users/me").then((r) => r.data),
