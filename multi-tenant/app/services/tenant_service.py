@@ -52,3 +52,23 @@ class TenantService:
             )
 
         return TenantRead.model_validate(created)
+
+    async  def get_tenant(self,user_id:UUID) -> TenantRead:
+        """
+        get d'un tenant
+        """
+        logger.info(
+            f"get tenant: user_id={user_id}"
+        )
+
+        tenant_existing = await self.repo.get_tenant_by_user_id(user_id)
+        
+        if not tenant_existing :
+            logger.warning(f"Aucun tenant trouvé pour user_id={user_id}")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Tenant not found"
+            )
+
+        return TenantRead.model_validate(tenant_existing)
+

@@ -18,3 +18,11 @@ async def create_tenant(
 ):
     service = TenantService(db)
     return await service.create_tenant(tenant_data, current_user["user_id"])
+
+@router.get("/me", response_model=TenantRead)
+async def get_my_tenant(
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.owner)),
+):
+    service = TenantService(db)
+    return await service.get_tenant(current_user["user_id"])
