@@ -42,5 +42,13 @@ class TenantService:
             status=AccountStatus.pending,
         )
 
-        created = await self.repo.create(tenant)
+        try:
+            created = await self.repo.create(tenant)
+        except ValueError as e:
+            logger.warning(f"Conflict lors de la création du tenant: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=str(e)
+            )
+
         return TenantRead.model_validate(created)

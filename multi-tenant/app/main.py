@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.core.logging import setup_logging, get_logger
 from app.api.tenant_router import router as tenant_router
+from app.core.auth_middleware import AuthMiddleware
 
 
 
@@ -37,6 +38,7 @@ app.get("/v1/health", tags=["health"])(lambda: {"status": "ok"})
 # -------------------------
 # Middlewares
 # -------------------------
+app.add_middleware(AuthMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
