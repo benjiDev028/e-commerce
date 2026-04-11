@@ -1,0 +1,35 @@
+# app/db/schemas/tenant.py
+
+from pydantic import BaseModel, EmailStr, Field
+from typing import Optional
+from datetime import datetime
+from enum import Enum
+import uuid
+from app.enums.account_status import AccountStatus
+
+
+
+# -------------------------
+# READ MODEL (API response)
+# -------------------------
+class TenantRead(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    status: AccountStatus
+    user_id: uuid.UUID
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+# -------------------------
+# CREATE MODEL 
+# -------------------------
+class TenantCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+    user_id: uuid.UUID
+    
+
