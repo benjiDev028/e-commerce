@@ -1,0 +1,56 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Optional
+
+
+class Settings(BaseSettings):
+    """
+    Configuration globale du microservice.
+    Toutes les variables doivent être fournies via l'environnement 
+    """
+
+    # ----------------------
+    # Database
+    # ----------------------
+    DATABASE_URL: str  
+
+    # ----------------------
+    # JWT
+    # ----------------------
+    JWT_SECRET: str  # utilisé pour JWT
+    ALGORITHM: str = "HS256"
+    JWT_ISSUER: str = "multi-tenant-service"
+    JWT_AUDIENCE: str = "identity-service-tenants"
+
+   
+    # ----------------------
+    # RabbitMQ
+    # ----------------------
+    RABBITMQ_URL: Optional[str] = None
+
+    # ----------------------
+    # Environment
+    # ----------------------
+    ENVIRONMENT: str = "development"
+
+    # ----------------------
+    # Pydantic configuration
+    # ----------------------
+    model_config = SettingsConfigDict(
+        env_file=".env.tenant.ci.example",
+        case_sensitive=True
+    )
+
+    # ----------------------
+    # Validation des variables critiques
+    # ----------------------
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        if self.ENVIRONMENT == "production":
+            if not self.JWT_SECRET:
+                raise RuntimeError("⚠️ SECRET_KEY must be defined in production")
+            if not self.DATABASE_URL:
+                raise RuntimeError("⚠️ DATABASE_URL must be defined in production")
+
+
+# Instanciation globale pour le projet
+settings = Settings()

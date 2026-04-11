@@ -1,4 +1,17 @@
 
+# app/main.py
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
+from app.core.logging import setup_logging, get_logger
+from app.api.tenant_router import router as tenant_router
+from app.core.auth_middleware import AuthMiddleware
+
+
+
+
+
 setup_logging()
 logger = get_logger("main")
 
@@ -7,9 +20,9 @@ logger = get_logger("main")
 # -------------------------
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("🚀 Identity Service starting...")
+    logger.info("🚀 Tenant Service starting...")
     yield
-    logger.info("🛑 Identity Service stopping...")
+    logger.info("🛑 Tenant Service stopping...")
 
 # -------------------------
 # App init
@@ -21,10 +34,11 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+app.get("/v1/health", tags=["health"])(lambda: {"status": "ok"})
 # -------------------------
 # Middlewares
 # -------------------------
-app.add_middleware(AuthLoggingMiddleware)
+app.add_middleware(AuthMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -36,17 +50,14 @@ app.add_middleware(
 # -------------------------
 # Routers
 # -------------------------
-app.include_router(health_router, prefix="/v1")
-app.include_router(auth_router, prefix="/v1")
-app.include_router(user_router, prefix="/v1")
-app.include_router(address_router, prefix="/v1/addresses", tags=["addresses"])
-app.include_router(admin_router, prefix="/v1")
+
+app.include_router(tenant_router, prefix="/v1")
 # -------------------------
 # Root endpoint
 # -------------------------
 @app.get("/")
 def root():
-    return {"service": "identity-service", "status": "running"}
+    return {"service": "tenant-service", "status": "running"}
 
 # -------------------------
 # Global error handler
