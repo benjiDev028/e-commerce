@@ -45,6 +45,18 @@ class TenantRepository:
             logger.error(f"Erreur get_active_by_user_id: {e}")
             raise RuntimeError("Database error while fetching tenant by user_id") from e
 
+
+    async def get_tenant_by_user_id(self,user_id) ->Tenant | None :
+        try:
+            stmt = select(Tenant).where(
+                Tenant.user_id  ==user_id
+            )
+            result = await self.db.execute(stmt)
+            return result.scalar_one_or_none()
+        except SQLAlchemyError as e :
+            logger.error(f"Erreu get tnant by user id {e}")
+            raise
+
     async def create(self, tenant: Tenant) -> Tenant:
         try:
             self.db.add(tenant)
