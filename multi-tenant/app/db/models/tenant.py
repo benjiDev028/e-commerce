@@ -1,13 +1,13 @@
 import uuid
-import enum
 from datetime import datetime
 
 from sqlalchemy import Column, String, Boolean, DateTime, Enum,Integer ,Index, text, func
-from sqlalchemy.dialects.postgresql import UUID, INT
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy import ForeignKey
 from app.db.base import Base  # Base commun à tous les modèles
-from app.enums.user_role_enum import UserRole
-from app.enums.account_status_enums import AccountStatus
+from app.enums.user_role import UserRole
+from app.enums.account_status import AccountStatus
+
 
 
 class Tenant(Base):
@@ -23,7 +23,6 @@ class Tenant(Base):
 
     user_id = Column(
         UUID(as_uuid=True),
-        ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
         index=True, 
     )
@@ -42,7 +41,7 @@ class Tenant(Base):
     )
 
     status = Column(
-        Enum(AccountStatus, name="account_status"),
+        Enum(AccountStatus),
         nullable=False,
         server_default=text("'pending'"),
     )
@@ -59,5 +58,6 @@ class Tenant(Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
-        def __repr__(self):
-            return f"<Tenant {self.name} (owner={self.user_id}, status={self.status})>"
+    
+    def __repr__(self):
+        return f"<Tenant {self.name} (owner={self.user_id}, status={self.status})>"
