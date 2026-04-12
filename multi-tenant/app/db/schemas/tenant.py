@@ -43,4 +43,10 @@ class TenantUpdateAdmin(BaseModel) :
 
 class TenantUpdateStatus(BaseModel) :
     status:AccountStatus
-    
+
+
+class TenantListResponse(BaseModel):
+    data: list[TenantRead]
+    total: int
+    page: int
+    limit: int

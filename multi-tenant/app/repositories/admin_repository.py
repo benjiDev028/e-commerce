@@ -1,6 +1,7 @@
 from uuid import UUID
+from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,6 +60,35 @@ class AdminRepository:
             logger.error(f"Erreu get tnant by user id {e}")
             raise
 
+
+    async def get_all_paginated(
+        self,
+        status: Optional[AccountStatus],
+        user_id: Optional[UUID],
+        page: int,
+        limit: int,
+    ) -> tuple[list[Tenant], int]:
+        try:
+            stmt = select(Tenant)
+            if status is not None:
+                stmt = stmt.where(Tenant.status == status)
+            if user_id is not None:
+                stmt = stmt.where(Tenant.user_id == user_id)
+
+            count_stmt = select(func.count()).select_from(stmt.subquery())
+            total_result = await self.db.execute(count_stmt)
+            total = total_result.scalar_one()
+
+            stmt = stmt.offset((page - 1) * limit).limit(limit)
+            result = await self.db.execute(stmt)
+            tenants = list(result.scalars().all())
+
+            logger.debug(f"get_all_paginated status={status} user_id={user_id} page={page} limit={limit} total={total}")
+            return tenants, total
+
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_all_paginated: {e}")
+            raise RuntimeError("Database error while fetching tenants") from e
 
     async def update(self, tenant: Tenant) -> Tenant:
         try:
