@@ -30,13 +30,17 @@ class TenantRead(BaseModel):
 class TenantCreate(BaseModel):
     name: str
     description: Optional[str] = None
-    user_id: uuid.UUID
-    
+
 
 class TenantUpdateOwner(BaseModel):
-    name:str
-    description : Optional[str]=None
+    name: Optional[str] = None
+    description: Optional[str] = None
 
 class TenantUpdateAdmin(BaseModel) :
     name:str
     description : Optional[str]=None
+
+
+class TenantUpdateStatus(BaseModel) :
+    status:AccountStatus
+    
