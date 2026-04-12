@@ -61,6 +61,27 @@ class AdminRepository:
             raise
 
 
+    async def get_stats(self) -> dict[str, int]:
+        try:
+            stmt = select(Tenant.status, func.count().label("count")).group_by(Tenant.status)
+            result = await self.db.execute(stmt)
+            rows = result.all()
+
+            counts = {row.status: row.count for row in rows}
+            total = sum(counts.values())
+            logger.debug(f"get_stats counts={counts} total={total}")
+            return {
+                "total": total,
+                "active": counts.get(AccountStatus.active, 0),
+                "pending": counts.get(AccountStatus.pending, 0),
+                "suspended": counts.get(AccountStatus.suspended, 0),
+                "deleted": counts.get(AccountStatus.deleted, 0),
+            }
+
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_stats: {e}")
+            raise RuntimeError("Database error while fetching tenant stats") from e
+
     async def get_all_paginated(
         self,
         status: Optional[AccountStatus],
