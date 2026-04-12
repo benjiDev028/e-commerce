@@ -1,15 +1,30 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
+from typing import Optional
 
 from app.db.database import get_db
-from app.db.schemas.tenant import TenantRead, TenantUpdateStatus
+from app.db.schemas.tenant import TenantRead, TenantUpdateStatus, TenantListResponse
 from app.services.admin_service import AdminService
 from app.core.dependencies.auth import require_roles
 from app.enums.user_role import UserRole
+from app.enums.account_status import AccountStatus
 
 
 router = APIRouter(prefix="/admin/tenants", tags=["admin"])
+
+
+@router.get("", response_model=TenantListResponse)
+async def list_tenants(
+    status: Optional[AccountStatus] = Query(None),
+    user_id: Optional[UUID] = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.admin)),
+):
+    service = AdminService(db)
+    return await service.get_all_tenants(status, user_id, page, limit)
 
 
 @router.patch("/{user_id}/status", response_model=TenantRead)
