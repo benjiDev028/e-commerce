@@ -32,6 +32,16 @@ class AdminService:
             limit=limit,
         )
 
+    async def get_tenant_by_id(self, tenant_id: int) -> TenantRead:
+        logger.info(f"get_tenant_by_id tenant_id={tenant_id}")
+        tenant = await self.repo.get_by_id(tenant_id)
+        if not tenant:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Tenant not found"
+            )
+        return TenantRead.model_validate(tenant)
+
     async def update_tenant_status_by_admin(self, user_id: UUID, tenant_data: TenantUpdateStatus) -> TenantRead:
         logger.info(f"Update tenant status user_id={user_id} status={tenant_data.status}")
 
