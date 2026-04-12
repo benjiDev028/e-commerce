@@ -4,7 +4,7 @@ from uuid import UUID
 from typing import Optional
 
 from app.db.database import get_db
-from app.db.schemas.tenant import TenantRead, TenantUpdateStatus, TenantListResponse
+from app.db.schemas.tenant import TenantRead, TenantUpdateStatus, TenantListResponse, TenantStatsResponse
 from app.services.admin_service import AdminService
 from app.core.dependencies.auth import require_roles
 from app.enums.user_role import UserRole
@@ -25,6 +25,15 @@ async def list_tenants(
 ):
     service = AdminService(db)
     return await service.get_all_tenants(status, user_id, page, limit)
+
+
+@router.get("/stats", response_model=TenantStatsResponse)
+async def get_stats(
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.admin)),
+):
+    service = AdminService(db)
+    return await service.get_stats()
 
 
 @router.get("/{tenant_id}", response_model=TenantRead)
