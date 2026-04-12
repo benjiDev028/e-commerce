@@ -53,8 +53,20 @@ class TenantRepository:
             )
             result = await self.db.execute(stmt)
             return result.scalar_one_or_none()
-        except SQLAlchemyError as e :
+        except SQLAlchemyError as e:
             logger.error(f"Erreu get tnant by user id {e}")
+            raise
+
+
+
+    async def update(self, tenant:Tenant) -> Tenant :
+        try:         
+            await self.db.commit()
+            await self.db.refresh(tenant)
+            return tenant
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur update tenant: {e}")
             raise
 
     async def create(self, tenant: Tenant) -> Tenant:
