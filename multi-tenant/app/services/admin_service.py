@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.schemas.tenant import TenantRead, TenantUpdateStatus, TenantListResponse
+from app.db.schemas.tenant import TenantRead, TenantUpdateStatus, TenantListResponse, TenantStatsResponse
 from app.enums.account_status import AccountStatus
 from app.repositories.admin_repository import AdminRepository
 from app.core.logging import get_logger
@@ -31,6 +31,11 @@ class AdminService:
             page=page,
             limit=limit,
         )
+
+    async def get_stats(self) -> TenantStatsResponse:
+        logger.info("get_stats")
+        stats = await self.repo.get_stats()
+        return TenantStatsResponse(**stats)
 
     async def get_tenant_by_id(self, tenant_id: int) -> TenantRead:
         logger.info(f"get_tenant_by_id tenant_id={tenant_id}")
