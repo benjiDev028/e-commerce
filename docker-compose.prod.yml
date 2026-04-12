@@ -75,9 +75,59 @@ services:
     networks:
       - multi_network
 
-  
+  # PostgreSQL for Catalog Service
+  postgres_catalog:
+    image: postgres:16-alpine
+    container_name: multi_postgres_catalog
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi
+      POSTGRES_DB: multi_catalog
+    volumes:
+      - pg_catalog_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_catalog"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  # Catalog Service API
+  catalog_api:
+    image: ghcr.io/benjidev028/multi-catalog:latest
+    container_name: multi_catalog_api
+    env_file:
+      - .env.catalog
+    environment:
+      UVICORN_RELOAD: "0"
+      RUN_MIGRATIONS: "1"
+      DB_WAIT_SECONDS: "60"
+      RABBIT_WAIT_SECONDS: "60"
+    entrypoint: ["/app/entrypoint.sh"]
+    ports:
+      - "9002:9002"
+    depends_on:
+      postgres_catalog:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9002/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - multi_network
+
 volumes:
   pg_user_data:
+    driver: local
+  pg_catalog_data:
     driver: local
 
 networks:
