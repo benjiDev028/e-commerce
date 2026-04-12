@@ -12,6 +12,14 @@ from app.enums.account_status import AccountStatus
 # -------------------------
 # READ MODEL (API response)
 # -------------------------
+class TenantPublicRead(BaseModel):
+    id: int
+    name: str
+    status: AccountStatus
+
+    model_config = {"from_attributes": True}
+
+
 class TenantRead(BaseModel):
     id: int
     name: str
