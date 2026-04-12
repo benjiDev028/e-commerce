@@ -58,3 +58,11 @@ class TenantListResponse(BaseModel):
     total: int
     page: int
     limit: int
+
+
+class TenantStatsResponse(BaseModel):
+    total: int
+    active: int
+    pending: int
+    suspended: int
+    deleted: int
