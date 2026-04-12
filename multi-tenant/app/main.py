@@ -6,7 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.core.logging import setup_logging, get_logger
 from app.api.tenant_router import router as tenant_router
+from app.api.admin_router import router as admin_router
 from app.core.auth_middleware import AuthMiddleware
+
 
 
 
@@ -52,6 +54,7 @@ app.add_middleware(
 # -------------------------
 
 app.include_router(tenant_router, prefix="/v1")
+app.include_router(admin_router, prefix="/v1")
 # -------------------------
 # Root endpoint
 # -------------------------
