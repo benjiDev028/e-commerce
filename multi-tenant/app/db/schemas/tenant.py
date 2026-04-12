@@ -33,3 +33,10 @@ class TenantCreate(BaseModel):
     user_id: uuid.UUID
     
 
+class TenantUpdateOwner(BaseModel):
+    name:str
+    description : Optional[str]=None
+
+class TenantUpdateAdmin(BaseModel) :
+    name:str
+    description : Optional[str]=None
