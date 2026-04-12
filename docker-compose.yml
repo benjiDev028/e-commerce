@@ -106,9 +106,54 @@ services:
     networks:
       - multi_network
 
+  postgres_catalog:
+    image: postgres:16-alpine
+    container_name: postgres_catalog
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi_password
+      POSTGRES_DB: multi_catalog
+    ports:
+      - "5435:5432"
+    volumes:
+      - pg_catalog_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_catalog"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  multi_catalog:
+    build:
+      context: ./multi-catalog
+      dockerfile: dockerfile
+    container_name: catalog_api
+    env_file:
+      - ${CATALOG_ENV_FILE:-.env.catalog.ci.example}
+    environment:
+      UVICORN_RELOAD: "1"
+      API_PORT: "9002"
+      RUN_MIGRATIONS: "1"
+    ports:
+      - "9002:9002"
+    volumes:
+      - ./multi-catalog:/app
+    depends_on:
+      postgres_catalog:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - multi_network
+
 volumes:
   pg_user_data:
   pg_tenant_data:
+  pg_catalog_data:
   logs_multi_user:
   logs_multi_tenant:
 
