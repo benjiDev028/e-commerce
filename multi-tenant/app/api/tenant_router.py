@@ -2,12 +2,21 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
-from app.db.schemas.tenant import TenantCreate, TenantRead,TenantUpdateOwner
+from app.db.schemas.tenant import TenantCreate, TenantRead, TenantPublicRead, TenantUpdateOwner
 from app.services.tenant_service import TenantService
 from app.core.dependencies.auth import require_roles
 from app.enums.user_role import UserRole
 
 router = APIRouter(prefix="/tenants", tags=["tenants"])
+
+
+@router.get("/{tenant_id}/public", response_model=TenantPublicRead)
+async def get_public_tenant(
+    tenant_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    service = TenantService(db)
+    return await service.get_public_tenant(tenant_id)
 
 
 @router.post("/create", response_model=TenantRead)
