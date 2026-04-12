@@ -27,6 +27,16 @@ async def list_tenants(
     return await service.get_all_tenants(status, user_id, page, limit)
 
 
+@router.get("/{tenant_id}", response_model=TenantRead)
+async def get_tenant(
+    tenant_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.admin)),
+):
+    service = AdminService(db)
+    return await service.get_tenant_by_id(tenant_id)
+
+
 @router.patch("/{user_id}/status", response_model=TenantRead)
 async def update_tenant_status(
     user_id: UUID,
