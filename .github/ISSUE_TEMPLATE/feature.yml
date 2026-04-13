@@ -27,6 +27,10 @@ body:
         - svc:multi-user
 
         - svc:multi-www
+
+        - svc:multi-tenant
+
+        - svc:multi-catalog
     validations:
       required: true
   - type: dropdown
