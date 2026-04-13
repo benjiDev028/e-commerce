@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from app.core.logging import setup_logging, get_logger
 from app.core.auth_middleware import AuthMiddleware
+from app.api.admin_category_router import router as admin_category_router
 
 setup_logging()
 logger = get_logger("main")
@@ -36,9 +37,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(admin_category_router, prefix="/v1")
 # Routers — à ajouter au fur et à mesure
-# from app.api.product_router import router as product_router
-# app.include_router(product_router, prefix="/v1")
 
 
 @app.get("/")
