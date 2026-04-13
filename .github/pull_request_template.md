@@ -1,6 +1,6 @@
 ## Ticket
-- [ ] Ticket: MOVA-XXX
-- [ ] Closes #<github_issue_number>
+- [ ] Ticket: CAT-XXX
+
 
 ## Goal
 Explain the purpose of this PR.
@@ -13,8 +13,8 @@ Explain the purpose of this PR.
 2. Expected result
 
 ## Checklist
-- [ ] Branch name is `MOVA/MOVA-XXX`
-- [ ] Commits are like `[MOVA-XXX] message`
+- [ ] Branch name is `feature/CAT-XXX`
+- [ ] Commits are like `[CAT-XXX] message`
 - [ ] No direct push to master/release
 
 ## dependencies
