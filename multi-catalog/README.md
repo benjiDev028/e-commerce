@@ -92,6 +92,7 @@ docker compose up -d postgres_catalog redis rabbitmq multi_catalog
 | `GET` | `/v1/products` | Vitrine principale — produits actifs de tous les tenants actifs | aucune |
 | `GET` | `/v1/products/me` | Dashboard owner — tous ses produits (tous statuts) | owner (JWT) |
 | `GET` | `/v1/products/{product_id}` | Détail complet d'un produit avec toutes ses images | aucune |
+| `DELETE` | `/v1/products/{product_id}` | Soft delete — passe à `DELETED`, jamais de DELETE SQL | owner (JWT) |
 | `PATCH` | `/v1/products/{product_id}` | Mise à jour partielle (prix, stock, description, statut) | owner (JWT) |
 | `POST` | `/v1/products/{product_id}/images/presign` | Génère une presigned URL S3 pour upload direct | owner (JWT) |
 | `POST` | `/v1/products/{product_id}/images` | Enregistre les URLs d'images après upload S3 | owner (JWT) |
@@ -370,6 +371,35 @@ curl http://localhost:9002/v1/products/<uuid>
 | 404 | Produit introuvable ou supprimé (`deleted_at` non null) |
 
 > `price` et `title` sont utilisés par le Cart-service pour son snapshot — ne jamais retirer ces champs.
+
+---
+
+### DELETE /v1/products/{product_id}
+
+Requiert un JWT avec `role = owner`. Soft delete uniquement — aucun `DELETE SQL` n'est exécuté.
+
+```bash
+curl -X DELETE http://localhost:9002/v1/products/<uuid> \
+  -H "Authorization: Bearer <access_token>"
+```
+
+**Réponse 200 :**
+
+```json
+{ "id": "uuid", "status": "DELETED" }
+```
+
+**Réponses attendues :**
+
+| Code | Situation |
+|---|---|
+| 200 | Produit passé à `DELETED` |
+| 401 | Token absent ou invalide |
+| 403 | Role != owner |
+| 404 | Produit introuvable ou n'appartient pas au tenant de l'owner |
+| 503 | Tenant-service injoignable |
+
+> Le produit disparaît immédiatement de `GET /v1/products` (filtré par `deleted_at IS NULL`). Les `order_items` conservent leur snapshot — `product_id` reste intact en base.
 
 ---
 
