@@ -77,6 +77,7 @@ docker compose up -d postgres_catalog redis rabbitmq multi_catalog
 | Méthode | Route | Description | Auth |
 |---|---|---|---|
 | `POST` | `/v1/admin/categories` | Créer une catégorie | admin |
+| `PATCH` | `/v1/admin/categories/{category_id}` | Renommer ou activer/désactiver une catégorie | admin |
 
 ### Admin — Produits
 
@@ -156,6 +157,38 @@ curl -X POST http://localhost:9002/v1/admin/categories/create \
 | 401 | Token absent ou invalide |
 | 403 | Role != admin |
 | 409 | Nom de catégorie déjà existant |
+
+---
+
+### PATCH /v1/admin/categories/{category_id}
+
+Requiert un JWT avec `role = admin`. Mise à jour partielle — `name` et/ou `is_active`.
+
+```bash
+# Désactiver une catégorie
+curl -X PATCH http://localhost:9002/v1/admin/categories/<uuid> \
+  -H "Authorization: Bearer <admin_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"is_active": false}'
+
+# Renommer
+curl -X PATCH http://localhost:9002/v1/admin/categories/<uuid> \
+  -H "Authorization: Bearer <admin_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "High-Tech"}'
+```
+
+> Désactiver une catégorie (`is_active: false`) masque automatiquement tous ses produits dans `GET /v1/products` — les requêtes publiques filtrent sur `Category.is_active = true`.
+
+**Réponses attendues :**
+
+| Code | Situation |
+|---|---|
+| 200 | Catégorie mise à jour |
+| 401 | Token absent ou invalide |
+| 403 | Role != admin |
+| 404 | Catégorie introuvable |
+| 409 | Nouveau nom déjà utilisé par une autre catégorie |
 
 ---
 
