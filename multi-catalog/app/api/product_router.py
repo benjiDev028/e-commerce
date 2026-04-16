@@ -108,6 +108,23 @@ async def update_product(
     return await service.update_product(product_id, data, bearer_token)
 
 
+@router.delete(
+    "/{product_id}/images/{image_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["products - images"],
+)
+async def delete_product_image(
+    product_id: uuid.UUID,
+    image_id: uuid.UUID,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.owner)),
+):
+    bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    service = ProductService(db)
+    await service.delete_image(product_id, image_id, bearer_token)
+
+
 @router.post(
     "/{product_id}/images/presign",
     response_model=PresignResponse,
