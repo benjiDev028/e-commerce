@@ -6,12 +6,19 @@ from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from urllib.parse import urlparse
+
 from app.db.models.product import Product
+from app.db.models.product_image import ProductImage
 from app.db.schemas.product import (
     CategoryRef,
+    ImageInput,
+    PresignRequest,
+    PresignResponse,
     ProductCreate,
     ProductDetail,
     ProductImageRead,
+    ProductImagesCreate,
     ProductListItem,
     ProductListResponse,
     ProductOwnerItem,
@@ -24,6 +31,8 @@ from app.enums.product_status import ProductStatus
 from app.repositories.product_repository import ProductRepository
 from app.core.clients.tenant_client import get_tenant_for_owner, get_tenant_public
 from app.core.cache import get_redis
+from app.core.config import settings
+from app.core.storage.s3 import generate_presigned_upload
 from app.core.logging import get_logger
 
 logger = get_logger("product_service")
@@ -117,6 +126,77 @@ class ProductService:
             )
 
         return ProductRead.model_validate(updated)
+
+    # ------------------------------------------------------------------
+    # POST /products/{product_id}/images/presign
+    # ------------------------------------------------------------------
+
+    async def get_presign_url(
+        self, product_id: uuid.UUID, data: PresignRequest, bearer_token: str
+    ) -> PresignResponse:
+        tenant = await get_tenant_for_owner(bearer_token)
+        product = await self.repo.get_for_owner(product_id, tenant["id"])
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        result = generate_presigned_upload(str(product_id), data.filename, data.content_type)
+        return PresignResponse(**result)
+
+    # ------------------------------------------------------------------
+    # POST /products/{product_id}/images
+    # ------------------------------------------------------------------
+
+    async def add_images(
+        self, product_id: uuid.UUID, data: ProductImagesCreate, bearer_token: str
+    ) -> list[ProductImageRead]:
+        tenant = await get_tenant_for_owner(bearer_token)
+        product = await self.repo.get_for_owner(product_id, tenant["id"])
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        self._validate_image_urls(data.images)
+
+        # Unicité sort_order : existing + incoming
+        existing_orders = await self.repo.get_existing_sort_orders(product_id)
+        new_orders = [img.sort_order for img in data.images]
+
+        if len(new_orders) != len(set(new_orders)):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Duplicate sort_order in request",
+            )
+        conflicts = existing_orders & set(new_orders)
+        if conflicts:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"sort_order already used: {sorted(conflicts)}",
+            )
+
+        images = [
+            ProductImage(product_id=product_id, url=img.url, sort_order=img.sort_order)
+            for img in data.images
+        ]
+
+        try:
+            created = await self.repo.bulk_insert_images(images)
+        except (ValueError, RuntimeError) as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=str(e),
+            )
+
+        return [ProductImageRead.model_validate(img) for img in created]
+
+    def _validate_image_urls(self, images: list[ImageInput]) -> None:
+        if not settings.ALLOWED_IMAGE_DOMAINS:
+            return
+        for img in images:
+            domain = urlparse(img.url).netloc
+            if not any(domain.endswith(allowed) for allowed in settings.ALLOWED_IMAGE_DOMAINS):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"URL domain not allowed: {domain}",
+                )
 
     # ------------------------------------------------------------------
     # GET /products/{product_id}
