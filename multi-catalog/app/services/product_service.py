@@ -210,6 +210,36 @@ class ProductService:
 
         return [ProductImageRead.model_validate(img) for img in created]
 
+    # ------------------------------------------------------------------
+    # DELETE /products/{product_id}/images/{image_id}
+    # ------------------------------------------------------------------
+
+    async def delete_image(
+        self, product_id: uuid.UUID, image_id: uuid.UUID, bearer_token: str
+    ) -> None:
+        tenant = await get_tenant_for_owner(bearer_token)
+        product = await self.repo.get_for_owner(product_id, tenant["id"])
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        image = await self.repo.get_image_by_id(image_id, product_id)
+        if not image:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+
+        if image.sort_order == 1 and product.status == ProductStatus.active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot delete main image (sort_order=1) of an active product",
+            )
+
+        try:
+            await self.repo.delete_image(image)
+        except RuntimeError as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=str(e),
+            )
+
     def _validate_image_urls(self, images: list[ImageInput]) -> None:
         if not settings.ALLOWED_IMAGE_DOMAINS:
             return
