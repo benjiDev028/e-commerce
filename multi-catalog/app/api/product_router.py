@@ -7,8 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
 from app.db.schemas.product import (
+    PresignRequest,
+    PresignResponse,
     ProductCreate,
     ProductDetail,
+    ProductImageRead,
+    ProductImagesCreate,
     ProductListResponse,
     ProductOwnerListResponse,
     ProductRead,
@@ -89,6 +93,41 @@ async def update_product(
     bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
     service = ProductService(db)
     return await service.update_product(product_id, data, bearer_token)
+
+
+@router.post(
+    "/{product_id}/images/presign",
+    response_model=PresignResponse,
+    tags=["products - images"],
+)
+async def presign_image_upload(
+    product_id: uuid.UUID,
+    data: PresignRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.owner)),
+):
+    bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    service = ProductService(db)
+    return await service.get_presign_url(product_id, data, bearer_token)
+
+
+@router.post(
+    "/{product_id}/images",
+    response_model=list[ProductImageRead],
+    status_code=status.HTTP_201_CREATED,
+    tags=["products - images"],
+)
+async def add_product_images(
+    product_id: uuid.UUID,
+    data: ProductImagesCreate,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.owner)),
+):
+    bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    service = ProductService(db)
+    return await service.add_images(product_id, data, bearer_token)
 
 
 @router.post("", response_model=ProductRead, status_code=status.HTTP_201_CREATED)
