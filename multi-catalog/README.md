@@ -76,6 +76,7 @@ docker compose up -d postgres_catalog redis rabbitmq multi_catalog
 
 | Méthode | Route | Description | Auth |
 |---|---|---|---|
+| `GET` | `/v1/products` | Vitrine principale — produits actifs de tous les tenants actifs | aucune |
 | `POST` | `/v1/products` | Créer un produit dans le tenant de l'owner | owner (JWT) |
 
 ---
@@ -138,6 +139,73 @@ curl -X POST http://localhost:9002/v1/admin/categories/create \
 | 401 | Token absent ou invalide |
 | 403 | Role != admin |
 | 409 | Nom de catégorie déjà existant |
+
+---
+
+### GET /v1/products
+
+Aucune auth requise. Retourne les produits `ACTIVE` des tenants `active`.
+
+**Query params (tous optionnels sauf `page`/`limit`) :**
+
+| Param | Type | Description |
+|---|---|---|
+| `category_id` | uuid | Filtrer par catégorie |
+| `q` | string | Recherche textuelle (title, description) |
+| `min_price` | decimal | Prix minimum |
+| `max_price` | decimal | Prix maximum |
+| `currency` | string | `USD`, `EUR`, `GBP`, `MAD`, `CAD`, `CHF` |
+| `sort` | string | `newest` (défaut), `price_asc`, `price_desc` |
+| `page` | int | Défaut : 1 |
+| `limit` | int | Défaut : 20, max : 100 |
+
+```bash
+# Tous les produits (défaut)
+curl http://localhost:9002/v1/products
+
+# Recherche avec filtres
+curl "http://localhost:9002/v1/products?q=iphone&min_price=500&currency=USD&sort=price_asc&page=1&limit=20"
+
+# Par catégorie
+curl "http://localhost:9002/v1/products?category_id=<uuid>"
+```
+
+**Réponse 200 :**
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "tenant_id": 1,
+      "tenant_name": "BoutiqueA",
+      "category": { "id": "uuid", "name": "Smartphones" },
+      "title": "iPhone 15 Pro",
+      "price": 999.99,
+      "currency": "USD",
+      "stock": 50,
+      "main_image": "https://cdn.../img.jpg"
+    }
+  ],
+  "total": 240,
+  "page": 1,
+  "limit": 20
+}
+```
+
+**Conditions pour tester :**
+
+1. Au moins une catégorie active en base
+2. Au moins un tenant avec `status = active` dans le tenant-service
+3. Au moins un produit `ACTIVE` créé par cet owner (via `POST /v1/products`)
+4. Les noms de tenants sont résolus via `GET /v1/tenants/{id}/public` avec cache Redis (TTL 5 min)
+
+**Réponses attendues :**
+
+| Code | Situation |
+|---|---|
+| 200 | Liste retournée (peut être vide si aucun produit actif) |
+| 422 | Paramètre invalide (ex: `sort` hors enum, `limit` > 100) |
 
 ---
 

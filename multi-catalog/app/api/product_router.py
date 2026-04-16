@@ -1,13 +1,43 @@
-from fastapi import APIRouter, Depends, Request, status
+import uuid
+from decimal import Decimal
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
-from app.db.schemas.product import ProductCreate, ProductRead
+from app.db.schemas.product import ProductCreate, ProductListResponse, ProductRead
+from app.enums.currency import Currency
 from app.services.product_service import ProductService
 from app.core.dependencies.auth import require_roles
 from app.enums.user_role import UserRole
 
 router = APIRouter(prefix="/products", tags=["products"])
+
+
+@router.get("", response_model=ProductListResponse)
+async def list_products(
+    category_id: Optional[uuid.UUID] = Query(None),
+    q: Optional[str] = Query(None, min_length=1, max_length=100),
+    min_price: Optional[Decimal] = Query(None, gt=0),
+    max_price: Optional[Decimal] = Query(None, gt=0),
+    currency: Optional[Currency] = Query(None),
+    sort: str = Query("newest", pattern="^(price_asc|price_desc|newest)$"),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+):
+    service = ProductService(db)
+    return await service.get_products(
+        category_id=category_id,
+        q=q,
+        min_price=min_price,
+        max_price=max_price,
+        currency=currency,
+        sort=sort,
+        page=page,
+        limit=limit,
+    )
 
 
 @router.post("", response_model=ProductRead, status_code=status.HTTP_201_CREATED)

@@ -33,3 +33,29 @@ class ProductRead(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+# --- Listing public ---
+
+class CategoryRef(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class ProductListItem(BaseModel):
+    id: uuid.UUID
+    tenant_id: int
+    tenant_name: str
+    category: CategoryRef
+    title: str
+    price: Decimal
+    currency: Currency
+    stock: int
+    main_image: Optional[str] = None
+
+
+class ProductListResponse(BaseModel):
+    data: list[ProductListItem]
+    total: int
+    page: int
+    limit: int
