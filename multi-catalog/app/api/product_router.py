@@ -6,8 +6,15 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
-from app.db.schemas.product import ProductCreate, ProductDetail, ProductListResponse, ProductRead
+from app.db.schemas.product import (
+    ProductCreate,
+    ProductDetail,
+    ProductListResponse,
+    ProductOwnerListResponse,
+    ProductRead,
+)
 from app.enums.currency import Currency
+from app.enums.product_status import ProductStatus
 from app.services.product_service import ProductService
 from app.core.dependencies.auth import require_roles
 from app.enums.user_role import UserRole
@@ -35,6 +42,27 @@ async def list_products(
         max_price=max_price,
         currency=currency,
         sort=sort,
+        page=page,
+        limit=limit,
+    )
+
+
+@router.get("/me", response_model=ProductOwnerListResponse)
+async def list_my_products(
+    request: Request,
+    status_filter: Optional[ProductStatus] = Query(None, alias="status"),
+    category_id: Optional[uuid.UUID] = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.owner)),
+):
+    bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    service = ProductService(db)
+    return await service.get_my_products(
+        bearer_token=bearer_token,
+        status_filter=status_filter,
+        category_id=category_id,
         page=page,
         limit=limit,
     )

@@ -14,9 +14,12 @@ from app.db.schemas.product import (
     ProductImageRead,
     ProductListItem,
     ProductListResponse,
+    ProductOwnerItem,
+    ProductOwnerListResponse,
     ProductRead,
 )
 from app.enums.currency import Currency
+from app.enums.product_status import ProductStatus
 from app.repositories.product_repository import ProductRepository
 from app.core.clients.tenant_client import get_tenant_for_owner, get_tenant_public
 from app.core.cache import get_redis
@@ -106,6 +109,47 @@ class ProductService:
             images=[ProductImageRead(**img) for img in images],
             created_at=row["created_at"],
         )
+
+    # ------------------------------------------------------------------
+    # GET /products/me
+    # ------------------------------------------------------------------
+
+    async def get_my_products(
+        self,
+        *,
+        bearer_token: str,
+        status_filter: Optional[ProductStatus],
+        category_id: Optional[uuid.UUID],
+        page: int,
+        limit: int,
+    ) -> ProductOwnerListResponse:
+        tenant = await get_tenant_for_owner(bearer_token)
+        tenant_id: int = tenant["id"]
+
+        rows, total = await self.repo.get_owner_listing(
+            tenant_id=tenant_id,
+            status_filter=status_filter,
+            category_id=category_id,
+            page=page,
+            limit=limit,
+        )
+
+        data = [
+            ProductOwnerItem(
+                id=row["id"],
+                category=CategoryRef(id=row["category_id"], name=row["category_name"]),
+                title=row["title"],
+                description=row["description"],
+                price=row["price"],
+                currency=row["currency"],
+                stock=row["stock"],
+                status=row["status"],
+                created_at=row["created_at"],
+            )
+            for row in rows
+        ]
+
+        return ProductOwnerListResponse(data=data, total=total, page=page, limit=limit)
 
     # ------------------------------------------------------------------
     # GET /products
