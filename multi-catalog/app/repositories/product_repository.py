@@ -1,14 +1,26 @@
 import uuid
+from decimal import Decimal
+from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import select, func, and_, asc, desc, or_
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.db.models.category import Category
 from app.db.models.product import Product
+from app.db.models.product_image import ProductImage
+from app.enums.currency import Currency
+from app.enums.product_status import ProductStatus
 from app.core.logging import get_logger
 
 logger = get_logger("product_repository")
+
+_SORT_MAP = {
+    "price_asc": asc(Product.price),
+    "price_desc": desc(Product.price),
+    "newest": desc(Product.created_at),
+}
 
 
 class ProductRepository:
@@ -43,3 +55,77 @@ class ProductRepository:
             await self.db.rollback()
             logger.error(f"Erreur create product: {e}")
             raise RuntimeError("Database error while creating product") from e
+
+    async def get_listing(
+        self,
+        *,
+        category_id: Optional[uuid.UUID],
+        q: Optional[str],
+        min_price: Optional[Decimal],
+        max_price: Optional[Decimal],
+        currency: Optional[Currency],
+        sort: str,
+        page: int,
+        limit: int,
+    ) -> tuple[list[dict], int]:
+        pi = aliased(ProductImage)
+
+        conditions = [
+            Product.status == ProductStatus.active,
+            Product.deleted_at == None,
+        ]
+
+        if category_id is not None:
+            conditions.append(Product.category_id == category_id)
+        if q:
+            pattern = f"%{q}%"
+            conditions.append(
+                or_(Product.title.ilike(pattern), Product.description.ilike(pattern))
+            )
+        if min_price is not None:
+            conditions.append(Product.price >= min_price)
+        if max_price is not None:
+            conditions.append(Product.price <= max_price)
+        if currency is not None:
+            conditions.append(Product.currency == currency)
+
+        try:
+            count_stmt = (
+                select(func.count())
+                .select_from(Product)
+                .where(*conditions)
+            )
+            total: int = (await self.db.execute(count_stmt)).scalar_one()
+
+            order_col = _SORT_MAP.get(sort, desc(Product.created_at))
+
+            stmt = (
+                select(
+                    Product.id,
+                    Product.tenant_id,
+                    Product.category_id,
+                    Product.title,
+                    Product.price,
+                    Product.currency,
+                    Product.stock,
+                    Product.created_at,
+                    Category.name.label("category_name"),
+                    pi.url.label("main_image"),
+                )
+                .join(Category, Product.category_id == Category.id)
+                .outerjoin(
+                    pi,
+                    and_(pi.product_id == Product.id, pi.sort_order == 1),
+                )
+                .where(*conditions)
+                .order_by(order_col)
+                .limit(limit)
+                .offset((page - 1) * limit)
+            )
+
+            rows = (await self.db.execute(stmt)).mappings().all()
+            return [dict(r) for r in rows], total
+
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_listing: {e}")
+            raise RuntimeError("Database error while fetching products") from e
