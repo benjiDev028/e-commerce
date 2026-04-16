@@ -56,6 +56,45 @@ class ProductRepository:
             logger.error(f"Erreur create product: {e}")
             raise RuntimeError("Database error while creating product") from e
 
+    async def get_by_id(self, product_id: uuid.UUID) -> dict | None:
+        """Retourne le produit + nom de catégorie, None si supprimé ou introuvable."""
+        try:
+            stmt = (
+                select(
+                    Product.id,
+                    Product.tenant_id,
+                    Product.category_id,
+                    Product.title,
+                    Product.description,
+                    Product.price,
+                    Product.currency,
+                    Product.stock,
+                    Product.status,
+                    Product.created_at,
+                    Category.name.label("category_name"),
+                )
+                .join(Category, Product.category_id == Category.id)
+                .where(Product.id == product_id, Product.deleted_at == None)
+            )
+            row = (await self.db.execute(stmt)).mappings().one_or_none()
+            return dict(row) if row else None
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_by_id product_id={product_id}: {e}")
+            raise RuntimeError("Database error while fetching product") from e
+
+    async def get_images(self, product_id: uuid.UUID) -> list[dict]:
+        try:
+            stmt = (
+                select(ProductImage)
+                .where(ProductImage.product_id == product_id)
+                .order_by(asc(ProductImage.sort_order))
+            )
+            rows = (await self.db.execute(stmt)).scalars().all()
+            return [{"id": r.id, "url": r.url, "sort_order": r.sort_order} for r in rows]
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_images product_id={product_id}: {e}")
+            raise RuntimeError("Database error while fetching images") from e
+
     async def get_listing(
         self,
         *,
