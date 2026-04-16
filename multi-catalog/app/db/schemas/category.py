@@ -1,5 +1,6 @@
 # app/db/schemas/category.py
 
+from __future__ import annotations
 from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
@@ -20,3 +21,15 @@ class CategoryRead(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class CategoryTreeNode(BaseModel):
+    id: uuid.UUID
+    name: str
+    parent_id: Optional[uuid.UUID] = None
+    children: list[CategoryTreeNode] = []
+
+    model_config = {"from_attributes": True}
+
+
+CategoryTreeNode.model_rebuild()
