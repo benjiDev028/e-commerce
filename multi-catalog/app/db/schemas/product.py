@@ -67,6 +67,27 @@ class ProductDetail(BaseModel):
     created_at: datetime
 
 
+# --- Dashboard owner (GET /products/me) ---
+
+class ProductOwnerItem(BaseModel):
+    id: uuid.UUID
+    category: CategoryRef
+    title: str
+    description: Optional[str]
+    price: Decimal
+    currency: Currency
+    stock: int
+    status: ProductStatus
+    created_at: datetime
+
+
+class ProductOwnerListResponse(BaseModel):
+    data: list[ProductOwnerItem]
+    total: int
+    page: int
+    limit: int
+
+
 # --- Listing public (GET /products) ---
 
 class ProductListItem(BaseModel):
