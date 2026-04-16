@@ -50,6 +50,29 @@ class AdminCategoryService:
 
         return CategoryRead.model_validate(created)
 
+    async def delete_category(self, category_id: uuid.UUID) -> None:
+        category = await self.repo.get_by_id(category_id)
+        if not category:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Category not found"
+            )
+
+        active_count = await self.repo.count_active_products(category_id)
+        if active_count > 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Cannot delete category: {active_count} active product(s) are linked. Reassign them first.",
+            )
+
+        try:
+            await self.repo.soft_delete(category)
+        except RuntimeError as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=str(e),
+            )
+
     async def update_category(self, category_id: uuid.UUID, data: CategoryUpdate) -> CategoryRead:
         category = await self.repo.get_by_id(category_id)
         if not category:
