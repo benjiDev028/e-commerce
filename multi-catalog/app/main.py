@@ -9,6 +9,7 @@ from app.core.auth_middleware import AuthMiddleware
 from app.core.cache import close_redis
 from app.api.admin_category_router import router as admin_category_router
 from app.api.category_router import router as category_router
+from app.api.product_router import router as product_router
 
 setup_logging()
 logger = get_logger("main")
@@ -42,6 +43,7 @@ app.add_middleware(
 
 app.include_router(category_router, prefix="/v1")
 app.include_router(admin_category_router, prefix="/v1")
+app.include_router(product_router, prefix="/v1")
 
 
 @app.get("/")
