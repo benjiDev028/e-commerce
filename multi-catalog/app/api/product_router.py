@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
-from app.db.schemas.product import ProductCreate, ProductListResponse, ProductRead
+from app.db.schemas.product import ProductCreate, ProductDetail, ProductListResponse, ProductRead
 from app.enums.currency import Currency
 from app.services.product_service import ProductService
 from app.core.dependencies.auth import require_roles
@@ -38,6 +38,15 @@ async def list_products(
         page=page,
         limit=limit,
     )
+
+
+@router.get("/{product_id}", response_model=ProductDetail)
+async def get_product(
+    product_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    service = ProductService(db)
+    return await service.get_product_detail(product_id)
 
 
 @router.post("", response_model=ProductRead, status_code=status.HTTP_201_CREATED)

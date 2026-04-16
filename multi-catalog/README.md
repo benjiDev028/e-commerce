@@ -77,6 +77,7 @@ docker compose up -d postgres_catalog redis rabbitmq multi_catalog
 | Méthode | Route | Description | Auth |
 |---|---|---|---|
 | `GET` | `/v1/products` | Vitrine principale — produits actifs de tous les tenants actifs | aucune |
+| `GET` | `/v1/products/{product_id}` | Détail complet d'un produit avec toutes ses images | aucune |
 | `POST` | `/v1/products` | Créer un produit dans le tenant de l'owner | owner (JWT) |
 
 ---
@@ -206,6 +207,47 @@ curl "http://localhost:9002/v1/products?category_id=<uuid>"
 |---|---|
 | 200 | Liste retournée (peut être vide si aucun produit actif) |
 | 422 | Paramètre invalide (ex: `sort` hors enum, `limit` > 100) |
+
+---
+
+### GET /v1/products/{product_id}
+
+Aucune auth requise. Utilisé par la page produit et par le Cart-service pour construire le snapshot panier.
+
+```bash
+curl http://localhost:9002/v1/products/<uuid>
+```
+
+**Réponse 200 :**
+
+```json
+{
+  "id": "uuid",
+  "tenant_id": 1,
+  "tenant_name": "BoutiqueA",
+  "category": { "id": "uuid", "name": "Smartphones" },
+  "title": "iPhone 15 Pro",
+  "description": "Smartphone Apple 256Go",
+  "price": 999.99,
+  "currency": "USD",
+  "stock": 50,
+  "status": "ACTIVE",
+  "images": [
+    { "id": "uuid", "url": "https://cdn.../img1.jpg", "sort_order": 1 },
+    { "id": "uuid", "url": "https://cdn.../img2.jpg", "sort_order": 2 }
+  ],
+  "created_at": "2026-04-16T10:00:00Z"
+}
+```
+
+**Réponses attendues :**
+
+| Code | Situation |
+|---|---|
+| 200 | Produit trouvé |
+| 404 | Produit introuvable ou supprimé (`deleted_at` non null) |
+
+> `price` et `title` sont utilisés par le Cart-service pour son snapshot — ne jamais retirer ces champs.
 
 ---
 
