@@ -10,6 +10,8 @@ from app.db.models.product import Product
 from app.db.schemas.product import (
     CategoryRef,
     ProductCreate,
+    ProductDetail,
+    ProductImageRead,
     ProductListItem,
     ProductListResponse,
     ProductRead,
@@ -74,6 +76,36 @@ class ProductService:
             )
 
         return ProductRead.model_validate(created)
+
+    # ------------------------------------------------------------------
+    # GET /products/{product_id}
+    # ------------------------------------------------------------------
+
+    async def get_product_detail(self, product_id: uuid.UUID) -> ProductDetail:
+        row = await self.repo.get_by_id(product_id)
+        if not row:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        images = await self.repo.get_images(product_id)
+
+        redis = await get_redis()
+        tenant_info = await self._get_tenant_cached(row["tenant_id"], redis)
+        tenant_name = tenant_info["name"] if tenant_info else f"Tenant #{row['tenant_id']}"
+
+        return ProductDetail(
+            id=row["id"],
+            tenant_id=row["tenant_id"],
+            tenant_name=tenant_name,
+            category=CategoryRef(id=row["category_id"], name=row["category_name"]),
+            title=row["title"],
+            description=row["description"],
+            price=row["price"],
+            currency=row["currency"],
+            stock=row["stock"],
+            status=row["status"],
+            images=[ProductImageRead(**img) for img in images],
+            created_at=row["created_at"],
+        )
 
     # ------------------------------------------------------------------
     # GET /products
