@@ -22,6 +22,11 @@ class Settings(BaseSettings):
     RABBITMQ_URL: Optional[str] = None
 
     # ----------------------
+    # Redis
+    # ----------------------
+    REDIS_URL: Optional[str] = None
+
+    # ----------------------
     # Environment
     # ----------------------
     ENVIRONMENT: str = "development"
