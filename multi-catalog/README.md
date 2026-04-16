@@ -31,6 +31,12 @@ Microservice gérant le catalogue global : catégories et produits des tenants.
 | `RABBITMQ_URL` | Non | `amqp://...` |
 | `REDIS_URL` | Non | `redis://redis:6379/0` — si absent, le cache est désactivé |
 | `ENVIRONMENT` | Non | `development` \| `production` |
+| `AWS_S3_BUCKET` | Non* | Nom du bucket S3 (`*` requis pour l'upload d'images) |
+| `AWS_S3_REGION` | Non | Région AWS (défaut : `eu-west-3`) |
+| `AWS_ACCESS_KEY_ID` | Non* | Clé d'accès AWS |
+| `AWS_SECRET_ACCESS_KEY` | Non* | Clé secrète AWS |
+| `AWS_CLOUDFRONT_URL` | Non | Base URL CDN CloudFront (ex: `https://xxx.cloudfront.net`) |
+| `ALLOWED_IMAGE_DOMAINS` | Non | Domaines autorisés pour les URLs d'images (défaut : `amazonaws.com,cloudfront.net`) |
 
 ---
 
@@ -80,6 +86,8 @@ docker compose up -d postgres_catalog redis rabbitmq multi_catalog
 | `GET` | `/v1/products/me` | Dashboard owner — tous ses produits (tous statuts) | owner (JWT) |
 | `GET` | `/v1/products/{product_id}` | Détail complet d'un produit avec toutes ses images | aucune |
 | `PATCH` | `/v1/products/{product_id}` | Mise à jour partielle (prix, stock, description, statut) | owner (JWT) |
+| `POST` | `/v1/products/{product_id}/images/presign` | Génère une presigned URL S3 pour upload direct | owner (JWT) |
+| `POST` | `/v1/products/{product_id}/images` | Enregistre les URLs d'images après upload S3 | owner (JWT) |
 | `POST` | `/v1/products` | Créer un produit dans le tenant de l'owner | owner (JWT) |
 
 ---
