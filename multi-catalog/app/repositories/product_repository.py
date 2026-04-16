@@ -200,6 +200,58 @@ class ProductRepository:
             logger.error(f"Erreur get_owner_listing tenant_id={tenant_id}: {e}")
             raise RuntimeError("Database error while fetching owner products") from e
 
+    async def get_admin_listing(
+        self,
+        *,
+        tenant_id: Optional[int],
+        status_filter: Optional[ProductStatus],
+        category_id: Optional[uuid.UUID],
+        page: int,
+        limit: int,
+    ) -> tuple[list[dict], int]:
+        conditions = []
+
+        if tenant_id is not None:
+            conditions.append(Product.tenant_id == tenant_id)
+        if status_filter is not None:
+            conditions.append(Product.status == status_filter)
+        if category_id is not None:
+            conditions.append(Product.category_id == category_id)
+
+        try:
+            count_stmt = select(func.count()).select_from(Product)
+            if conditions:
+                count_stmt = count_stmt.where(*conditions)
+            total: int = (await self.db.execute(count_stmt)).scalar_one()
+
+            stmt = (
+                select(
+                    Product.id,
+                    Product.tenant_id,
+                    Product.category_id,
+                    Product.title,
+                    Product.price,
+                    Product.currency,
+                    Product.stock,
+                    Product.status,
+                    Product.created_at,
+                    Category.name.label("category_name"),
+                )
+                .join(Category, Product.category_id == Category.id)
+                .order_by(desc(Product.created_at))
+                .limit(limit)
+                .offset((page - 1) * limit)
+            )
+            if conditions:
+                stmt = stmt.where(*conditions)
+
+            rows = (await self.db.execute(stmt)).mappings().all()
+            return [dict(r) for r in rows], total
+
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_admin_listing: {e}")
+            raise RuntimeError("Database error while fetching admin products") from e
+
     async def get_listing(
         self,
         *,
