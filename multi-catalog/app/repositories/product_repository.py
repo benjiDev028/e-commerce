@@ -134,6 +134,28 @@ class ProductRepository:
             logger.error(f"Erreur get_images product_id={product_id}: {e}")
             raise RuntimeError("Database error while fetching images") from e
 
+    async def get_image_by_id(self, image_id: uuid.UUID, product_id: uuid.UUID) -> ProductImage | None:
+        try:
+            stmt = select(ProductImage).where(
+                ProductImage.id == image_id,
+                ProductImage.product_id == product_id,
+            )
+            result = await self.db.execute(stmt)
+            return result.scalar_one_or_none()
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_image_by_id image_id={image_id}: {e}")
+            raise RuntimeError("Database error while fetching image") from e
+
+    async def delete_image(self, image: ProductImage) -> None:
+        try:
+            await self.db.delete(image)
+            await self.db.commit()
+            logger.info(f"Image supprimée id={image.id} product_id={image.product_id}")
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur delete_image image_id={image.id}: {e}")
+            raise RuntimeError("Database error while deleting image") from e
+
     async def get_existing_sort_orders(self, product_id: uuid.UUID) -> set[int]:
         try:
             stmt = select(ProductImage.sort_order).where(ProductImage.product_id == product_id)
