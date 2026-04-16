@@ -77,6 +77,7 @@ docker compose up -d postgres_catalog redis rabbitmq multi_catalog
 | Méthode | Route | Description | Auth |
 |---|---|---|---|
 | `GET` | `/v1/products` | Vitrine principale — produits actifs de tous les tenants actifs | aucune |
+| `GET` | `/v1/products/me` | Dashboard owner — tous ses produits (tous statuts) | owner (JWT) |
 | `GET` | `/v1/products/{product_id}` | Détail complet d'un produit avec toutes ses images | aucune |
 | `POST` | `/v1/products` | Créer un produit dans le tenant de l'owner | owner (JWT) |
 
@@ -207,6 +208,42 @@ curl "http://localhost:9002/v1/products?category_id=<uuid>"
 |---|---|
 | 200 | Liste retournée (peut être vide si aucun produit actif) |
 | 422 | Paramètre invalide (ex: `sort` hors enum, `limit` > 100) |
+
+---
+
+### GET /v1/products/me
+
+Requiert un JWT avec `role = owner`. Retourne tous les produits du tenant de l'owner, tous statuts confondus.
+
+**Étapes :**
+
+1. S'authentifier avec un compte owner → récupérer le `access_token`.
+2. Appeler l'endpoint :
+
+```bash
+# Tous les produits (tous statuts)
+curl http://localhost:9002/v1/products/me \
+  -H "Authorization: Bearer <access_token>"
+
+# Filtrer par statut
+curl "http://localhost:9002/v1/products/me?status=ACTIVE" \
+  -H "Authorization: Bearer <access_token>"
+
+# Filtrer par catégorie + paginer
+curl "http://localhost:9002/v1/products/me?category_id=<uuid>&page=1&limit=10" \
+  -H "Authorization: Bearer <access_token>"
+```
+
+**Valeurs valides pour `?status` :** `ACTIVE`, `INACTIVE`, `DELETED` (absent = tous)
+
+**Réponses attendues :**
+
+| Code | Situation |
+|---|---|
+| 200 | Liste retournée (peut être vide) |
+| 401 | Token absent ou invalide |
+| 403 | Role != owner |
+| 503 | Tenant-service injoignable |
 
 ---
 
