@@ -35,12 +35,39 @@ class ProductRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
-# --- Listing public ---
+# --- Shared ---
 
 class CategoryRef(BaseModel):
     id: uuid.UUID
     name: str
 
+
+# --- Détail produit (GET /products/{id}) ---
+
+class ProductImageRead(BaseModel):
+    id: uuid.UUID
+    url: str
+    sort_order: int
+
+    model_config = {"from_attributes": True}
+
+
+class ProductDetail(BaseModel):
+    id: uuid.UUID
+    tenant_id: int
+    tenant_name: str
+    category: CategoryRef
+    title: str
+    description: Optional[str]
+    price: Decimal
+    currency: Currency
+    stock: int
+    status: ProductStatus
+    images: list[ProductImageRead]
+    created_at: datetime
+
+
+# --- Listing public (GET /products) ---
 
 class ProductListItem(BaseModel):
     id: uuid.UUID
