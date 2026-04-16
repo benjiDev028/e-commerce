@@ -35,3 +35,24 @@ async def get_tenant_for_owner(bearer_token: str) -> dict:
         )
 
     return resp.json()
+
+
+async def get_tenant_public(tenant_id: int) -> dict | None:
+    """Retourne {id, name, status} si le tenant existe et est actif, None sinon."""
+    url = f"{settings.TENANT_SERVICE_URL}/v1/tenants/{tenant_id}/public"
+
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(url)
+    except httpx.RequestError as e:
+        logger.error(f"tenant_client get_tenant_public request_error tenant_id={tenant_id}: {e}")
+        return None
+
+    if resp.status_code == 404:
+        return None
+
+    if resp.status_code != 200:
+        logger.error(f"tenant_client get_tenant_public unexpected_status={resp.status_code} tenant_id={tenant_id}")
+        return None
+
+    return resp.json()

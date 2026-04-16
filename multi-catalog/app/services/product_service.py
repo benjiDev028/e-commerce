@@ -1,18 +1,38 @@
+import json
+import uuid
+from decimal import Decimal
+from typing import Optional
+
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.product import Product
-from app.db.schemas.product import ProductCreate, ProductRead
+from app.db.schemas.product import (
+    CategoryRef,
+    ProductCreate,
+    ProductListItem,
+    ProductListResponse,
+    ProductRead,
+)
+from app.enums.currency import Currency
 from app.repositories.product_repository import ProductRepository
-from app.core.clients.tenant_client import get_tenant_for_owner
+from app.core.clients.tenant_client import get_tenant_for_owner, get_tenant_public
+from app.core.cache import get_redis
 from app.core.logging import get_logger
 
 logger = get_logger("product_service")
+
+_TENANT_CACHE_TTL = 300   # 5 min pour un tenant actif
+_TENANT_MISS_TTL = 60     # 1 min pour un tenant absent/inactif
 
 
 class ProductService:
     def __init__(self, db: AsyncSession):
         self.repo = ProductRepository(db)
+
+    # ------------------------------------------------------------------
+    # POST /products
+    # ------------------------------------------------------------------
 
     async def create_product(self, data: ProductCreate, bearer_token: str) -> ProductRead:
         tenant = await get_tenant_for_owner(bearer_token)
@@ -54,3 +74,88 @@ class ProductService:
             )
 
         return ProductRead.model_validate(created)
+
+    # ------------------------------------------------------------------
+    # GET /products
+    # ------------------------------------------------------------------
+
+    async def get_products(
+        self,
+        *,
+        category_id: Optional[uuid.UUID],
+        q: Optional[str],
+        min_price: Optional[Decimal],
+        max_price: Optional[Decimal],
+        currency: Optional[Currency],
+        sort: str,
+        page: int,
+        limit: int,
+    ) -> ProductListResponse:
+        rows, total = await self.repo.get_listing(
+            category_id=category_id,
+            q=q,
+            min_price=min_price,
+            max_price=max_price,
+            currency=currency,
+            sort=sort,
+            page=page,
+            limit=limit,
+        )
+
+        # Résolution batch des tenants (cache Redis → fallback HTTP)
+        unique_tenant_ids = list({r["tenant_id"] for r in rows})
+        tenant_map = await self._resolve_tenants(unique_tenant_ids)
+
+        data: list[ProductListItem] = []
+        for row in rows:
+            tenant_info = tenant_map.get(row["tenant_id"])
+            if not tenant_info:
+                # Tenant inactif ou introuvable : on exclut le produit
+                continue
+
+            data.append(
+                ProductListItem(
+                    id=row["id"],
+                    tenant_id=row["tenant_id"],
+                    tenant_name=tenant_info["name"],
+                    category=CategoryRef(
+                        id=row["category_id"],
+                        name=row["category_name"],
+                    ),
+                    title=row["title"],
+                    price=row["price"],
+                    currency=row["currency"],
+                    stock=row["stock"],
+                    main_image=row.get("main_image"),
+                )
+            )
+
+        return ProductListResponse(data=data, total=total, page=page, limit=limit)
+
+    async def _resolve_tenants(self, tenant_ids: list[int]) -> dict[int, dict]:
+        """Retourne un mapping tenant_id → {id, name, status} pour les tenants actifs."""
+        result: dict[int, dict] = {}
+        redis = await get_redis()
+
+        for tenant_id in tenant_ids:
+            info = await self._get_tenant_cached(tenant_id, redis)
+            if info and info.get("status") == "active":
+                result[tenant_id] = info
+
+        return result
+
+    async def _get_tenant_cached(self, tenant_id: int, redis) -> dict | None:
+        cache_key = f"tenant:public:{tenant_id}"
+
+        if redis:
+            raw = await redis.get(cache_key)
+            if raw is not None:
+                return json.loads(raw)
+
+        info = await get_tenant_public(tenant_id)
+
+        if redis:
+            ttl = _TENANT_CACHE_TTL if info else _TENANT_MISS_TTL
+            await redis.set(cache_key, json.dumps(info), ex=ttl)
+
+        return info
