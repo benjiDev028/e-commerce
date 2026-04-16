@@ -97,6 +97,7 @@ docker compose up -d postgres_catalog redis rabbitmq multi_catalog
 | `PATCH` | `/v1/products/{product_id}` | Mise à jour partielle (prix, stock, description, statut) | owner (JWT) |
 | `POST` | `/v1/products/{product_id}/images/presign` | Génère une presigned URL S3 pour upload direct | owner (JWT) |
 | `POST` | `/v1/products/{product_id}/images` | Enregistre les URLs d'images après upload S3 | owner (JWT) |
+| `DELETE` | `/v1/products/{product_id}/images/{image_id}` | Supprime une image (refusé si image principale d'un produit actif) | owner (JWT) |
 | `POST` | `/v1/products` | Créer un produit dans le tenant de l'owner | owner (JWT) |
 
 ---
@@ -650,6 +651,36 @@ curl -X POST http://localhost:9002/v1/products/<product_id>/images \
 | 403 | Role != owner |
 | 404 | Produit introuvable ou n'appartient pas à l'owner |
 | 409 | `sort_order` en doublon (dans le payload ou avec les images existantes) |
+| 503 | Tenant-service injoignable |
+
+---
+
+### DELETE /v1/products/{product_id}/images/{image_id}
+
+Requiert un JWT avec `role = owner`. Supprime une image spécifique d'un produit.
+
+```bash
+curl -X DELETE http://localhost:9002/v1/products/<product_id>/images/<image_id> \
+  -H "Authorization: Bearer <owner_token>"
+```
+
+**Règles :**
+
+| Condition | Résultat |
+|---|---|
+| Image avec `sort_order=1` + produit `ACTIVE` | 400 — image principale protégée |
+| Image appartenant à un autre produit | 404 |
+| Produit n'appartient pas à l'owner | 404 |
+
+**Réponses attendues :**
+
+| Code | Situation |
+|---|---|
+| 204 | Image supprimée |
+| 400 | Tentative de suppression de l'image principale d'un produit actif |
+| 401 | Token absent ou invalide |
+| 403 | Role != owner |
+| 404 | Produit ou image introuvable |
 | 503 | Tenant-service injoignable |
 
 ---
