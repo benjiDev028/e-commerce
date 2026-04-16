@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Optional
 import uuid
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.enums.currency import Currency
 from app.enums.product_status import ProductStatus
@@ -114,3 +114,41 @@ class ProductListResponse(BaseModel):
     total: int
     page: int
     limit: int
+
+
+# --- Images (POST /products/{id}/images) ---
+
+class ImageInput(BaseModel):
+    url: str
+    sort_order: int = Field(ge=1)
+
+    @field_validator("url")
+    @classmethod
+    def url_must_be_https(cls, v: str) -> str:
+        if not v.startswith("https://"):
+            raise ValueError("Image URL must start with https://")
+        return v
+
+
+class ProductImagesCreate(BaseModel):
+    images: list[ImageInput] = Field(min_length=1, max_length=10)
+
+
+# --- Presigned URL (POST /products/{id}/images/presign) ---
+
+class PresignRequest(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
+    content_type: str = Field(default="image/jpeg")
+
+    @field_validator("content_type")
+    @classmethod
+    def must_be_image(cls, v: str) -> str:
+        if not v.startswith("image/"):
+            raise ValueError("content_type must be an image MIME type")
+        return v
+
+
+class PresignResponse(BaseModel):
+    presigned_url: str
+    cdn_url: str
+    expires_in: int
