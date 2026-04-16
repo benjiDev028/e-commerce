@@ -78,6 +78,7 @@ docker compose up -d postgres_catalog redis rabbitmq multi_catalog
 |---|---|---|---|
 | `POST` | `/v1/admin/categories` | Créer une catégorie | admin |
 | `PATCH` | `/v1/admin/categories/{category_id}` | Renommer ou activer/désactiver une catégorie | admin |
+| `DELETE` | `/v1/admin/categories/{category_id}` | Soft delete — refuse si des produits actifs y sont liés | admin |
 
 ### Admin — Produits
 
@@ -655,6 +656,35 @@ curl -X POST http://localhost:9002/v1/products/<product_id>/images \
 
 ---
 
+### DELETE /v1/admin/categories/{category_id}
+
+Requiert un JWT avec `role = admin`. Soft delete d'une catégorie : passe `is_active=false` et marque `deleted_at`. Bloqué si des produits `ACTIVE` y sont encore liés.
+
+```bash
+curl -X DELETE http://localhost:9002/v1/admin/categories/<category_id> \
+  -H "Authorization: Bearer <admin_token>"
+```
+
+**Règles :**
+
+| Condition | Résultat |
+|---|---|
+| Catégorie introuvable | 404 |
+| Des produits `ACTIVE` utilisent cette catégorie | 409 — réassigner d'abord |
+| Aucun produit actif lié | 204 — soft delete exécuté |
+
+**Réponses attendues :**
+
+| Code | Situation |
+|---|---|
+| 204 | Catégorie soft-deleted (`is_active=false`, `deleted_at` positionné) |
+| 401 | Token absent ou invalide |
+| 403 | Role != admin |
+| 404 | Catégorie introuvable |
+| 409 | Produits actifs encore liés à cette catégorie |
+
+---
+
 ### DELETE /v1/products/{product_id}/images/{image_id}
 
 Requiert un JWT avec `role = owner`. Supprime une image spécifique d'un produit.
@@ -695,3 +725,232 @@ curl -X DELETE http://localhost:9002/v1/products/<product_id>/images/<image_id> 
 - Les produits sont liés à un **tenant** via `tenant_id` (BIGINT, FK logique vers le tenant-service).
 - Soft delete via `deleted_at` (pas de suppression physique pour les catégories/produits).
 - Le `tenant_id` est **toujours résolu via le JWT** — jamais accepté dans le body.
+
+---
+
+## Récapitulatif complet du service
+
+### Architecture
+
+```
+multi-catalog (port 9002)
+│
+├── app/
+│   ├── api/                        Routers FastAPI
+│   │   ├── category_router.py      GET /categories (public)
+│   │   ├── admin_category_router.py POST|PATCH|DELETE /admin/categories
+│   │   ├── product_router.py       CRUD /products (owner + public)
+│   │   └── admin_product_router.py GET + PATCH status /admin/products
+│   │
+│   ├── services/                   Logique métier (lève HTTPException)
+│   │   ├── category_service.py
+│   │   ├── admin_category_service.py
+│   │   ├── product_service.py
+│   │   └── admin_product_service.py
+│   │
+│   ├── repositories/               Accès DB brut (lève RuntimeError/ValueError)
+│   │   ├── category_repository.py
+│   │   ├── admin_category_repository.py
+│   │   ├── product_repository.py
+│   │   └── admin_product_repository.py
+│   │
+│   ├── db/
+│   │   ├── models/                 ORM SQLAlchemy
+│   │   │   ├── category.py
+│   │   │   ├── product.py
+│   │   │   ├── product_image.py
+│   │   │   └── moderation_log.py
+│   │   └── schemas/                Pydantic I/O
+│   │       ├── category.py
+│   │       ├── product.py
+│   │       └── moderation.py
+│   │
+│   └── core/
+│       ├── clients/tenant_client.py   Appels HTTP vers multi-tenant
+│       ├── storage/s3.py              Presigned URL boto3
+│       ├── cache.py                   Connexion Redis
+│       ├── config.py                  Settings (env vars)
+│       └── dependencies/auth.py       require_roles()
+```
+
+---
+
+### Dépendances inter-services
+
+```
+multi-catalog
+    │
+    ├── → multi-tenant (port 9001)
+    │       GET /v1/tenants/me          résoudre tenant_id de l'owner via JWT
+    │       GET /v1/tenants/{id}/public  nom + statut d'un tenant (public listing, détail)
+    │
+    ├── → multi-user (identity service)
+    │       JWT partagé — le middleware décode sub (user_id), role, email
+    │
+    ├── → Redis (port 6379)
+    │       Cache catégories flat/tree     TTL 1h
+    │       Cache tenant public info       TTL 5min (actif) / 1min (absent)
+    │
+    └── → AWS S3 + CloudFront
+            Presigned PUT URL (boto3, opération locale — pas de réseau)
+            Les URLs CDN sont stockées dans products_images
+```
+
+---
+
+### Modèles de données
+
+#### `categories`
+
+| Colonne | Type | Description |
+|---|---|---|
+| `id` | UUID (PK) | Identifiant |
+| `name` | VARCHAR(100) unique | Nom de la catégorie |
+| `parent_id` | UUID FK self | Catégorie parente (nullable) |
+| `is_active` | BOOLEAN | Visible dans la vitrine publique |
+| `deleted_at` | TIMESTAMPTZ | Soft delete |
+| `created_at` | TIMESTAMPTZ | Horodatage de création |
+
+#### `products`
+
+| Colonne | Type | Description |
+|---|---|---|
+| `id` | UUID (PK) | Identifiant |
+| `tenant_id` | BIGINT | FK logique vers multi-tenant |
+| `category_id` | UUID FK categories | Catégorie du produit |
+| `title` | VARCHAR | Titre |
+| `description` | TEXT | Description longue |
+| `price` | NUMERIC | Prix |
+| `currency` | ENUM | `USD` `EUR` `GBP` `MAD` `CAD` `CHF` |
+| `stock` | INTEGER | Quantité disponible |
+| `status` | ENUM | `ACTIVE` `INACTIVE` `DELETED` |
+| `deleted_at` | TIMESTAMPTZ | Soft delete |
+| `created_at` | TIMESTAMPTZ | Horodatage de création |
+
+#### `products_images`
+
+| Colonne | Type | Description |
+|---|---|---|
+| `id` | UUID (PK) | Identifiant |
+| `product_id` | UUID FK products | Produit associé |
+| `url` | TEXT | URL CDN (https uniquement) |
+| `sort_order` | INTEGER | Ordre d'affichage — `1` = image principale |
+
+#### `moderation_log`
+
+| Colonne | Type | Description |
+|---|---|---|
+| `id` | UUID (PK) | Identifiant |
+| `admin_id` | UUID | ID de l'admin ayant agi |
+| `target_type` | ENUM | `product` |
+| `target_id` | UUID | ID de la cible |
+| `action` | ENUM | `DEACTIVATE` `RESTORE` `DELETE` |
+| `reason` | TEXT | Motif obligatoire (1–500 car.) |
+| `created_at` | TIMESTAMPTZ | Horodatage |
+
+---
+
+### Tableau complet des endpoints
+
+#### Public (aucune auth)
+
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/v1/categories` | Catégories actives — liste plate ou arbre (`?tree=true`) |
+| `GET` | `/v1/products` | Vitrine — produits `ACTIVE` de tenants `active` |
+| `GET` | `/v1/products/{product_id}` | Détail complet avec images |
+
+#### Owner (JWT — `role=owner`)
+
+| Méthode | Route | Description |
+|---|---|---|
+| `POST` | `/v1/products` | Créer un produit |
+| `GET` | `/v1/products/me` | Mes produits — tous statuts |
+| `PATCH` | `/v1/products/{product_id}` | Mise à jour partielle |
+| `DELETE` | `/v1/products/{product_id}` | Soft delete → `DELETED` |
+| `POST` | `/v1/products/{product_id}/images/presign` | Obtenir une presigned URL S3 |
+| `POST` | `/v1/products/{product_id}/images` | Enregistrer les URLs après upload |
+| `DELETE` | `/v1/products/{product_id}/images/{image_id}` | Supprimer une image |
+
+#### Admin (JWT — `role=admin`)
+
+| Méthode | Route | Description |
+|---|---|---|
+| `POST` | `/v1/admin/categories` | Créer une catégorie |
+| `PATCH` | `/v1/admin/categories/{category_id}` | Renommer / activer / désactiver |
+| `DELETE` | `/v1/admin/categories/{category_id}` | Soft delete (bloqué si produits actifs liés) |
+| `GET` | `/v1/admin/products` | Tous les produits de tous les tenants |
+| `PATCH` | `/v1/admin/products/{product_id}/status` | Modération + audit log |
+
+---
+
+### Règles métier clés
+
+#### Catégories
+- Globales : aucun `tenant_id`, partagées entre tous les tenants.
+- Arborescence : `parent_id` auto-référentiel, profondeur libre.
+- Cache Redis TTL 1h — invalidé à la prochaine requête après expiration.
+- Une catégorie `is_active=false` masque tous ses produits du listing public (JOIN filtré).
+- **Soft delete bloqué** si des produits `ACTIVE` pointent encore vers elle → forcer réassignation d'abord.
+
+#### Produits
+- `tenant_id` jamais accepté dans le body — toujours résolu via `GET /v1/tenants/me` (JWT).
+- Tenant doit avoir `status=active` pour créer un produit → 403 sinon.
+- `category_id` vérifié : la catégorie doit exister et avoir `is_active=true` → 400 sinon.
+- `stock=0` → statut forcé à `INACTIVE` automatiquement.
+- Soft delete : `status=DELETED` + `deleted_at=NOW()`. Jamais de SQL DELETE.
+
+#### Images
+- `sort_order=1` = image principale (affichée dans le listing public).
+- `sort_order` unique par produit — conflict → 409.
+- URLs acceptées uniquement en `https://` et domaine dans `ALLOWED_IMAGE_DOMAINS`.
+- Impossible de supprimer `sort_order=1` si le produit est `ACTIVE` → 400.
+- Upload en 3 étapes : presign → PUT direct S3 → POST URLs en DB.
+
+#### Modération admin
+| Statut appliqué | Action enregistrée dans `moderation_log` |
+|---|---|
+| `INACTIVE` | `DEACTIVATE` |
+| `ACTIVE` | `RESTORE` |
+| `DELETED` | `DELETE` |
+- `reason` obligatoire (1–500 car.) — pas de modération silencieuse.
+- Mise à jour du statut + insertion du log dans **une seule transaction**.
+
+---
+
+### Flux d'upload image (résumé)
+
+```
+Owner          Catalog API            S3                DB
+  │                 │                  │                 │
+  ├─POST /presign──►│                  │                 │
+  │◄─{presigned_url,│                  │                 │
+  │   cdn_url}──────┤                  │                 │
+  │                 │                  │                 │
+  ├─PUT {file}─────────────────────►  │                 │
+  │◄─ 200 ─────────────────────────   │                 │
+  │                 │                  │                 │
+  ├─POST /images───►│                  │                 │
+  │  [{url,order}]  ├─INSERT──────────────────────────►│
+  │◄─ 201 [{id,url}]│                  │                 │
+```
+
+---
+
+### Ordre des routes dans product_router.py
+
+FastAPI matche les routes dans l'ordre de déclaration. L'ordre est critique :
+
+```
+GET  /products          ← public listing
+GET  /products/me       ← dashboard owner  ⚠ AVANT /{product_id}
+GET  /products/{id}     ← détail public
+DELETE /products/{id}   ← soft delete owner
+PATCH  /products/{id}   ← mise à jour owner
+DELETE /products/{id}/images/{img_id}
+POST   /products/{id}/images/presign
+POST   /products/{id}/images
+POST   /products        ← création owner
+```
+
+Si `/me` était déclaré après `/{product_id}`, FastAPI tenterait de parser `"me"` comme un UUID → 422.
