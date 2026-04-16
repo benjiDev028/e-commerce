@@ -17,6 +17,7 @@ Microservice gérant le catalogue global : catégories et produits des tenants.
 | SQLAlchemy | 2.0 (async) |
 | Alembic | 1.18 |
 | PostgreSQL | 16 |
+| Redis | 7 |
 
 ---
 
@@ -27,6 +28,7 @@ Microservice gérant le catalogue global : catégories et produits des tenants.
 | `DATABASE_URL` | Oui | `postgresql+asyncpg://...` |
 | `JWT_SECRET` | Oui | Clé partagée avec l'identity service |
 | `RABBITMQ_URL` | Non | `amqp://...` |
+| `REDIS_URL` | Non | `redis://redis:6379/0` — si absent, le cache est désactivé |
 | `ENVIRONMENT` | Non | `development` \| `production` |
 
 ---
@@ -35,7 +37,7 @@ Microservice gérant le catalogue global : catégories et produits des tenants.
 
 ```bash
 # Depuis la racine du projet
-docker compose up -d postgres_catalog rabbitmq multi_catalog
+docker compose up -d postgres_catalog redis rabbitmq multi_catalog
 ```
 
 ---
@@ -52,6 +54,16 @@ docker compose up -d postgres_catalog rabbitmq multi_catalog
 ---
 
 ## Endpoints implémentés
+
+### Catégories — Public
+
+| Méthode | Route | Description | Auth |
+|---|---|---|---|
+| `GET` | `/v1/categories` | Liste plate des catégories actives | aucune |
+| `GET` | `/v1/categories?tree=true` | Arbre hiérarchique des catégories actives | aucune |
+
+> Résultat mis en cache Redis **1h** (clés `categories:flat` / `categories:tree`).
+> Si `REDIS_URL` non défini, requête DB directe à chaque appel.
 
 ### Admin — Catégories
 
