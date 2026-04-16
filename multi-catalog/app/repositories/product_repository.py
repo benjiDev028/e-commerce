@@ -120,6 +120,33 @@ class ProductRepository:
             logger.error(f"Erreur get_images product_id={product_id}: {e}")
             raise RuntimeError("Database error while fetching images") from e
 
+    async def get_existing_sort_orders(self, product_id: uuid.UUID) -> set[int]:
+        try:
+            stmt = select(ProductImage.sort_order).where(ProductImage.product_id == product_id)
+            rows = (await self.db.execute(stmt)).scalars().all()
+            return set(rows)
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_existing_sort_orders product_id={product_id}: {e}")
+            raise RuntimeError("Database error while checking sort orders") from e
+
+    async def bulk_insert_images(self, images: list[ProductImage]) -> list[ProductImage]:
+        try:
+            for img in images:
+                self.db.add(img)
+            await self.db.commit()
+            for img in images:
+                await self.db.refresh(img)
+            logger.info(f"Bulk insert {len(images)} images product_id={images[0].product_id}")
+            return images
+        except IntegrityError as e:
+            await self.db.rollback()
+            logger.warning(f"Conflict bulk insert images: {e}")
+            raise ValueError("sort_order conflict on images") from e
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur bulk_insert_images: {e}")
+            raise RuntimeError("Database error while inserting images") from e
+
     async def get_owner_listing(
         self,
         *,
