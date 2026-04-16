@@ -79,6 +79,7 @@ docker compose up -d postgres_catalog redis rabbitmq multi_catalog
 | `GET` | `/v1/products` | Vitrine principale — produits actifs de tous les tenants actifs | aucune |
 | `GET` | `/v1/products/me` | Dashboard owner — tous ses produits (tous statuts) | owner (JWT) |
 | `GET` | `/v1/products/{product_id}` | Détail complet d'un produit avec toutes ses images | aucune |
+| `PATCH` | `/v1/products/{product_id}` | Mise à jour partielle (prix, stock, description, statut) | owner (JWT) |
 | `POST` | `/v1/products` | Créer un produit dans le tenant de l'owner | owner (JWT) |
 
 ---
@@ -285,6 +286,34 @@ curl http://localhost:9002/v1/products/<uuid>
 | 404 | Produit introuvable ou supprimé (`deleted_at` non null) |
 
 > `price` et `title` sont utilisés par le Cart-service pour son snapshot — ne jamais retirer ces champs.
+
+---
+
+### PATCH /v1/products/{product_id}
+
+Requiert un JWT avec `role = owner`. Mise à jour partielle — seuls les champs envoyés sont modifiés. Vérification d'ownership obligatoire.
+
+**Champs modifiables :** `price`, `stock`, `description`, `status`
+
+```bash
+curl -X PATCH http://localhost:9002/v1/products/<uuid> \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"price": 899.99, "stock": 0}'
+```
+
+> Si `stock` passe à `0`, le statut est automatiquement forcé à `INACTIVE`, même si `status: "ACTIVE"` est envoyé dans le même body.
+
+**Réponses attendues :**
+
+| Code | Situation |
+|---|---|
+| 200 | Produit mis à jour |
+| 401 | Token absent ou invalide |
+| 403 | Role != owner |
+| 404 | Produit introuvable ou n'appartient pas au tenant de l'owner |
+| 422 | Payload invalide (prix ≤ 0, stock < 0, status inconnu) |
+| 503 | Tenant-service injoignable |
 
 ---
 
