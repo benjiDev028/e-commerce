@@ -21,6 +21,13 @@ class ProductCreate(BaseModel):
     status: ProductStatus = ProductStatus.active
 
 
+class ProductDeleteResponse(BaseModel):
+    id: uuid.UUID
+    status: ProductStatus
+
+    model_config = {"from_attributes": True}
+
+
 class ProductUpdate(BaseModel):
     price: Optional[Decimal] = Field(None, gt=0, decimal_places=2)
     stock: Optional[int] = Field(None, ge=0)

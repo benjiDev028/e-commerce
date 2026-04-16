@@ -10,6 +10,7 @@ from app.db.schemas.product import (
     PresignRequest,
     PresignResponse,
     ProductCreate,
+    ProductDeleteResponse,
     ProductDetail,
     ProductImageRead,
     ProductImagesCreate,
@@ -80,6 +81,18 @@ async def get_product(
 ):
     service = ProductService(db)
     return await service.get_product_detail(product_id)
+
+
+@router.delete("/{product_id}", response_model=ProductDeleteResponse)
+async def delete_product(
+    product_id: uuid.UUID,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.owner)),
+):
+    bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    service = ProductService(db)
+    return await service.delete_product(product_id, bearer_token)
 
 
 @router.patch("/{product_id}", response_model=ProductRead)
