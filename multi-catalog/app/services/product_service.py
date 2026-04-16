@@ -16,6 +16,7 @@ from app.db.schemas.product import (
     PresignRequest,
     PresignResponse,
     ProductCreate,
+    ProductDeleteResponse,
     ProductDetail,
     ProductImageRead,
     ProductImagesCreate,
@@ -126,6 +127,28 @@ class ProductService:
             )
 
         return ProductRead.model_validate(updated)
+
+    # ------------------------------------------------------------------
+    # DELETE /products/{product_id}
+    # ------------------------------------------------------------------
+
+    async def delete_product(
+        self, product_id: uuid.UUID, bearer_token: str
+    ) -> ProductDeleteResponse:
+        tenant = await get_tenant_for_owner(bearer_token)
+        product = await self.repo.get_for_owner(product_id, tenant["id"])
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        try:
+            deleted = await self.repo.soft_delete(product)
+        except RuntimeError as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=str(e),
+            )
+
+        return ProductDeleteResponse.model_validate(deleted)
 
     # ------------------------------------------------------------------
     # POST /products/{product_id}/images/presign
