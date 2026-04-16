@@ -81,6 +81,20 @@ class ProductRepository:
             logger.error(f"Erreur update product id={product.id}: {e}")
             raise RuntimeError("Database error while updating product") from e
 
+    async def soft_delete(self, product: Product) -> Product:
+        from datetime import datetime, timezone
+        try:
+            product.status = ProductStatus.deleted
+            product.deleted_at = datetime.now(timezone.utc)
+            await self.db.commit()
+            await self.db.refresh(product)
+            logger.info(f"Product soft-deleted id={product.id} tenant_id={product.tenant_id}")
+            return product
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur soft_delete product id={product.id}: {e}")
+            raise RuntimeError("Database error while deleting product") from e
+
     async def get_by_id(self, product_id: uuid.UUID) -> dict | None:
         """Retourne le produit + nom de catégorie, None si supprimé ou introuvable."""
         try:
