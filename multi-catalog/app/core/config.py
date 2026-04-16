@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     # ----------------------
     ENVIRONMENT: str = "development"
 
+    # ----------------------
+    # Tenant service
+    # ----------------------
+    TENANT_SERVICE_URL: str = "http://tenant_api:9001"
+
     model_config = SettingsConfigDict(
         env_file=".env.catalog.ci.example",
         case_sensitive=True
