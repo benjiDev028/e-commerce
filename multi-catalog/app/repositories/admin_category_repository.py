@@ -31,6 +31,21 @@ class AdminCategoryRepository:
             logger.error(f"Erreur get_by_name_ilike name={name}: {e}")
             raise RuntimeError("Database error while checking category name") from e
 
+    async def update(self, category: Category) -> Category:
+        try:
+            await self.db.commit()
+            await self.db.refresh(category)
+            logger.info(f"Category mise à jour id={category.id} name={category.name} is_active={category.is_active}")
+            return category
+        except IntegrityError as e:
+            await self.db.rollback()
+            logger.warning(f"Conflict update category id={category.id}: {e}")
+            raise ValueError("Category name already exists") from e
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur update category id={category.id}: {e}")
+            raise RuntimeError("Database error while updating category") from e
+
     async def create(self, category: Category) -> Category:
         try:
             self.db.add(category)
