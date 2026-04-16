@@ -13,6 +13,11 @@ class CategoryCreate(BaseModel):
     is_active: bool = True
 
 
+class CategoryUpdate(BaseModel):
+    name: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
 class CategoryRead(BaseModel):
     id: uuid.UUID
     name: str
