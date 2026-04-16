@@ -30,11 +30,25 @@ services:
       - "15672:15672"
     restart: unless-stopped
     networks:
-      - multi_network       
+      - multi_network
     healthcheck:
       test: ["CMD-SHELL", "rabbitmqctl status"]
       interval: 10s
       retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: multi_redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - multi_network
 
   multi_user:
     build:
@@ -145,6 +159,8 @@ services:
       postgres_catalog:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     restart: unless-stopped
     networks:
