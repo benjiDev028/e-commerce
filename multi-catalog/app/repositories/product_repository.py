@@ -56,6 +56,31 @@ class ProductRepository:
             logger.error(f"Erreur create product: {e}")
             raise RuntimeError("Database error while creating product") from e
 
+    async def get_for_owner(self, product_id: uuid.UUID, tenant_id: int) -> Product | None:
+        """Retourne l'ORM Product si appartient au tenant, None sinon."""
+        try:
+            stmt = select(Product).where(
+                Product.id == product_id,
+                Product.tenant_id == tenant_id,
+                Product.deleted_at == None,
+            )
+            result = await self.db.execute(stmt)
+            return result.scalar_one_or_none()
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_for_owner product_id={product_id} tenant_id={tenant_id}: {e}")
+            raise RuntimeError("Database error while fetching product") from e
+
+    async def update(self, product: Product) -> Product:
+        try:
+            await self.db.commit()
+            await self.db.refresh(product)
+            logger.info(f"Product mis à jour id={product.id}")
+            return product
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur update product id={product.id}: {e}")
+            raise RuntimeError("Database error while updating product") from e
+
     async def get_by_id(self, product_id: uuid.UUID) -> dict | None:
         """Retourne le produit + nom de catégorie, None si supprimé ou introuvable."""
         try:
