@@ -12,6 +12,7 @@ from app.db.schemas.product import (
     ProductListResponse,
     ProductOwnerListResponse,
     ProductRead,
+    ProductUpdate,
 )
 from app.enums.currency import Currency
 from app.enums.product_status import ProductStatus
@@ -75,6 +76,19 @@ async def get_product(
 ):
     service = ProductService(db)
     return await service.get_product_detail(product_id)
+
+
+@router.patch("/{product_id}", response_model=ProductRead)
+async def update_product(
+    product_id: uuid.UUID,
+    data: ProductUpdate,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.owner)),
+):
+    bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    service = ProductService(db)
+    return await service.update_product(product_id, data, bearer_token)
 
 
 @router.post("", response_model=ProductRead, status_code=status.HTTP_201_CREATED)

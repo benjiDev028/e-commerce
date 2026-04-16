@@ -21,6 +21,13 @@ class ProductCreate(BaseModel):
     status: ProductStatus = ProductStatus.active
 
 
+class ProductUpdate(BaseModel):
+    price: Optional[Decimal] = Field(None, gt=0, decimal_places=2)
+    stock: Optional[int] = Field(None, ge=0)
+    description: Optional[str] = None
+    status: Optional[ProductStatus] = None
+
+
 class ProductRead(BaseModel):
     id: uuid.UUID
     tenant_id: int
