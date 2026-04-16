@@ -74,6 +74,27 @@ class ProductDetail(BaseModel):
     created_at: datetime
 
 
+# --- Admin listing (GET /admin/products) ---
+
+class ProductAdminItem(BaseModel):
+    id: uuid.UUID
+    tenant_id: int
+    category: CategoryRef
+    title: str
+    price: Decimal
+    currency: Currency
+    stock: int
+    status: ProductStatus
+    created_at: datetime
+
+
+class ProductAdminListResponse(BaseModel):
+    data: list[ProductAdminItem]
+    total: int
+    page: int
+    limit: int
+
+
 # --- Dashboard owner (GET /products/me) ---
 
 class ProductOwnerItem(BaseModel):

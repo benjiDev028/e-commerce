@@ -78,6 +78,12 @@ docker compose up -d postgres_catalog redis rabbitmq multi_catalog
 |---|---|---|---|
 | `POST` | `/v1/admin/categories` | Créer une catégorie | admin |
 
+### Admin — Produits
+
+| Méthode | Route | Description | Auth |
+|---|---|---|---|
+| `GET` | `/v1/admin/products` | Tous les produits de tous les tenants (outil modération) | admin |
+
 ### Owner — Produits
 
 | Méthode | Route | Description | Auth |
@@ -150,6 +156,43 @@ curl -X POST http://localhost:9002/v1/admin/categories/create \
 | 401 | Token absent ou invalide |
 | 403 | Role != admin |
 | 409 | Nom de catégorie déjà existant |
+
+---
+
+### GET /v1/admin/products
+
+Requiert un JWT avec `role = admin`. Vision globale — tous les produits de tous les tenants, tous statuts.
+
+```bash
+# Tous les produits
+curl http://localhost:9002/v1/admin/products \
+  -H "Authorization: Bearer <admin_token>"
+
+# Filtrer par tenant
+curl "http://localhost:9002/v1/admin/products?tenant_id=1" \
+  -H "Authorization: Bearer <admin_token>"
+
+# Filtrer par statut + catégorie
+curl "http://localhost:9002/v1/admin/products?status=INACTIVE&category_id=<uuid>&page=1&limit=50" \
+  -H "Authorization: Bearer <admin_token>"
+```
+
+**Query params (tous optionnels) :**
+
+| Param | Description |
+|---|---|
+| `tenant_id` | Filtrer par tenant |
+| `category_id` | Filtrer par catégorie |
+| `status` | `ACTIVE`, `INACTIVE`, `DELETED` (absent = tous) |
+| `page` / `limit` | Pagination (limit max 100) |
+
+**Réponses attendues :**
+
+| Code | Situation |
+|---|---|
+| 200 | Liste retournée |
+| 401 | Token absent ou invalide |
+| 403 | Role != admin |
 
 ---
 
@@ -381,6 +424,108 @@ curl -X POST http://localhost:9002/v1/products \
 **Valeurs valides pour `currency` :** `USD`, `EUR`, `GBP`, `MAD`, `CAD`, `CHF`
 
 **Valeurs valides pour `status` :** `ACTIVE`, `INACTIVE`
+
+---
+
+### Ajouter des images à un produit (flow complet)
+
+L'upload d'images suit un pattern en **3 étapes**. Le fichier ne transite jamais par le backend — il va directement de ton browser vers S3.
+
+#### Pourquoi ce pattern ?
+
+- Le backend ne consomme pas de bande passante pour les fichiers
+- S3 gère le stockage, la scalabilité et les accès CDN
+- Le backend ne stocke que l'URL finale — simple et découplé
+
+#### Étape 1 — Obtenir une presigned URL
+
+```bash
+curl -X POST http://localhost:9002/v1/products/<product_id>/images/presign \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "filename": "iphone-front.jpg",
+    "content_type": "image/jpeg"
+  }'
+```
+
+**Réponse :**
+
+```json
+{
+  "presigned_url": "https://mon-bucket.s3.eu-west-3.amazonaws.com/products/uuid/uuid.jpg?X-Amz-Signature=...",
+  "cdn_url": "https://xxx.cloudfront.net/products/uuid/uuid.jpg",
+  "expires_in": 3600
+}
+```
+
+> La `presigned_url` est valide **1 heure**. La `cdn_url` est l'URL définitive à utiliser dans l'étape 3.
+
+#### Étape 2 — Uploader le fichier directement vers S3
+
+```bash
+curl -X PUT "<presigned_url>" \
+  -H "Content-Type: image/jpeg" \
+  --data-binary @/chemin/vers/iphone-front.jpg
+```
+
+> Réponse S3 attendue : `200 OK` sans body. Le fichier est maintenant dans le bucket.
+
+#### Étape 3 — Enregistrer les URLs en base
+
+```bash
+curl -X POST http://localhost:9002/v1/products/<product_id>/images \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "images": [
+      { "url": "https://xxx.cloudfront.net/products/uuid/uuid.jpg", "sort_order": 1 },
+      { "url": "https://xxx.cloudfront.net/products/uuid/uuid2.jpg", "sort_order": 2 }
+    ]
+  }'
+```
+
+**Réponse 201 :**
+
+```json
+[
+  { "id": "uuid", "url": "https://xxx.cloudfront.net/products/uuid/uuid.jpg", "sort_order": 1 },
+  { "id": "uuid", "url": "https://xxx.cloudfront.net/products/uuid/uuid2.jpg", "sort_order": 2 }
+]
+```
+
+#### Règles importantes
+
+| Règle | Détail |
+|---|---|
+| `sort_order = 1` | Image principale affichée dans les listings (`main_image`) |
+| `sort_order` unique | Impossible d'avoir deux images avec le même `sort_order` sur un produit — 409 |
+| URL obligatoirement `https://` | Toute URL HTTP est rejetée — 400 |
+| Domaine autorisé | URL doit pointer vers `amazonaws.com` ou `cloudfront.net` (configurable via `ALLOWED_IMAGE_DOMAINS`) |
+| Max 10 images par appel | Limité dans le payload — faire plusieurs appels si besoin |
+| Ownership obligatoire | Le produit doit appartenir au tenant de l'owner — 404 sinon |
+
+**Réponses attendues pour `POST /images/presign` :**
+
+| Code | Situation |
+|---|---|
+| 200 | Presigned URL générée |
+| 401 | Token absent ou invalide |
+| 403 | Role != owner |
+| 404 | Produit introuvable ou n'appartient pas à l'owner |
+| 503 | S3 non configuré (`AWS_S3_BUCKET` manquant) ou erreur AWS |
+
+**Réponses attendues pour `POST /images` :**
+
+| Code | Situation |
+|---|---|
+| 201 | Images enregistrées |
+| 400 | URL non `https://` ou domaine non autorisé |
+| 401 | Token absent ou invalide |
+| 403 | Role != owner |
+| 404 | Produit introuvable ou n'appartient pas à l'owner |
+| 409 | `sort_order` en doublon (dans le payload ou avec les images existantes) |
+| 503 | Tenant-service injoignable |
 
 ---
 
