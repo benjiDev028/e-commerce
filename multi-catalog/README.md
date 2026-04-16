@@ -84,6 +84,7 @@ docker compose up -d postgres_catalog redis rabbitmq multi_catalog
 | Méthode | Route | Description | Auth |
 |---|---|---|---|
 | `GET` | `/v1/admin/products` | Tous les produits de tous les tenants (outil modération) | admin |
+| `PATCH` | `/v1/admin/products/{product_id}/status` | Changer le statut d'un produit + log audit | admin |
 
 ### Owner — Produits
 
@@ -227,6 +228,67 @@ curl "http://localhost:9002/v1/admin/products?status=INACTIVE&category_id=<uuid>
 | 200 | Liste retournée |
 | 401 | Token absent ou invalide |
 | 403 | Role != admin |
+
+---
+
+### PATCH /v1/admin/products/{product_id}/status
+
+Requiert un JWT avec `role = admin`. Modifie le statut d'un produit et enregistre un log d'audit dans `moderation_log`.
+
+```bash
+# Désactiver un produit
+curl -X PATCH http://localhost:9002/v1/admin/products/<product_id>/status \
+  -H "Authorization: Bearer <admin_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "INACTIVE", "reason": "Contenu non conforme à la charte"}'
+
+# Restaurer un produit
+curl -X PATCH http://localhost:9002/v1/admin/products/<product_id>/status \
+  -H "Authorization: Bearer <admin_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "ACTIVE", "reason": "Contenu validé après vérification"}'
+
+# Supprimer définitivement (soft delete admin)
+curl -X PATCH http://localhost:9002/v1/admin/products/<product_id>/status \
+  -H "Authorization: Bearer <admin_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "DELETED", "reason": "Produit frauduleux signalé par plusieurs utilisateurs"}'
+```
+
+**Corps de la requête :**
+
+| Champ | Type | Requis | Description |
+|---|---|---|---|
+| `status` | enum | Oui | `ACTIVE`, `INACTIVE`, `DELETED` |
+| `reason` | string | Oui | Motif de la décision (1–500 caractères) |
+
+**Mapping statut → action d'audit :**
+
+| Statut | Action enregistrée |
+|---|---|
+| `INACTIVE` | `DEACTIVATE` |
+| `ACTIVE` | `RESTORE` |
+| `DELETED` | `DELETE` |
+
+**Réponse 200 :**
+
+```json
+{
+  "id": "uuid-du-produit",
+  "status": "INACTIVE"
+}
+```
+
+**Réponses attendues :**
+
+| Code | Situation |
+|---|---|
+| 200 | Statut mis à jour, log audit créé |
+| 400 | `reason` manquant ou vide / statut invalide |
+| 401 | Token absent ou invalide |
+| 403 | Role != admin |
+| 404 | Produit introuvable |
+| 500 | Erreur DB (rollback automatique) |
 
 ---
 

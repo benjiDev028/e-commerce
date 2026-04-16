@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
+from app.db.schemas.moderation import ProductAdminStatusResponse, ProductStatusUpdate
 from app.db.schemas.product import ProductAdminListResponse
 from app.enums.product_status import ProductStatus
 from app.services.admin_product_service import AdminProductService
@@ -31,4 +32,19 @@ async def list_all_products(
         category_id=category_id,
         page=page,
         limit=limit,
+    )
+
+
+@router.patch("/{product_id}/status", response_model=ProductAdminStatusResponse)
+async def update_product_status(
+    product_id: uuid.UUID,
+    data: ProductStatusUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.admin)),
+):
+    service = AdminProductService(db)
+    return await service.update_product_status(
+        product_id=product_id,
+        data=data,
+        admin_id=current_user["user_id"],
     )
