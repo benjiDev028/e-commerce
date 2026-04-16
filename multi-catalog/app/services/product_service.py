@@ -17,6 +17,7 @@ from app.db.schemas.product import (
     ProductOwnerItem,
     ProductOwnerListResponse,
     ProductRead,
+    ProductUpdate,
 )
 from app.enums.currency import Currency
 from app.enums.product_status import ProductStatus
@@ -79,6 +80,43 @@ class ProductService:
             )
 
         return ProductRead.model_validate(created)
+
+    # ------------------------------------------------------------------
+    # PATCH /products/{product_id}
+    # ------------------------------------------------------------------
+
+    async def update_product(
+        self, product_id: uuid.UUID, data: ProductUpdate, bearer_token: str
+    ) -> ProductRead:
+        tenant = await get_tenant_for_owner(bearer_token)
+        tenant_id: int = tenant["id"]
+
+        product = await self.repo.get_for_owner(product_id, tenant_id)
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        if data.price is not None:
+            product.price = data.price
+        if data.stock is not None:
+            product.stock = data.stock
+        if data.description is not None:
+            product.description = data.description
+        if data.status is not None:
+            product.status = data.status
+
+        # Stock épuisé → forcer INACTIVE
+        if product.stock == 0:
+            product.status = ProductStatus.inactive
+
+        try:
+            updated = await self.repo.update(product)
+        except RuntimeError as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=str(e),
+            )
+
+        return ProductRead.model_validate(updated)
 
     # ------------------------------------------------------------------
     # GET /products/{product_id}
