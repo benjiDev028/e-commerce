@@ -20,7 +20,7 @@ import OrdersPage from "../features/orders/pages/OrdersPage";
 import OrderDetailPage from "../features/orders/pages/OrderDetailPage";
 import ProfilePage from "../features/account/pages/ProfilePage";
 import AddressesPage from "../features/account/pages/AddressesPage";
-import CustomerRegisterPage from "../features/auth/pages/CustomerRegisterPage";
+
 
 function ProtectedRoute({ children }) {
   const token = useAuthStore((s) => s.token);
@@ -42,7 +42,6 @@ export const router = createBrowserRouter([
     element: <AuthLayout />,
     children: [
       { path: "/register", element: <RegisterPage /> },
-      { path: "/register/customer", element: <CustomerRegisterPage /> },
     ],
   },
 
