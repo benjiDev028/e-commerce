@@ -1,25 +1,19 @@
 import { Link } from "react-router-dom";
-import RegisterForm from "../components/RegisterForm";
 import { ROUTES } from "../../../constants/routes";
+import RegisterForm from "../components/RegisterForm";
+import { Navbar } from "../../../components/common/Navbar";
 
 const FEATURES = [
-  { icon: "⚡", label: "Mise en ligne en moins de 5 minutes" },
-  { icon: "🔒", label: "Paiements sécurisés et conformes" },
-  { icon: "📊", label: "Tableau de bord en temps réel" },
+  { icon: "🛍️", label: "Accédez à des milliers de boutiques" },
+  { icon: "📦", label: "Suivez vos commandes en temps réel" },
+  { icon: "💳", label: "Paiements sécurisés et protégés" },
 ];
 
-export default function RegisterPage() {
+export default function CustomerRegisterPage() {
   return (
     <>
       {/* Navbar */}
-      <nav className="auth-navbar">
-        <Link to={ROUTES.LOGIN} className="auth-navbar__login">
-          Se connecter
-        </Link>
-        <Link to={ROUTES.REGISTER} className="auth-navbar__register">
-          Créer un compte
-        </Link>
-      </nav>
+      <Navbar/>
 
       {/* Layout 2 colonnes */}
       <div className="auth-page" style={{ paddingTop: "3.5rem" }}>
@@ -28,12 +22,12 @@ export default function RegisterPage() {
         <div className="auth-hero">
           <span className="auth-hero__brand">MultiShop</span>
           <h1 className="auth-hero__title">
-            Votre boutique,{" "}
-            <strong>en quelques clics.</strong>
+            Vos boutiques préférées,{" "}
+            <strong>en un seul endroit.</strong>
           </h1>
           <p className="auth-hero__subtitle">
-            Rejoignez des milliers de commerçants qui font confiance à
-            MultiShop pour gérer et développer leur activité en ligne.
+            Créez votre compte client et accédez à des milliers de boutiques,
+            gérez vos commandes et profitez d'une expérience shopping simplifiée.
           </p>
           <ul className="auth-hero__features">
             {FEATURES.map((f) => (
@@ -50,10 +44,11 @@ export default function RegisterPage() {
           <div className="auth-card">
             <h2 className="auth-title">Créer un compte</h2>
             <p className="auth-subtitle">
-              Rejoignez MultiShop et ouvrez votre boutique.
+              Rejoignez MultiShop et découvrez nos boutiques.
             </p>
 
-            <RegisterForm />
+           <RegisterForm />
+
 
             <p className="auth-legal">
               En créant un compte, vous acceptez nos{" "}
