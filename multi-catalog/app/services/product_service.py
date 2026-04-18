@@ -1,0 +1,408 @@
+import json
+import uuid
+from decimal import Decimal
+from typing import Optional
+
+from fastapi import HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from urllib.parse import urlparse
+
+from app.db.models.product import Product
+from app.db.models.product_image import ProductImage
+from app.db.schemas.product import (
+    CategoryRef,
+    ImageInput,
+    PresignRequest,
+    PresignResponse,
+    ProductCreate,
+    ProductDeleteResponse,
+    ProductDetail,
+    ProductImageRead,
+    ProductImagesCreate,
+    ProductListItem,
+    ProductListResponse,
+    ProductOwnerItem,
+    ProductOwnerListResponse,
+    ProductRead,
+    ProductUpdate,
+)
+from app.enums.currency import Currency
+from app.enums.product_status import ProductStatus
+from app.repositories.product_repository import ProductRepository
+from app.core.clients.tenant_client import get_tenant_for_owner, get_tenant_public
+from app.core.cache import get_redis
+from app.core.config import settings
+from app.core.storage.s3 import generate_presigned_upload
+from app.core.logging import get_logger
+
+logger = get_logger("product_service")
+
+_TENANT_CACHE_TTL = 300   # 5 min pour un tenant actif
+_TENANT_MISS_TTL = 60     # 1 min pour un tenant absent/inactif
+
+
+class ProductService:
+    def __init__(self, db: AsyncSession):
+        self.repo = ProductRepository(db)
+
+    # ------------------------------------------------------------------
+    # POST /products
+    # ------------------------------------------------------------------
+
+    async def create_product(self, data: ProductCreate, bearer_token: str) -> ProductRead:
+        tenant = await get_tenant_for_owner(bearer_token)
+        tenant_id: int = tenant["id"]
+        tenant_status: str = tenant["status"]
+
+        logger.info(f"create_product tenant_id={tenant_id} status={tenant_status}")
+
+        if tenant_status != "active":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tenant is not active",
+            )
+
+        category = await self.repo.get_active_category(data.category_id)
+        if not category:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Category not found or inactive",
+            )
+
+        product = Product(
+            tenant_id=tenant_id,
+            category_id=data.category_id,
+            title=data.title.strip(),
+            description=data.description,
+            price=data.price,
+            currency=data.currency,
+            stock=data.stock,
+            status=data.status,
+        )
+
+        try:
+            created = await self.repo.create(product)
+        except (ValueError, RuntimeError) as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=str(e),
+            )
+
+        return ProductRead.model_validate(created)
+
+    # ------------------------------------------------------------------
+    # PATCH /products/{product_id}
+    # ------------------------------------------------------------------
+
+    async def update_product(
+        self, product_id: uuid.UUID, data: ProductUpdate, bearer_token: str
+    ) -> ProductRead:
+        tenant = await get_tenant_for_owner(bearer_token)
+        tenant_id: int = tenant["id"]
+
+        product = await self.repo.get_for_owner(product_id, tenant_id)
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        if data.price is not None:
+            product.price = data.price
+        if data.stock is not None:
+            product.stock = data.stock
+        if data.description is not None:
+            product.description = data.description
+        if data.status is not None:
+            product.status = data.status
+
+        # Stock épuisé → forcer INACTIVE
+        if product.stock == 0:
+            product.status = ProductStatus.inactive
+
+        try:
+            updated = await self.repo.update(product)
+        except RuntimeError as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=str(e),
+            )
+
+        return ProductRead.model_validate(updated)
+
+    # ------------------------------------------------------------------
+    # DELETE /products/{product_id}
+    # ------------------------------------------------------------------
+
+    async def delete_product(
+        self, product_id: uuid.UUID, bearer_token: str
+    ) -> ProductDeleteResponse:
+        tenant = await get_tenant_for_owner(bearer_token)
+        product = await self.repo.get_for_owner(product_id, tenant["id"])
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        try:
+            deleted = await self.repo.soft_delete(product)
+        except RuntimeError as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=str(e),
+            )
+
+        return ProductDeleteResponse.model_validate(deleted)
+
+    # ------------------------------------------------------------------
+    # POST /products/{product_id}/images/presign
+    # ------------------------------------------------------------------
+
+    async def get_presign_url(
+        self, product_id: uuid.UUID, data: PresignRequest, bearer_token: str
+    ) -> PresignResponse:
+        tenant = await get_tenant_for_owner(bearer_token)
+        product = await self.repo.get_for_owner(product_id, tenant["id"])
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        result = generate_presigned_upload(str(product_id), data.filename, data.content_type)
+        return PresignResponse(**result)
+
+    # ------------------------------------------------------------------
+    # POST /products/{product_id}/images
+    # ------------------------------------------------------------------
+
+    async def add_images(
+        self, product_id: uuid.UUID, data: ProductImagesCreate, bearer_token: str
+    ) -> list[ProductImageRead]:
+        tenant = await get_tenant_for_owner(bearer_token)
+        product = await self.repo.get_for_owner(product_id, tenant["id"])
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        self._validate_image_urls(data.images)
+
+        # Unicité sort_order : existing + incoming
+        existing_orders = await self.repo.get_existing_sort_orders(product_id)
+        new_orders = [img.sort_order for img in data.images]
+
+        if len(new_orders) != len(set(new_orders)):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Duplicate sort_order in request",
+            )
+        conflicts = existing_orders & set(new_orders)
+        if conflicts:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"sort_order already used: {sorted(conflicts)}",
+            )
+
+        images = [
+            ProductImage(product_id=product_id, url=img.url, sort_order=img.sort_order)
+            for img in data.images
+        ]
+
+        try:
+            created = await self.repo.bulk_insert_images(images)
+        except (ValueError, RuntimeError) as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=str(e),
+            )
+
+        return [ProductImageRead.model_validate(img) for img in created]
+
+    # ------------------------------------------------------------------
+    # DELETE /products/{product_id}/images/{image_id}
+    # ------------------------------------------------------------------
+
+    async def delete_image(
+        self, product_id: uuid.UUID, image_id: uuid.UUID, bearer_token: str
+    ) -> None:
+        tenant = await get_tenant_for_owner(bearer_token)
+        product = await self.repo.get_for_owner(product_id, tenant["id"])
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        image = await self.repo.get_image_by_id(image_id, product_id)
+        if not image:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+
+        if image.sort_order == 1 and product.status == ProductStatus.active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot delete main image (sort_order=1) of an active product",
+            )
+
+        try:
+            await self.repo.delete_image(image)
+        except RuntimeError as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=str(e),
+            )
+
+    def _validate_image_urls(self, images: list[ImageInput]) -> None:
+        if not settings.ALLOWED_IMAGE_DOMAINS:
+            return
+        for img in images:
+            domain = urlparse(img.url).netloc
+            if not any(domain.endswith(allowed) for allowed in settings.ALLOWED_IMAGE_DOMAINS):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"URL domain not allowed: {domain}",
+                )
+
+    # ------------------------------------------------------------------
+    # GET /products/{product_id}
+    # ------------------------------------------------------------------
+
+    async def get_product_detail(self, product_id: uuid.UUID) -> ProductDetail:
+        row = await self.repo.get_by_id(product_id)
+        if not row:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        images = await self.repo.get_images(product_id)
+
+        redis = await get_redis()
+        tenant_info = await self._get_tenant_cached(row["tenant_id"], redis)
+        tenant_name = tenant_info["name"] if tenant_info else f"Tenant #{row['tenant_id']}"
+
+        return ProductDetail(
+            id=row["id"],
+            tenant_id=row["tenant_id"],
+            tenant_name=tenant_name,
+            category=CategoryRef(id=row["category_id"], name=row["category_name"]),
+            title=row["title"],
+            description=row["description"],
+            price=row["price"],
+            currency=row["currency"],
+            stock=row["stock"],
+            status=row["status"],
+            images=[ProductImageRead(**img) for img in images],
+            created_at=row["created_at"],
+        )
+
+    # ------------------------------------------------------------------
+    # GET /products/me
+    # ------------------------------------------------------------------
+
+    async def get_my_products(
+        self,
+        *,
+        bearer_token: str,
+        status_filter: Optional[ProductStatus],
+        category_id: Optional[uuid.UUID],
+        page: int,
+        limit: int,
+    ) -> ProductOwnerListResponse:
+        tenant = await get_tenant_for_owner(bearer_token)
+        tenant_id: int = tenant["id"]
+
+        rows, total = await self.repo.get_owner_listing(
+            tenant_id=tenant_id,
+            status_filter=status_filter,
+            category_id=category_id,
+            page=page,
+            limit=limit,
+        )
+
+        data = [
+            ProductOwnerItem(
+                id=row["id"],
+                category=CategoryRef(id=row["category_id"], name=row["category_name"]),
+                title=row["title"],
+                description=row["description"],
+                price=row["price"],
+                currency=row["currency"],
+                stock=row["stock"],
+                status=row["status"],
+                created_at=row["created_at"],
+            )
+            for row in rows
+        ]
+
+        return ProductOwnerListResponse(data=data, total=total, page=page, limit=limit)
+
+    # ------------------------------------------------------------------
+    # GET /products
+    # ------------------------------------------------------------------
+
+    async def get_products(
+        self,
+        *,
+        category_id: Optional[uuid.UUID],
+        q: Optional[str],
+        min_price: Optional[Decimal],
+        max_price: Optional[Decimal],
+        currency: Optional[Currency],
+        sort: str,
+        page: int,
+        limit: int,
+    ) -> ProductListResponse:
+        rows, total = await self.repo.get_listing(
+            category_id=category_id,
+            q=q,
+            min_price=min_price,
+            max_price=max_price,
+            currency=currency,
+            sort=sort,
+            page=page,
+            limit=limit,
+        )
+
+        # Résolution batch des tenants (cache Redis → fallback HTTP)
+        unique_tenant_ids = list({r["tenant_id"] for r in rows})
+        tenant_map = await self._resolve_tenants(unique_tenant_ids)
+
+        data: list[ProductListItem] = []
+        for row in rows:
+            tenant_info = tenant_map.get(row["tenant_id"])
+            if not tenant_info:
+                # Tenant inactif ou introuvable : on exclut le produit
+                continue
+
+            data.append(
+                ProductListItem(
+                    id=row["id"],
+                    tenant_id=row["tenant_id"],
+                    tenant_name=tenant_info["name"],
+                    category=CategoryRef(
+                        id=row["category_id"],
+                        name=row["category_name"],
+                    ),
+                    title=row["title"],
+                    price=row["price"],
+                    currency=row["currency"],
+                    stock=row["stock"],
+                    main_image=row.get("main_image"),
+                )
+            )
+
+        return ProductListResponse(data=data, total=total, page=page, limit=limit)
+
+    async def _resolve_tenants(self, tenant_ids: list[int]) -> dict[int, dict]:
+        """Retourne un mapping tenant_id → {id, name, status} pour les tenants actifs."""
+        result: dict[int, dict] = {}
+        redis = await get_redis()
+
+        for tenant_id in tenant_ids:
+            info = await self._get_tenant_cached(tenant_id, redis)
+            if info and info.get("status") == "active":
+                result[tenant_id] = info
+
+        return result
+
+    async def _get_tenant_cached(self, tenant_id: int, redis) -> dict | None:
+        cache_key = f"tenant:public:{tenant_id}"
+
+        if redis:
+            raw = await redis.get(cache_key)
+            if raw is not None:
+                return json.loads(raw)
+
+        info = await get_tenant_public(tenant_id)
+
+        if redis:
+            ttl = _TENANT_CACHE_TTL if info else _TENANT_MISS_TTL
+            await redis.set(cache_key, json.dumps(info), ex=ttl)
+
+        return info

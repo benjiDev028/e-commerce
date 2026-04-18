@@ -6,6 +6,11 @@ from contextlib import asynccontextmanager
 
 from app.core.logging import setup_logging, get_logger
 from app.core.auth_middleware import AuthMiddleware
+from app.core.cache import close_redis
+from app.api.admin_category_router import router as admin_category_router
+from app.api.admin_product_router import router as admin_product_router
+from app.api.category_router import router as category_router
+from app.api.product_router import router as product_router
 
 setup_logging()
 logger = get_logger("main")
@@ -15,6 +20,7 @@ logger = get_logger("main")
 async def lifespan(app: FastAPI):
     logger.info("🚀 Catalog Service starting...")
     yield
+    await close_redis()
     logger.info("🛑 Catalog Service stopping...")
 
 
@@ -36,9 +42,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Routers — à ajouter au fur et à mesure
-# from app.api.product_router import router as product_router
-# app.include_router(product_router, prefix="/v1")
+app.include_router(category_router, prefix="/v1")
+app.include_router(admin_category_router, prefix="/v1")
+app.include_router(admin_product_router, prefix="/v1")
+app.include_router(product_router, prefix="/v1")
 
 
 @app.get("/")

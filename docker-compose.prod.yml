@@ -75,6 +75,20 @@ services:
     networks:
       - multi_network
 
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: multi_redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - multi_network
+
   # PostgreSQL for Catalog Service
   postgres_catalog:
     image: postgres:16-alpine
@@ -113,6 +127,8 @@ services:
       postgres_catalog:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9002/v1/health"]
