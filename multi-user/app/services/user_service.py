@@ -121,3 +121,82 @@ class UserService:
 
         user.role = UserRole.owner
         return await self.repo.update(user)
+    # =========================
+    # UPDATE SELF
+    # =========================
+    async def update_me(self, user_id, data):
+        user = await self.repo.get_by_id(user_id)
+
+        if not user:
+            raise HTTPException(404, "User not found")
+
+        user.first_name = data.first_name or user.first_name
+        user.last_name = data.last_name or user.last_name
+        user.phone_number = data.phone_number or user.phone_number
+
+        return await self.repo.update(user)
+
+    # =========================
+    # DELETE SELF
+    # =========================
+    async def delete_me(self, user_id):
+        user = await self.repo.get_by_id(user_id)
+
+        if not user:
+            raise HTTPException(404, "User not found")
+
+        await self.repo.delete(user)
+
+        return {"message": "User deleted"}
+
+    # =========================
+    # ADMIN UPDATE USER
+    # =========================
+    async def admin_update(self, user_id, data):
+        user = await self.repo.get_by_id(user_id)
+
+        if not user:
+            raise HTTPException(404, "User not found")
+
+        for field, value in data.dict(exclude_unset=True).items():
+            setattr(user, field, value)
+
+        return await self.repo.update(user)
+
+    # =========================
+    # ADMIN DELETE
+    # =========================
+    async def admin_delete(self, user_id):
+        user = await self.repo.get_by_id(user_id)
+
+        if not user:
+            raise HTTPException(404, "User not found")
+
+        await self.repo.delete(user)
+
+        return {"message": "User deleted"}
+
+    # =========================
+    # LIST USERS
+    # =========================
+    async def list_users(self, role=None):
+        return await self.repo.list_users(role)
+
+    # =========================
+    # CREATE ADMIN
+    # =========================
+    async def create_admin(self, data):
+        existing = await self.repo.get_by_email(data.email)
+
+        if existing:
+            raise HTTPException(400, "Email already exists")
+
+        user = User(
+            email=data.email,
+            password_hash=hash_password(data.password),
+            role=UserRole.admin,
+            created_at=datetime.now(timezone.utc),
+            updated_at=datetime.now(timezone.utc),
+        )
+
+        return await self.repo.create(user)

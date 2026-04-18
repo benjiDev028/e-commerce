@@ -73,7 +73,7 @@ class UserRepository:
             logger.error(f"Erreur create user: {e}")
             raise RuntimeError("Database error while creating user") from e
         
-        # -------------------------
+    # -------------------------
     # GET ALL USERS
     # -------------------------
     async def get_all(self, limit: int = 50, offset: int = 0) -> tuple[list[User], int]:
@@ -102,3 +102,33 @@ class UserRepository:
             await self.db.rollback()
             logger.error(f"Erreur update user: {e}")
             raise RuntimeError("Database error while updating user") from e
+    # =========================
+    # DELETE USER
+    # =========================
+    async def delete(self, user: User):
+        try:
+            await self.db.delete(user)
+            await self.db.commit()
+            logger.info(f"Utilisateur supprimé id={user.id}")
+
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur delete user: {e}")
+            raise RuntimeError("Database error while deleting user") from e
+
+    # -------------------------
+    # GET ALL USERS
+    # -------------------------
+    async def list_users(self,role: str , limit: int = 50, offset: int = 0) -> tuple[list[User], int]:
+        try:
+            count_stmt = select(func.count()).select_from(User)
+            count_result = await self.db.execute(count_stmt)
+            total = count_result.scalar()
+
+            stmt = select(User).limit(limit).offset(offset)
+            stmt = stmt.where(User.role == role)
+            result = await self.db.execute(stmt)
+            return list(result.scalars().all()), total
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur list_users: {e}")
+            raise RuntimeError("Database error while fetching users") from e

@@ -12,7 +12,7 @@ from app.core.logging import get_logger
 
 logger = get_logger("admin_router")
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+router = APIRouter(prefix="/admintmp", tags=["admin"])
 
 
 # -------------------------

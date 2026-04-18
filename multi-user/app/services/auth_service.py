@@ -192,7 +192,7 @@ class AuthService:
         # 👉 futur microservice notification
         # notification.send(email, code)
 
-        logger.info(f"AUDIT verification_code_sent user_id={user.id} and code={code}")
+        logger.info(f"AUDIT verification_code_sent user_id={user.id} and code=*****")
 
         return {"message": "verification code sent"}
 

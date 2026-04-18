@@ -63,3 +63,33 @@ class UserCreate(BaseModel):
 class UserLogin(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8)
+
+
+# =========================
+# USER UPDATE (SELF)
+# =========================
+class UserUpdate(BaseModel):
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    phone_number: Optional[str] = None
+
+
+# =========================
+# ADMIN UPDATE
+# =========================
+class AdminUserUpdate(BaseModel):
+    email: Optional[EmailStr] = None
+    role: Optional[str] = None
+    is_active: Optional[bool] = None
+    email_verified: Optional[bool] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    phone_number: Optional[str] = None
+
+
+# =========================
+# CREATE ADMIN
+# =========================
+class AdminCreate(BaseModel):
+    email: EmailStr
+    password: str = Field(..., min_length=8)
