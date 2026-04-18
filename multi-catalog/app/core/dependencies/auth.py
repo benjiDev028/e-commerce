@@ -7,6 +7,19 @@ from app.core.logging import get_logger
 logger = get_logger("auth_dependency")
 
 
+def get_bearer_token(request: Request) -> str:
+    """Extrait le token JWT brut depuis le header Authorization.
+    Utilisé pour les appels inter-services (ex: forwarding vers tenant-service).
+    """
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing or invalid Authorization header",
+        )
+    return auth_header.removeprefix("Bearer ").strip()
+
+
 def get_current_user(request: Request) -> Dict[str, Any]:
     user = getattr(request.state, "user", None)
 
@@ -39,6 +52,7 @@ def get_current_user(request: Request) -> Dict[str, Any]:
         "user_id": user_id,
         "role": user.get("role"),
         "email": user.get("email"),
+        "token": getattr(request.state, "token", None),
     }
 
 

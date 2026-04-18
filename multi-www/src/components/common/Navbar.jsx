@@ -1,179 +1,547 @@
-import { cva } from "class-variance-authority";
-import { Link, useNavigate } from "react-router-dom";
-import { ShoppingBag, User } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Menu, Search, ShoppingBag, User, X, ChevronDown, ArrowRight } from "lucide-react";
 import { cn } from "../../utils/cn";
+import { toSlug } from "../../utils/toSlug";
 import { useAuthStore } from "../../store/authStore";
 import { useCartStore } from "../../store/cartStore";
 import { ROUTES } from "../../constants/routes";
 import { authApi } from "../../lib/api/auth.api";
+import { categoryApi } from "../../lib/api/category.api";
 
 // ─── Variantes CVA ────────────────────────────────────────────────────────────
 
-const navbarVariants = cva(
-  // Base commune à toutes les variantes — blur conservé sur toutes
-  "sticky top-0 z-50 w-full backdrop-blur-md transition-colors duration-300",
-  {
-    variants: {
-      variant: {
-        // Fond blanc flou — page standard
-        default: "bg-white/80 border-b border-gray-100",
-        // Transparent flou — à poser sur un hero image (texte blanc)
-        transparent: "bg-white/10 border-transparent",
-        // Fond sombre flou — page dark ou section colorée
-        dark: "bg-gray-900/90 border-b border-gray-800",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
-  }
-);
+function navClass(variant) {
+  const base =
+    "fixed top-0 left-0 right-0 z-50 w-full transition-all duration-300";
+  if (variant === "transparent")
+    return `${base} bg-transparent border-transparent`;
+  return `${base} bg-white border-b border-stone-100`;
+}
 
-const logoVariants = cva("text-lg font-semibold tracking-tight", {
-  variants: {
-    variant: {
-      default:     "text-gray-900",
-      transparent: "text-white",
-      dark:        "text-white",
-    },
-  },
-  defaultVariants: { variant: "default" },
-});
+function textClass(variant, muted = false) {
+  if (variant === "transparent")
+    return muted ? "text-white/60" : "text-white";
+  return muted ? "text-stone-400" : "text-stone-800";
+}
 
-const linkVariants = cva("text-sm transition-colors", {
-  variants: {
-    variant: {
-      default:     "text-gray-500 hover:text-gray-900",
-      transparent: "text-white/80 hover:text-white",
-      dark:        "text-gray-400 hover:text-white",
-    },
-  },
-  defaultVariants: { variant: "default" },
-});
-
-const iconVariants = cva("transition-colors", {
-  variants: {
-    variant: {
-      default:     "text-gray-600 hover:text-gray-900",
-      transparent: "text-white/80 hover:text-white",
-      dark:        "text-gray-400 hover:text-white",
-    },
-  },
-  defaultVariants: { variant: "default" },
-});
-
-const badgeVariants = cva(
-  "absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full text-[10px] font-medium flex items-center justify-center",
-  {
-    variants: {
-      variant: {
-        default:     "bg-gray-900 text-white",
-        transparent: "bg-white text-gray-900",
-        dark:        "bg-white text-gray-900",
-      },
-    },
-    defaultVariants: { variant: "default" },
-  }
-);
+function iconClass(variant) {
+  if (variant === "transparent") return "text-white/80 hover:text-white";
+  return "text-stone-600 hover:text-stone-900";
+}
 
 // ─── Composant ────────────────────────────────────────────────────────────────
 
-/**
- * Navbar réutilisable avec variantes CVA.
- *
- * @param {"default"|"transparent"|"dark"} variant
- * @param {Array<{label: string, to: string}>} links - liens de navigation centrale (optionnel)
- * @param {string} className - classes supplémentaires
- */
-export function Navbar({ variant = "default", links = [], className }) {
+export function Navbar({ variant = "default", className }) {
+  const navigate   = useNavigate();
+  const location   = useLocation();
   const { user, logout } = useAuthStore();
-  const navigate = useNavigate();
-  const cartCount = useCartStore((s) =>
+  const cartCount  = useCartStore((s) =>
     s.items.reduce((acc, i) => acc + i.quantity, 0)
   );
 
+  // États UI
+  const [searchOpen,    setSearchOpen]    = useState(false);
+  const [mobileOpen,    setMobileOpen]    = useState(false);
+  const [accountOpen,   setAccountOpen]   = useState(false);
+  const [catsOpen,      setCatsOpen]      = useState(false);
+  const [mobileCatsOpen, setMobileCatsOpen] = useState(false);
+  const [searchQuery,   setSearchQuery]   = useState("");
+
+  const searchInputRef = useRef(null);
+  const accountRef     = useRef(null);
+  const catTimerRef    = useRef(null);
+
+  // ── Catégories depuis l'API ─────────────────────────────────────────────────
+  const { data: categories = [] } = useQuery({
+    queryKey: ["nav-categories"],
+    queryFn:  categoryApi.getAll,
+    staleTime: 1000 * 60 * 10,
+    retry: false,
+  });
+
+  // ── Fermer tout au changement de route ──────────────────────────────────────
+  useEffect(() => {
+    setMobileOpen(false);
+    setAccountOpen(false);
+    setSearchOpen(false);
+    setCatsOpen(false);
+  }, [location.pathname]);
+
+  // ── Bloquer le scroll quand le drawer mobile est ouvert ─────────────────────
+  useEffect(() => {
+    document.body.style.overflow = mobileOpen ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [mobileOpen]);
+
+  // ── Fermer au clavier (Escape) ───────────────────────────────────────────────
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setSearchOpen(false);
+        setAccountOpen(false);
+        setCatsOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  // ── Auto-focus sur le champ de recherche ────────────────────────────────────
+  useEffect(() => {
+    if (searchOpen) setTimeout(() => searchInputRef.current?.focus(), 50);
+  }, [searchOpen]);
+
+  // ── Fermer account en cliquant en dehors ────────────────────────────────────
+  useEffect(() => {
+    const onOutside = (e) => {
+      if (accountRef.current && !accountRef.current.contains(e.target)) {
+        setAccountOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onOutside);
+    return () => document.removeEventListener("mousedown", onOutside);
+  }, []);
+
+  // ── Handlers ────────────────────────────────────────────────────────────────
+  const handleCatEnter = () => {
+    clearTimeout(catTimerRef.current);
+    setCatsOpen(true);
+  };
+  const handleCatLeave = () => {
+    catTimerRef.current = setTimeout(() => setCatsOpen(false), 120);
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    if (!q) return;
+    setSearchOpen(false);
+    setSearchQuery("");
+    navigate(`${ROUTES.SHOPS}?q=${encodeURIComponent(q)}`);
+  };
+
   const handleLogout = async () => {
-    const refreshToken = localStorage.getItem("refresh_token");
-    if (refreshToken) {
-      await authApi.logout(refreshToken).catch(() => {});
-    }
+    const rt = localStorage.getItem("refresh_token");
+    if (rt) await authApi.logout(rt).catch(() => {});
     logout();
     navigate(ROUTES.LOGIN);
   };
 
-  const defaultLinks = [
-    { label: "Boutiques", to: ROUTES.SHOPS },
+  // ── Liens nav centraux ───────────────────────────────────────────────────────
+  const navLinks = [
+    { label: "Nouveautés",  to: ROUTES.SHOPS },
+    { label: "Boutiques",   to: ROUTES.SHOPS },
   ];
 
-  const navLinks = links.length > 0 ? links : defaultLinks;
-
   return (
-    <header className={cn(navbarVariants({ variant }), className)}>
-      <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+    <>
+      {/* ════════════════════════ NAVBAR PRINCIPALE ════════════════════════ */}
+      <header className={cn(navClass(variant), className)}>
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-6">
 
-        {/* Logo */}
-        <Link to={ROUTES.HOME} className={logoVariants({ variant })}>
-          MultiShop
-        </Link>
+          {/* ── Gauche : hamburger (mobile) + Logo ─────────────────────────── */}
+          <div className="flex items-center gap-4">
+            {/* Hamburger — visible sur mobile uniquement */}
+            <button
+              onClick={() => setMobileOpen(true)}
+              className={cn("md:hidden p-1 -ml-1", iconClass(variant))}
+              aria-label="Menu"
+            >
+              <Menu size={22} strokeWidth={1.5} />
+            </button>
 
-        {/* Nav centrale */}
-        <nav className="hidden md:flex items-center gap-8">
-          {navLinks.map(({ label, to }) => (
-            <Link key={to} to={to} className={linkVariants({ variant })}>
-              {label}
+            {/* Logo */}
+            <Link
+              to={ROUTES.HOME}
+              className={cn(
+                "text-base font-semibold tracking-[0.12em] uppercase transition-colors",
+                textClass(variant)
+              )}
+            >
+              MultiShop
             </Link>
-          ))}
-        </nav>
+          </div>
 
-        {/* Actions droite */}
-        <div className="flex items-center gap-5">
+          {/* ── Centre : liens navigation (desktop) ────────────────────────── */}
+          <nav className="hidden md:flex items-center gap-8 flex-1 justify-center">
+            {navLinks.map(({ label, to }) => (
+              <Link
+                key={label}
+                to={to}
+                className={cn(
+                  "text-xs tracking-[0.1em] uppercase transition-colors",
+                  textClass(variant, true),
+                  "hover:opacity-100",
+                  variant === "transparent"
+                    ? "hover:text-white"
+                    : "hover:text-stone-900"
+                )}
+              >
+                {label}
+              </Link>
+            ))}
 
-          {/* Panier */}
-          <Link to={ROUTES.CART} className={cn("relative", iconVariants({ variant }))}>
-            <ShoppingBag size={22} strokeWidth={1.5} />
-            {cartCount > 0 && (
-              <span className={badgeVariants({ variant })}>
-                {cartCount}
-              </span>
-            )}
-          </Link>
-
-          {/* Compte */}
-          {user ? (
-            <div className="relative group">
-              <button className={cn("flex items-center gap-1 text-sm font-medium", linkVariants({ variant }))}>
-                {user.first_name}
+            {/* Catégories — avec dropdown API ─────────────────────── */}
+            <div
+              className="relative"
+              onMouseEnter={handleCatEnter}
+              onMouseLeave={handleCatLeave}
+            >
+              <button
+                className={cn(
+                  "flex items-center gap-1 text-xs tracking-[0.1em] uppercase transition-colors",
+                  textClass(variant, true),
+                  variant === "transparent"
+                    ? "hover:text-white"
+                    : "hover:text-stone-900"
+                )}
+              >
+                Catégories
+                <ChevronDown
+                  size={12}
+                  strokeWidth={1.5}
+                  className={cn(
+                    "transition-transform duration-200",
+                    catsOpen ? "rotate-180" : "rotate-0"
+                  )}
+                />
               </button>
-              <div className="absolute right-0 top-8 w-44 bg-white border border-gray-100 rounded-xl shadow-lg py-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
-                <Link
-                  to={ROUTES.ACCOUNT_PROFILE}
-                  className="block px-4 py-2 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-50"
-                >
-                  Mon compte
-                </Link>
-                <Link
-                  to={ROUTES.ACCOUNT_ORDERS}
-                  className="block px-4 py-2 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-50"
-                >
-                  Mes commandes
-                </Link>
-                <hr className="my-1 border-gray-100" />
-                <button
-                  onClick={handleLogout}
-                  className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-gray-50"
-                >
-                  Déconnexion
-                </button>
+
+              {/* Dropdown catégories */}
+              <div
+                className={cn(
+                  "absolute top-full left-1/2 -translate-x-1/2 mt-3 w-56 bg-white border border-stone-100 shadow-lg py-2 transition-all duration-200",
+                  catsOpen
+                    ? "opacity-100 translate-y-0 pointer-events-auto"
+                    : "opacity-0 -translate-y-2 pointer-events-none"
+                )}
+              >
+                {categories.length === 0 ? (
+                  /* Skeleton */
+                  Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="px-4 py-2.5">
+                      <div className="h-3 bg-stone-100 rounded animate-pulse w-3/4" />
+                    </div>
+                  ))
+                ) : (
+                  categories.map((cat) => (
+                    <Link
+                      key={cat.id}
+                      to={ROUTES.CATEGORY(toSlug(cat.name))}
+                      className="block px-4 py-2.5 text-xs text-stone-600 hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
+                    >
+                      {cat.name}
+                    </Link>
+                  ))
+                )}
+                <div className="border-t border-stone-100 mt-1 pt-1">
+                  <Link
+                    to={ROUTES.SHOPS}
+                    className="flex items-center justify-between px-4 py-2.5 text-xs text-stone-400 hover:text-stone-900 tracking-wide transition-colors"
+                  >
+                    Voir tout <ArrowRight size={11} strokeWidth={1.5} />
+                  </Link>
+                </div>
               </div>
             </div>
+          </nav>
+
+          {/* ── Droite : icônes actions ─────────────────────────────────────── */}
+          <div className="flex items-center gap-4">
+
+            {/* Recherche */}
+            <button
+              onClick={() => setSearchOpen((v) => !v)}
+              className={cn("p-1 transition-colors", iconClass(variant))}
+              aria-label="Rechercher"
+            >
+              {searchOpen ? (
+                <X size={20} strokeWidth={1.5} />
+              ) : (
+                <Search size={20} strokeWidth={1.5} />
+              )}
+            </button>
+
+            {/* Compte */}
+            {user ? (
+              <div className="relative hidden md:block" ref={accountRef}>
+                <button
+                  onClick={() => setAccountOpen((v) => !v)}
+                  className={cn(
+                    "flex items-center gap-1.5 text-xs tracking-wide transition-colors",
+                    textClass(variant, true),
+                    variant === "transparent"
+                      ? "hover:text-white"
+                      : "hover:text-stone-900"
+                  )}
+                >
+                  <User size={18} strokeWidth={1.5} />
+                  <span className="hidden lg:inline">{user.first_name}</span>
+                  <ChevronDown
+                    size={11}
+                    strokeWidth={1.5}
+                    className={cn(
+                      "transition-transform duration-200",
+                      accountOpen ? "rotate-180" : ""
+                    )}
+                  />
+                </button>
+
+                {/* Dropdown compte */}
+                <div
+                  className={cn(
+                    "absolute right-0 top-full mt-3 w-48 bg-white border border-stone-100 shadow-lg py-1 transition-all duration-200",
+                    accountOpen
+                      ? "opacity-100 translate-y-0 pointer-events-auto"
+                      : "opacity-0 -translate-y-2 pointer-events-none"
+                  )}
+                >
+                  <Link
+                    to={ROUTES.ACCOUNT_PROFILE}
+                    className="block px-4 py-2.5 text-xs text-stone-600 hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
+                  >
+                    Mon compte
+                  </Link>
+                  <Link
+                    to={ROUTES.ACCOUNT_ADDRESSES}
+                    className="block px-4 py-2.5 text-xs text-stone-600 hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
+                  >
+                    Mes adresses
+                  </Link>
+                  <Link
+                    to={ROUTES.ACCOUNT_ORDERS}
+                    className="block px-4 py-2.5 text-xs text-stone-600 hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
+                  >
+                    Mes commandes
+                  </Link>
+                  <div className="border-t border-stone-100 mt-1 pt-1">
+                    <button
+                      onClick={handleLogout}
+                      className="w-full text-left px-4 py-2.5 text-xs text-red-400 hover:text-red-600 hover:bg-stone-50 tracking-wide transition-colors"
+                    >
+                      Déconnexion
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <Link
+                to={ROUTES.LOGIN}
+                className={cn(
+                  "hidden md:flex items-center gap-1.5 text-xs tracking-wide transition-colors",
+                  textClass(variant, true),
+                  variant === "transparent"
+                    ? "hover:text-white"
+                    : "hover:text-stone-900"
+                )}
+              >
+                <User size={18} strokeWidth={1.5} />
+                <span className="hidden lg:inline">Connexion</span>
+              </Link>
+            )}
+
+            {/* Panier */}
+            <Link
+              to={ROUTES.CART}
+              className={cn("relative p-1 transition-colors", iconClass(variant))}
+              aria-label="Panier"
+            >
+              <ShoppingBag size={20} strokeWidth={1.5} />
+              {cartCount > 0 && (
+                <span
+                  className={cn(
+                    "absolute -top-1 -right-1 w-4 h-4 rounded-full text-[10px] font-semibold flex items-center justify-center",
+                    variant === "transparent"
+                      ? "bg-white text-stone-900"
+                      : "bg-stone-900 text-white"
+                  )}
+                >
+                  {cartCount}
+                </span>
+              )}
+            </Link>
+          </div>
+        </div>
+
+        {/* ── Barre de recherche dépliable ───────────────────────────────────── */}
+        <div
+          className={cn(
+            "overflow-hidden transition-all duration-300 bg-white border-t border-stone-100",
+            searchOpen ? "max-h-16 opacity-100" : "max-h-0 opacity-0"
+          )}
+        >
+          <form
+            onSubmit={handleSearchSubmit}
+            className="max-w-7xl mx-auto px-6 h-14 flex items-center gap-3"
+          >
+            <Search size={16} strokeWidth={1.5} className="text-stone-400 flex-shrink-0" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Rechercher un produit, une boutique…"
+              className="flex-1 bg-transparent text-sm text-stone-800 placeholder-stone-400 focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="text-stone-400 hover:text-stone-700 transition-colors"
+              >
+                <X size={14} strokeWidth={1.5} />
+              </button>
+            )}
+            <button
+              type="submit"
+              className="text-[11px] tracking-[0.2em] uppercase text-stone-500 hover:text-stone-900 transition-colors"
+            >
+              Rechercher
+            </button>
+          </form>
+        </div>
+      </header>
+
+      {/* ════════════════════════ DRAWER MOBILE ════════════════════════════ */}
+
+      {/* Overlay sombre */}
+      <div
+        onClick={() => setMobileOpen(false)}
+        className={cn(
+          "fixed inset-0 z-40 bg-black/50 transition-opacity duration-300 md:hidden",
+          mobileOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        )}
+      />
+
+      {/* Panel drawer */}
+      <div
+        className={cn(
+          "fixed top-0 left-0 z-50 h-full w-[300px] bg-white flex flex-col transition-transform duration-300 md:hidden",
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        {/* Header drawer */}
+        <div className="flex items-center justify-between px-5 h-16 border-b border-stone-100">
+          <Link
+            to={ROUTES.HOME}
+            className="text-sm font-semibold tracking-[0.12em] uppercase text-stone-900"
+          >
+            MultiShop
+          </Link>
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="text-stone-500 hover:text-stone-900 p-1"
+          >
+            <X size={20} strokeWidth={1.5} />
+          </button>
+        </div>
+
+        {/* Recherche mobile */}
+        <div className="px-5 py-4 border-b border-stone-100">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex items-center gap-2 border border-stone-200 px-3 py-2.5"
+          >
+            <Search size={14} strokeWidth={1.5} className="text-stone-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Rechercher…"
+              className="flex-1 text-sm text-stone-800 placeholder-stone-400 focus:outline-none bg-transparent"
+            />
+          </form>
+        </div>
+
+        {/* Liens et catégories */}
+        <nav className="flex-1 overflow-y-auto px-5 py-4">
+          <Link
+            to={ROUTES.SHOPS}
+            className="block py-3 text-xs tracking-[0.15em] uppercase text-stone-700 border-b border-stone-100"
+          >
+            Nouveautés
+          </Link>
+          <Link
+            to={ROUTES.SHOPS}
+            className="block py-3 text-xs tracking-[0.15em] uppercase text-stone-700 border-b border-stone-100"
+          >
+            Boutiques
+          </Link>
+
+          {/* Catégories dépliables */}
+          <button
+            onClick={() => setMobileCatsOpen((v) => !v)}
+            className="w-full flex items-center justify-between py-3 text-xs tracking-[0.15em] uppercase text-stone-700 border-b border-stone-100"
+          >
+            Catégories
+            <ChevronDown
+              size={13}
+              strokeWidth={1.5}
+              className={cn(
+                "transition-transform duration-200",
+                mobileCatsOpen ? "rotate-180" : ""
+              )}
+            />
+          </button>
+
+          <div
+            className={cn(
+              "overflow-hidden transition-all duration-300",
+              mobileCatsOpen ? "max-h-96" : "max-h-0"
+            )}
+          >
+            {categories.map((cat) => (
+              <Link
+                key={cat.id}
+                to={ROUTES.CATEGORY(toSlug(cat.name))}
+                className="flex items-center justify-between pl-4 py-2.5 text-xs text-stone-500 hover:text-stone-900 border-b border-stone-50 transition-colors"
+              >
+                {cat.name}
+                <ArrowRight size={11} strokeWidth={1.5} className="text-stone-300" />
+              </Link>
+            ))}
+          </div>
+        </nav>
+
+        {/* Footer drawer — compte */}
+        <div className="border-t border-stone-100 px-5 py-4">
+          {user ? (
+            <>
+              <p className="text-[11px] text-stone-400 uppercase tracking-wider mb-3">
+                {user.first_name} {user.last_name}
+              </p>
+              <Link
+                to={ROUTES.ACCOUNT_PROFILE}
+                className="block py-2 text-xs text-stone-600 hover:text-stone-900 transition-colors"
+              >
+                Mon compte
+              </Link>
+              <Link
+                to={ROUTES.ACCOUNT_ORDERS}
+                className="block py-2 text-xs text-stone-600 hover:text-stone-900 transition-colors"
+              >
+                Mes commandes
+              </Link>
+              <button
+                onClick={handleLogout}
+                className="mt-2 text-xs text-red-400 hover:text-red-600 transition-colors"
+              >
+                Déconnexion
+              </button>
+            </>
           ) : (
-            <Link to={ROUTES.LOGIN} className={cn("font-medium", linkVariants({ variant }))}>
-              Connexion
+            <Link
+              to={ROUTES.LOGIN}
+              className="flex items-center gap-2 text-xs tracking-[0.15em] uppercase text-stone-700"
+            >
+              <User size={15} strokeWidth={1.5} />
+              Se connecter
             </Link>
           )}
         </div>
-
       </div>
-    </header>
+    </>
   );
 }

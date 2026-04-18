@@ -233,8 +233,13 @@ export default function DashboardLayout() {
     navigate(ROUTES.LOGIN);
   };
 
+<<<<<<< HEAD
   // Breadcrumb — derived from path segments after /owner/dashboard
   const segments = location.pathname.replace(/^\/owner\/dashboard\/?/, "").split("/").filter(Boolean);
+=======
+  // Breadcrumb — derived from path segments after /dashboard
+  const segments = location.pathname.replace(/^\/dashboard\/?/, "").split("/").filter(Boolean);
+>>>>>>> 3c3546ec (fastest www)
   const crumbs = segments
     .filter((s) => !/^[0-9a-f-]{8,}$/i.test(s)) // skip UUIDs
     .map((s) => CRUMB_MAP[s] ?? s);

@@ -1,210 +1,28 @@
-# MultiShop — Front-end
+# Front-end — MultiShop
 
-Application e-commerce multi-boutiques construite avec **React 19**, **TanStack Query**, **Zustand** et **Tailwind CSS**.
+Application e-commerce multi-boutiques. Permet aux clients de parcourir les boutiques, les produits, gérer leur panier et passer commande.
 
----
-
-## Lancer le projet
-
-```bash
-npm install
-npm start        # http://localhost:3000
-npm run build    # build de production
-```
-
-> Le projet nécessite le package `sass` (déjà installé) pour compiler les fichiers `.scss`.
+- **Port** : 3000
+- **Type** : SPA (Single Page Application)
+- **Point d'entrée** : `src/index.js`
 
 ---
 
-## Stack technique
+## Stack
 
-| Outil | Rôle |
-|---|---|
-| React 19 | UI |
-| React Router v7 | Routing |
-| TanStack Query v5 | Fetching & cache serveur |
-| Zustand v5 | État global client (auth, panier) |
-| Axios | Client HTTP |
-| React Hook Form + Zod | Formulaires & validation |
-| Tailwind CSS | Styles utilitaires |
-| SCSS | Variables, reset, styles custom |
-
----
-
-## Architecture
-
-```
-src/
-├── app/                  → Configuration du router
-├── assets/styles/        → SCSS (variables, reset, formulaires)
-├── components/
-│   ├── ui/               → Composants atomiques réutilisables
-│   └── common/           → Composants partagés entre features
-├── constants/            → Constantes globales (routes)
-├── hooks/                → Hooks globaux réutilisables
-├── layouts/              → Gabarits de page (AppLayout, AuthLayout, Header)
-├── lib/
-│   ├── api/              → Appels HTTP vers le backend (1 fichier par domaine)
-│   └── queryClient.js    → Configuration TanStack Query
-├── pages/                → Pages non rattachées à une feature (HomePage)
-├── features/             → Modules métier (auth, cart, orders…)
-├── store/                → Stores Zustand (auth, panier)
-└── utils/                → Fonctions utilitaires pures
-```
-
----
-
-## Flow de données
-
-### 1. Point d'entrée
-
-```
-index.js
-  └── <QueryClientProvider>   → fournit TanStack Query à toute l'app
-        └── <App />
-              └── <RouterProvider router={router} />
-```
-
-`index.js` est le point d'entrée CRA. Il monte les providers globaux puis confie le rendu au router.
-
----
-
-### 2. Routing (`app/router.jsx`)
-
-Le router est déclaré avec `createBrowserRouter` (React Router v7). Il définit deux arbres de routes :
-
-```
-/login  /register        → AuthLayout   (page centrée, sans header)
-/  /shops  /cart  …      → AppLayout    (avec Header)
-  /checkout              → ProtectedRoute → redirige vers /login si non connecté
-  /account/*             → ProtectedRoute → AccountLayout (sidebar nav)
-```
-
-**ProtectedRoute** lit le token dans le store Zustand. Si absent → `<Navigate to="/login" />`.
-
----
-
-### 3. Layouts (`layouts/`)
-
-Les layouts sont des composants qui contiennent un `<Outlet />` — React Router y injecte la page enfant correspondant à la route active.
-
-```
-AppLayout
-  ├── <Header />     → navigation, panier, compte utilisateur
-  └── <Outlet />     → page active (HomePage, ShopsPage, CartPage…)
-
-AuthLayout
-  └── <Outlet />     → LoginPage ou RegisterPage (centrés à l'écran)
-
-AccountLayout        → sidebar (Profil / Adresses / Commandes) + <Outlet />
-```
-
----
-
-### 4. Features (`features/`)
-
-Chaque feature est un module autonome organisé en trois couches :
-
-```
-features/auth/
-  ├── components/    → morceaux d'UI spécifiques à la feature (LoginForm, RegisterForm)
-  ├── hooks/         → logique métier (useLogin, useRegister)
-  └── pages/         → pages complètes montées par le router (LoginPage, RegisterPage)
-```
-
-**Règle** : une feature ne doit importer que depuis `components/ui`, `lib/api`, `store`, `constants` et `utils`. Elle n'importe **jamais** depuis une autre feature.
-
----
-
-### 5. Appels API (`lib/api/`)
-
-Chaque fichier correspond à un domaine métier du backend :
-
-```
-lib/api/
-  ├── client.js       → instance Axios configurée (baseURL, intercepteurs JWT)
-  ├── auth.api.js     → /api/auth/login|register|logout|me
-  ├── shop.api.js     → /api/shops
-  ├── product.api.js  → /api/shops/:slug/products
-  ├── order.api.js    → /api/orders
-  └── user.api.js     → /api/users/me
-```
-
-**Intercepteur request** : injecte automatiquement le header `Authorization: Bearer <token>` sur chaque requête.
-
-**Intercepteur response** : si le backend répond `401`, supprime le token et redirige vers `/login`.
-
-Les fonctions API sont consommées dans les hooks via **TanStack Query** :
-
-```js
-// dans un hook (features/auth/hooks/useLogin.js)
-useMutation({ mutationFn: authApi.login })
-
-// dans une page qui lit des données
-useQuery({ queryKey: ['shops'], queryFn: shopApi.getAll })
-```
-
----
-
-### 6. État global (`store/`)
-
-Deux stores Zustand gèrent l'état client :
-
-#### `authStore.js`
-```
-{ user, token }
-  setAuth(user, token)  → persiste le token dans localStorage
-  logout()              → vide user + token, supprime localStorage
-```
-Le token est initialisé depuis `localStorage` au chargement → l'utilisateur reste connecté après refresh.
-
-#### `cartStore.js`
-```
-{ items: [{ product, shopSlug, quantity }] }
-  addItem(product, shopSlug)
-  removeItem(productId)
-  updateQuantity(productId, quantity)
-  clearCart()
-```
-Le panier vit en mémoire (réinitialisé au refresh). Pour le persister, ajouter le middleware `persist` de Zustand.
-
----
-
-### 7. Composants UI (`components/ui/`)
-
-Composants **sans logique métier**, entièrement pilotés par leurs props :
-
-| Composant | Description |
-|---|---|
-| `Button` | Variantes `default / outline / ghost / danger`, tailles `sm / md / lg` via CVA |
-| `Card` | Conteneur avec bordure et shadow (`CardHeader`, `CardBody`) |
-| `Input` | Champ avec label, gestion d'erreur et style focus |
-
-Tous utilisent `cn()` (`utils/cn.js`) — combinaison de `clsx` et `tailwind-merge` — pour merger les classes Tailwind proprement.
-
----
-
-### 8. Styles (`assets/styles/`)
-
-```
-assets/styles/
-  ├── index.scss      → entry point : importe les partials puis @tailwind
-  ├── variables.scss  → tokens de design (couleurs, typo, spacing, breakpoints)
-  ├── base.scss       → reset CSS global (box-sizing, body, liens, boutons…)
-  └── forms.scss      → classes .field et .form réutilisables
-```
-
-**Convention** : Tailwind gère le layout et l'espacement dans les composants JSX. Les fichiers SCSS gèrent uniquement le reset global et les classes utilitaires non couvertes par Tailwind.
-
----
-
-## Ajouter une feature
-
-1. Créer le dossier `src/features/<nom>/`
-2. Ajouter les sous-dossiers `components/`, `hooks/`, `pages/` selon le besoin
-3. Si des appels API sont nécessaires, créer `src/lib/api/<nom>.api.js`
-4. Déclarer les routes dans `src/app/router.jsx`
-5. Ajouter les constantes de routes dans `src/constants/routes.js`
+| Outil | Version | Rôle |
+|---|---|---|
+| React | 19 | UI |
+| React Router | v7 | Routing client-side |
+| TanStack Query | v5 | Fetching & cache serveur |
+| Zustand | v5 | État global client (auth, panier) |
+| Axios | 1.x | Client HTTP |
+| React Hook Form | v7 | Gestion des formulaires |
+| Zod | v4 | Validation des schémas |
+| Tailwind CSS | v3 | Styles utilitaires |
+| SCSS / Sass | 1.x | Variables, reset, styles globaux |
+| class-variance-authority | 0.7 | Variantes de composants (CVA) |
+| lucide-react | 0.577 | Icônes |
 
 ---
 
@@ -212,10 +30,253 @@ assets/styles/
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `REACT_APP_API_URL` | `http://localhost:8000` | URL de base du backend FastAPI |
+| `REACT_APP_API_URL` | `http://localhost:9000` | URL de base du backend (user service) |
 
 Créer un fichier `.env.local` à la racine du projet pour surcharger :
 
 ```env
-REACT_APP_API_URL=http://localhost:8000
+REACT_APP_API_URL=http://localhost:9000
+```
+
+---
+
+## Lancer en local
+
+```bash
+# Depuis multi-www/
+npm install
+npm start        # http://localhost:3000
+npm run build    # build de production dans /build
+```
+
+> Les services backend suivants doivent être démarrés :
+>
+> ```bash
+> docker compose up -d postgres_user postgres_catalog postgres_tenant \
+>                      redis rabbitmq \
+>                      multi_user multi_catalog multi_tenant
+> ```
+
+---
+
+## Architecture
+
+```
+src/
+├── app/
+│   └── router.jsx              → Déclaration des routes (createBrowserRouter)
+│
+├── assets/
+│   ├── images/                 → Assets statiques (catégories, diagonales…)
+│   └── styles/                 → SCSS (index, variables, base, forms, auth)
+│
+├── components/
+│   ├── ui/                     → Composants atomiques (Button, Card, Input, Navbar)
+│   └── common/                 → Composants partagés (Navbar, Field, PhoneField…)
+│
+├── constants/
+│   ├── routes.js               → Constantes ROUTES (chemins d'URL)
+│   └── categories.js           → Données statiques des catégories
+│
+├── features/                   → Modules métier
+│   ├── auth/                   → Login, Register, CustomerRegister
+│   ├── account/                → Profil, Adresses, AccountLayout
+│   ├── cart/                   → Page panier
+│   ├── checkout/               → Page commande
+│   ├── orders/                 → Liste commandes + détail
+│   ├── products/               → Page produit
+│   └── shops/                  → Liste boutiques + page boutique
+│
+├── hooks/                      → Hooks globaux réutilisables
+│
+├── layouts/
+│   ├── AppLayout.jsx           → Layout principal avec Header
+│   ├── AuthLayout.jsx          → Layout centré (Register)
+│   └── LoginLayout.jsx         → Layout avec header (Login)
+│
+├── lib/
+│   ├── api/
+│   │   ├── client.js           → Instance Axios + intercepteurs JWT
+│   │   ├── auth.api.js         → Appels auth/users (login, register, me…)
+│   │   ├── shop.api.js         → Appels boutiques
+│   │   ├── product.api.js      → Appels produits
+│   │   ├── order.api.js        → Appels commandes
+│   │   └── user.api.js         → Appels profil utilisateur
+│   └── queryClient.js          → Configuration TanStack Query
+│
+├── pages/
+│   ├── HomePage.jsx
+│   ├── CategoryPage.jsx
+│   └── WelcomePage.jsx
+│
+├── store/
+│   ├── authStore.js            → Store Zustand — token + user
+│   └── cartStore.js            → Store Zustand — panier (items, quantités)
+│
+└── utils/
+    ├── cn.js                   → clsx + tailwind-merge
+    ├── formatPrice.js          → Formatage des prix
+    └── validators.js           → Règles de validation réutilisables
+```
+
+---
+
+## Routing
+
+| Route | Protection | Composant | Description |
+|---|---|---|---|
+| `/` | publique | `HomePage` | Accueil — vitrine générale |
+| `/login` | publique | `LoginPage` | Connexion |
+| `/register` | publique | `RegisterPage` | Choix du type de compte |
+| `/register/customer` | publique | `CustomerRegisterPage` | Inscription client |
+| `/welcome` | JWT | `WelcomePage` | Page d'accueil post-connexion |
+| `/categories/:slug` | publique | `CategoryPage` | Produits par catégorie |
+| `/shops` | publique | `ShopsPage` | Liste de toutes les boutiques |
+| `/shops/:shopSlug` | publique | `ShopPage` | Page d'une boutique |
+| `/shops/:shopSlug/:productId` | publique | `ProductPage` | Détail d'un produit |
+| `/cart` | publique | `CartPage` | Panier |
+| `/checkout` | JWT | `CheckoutPage` | Commande |
+| `/account/profile` | JWT | `ProfilePage` | Profil utilisateur |
+| `/account/addresses` | JWT | `AddressesPage` | Adresses de livraison |
+| `/account/orders` | JWT | `OrdersPage` | Historique commandes |
+| `/account/orders/:id` | JWT | `OrderDetailPage` | Détail d'une commande |
+
+**ProtectedRoute** : lit le token dans le store Zustand. Si absent → `<Navigate to="/login" />`.
+
+---
+
+## Gestion de l'authentification
+
+### Client HTTP (`lib/api/client.js`)
+
+**Intercepteur request** : injecte automatiquement `Authorization: Bearer <token>` depuis le `localStorage` sur chaque requête.
+
+**Intercepteur response — silent refresh** : si le backend répond `401` sur une route non-auth :
+
+```
+401 reçu
+  ├─ Récupère refresh_token depuis localStorage
+  ├─ Si absent → clearAndRedirect() → /login
+  ├─ Si un refresh est déjà en cours → met la requête en file d'attente
+  ├─ POST /v1/auth/refresh → nouvelle paire de tokens
+  │   ├─ Succès → stocke les nouveaux tokens, rejoue toutes les requêtes en attente
+  │   └─ Échec → clearAndRedirect() → /login
+  └─ Retourne la réponse de la requête originale rejouée
+```
+
+Ce mécanisme garantit qu'aucune requête n'est perdue lors d'un refresh de token.
+
+### Store Zustand — `authStore`
+
+```js
+{ user, token }
+  setTokens(accessToken, refreshToken)  → persiste les deux tokens dans localStorage
+  setUser(user)                         → met à jour le profil
+  logout()                              → vide le store et supprime localStorage
+```
+
+Le `token` est initialisé depuis `localStorage` au chargement → l'utilisateur reste connecté après refresh de page.
+
+---
+
+## Gestion du panier
+
+### Store Zustand — `cartStore`
+
+```js
+{ items: [{ product, shopSlug, quantity }] }
+  addItem(product, shopSlug)            → ajoute ou incrémente
+  removeItem(productId)                 → retire l'article
+  updateQuantity(productId, quantity)   → met à jour (quantity ≤ 0 → removeItem)
+  clearCart()                           → vide le panier
+  totalItems                            → nombre total d'articles
+  totalPrice                            → prix total
+```
+
+> Le panier vit en mémoire — il est réinitialisé au refresh de la page.
+> Pour le persister, ajouter le middleware `persist` de Zustand.
+
+---
+
+## Appels API
+
+Chaque fichier `lib/api/*.api.js` correspond à un domaine métier :
+
+| Fichier | Service backend | Endpoints couverts |
+|---|---|---|
+| `auth.api.js` | multi-user `:9000` | `POST /v1/auth/login`, `/v1/auth/refresh`, `/v1/auth/logout`, `GET /v1/users/me`, `POST /v1/users/signup` |
+| `user.api.js` | multi-user `:9000` | Profil utilisateur |
+| `shop.api.js` | multi-tenant `:9001` | Liste et détail des boutiques |
+| `product.api.js` | multi-catalog `:9002` | Produits par boutique, détail produit |
+| `order.api.js` | *(order service)* | Commandes |
+
+Les fonctions API sont consommées dans les hooks des features via TanStack Query :
+
+```js
+// Lecture de données
+useQuery({ queryKey: ['shops'], queryFn: shopApi.getAll })
+
+// Mutation (login, register…)
+useMutation({ mutationFn: authApi.login })
+```
+
+---
+
+## Composants UI
+
+Composants sans logique métier, pilotés uniquement par leurs props (`components/ui/`) :
+
+| Composant | Description |
+|---|---|
+| `Button` | Variantes `default / outline / ghost / danger`, tailles `sm / md / lg` via CVA |
+| `Card` | Conteneur avec bordure et shadow (`CardHeader`, `CardBody`) |
+| `Input` | Champ avec label et gestion d'erreur |
+| `Navbar` | Barre de navigation commune |
+
+Tous utilisent `cn()` (`utils/cn.js`) — combinaison de `clsx` et `tailwind-merge` — pour merger les classes Tailwind proprement.
+
+---
+
+## Styles
+
+```
+assets/styles/
+  ├── index.scss      → Entry point : importe les partials puis @tailwind
+  ├── variables.scss  → Tokens de design (couleurs, typo, spacing, breakpoints)
+  ├── base.scss       → Reset CSS global (box-sizing, body, liens, boutons…)
+  ├── forms.scss      → Classes .field et .form réutilisables
+  └── auth.scss       → Styles spécifiques aux pages auth
+```
+
+**Convention** : Tailwind gère le layout et l'espacement dans les composants JSX. Les fichiers SCSS gèrent uniquement le reset global et les classes non couvertes par Tailwind.
+
+---
+
+## Ajouter une feature
+
+1. Créer `src/features/<nom>/`
+2. Ajouter les sous-dossiers `components/`, `hooks/`, `pages/` selon le besoin
+3. Si des appels API sont nécessaires, créer `src/lib/api/<nom>.api.js`
+4. Déclarer les routes dans `src/app/router.jsx`
+5. Ajouter les constantes dans `src/constants/routes.js`
+
+**Règle** : une feature n'importe **jamais** depuis une autre feature. Elle ne consomme que `components/ui`, `lib/api`, `store`, `constants` et `utils`.
+
+---
+
+## Dépendances inter-services
+
+```
+multi-www (port 3000)
+    │
+    ├── → multi-user (port 9000)
+    │       POST /v1/auth/login|refresh|logout
+    │       POST /v1/users/signup
+    │       GET  /v1/users/me
+    │
+    ├── → multi-tenant (port 9001)
+    │       Liste et détail des boutiques (tenants)
+    │
+    └── → multi-catalog (port 9002)
+            Produits par boutique, détail produit, catégories
 ```
