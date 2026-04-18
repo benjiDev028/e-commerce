@@ -1,0 +1,58 @@
+import httpx
+from fastapi import HTTPException, status
+
+from app.core.config import settings
+from app.core.logging import get_logger
+
+logger = get_logger("tenant_client")
+
+
+async def get_tenant_for_owner(bearer_token: str) -> dict:
+    url = f"{settings.TENANT_SERVICE_URL}/v1/tenants/me"
+    headers = {"Authorization": f"Bearer {bearer_token}"}
+
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(url, headers=headers)
+    except httpx.RequestError as e:
+        logger.error(f"tenant_client request_error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Tenant service unavailable",
+        )
+
+    if resp.status_code == 404:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tenant associated with this account",
+        )
+
+    if resp.status_code != 200:
+        logger.error(f"tenant_client unexpected_status={resp.status_code} body={resp.text}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Tenant service error",
+        )
+
+    return resp.json()
+
+
+async def get_tenant_public(tenant_id: int) -> dict | None:
+    """Retourne {id, name, status} si le tenant existe et est actif, None sinon."""
+    url = f"{settings.TENANT_SERVICE_URL}/v1/tenants/{tenant_id}/public"
+
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(url)
+    except httpx.RequestError as e:
+        logger.error(f"tenant_client get_tenant_public request_error tenant_id={tenant_id}: {e}")
+        return None
+
+    if resp.status_code == 404:
+        return None
+
+    if resp.status_code != 200:
+        logger.error(f"tenant_client get_tenant_public unexpected_status={resp.status_code} tenant_id={tenant_id}")
+        return None
+
+    return resp.json()

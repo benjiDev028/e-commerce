@@ -1,0 +1,363 @@
+import uuid
+from decimal import Decimal
+from typing import Optional
+
+from sqlalchemy import select, func, and_, asc, desc, or_
+from sqlalchemy.exc import SQLAlchemyError, IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
+
+from app.db.models.category import Category
+from app.db.models.product import Product
+from app.db.models.product_image import ProductImage
+from app.enums.currency import Currency
+from app.enums.product_status import ProductStatus
+from app.core.logging import get_logger
+
+logger = get_logger("product_repository")
+
+_SORT_MAP = {
+    "price_asc": asc(Product.price),
+    "price_desc": desc(Product.price),
+    "newest": desc(Product.created_at),
+}
+
+
+class ProductRepository:
+    def __init__(self, db: AsyncSession):
+        self.db = db
+
+    async def get_active_category(self, category_id: uuid.UUID) -> Category | None:
+        try:
+            stmt = select(Category).where(
+                Category.id == category_id,
+                Category.is_active == True,
+                Category.deleted_at == None,
+            )
+            result = await self.db.execute(stmt)
+            return result.scalar_one_or_none()
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_active_category category_id={category_id}: {e}")
+            raise RuntimeError("Database error while fetching category") from e
+
+    async def create(self, product: Product) -> Product:
+        try:
+            self.db.add(product)
+            await self.db.commit()
+            await self.db.refresh(product)
+            logger.info(f"Product créé id={product.id} tenant_id={product.tenant_id}")
+            return product
+        except IntegrityError as e:
+            await self.db.rollback()
+            logger.warning(f"Conflict création product: {e}")
+            raise ValueError("Product creation conflict") from e
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur create product: {e}")
+            raise RuntimeError("Database error while creating product") from e
+
+    async def get_for_owner(self, product_id: uuid.UUID, tenant_id: int) -> Product | None:
+        """Retourne l'ORM Product si appartient au tenant, None sinon."""
+        try:
+            stmt = select(Product).where(
+                Product.id == product_id,
+                Product.tenant_id == tenant_id,
+                Product.deleted_at == None,
+            )
+            result = await self.db.execute(stmt)
+            return result.scalar_one_or_none()
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_for_owner product_id={product_id} tenant_id={tenant_id}: {e}")
+            raise RuntimeError("Database error while fetching product") from e
+
+    async def update(self, product: Product) -> Product:
+        try:
+            await self.db.commit()
+            await self.db.refresh(product)
+            logger.info(f"Product mis à jour id={product.id}")
+            return product
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur update product id={product.id}: {e}")
+            raise RuntimeError("Database error while updating product") from e
+
+    async def soft_delete(self, product: Product) -> Product:
+        from datetime import datetime, timezone
+        try:
+            product.status = ProductStatus.deleted
+            product.deleted_at = datetime.now(timezone.utc)
+            await self.db.commit()
+            await self.db.refresh(product)
+            logger.info(f"Product soft-deleted id={product.id} tenant_id={product.tenant_id}")
+            return product
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur soft_delete product id={product.id}: {e}")
+            raise RuntimeError("Database error while deleting product") from e
+
+    async def get_by_id(self, product_id: uuid.UUID) -> dict | None:
+        """Retourne le produit + nom de catégorie, None si supprimé ou introuvable."""
+        try:
+            stmt = (
+                select(
+                    Product.id,
+                    Product.tenant_id,
+                    Product.category_id,
+                    Product.title,
+                    Product.description,
+                    Product.price,
+                    Product.currency,
+                    Product.stock,
+                    Product.status,
+                    Product.created_at,
+                    Category.name.label("category_name"),
+                )
+                .join(Category, Product.category_id == Category.id)
+                .where(Product.id == product_id, Product.deleted_at == None)
+            )
+            row = (await self.db.execute(stmt)).mappings().one_or_none()
+            return dict(row) if row else None
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_by_id product_id={product_id}: {e}")
+            raise RuntimeError("Database error while fetching product") from e
+
+    async def get_images(self, product_id: uuid.UUID) -> list[dict]:
+        try:
+            stmt = (
+                select(ProductImage)
+                .where(ProductImage.product_id == product_id)
+                .order_by(asc(ProductImage.sort_order))
+            )
+            rows = (await self.db.execute(stmt)).scalars().all()
+            return [{"id": r.id, "url": r.url, "sort_order": r.sort_order} for r in rows]
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_images product_id={product_id}: {e}")
+            raise RuntimeError("Database error while fetching images") from e
+
+    async def get_image_by_id(self, image_id: uuid.UUID, product_id: uuid.UUID) -> ProductImage | None:
+        try:
+            stmt = select(ProductImage).where(
+                ProductImage.id == image_id,
+                ProductImage.product_id == product_id,
+            )
+            result = await self.db.execute(stmt)
+            return result.scalar_one_or_none()
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_image_by_id image_id={image_id}: {e}")
+            raise RuntimeError("Database error while fetching image") from e
+
+    async def delete_image(self, image: ProductImage) -> None:
+        try:
+            await self.db.delete(image)
+            await self.db.commit()
+            logger.info(f"Image supprimée id={image.id} product_id={image.product_id}")
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur delete_image image_id={image.id}: {e}")
+            raise RuntimeError("Database error while deleting image") from e
+
+    async def get_existing_sort_orders(self, product_id: uuid.UUID) -> set[int]:
+        try:
+            stmt = select(ProductImage.sort_order).where(ProductImage.product_id == product_id)
+            rows = (await self.db.execute(stmt)).scalars().all()
+            return set(rows)
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_existing_sort_orders product_id={product_id}: {e}")
+            raise RuntimeError("Database error while checking sort orders") from e
+
+    async def bulk_insert_images(self, images: list[ProductImage]) -> list[ProductImage]:
+        try:
+            for img in images:
+                self.db.add(img)
+            await self.db.commit()
+            for img in images:
+                await self.db.refresh(img)
+            logger.info(f"Bulk insert {len(images)} images product_id={images[0].product_id}")
+            return images
+        except IntegrityError as e:
+            await self.db.rollback()
+            logger.warning(f"Conflict bulk insert images: {e}")
+            raise ValueError("sort_order conflict on images") from e
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur bulk_insert_images: {e}")
+            raise RuntimeError("Database error while inserting images") from e
+
+    async def get_owner_listing(
+        self,
+        *,
+        tenant_id: int,
+        status_filter: Optional[ProductStatus],
+        category_id: Optional[uuid.UUID],
+        page: int,
+        limit: int,
+    ) -> tuple[list[dict], int]:
+        conditions = [Product.tenant_id == tenant_id]
+
+        if status_filter is not None:
+            conditions.append(Product.status == status_filter)
+        # status_filter None → tous les statuts (ACTIVE, INACTIVE, DELETED), pas de filtre deleted_at
+
+        if category_id is not None:
+            conditions.append(Product.category_id == category_id)
+
+        try:
+            count_stmt = (
+                select(func.count())
+                .select_from(Product)
+                .where(*conditions)
+            )
+            total: int = (await self.db.execute(count_stmt)).scalar_one()
+
+            stmt = (
+                select(
+                    Product.id,
+                    Product.category_id,
+                    Product.title,
+                    Product.description,
+                    Product.price,
+                    Product.currency,
+                    Product.stock,
+                    Product.status,
+                    Product.created_at,
+                    Category.name.label("category_name"),
+                )
+                .join(Category, Product.category_id == Category.id)
+                .where(*conditions)
+                .order_by(desc(Product.created_at))
+                .limit(limit)
+                .offset((page - 1) * limit)
+            )
+
+            rows = (await self.db.execute(stmt)).mappings().all()
+            return [dict(r) for r in rows], total
+
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_owner_listing tenant_id={tenant_id}: {e}")
+            raise RuntimeError("Database error while fetching owner products") from e
+
+    async def get_admin_listing(
+        self,
+        *,
+        tenant_id: Optional[int],
+        status_filter: Optional[ProductStatus],
+        category_id: Optional[uuid.UUID],
+        page: int,
+        limit: int,
+    ) -> tuple[list[dict], int]:
+        conditions = []
+
+        if tenant_id is not None:
+            conditions.append(Product.tenant_id == tenant_id)
+        if status_filter is not None:
+            conditions.append(Product.status == status_filter)
+        if category_id is not None:
+            conditions.append(Product.category_id == category_id)
+
+        try:
+            count_stmt = select(func.count()).select_from(Product)
+            if conditions:
+                count_stmt = count_stmt.where(*conditions)
+            total: int = (await self.db.execute(count_stmt)).scalar_one()
+
+            stmt = (
+                select(
+                    Product.id,
+                    Product.tenant_id,
+                    Product.category_id,
+                    Product.title,
+                    Product.price,
+                    Product.currency,
+                    Product.stock,
+                    Product.status,
+                    Product.created_at,
+                    Category.name.label("category_name"),
+                )
+                .join(Category, Product.category_id == Category.id)
+                .order_by(desc(Product.created_at))
+                .limit(limit)
+                .offset((page - 1) * limit)
+            )
+            if conditions:
+                stmt = stmt.where(*conditions)
+
+            rows = (await self.db.execute(stmt)).mappings().all()
+            return [dict(r) for r in rows], total
+
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_admin_listing: {e}")
+            raise RuntimeError("Database error while fetching admin products") from e
+
+    async def get_listing(
+        self,
+        *,
+        category_id: Optional[uuid.UUID],
+        q: Optional[str],
+        min_price: Optional[Decimal],
+        max_price: Optional[Decimal],
+        currency: Optional[Currency],
+        sort: str,
+        page: int,
+        limit: int,
+    ) -> tuple[list[dict], int]:
+        pi = aliased(ProductImage)
+
+        conditions = [
+            Product.status == ProductStatus.active,
+            Product.deleted_at == None,
+        ]
+
+        if category_id is not None:
+            conditions.append(Product.category_id == category_id)
+        if q:
+            pattern = f"%{q}%"
+            conditions.append(
+                or_(Product.title.ilike(pattern), Product.description.ilike(pattern))
+            )
+        if min_price is not None:
+            conditions.append(Product.price >= min_price)
+        if max_price is not None:
+            conditions.append(Product.price <= max_price)
+        if currency is not None:
+            conditions.append(Product.currency == currency)
+
+        try:
+            count_stmt = (
+                select(func.count())
+                .select_from(Product)
+                .where(*conditions)
+            )
+            total: int = (await self.db.execute(count_stmt)).scalar_one()
+
+            order_col = _SORT_MAP.get(sort, desc(Product.created_at))
+
+            stmt = (
+                select(
+                    Product.id,
+                    Product.tenant_id,
+                    Product.category_id,
+                    Product.title,
+                    Product.price,
+                    Product.currency,
+                    Product.stock,
+                    Product.created_at,
+                    Category.name.label("category_name"),
+                    pi.url.label("main_image"),
+                )
+                .join(Category, Product.category_id == Category.id)
+                .outerjoin(
+                    pi,
+                    and_(pi.product_id == Product.id, pi.sort_order == 1),
+                )
+                .where(*conditions)
+                .order_by(order_col)
+                .limit(limit)
+                .offset((page - 1) * limit)
+            )
+
+            rows = (await self.db.execute(stmt)).mappings().all()
+            return [dict(r) for r in rows], total
+
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_listing: {e}")
+            raise RuntimeError("Database error while fetching products") from e
