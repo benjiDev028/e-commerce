@@ -1,0 +1,74 @@
+import client from "./client";           // multi-user  port 9000
+import tenantClient from "./tenantClient"; // multi-tenant port 9001
+import catalogClient from "./catalogClient"; // multi-catalog port 9002
+
+// ─── Users ────────────────────────────────────────────────────────────────────
+export const adminUserApi = {
+  // ✅ Réel — GET /v1/admin/users?limit&offset
+  getAll: (params) =>
+    client.get("/v1/admin/users", { params }).then((r) => r.data),
+
+  // ✅ Réel — POST /v1/users/signup (crée toujours un customer, role non supporté côté backend)
+  create: (data) =>
+    client.post("/v1/users/signup", {
+      email:        data.email,
+      password:     data.password,
+      first_name:   data.first_name  ?? null,
+      last_name:    data.last_name   ?? null,
+      phone_number: data.phone_number ?? null,
+    }).then((r) => r.data),
+
+  // ✅ Réel — PATCH /v1/admin/users/{user_id} → promote to owner
+  promoteToOwner: (userId) =>
+    client.patch(`/v1/admin/users/${userId}`).then((r) => r.data),
+
+  // ⏳ Pas encore disponible côté backend — mock
+  getById:       (userId) => Promise.reject(new Error("not_implemented")),
+  update:        (userId, data) => Promise.reject(new Error("not_implemented")),
+  delete:        (userId) => Promise.reject(new Error("not_implemented")),
+  updateStatus:  (userId, status) => Promise.reject(new Error("not_implemented")),
+  promoteToAdmin:(userId) => Promise.reject(new Error("not_implemented")),
+};
+
+// ─── Tenants ──────────────────────────────────────────────────────────────────
+export const adminTenantApi = {
+  getAll: (params) =>
+    tenantClient.get("/v1/admin/tenants", { params }).then((r) => r.data),
+
+  getStats: () =>
+    tenantClient.get("/v1/admin/tenants/stats").then((r) => r.data),
+
+  getById: (tenantId) =>
+    tenantClient.get(`/v1/admin/tenants/${tenantId}`).then((r) => r.data),
+
+  updateStatus: (userId, status) =>
+    tenantClient
+      .patch(`/v1/admin/tenants/${userId}/status`, { status })
+      .then((r) => r.data),
+};
+
+// ─── Categories ───────────────────────────────────────────────────────────────
+export const adminCategoryApi = {
+  getAll: () =>
+    catalogClient.get("/v1/categories").then((r) => r.data),
+
+  create: (data) =>
+    catalogClient.post("/v1/admin/categories/create", data).then((r) => r.data),
+
+  update: (id, data) =>
+    catalogClient.patch(`/v1/admin/categories/${id}`, data).then((r) => r.data),
+
+  delete: (id) =>
+    catalogClient.delete(`/v1/admin/categories/${id}`).then((r) => r.data),
+};
+
+// ─── Products (modération) ────────────────────────────────────────────────────
+export const adminProductApi = {
+  getAll: (params) =>
+    catalogClient.get("/v1/admin/products", { params }).then((r) => r.data),
+
+  updateStatus: (id, status, reason) =>
+    catalogClient
+      .patch(`/v1/admin/products/${id}/status`, { status, reason })
+      .then((r) => r.data),
+};
