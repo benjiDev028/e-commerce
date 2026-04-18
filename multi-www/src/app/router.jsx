@@ -21,6 +21,41 @@ import OrderDetailPage from "../features/orders/pages/OrderDetailPage";
 import ProfilePage from "../features/account/pages/ProfilePage";
 import AddressesPage from "../features/account/pages/AddressesPage";
 import CustomerRegisterPage from "../features/auth/pages/CustomerRegisterPage";
+<<<<<<< Updated upstream
+=======
+import BecomeSellerPage from "../features/account/pages/BecomeSellerPage";
+import OnboardingPage from "../features/onboarding/pages/OnboardingPage";
+
+import DashboardHomePage from "../features/dashboard/pages/DashboardHomePage";
+import DashboardSettingsPage from "../features/dashboard/pages/DashboardSettingsPage";
+import DashboardProductsPage from "../features/dashboard/pages/DashboardProductsPage";
+import DashboardProductFormPage from "../features/dashboard/pages/DashboardProductFormPage";
+import DashboardOrdersPage from "../features/dashboard/pages/DashboardOrdersPage";
+import DashboardOrderDetailPage from "../features/dashboard/pages/DashboardOrderDetailPage";
+import DashboardFinancesPage from "../features/dashboard/pages/DashboardFinancesPage";
+import DashboardRefundsPage from "../features/dashboard/pages/DashboardRefundsPage";
+import DashboardNotificationsPage from "../features/dashboard/pages/DashboardNotificationsPage";
+import DashboardProfilePage from "../features/dashboard/pages/DashboardProfilePage";
+
+import AdminLayout from "../features/admin/layouts/AdminLayout";
+import AdminOverviewPage from "../features/admin/pages/AdminOverviewPage";
+import AdminUsersPage from "../features/admin/pages/AdminUsersPage";
+import AdminUserDetailPage from "../features/admin/pages/AdminUserDetailPage";
+import AdminUserNewPage from "../features/admin/pages/AdminUserNewPage";
+import AdminTenantsPage from "../features/admin/pages/AdminTenantsPage";
+import AdminTenantDetailPage from "../features/admin/pages/AdminTenantDetailPage";
+import AdminCategoriesPage from "../features/admin/pages/AdminCategoriesPage";
+import AdminProductsPage from "../features/admin/pages/AdminProductsPage";
+import AdminOrdersPage from "../features/admin/pages/AdminOrdersPage";
+import AdminOrderDetailPage from "../features/admin/pages/AdminOrderDetailPage";
+import AdminFinancesPage from "../features/admin/pages/AdminFinancesPage";
+import AdminRefundsPage from "../features/admin/pages/AdminRefundsPage";
+import AdminRefundDetailPage from "../features/admin/pages/AdminRefundDetailPage";
+import AdminNotificationsPage from "../features/admin/pages/AdminNotificationsPage";
+import AdminProfilePage from "../features/admin/pages/AdminProfilePage";
+
+// ─── Guards ───────────────────────────────────────────────────────────────────
+>>>>>>> Stashed changes
 
 function ProtectedRoute({ children }) {
   const token = useAuthStore((s) => s.token);
@@ -28,6 +63,32 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
+<<<<<<< Updated upstream
+=======
+function CustomerOnlyRoute({ children }) {
+  const { token, user } = useAuthStore();
+  if (!token) return <Navigate to="/login" replace />;
+  if (user && user.role !== "customer") return <Navigate to="/" replace />;
+  return children;
+}
+
+function OwnerOnlyRoute({ children }) {
+  const { token, user } = useAuthStore();
+  if (!token) return <Navigate to="/login" replace />;
+  if (user && user.role !== "owner") return <Navigate to="/" replace />;
+  return children;
+}
+
+function AdminOnlyRoute({ children }) {
+  const { token, user } = useAuthStore();
+  if (!token) return <Navigate to="/login" replace />;
+  if (user && user.role !== "admin") return <Navigate to="/" replace />;
+  return children;
+}
+
+// ─── Router ───────────────────────────────────────────────────────────────────
+
+>>>>>>> Stashed changes
 export const router = createBrowserRouter([
   // Login — avec header
   {
@@ -46,7 +107,71 @@ export const router = createBrowserRouter([
     ],
   },
 
+<<<<<<< Updated upstream
   // Routes publiques (avec header)
+=======
+  // Onboarding owner — page full-screen hors AppLayout
+  {
+    path: "/onboarding",
+    element: (
+      <OwnerOnlyRoute>
+        <OnboardingPage />
+      </OwnerOnlyRoute>
+    ),
+  },
+
+  // Dashboard admin — hors AppLayout
+  {
+    path: "/admin/dashboard",
+    element: (
+      <AdminOnlyRoute>
+        <AdminLayout />
+      </AdminOnlyRoute>
+    ),
+    children: [
+      { index: true,                              element: <AdminOverviewPage /> },
+      { path: "users",                            element: <AdminUsersPage /> },
+      { path: "users/new",                        element: <AdminUserNewPage /> },
+      { path: "users/:id",                        element: <AdminUserDetailPage /> },
+      { path: "tenants",                          element: <AdminTenantsPage /> },
+      { path: "tenants/:id",                      element: <AdminTenantDetailPage /> },
+      { path: "catalog/categories",               element: <AdminCategoriesPage /> },
+      { path: "catalog/products",                 element: <AdminProductsPage /> },
+      { path: "orders",                           element: <AdminOrdersPage /> },
+      { path: "orders/:id",                       element: <AdminOrderDetailPage /> },
+      { path: "finances",                         element: <AdminFinancesPage /> },
+      { path: "finances/refunds",                 element: <AdminRefundsPage /> },
+      { path: "finances/refunds/:id",             element: <AdminRefundDetailPage /> },
+      { path: "notifications",                    element: <AdminNotificationsPage /> },
+      { path: "profile",                          element: <AdminProfilePage /> },
+    ],
+  },
+
+  // Dashboard owner — hors AppLayout
+  {
+    path: "/owner/dashboard",
+    element: (
+      <OwnerOnlyRoute>
+        <DashboardLayout />
+      </OwnerOnlyRoute>
+    ),
+    children: [
+      { index: true,                                element: <DashboardHomePage /> },
+      { path: "settings",                           element: <DashboardSettingsPage /> },
+      { path: "catalog/products",                   element: <DashboardProductsPage /> },
+      { path: "catalog/products/new",               element: <DashboardProductFormPage /> },
+      { path: "catalog/products/:id/edit",          element: <DashboardProductFormPage /> },
+      { path: "orders",                             element: <DashboardOrdersPage /> },
+      { path: "orders/:id",                         element: <DashboardOrderDetailPage /> },
+      { path: "finances",                           element: <DashboardFinancesPage /> },
+      { path: "finances/refunds",                   element: <DashboardRefundsPage /> },
+      { path: "notifications",                      element: <DashboardNotificationsPage /> },
+      { path: "profile",                            element: <DashboardProfilePage /> },
+    ],
+  },
+
+  // Routes avec Header public
+>>>>>>> Stashed changes
   {
     element: <AppLayout />,
     children: [

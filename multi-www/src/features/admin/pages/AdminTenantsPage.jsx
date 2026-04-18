@@ -1,0 +1,350 @@
+import { useState, useRef, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { toast } from "sonner";
+import {
+  Search, ChevronRight, CheckCircle, XCircle, PauseCircle,
+  RefreshCw, Trash2, MoreVertical, Store,
+} from "lucide-react";
+import { adminTenantApi } from "../../../lib/api/admin.api";
+import { ROUTES } from "../../../constants/routes";
+import { cn } from "../../../utils/cn";
+
+// ─── Mock fallback ────────────────────────────────────────────────────────────
+
+const MOCK_TENANTS = [
+  { id: 1, name: "Atelier du Nord",   description: "Artisanat québécois",  user_id: "u1", status: "pending",   created_at: "2026-04-18T08:00:00Z" },
+  { id: 2, name: "BioMarché Québec",  description: "Épicerie bio locale",  user_id: "u2", status: "pending",   created_at: "2026-04-17T10:05:00Z" },
+  { id: 3, name: "Tech Nomade",       description: null,                   user_id: "u6", status: "pending",   created_at: "2026-04-16T14:20:00Z" },
+  { id: 4, name: "UrbanWear MTL",     description: "Mode urbaine",         user_id: "u7", status: "active",    created_at: "2026-03-10T09:00:00Z" },
+  { id: 5, name: "Épicerie Sauvage",  description: "Produits du terroir",  user_id: "u8", status: "active",    created_at: "2026-02-20T09:45:00Z" },
+  { id: 6, name: "Librairie Boréale", description: "Livres et culture",    user_id: "u5", status: "suspended", created_at: "2026-01-15T11:00:00Z" },
+];
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+
+const STATUS_STYLE = {
+  active:    "bg-green-50 text-green-700",
+  pending:   "bg-amber-50 text-amber-700",
+  suspended: "bg-red-50 text-red-700",
+  deleted:   "bg-stone-100 text-stone-400",
+};
+const STATUS_LABEL = {
+  active: "Active", pending: "En attente", suspended: "Suspendue", deleted: "Supprimée",
+};
+
+function fmtDate(iso) {
+  return new Date(iso).toLocaleDateString("fr-CA", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+// ─── Action menu ──────────────────────────────────────────────────────────────
+
+function ActionMenu({ tenant, onAction }) {
+  const [open, setOpen] = useState(false);
+  const [openUp, setOpenUp] = useState(false);
+  const ref = useRef(null);
+  const btnRef = useRef(null);
+
+  useEffect(() => {
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, []);
+
+  const handleOpen = () => {
+    if (btnRef.current) {
+      const rect = btnRef.current.getBoundingClientRect();
+      setOpenUp(window.innerHeight - rect.bottom < 180);
+    }
+    setOpen((v) => !v);
+  };
+
+  const act = (a) => { setOpen(false); onAction(tenant, a); };
+
+  return (
+    <div ref={ref} className="relative">
+      <button ref={btnRef} onClick={handleOpen} className="p-1 text-stone-400 hover:text-stone-900 transition-colors">
+        <MoreVertical size={14} strokeWidth={1.5} />
+      </button>
+      {open && (
+        <div className={cn("absolute right-0 w-48 bg-white border border-stone-100 shadow-lg z-50 py-1",
+          openUp ? "bottom-full mb-1" : "top-full mt-1")}>
+          {tenant.status === "pending" && (<>
+            <button onClick={() => act("activate")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-green-700 hover:bg-green-50">
+              <CheckCircle size={12} strokeWidth={1.5} /> Activer
+            </button>
+            <button onClick={() => act("reject")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
+              <XCircle size={12} strokeWidth={1.5} /> Rejeter
+            </button>
+          </>)}
+          {tenant.status === "active" && (
+            <button onClick={() => act("suspend")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-amber-700 hover:bg-amber-50">
+              <PauseCircle size={12} strokeWidth={1.5} /> Suspendre
+            </button>
+          )}
+          {tenant.status === "suspended" && (
+            <button onClick={() => act("activate")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-green-700 hover:bg-green-50">
+              <RefreshCw size={12} strokeWidth={1.5} /> Réactiver
+            </button>
+          )}
+          {tenant.status !== "deleted" && (
+            <>
+              <div className="border-t border-stone-100 my-1" />
+              <button onClick={() => act("delete")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
+                <Trash2 size={12} strokeWidth={1.5} /> Supprimer
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Confirm modal ────────────────────────────────────────────────────────────
+
+function ConfirmModal({ action, tenant, onConfirm, onCancel, isPending }) {
+  const cfg = {
+    reject:  { title: "Rejeter la boutique",    body: `Rejeter "${tenant?.name}" ? Elle sera suspendue.`,                btn: "Rejeter",    cls: "bg-red-600 hover:bg-red-700" },
+    suspend: { title: "Suspendre la boutique",  body: `Suspendre "${tenant?.name}" ? Les ventes seront bloquées.`,      btn: "Suspendre",  cls: "bg-amber-600 hover:bg-amber-700" },
+    delete:  { title: "Supprimer la boutique",  body: `Supprimer définitivement "${tenant?.name}" ? Action irréversible.`, btn: "Supprimer",  cls: "bg-red-600 hover:bg-red-700" },
+  };
+  const c = cfg[action]; if (!c) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+      <div className="bg-white w-full max-w-sm mx-4 p-6 shadow-xl">
+        <h3 className="text-sm font-semibold text-stone-900">{c.title}</h3>
+        <p className="text-xs text-stone-500 mt-2 leading-relaxed">{c.body}</p>
+        <div className="flex items-center gap-3 mt-5">
+          <button onClick={onConfirm} disabled={isPending} className={cn("text-white text-xs px-4 py-2 transition-colors disabled:opacity-50", c.cls)}>
+            {isPending ? "En cours…" : c.btn}
+          </button>
+          <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">Annuler</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
+
+export default function AdminTenantsPage() {
+  const qc = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [modal, setModal] = useState(null); // { type, tenant }
+  const LIMIT = 20;
+
+  // ✅ Vraie API
+  const { data: rawData, isLoading, isError } = useQuery({
+    queryKey: ["admin-tenants", { status: statusFilter !== "all" ? statusFilter : undefined, page }],
+    queryFn: () => adminTenantApi.getAll({
+      status: statusFilter !== "all" ? statusFilter : undefined,
+      page,
+      limit: LIMIT,
+    }),
+    placeholderData: (prev) => prev,
+    retry: 1,
+  });
+
+  // ✅ Stats réelles
+  const { data: stats } = useQuery({
+    queryKey: ["admin-tenant-stats"],
+    queryFn: adminTenantApi.getStats,
+    staleTime: 2 * 60 * 1000,
+  });
+
+  const tenants = isError ? MOCK_TENANTS : (rawData?.data ?? MOCK_TENANTS);
+  const total   = rawData?.total ?? tenants.length;
+  const usingMock = isError;
+
+  // ✅ Mutation statut — utilise user_id (UUID)
+  const statusMutation = useMutation({
+    mutationFn: ({ userId, status }) => adminTenantApi.updateStatus(userId, status),
+    onSuccess: (_, vars) => {
+      const labels = { active: "activée", suspended: "suspendue", deleted: "supprimée" };
+      toast.success(`Boutique ${labels[vars.status] ?? "mise à jour"}`);
+      qc.invalidateQueries({ queryKey: ["admin-tenants"] });
+      qc.invalidateQueries({ queryKey: ["admin-tenant-stats"] });
+      setModal(null);
+    },
+    onError: () => { toast.error("Échec de la mise à jour"); setModal(null); },
+  });
+
+  const handleAction = (tenant, action) => {
+    if (action === "activate") return statusMutation.mutate({ userId: tenant.user_id, status: "active" });
+    if (action === "reject")   return setModal({ type: "reject",  tenant });
+    if (action === "suspend")  return setModal({ type: "suspend", tenant });
+    if (action === "delete")   return setModal({ type: "delete",  tenant });
+  };
+
+  const handleConfirm = () => {
+    const { type, tenant } = modal;
+    const statusMap = { reject: "suspended", suspend: "suspended", delete: "deleted" };
+    statusMutation.mutate({ userId: tenant.user_id, status: statusMap[type] });
+  };
+
+  // Filtre client-side sur la recherche
+  const filtered = tenants.filter((t) => {
+    const q = search.toLowerCase();
+    return !q || t.name.toLowerCase().includes(q) || (t.description ?? "").toLowerCase().includes(q);
+  });
+
+  const pendingCount = stats?.pending ?? tenants.filter((t) => t.status === "pending").length;
+
+  return (
+    <div className="space-y-6">
+
+      {modal && (
+        <ConfirmModal action={modal.type} tenant={modal.tenant}
+          onConfirm={handleConfirm} onCancel={() => setModal(null)}
+          isPending={statusMutation.isPending} />
+      )}
+
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-lg font-semibold text-stone-900">
+            Boutiques
+            {pendingCount > 0 && (
+              <span className="ml-2 inline-flex items-center justify-center min-w-[18px] h-[18px] bg-red-500 text-white text-[9px] font-bold rounded-full px-1">
+                {pendingCount}
+              </span>
+            )}
+          </h1>
+          <p className="text-xs text-stone-400 mt-0.5">
+            {stats ? `${stats.total} total — ${stats.active} actives, ${stats.pending} en attente, ${stats.suspended} suspendues` : `${total} boutiques`}
+            {usingMock && <span className="ml-2 text-amber-500">· données de démonstration</span>}
+          </p>
+        </div>
+      </div>
+
+      {/* Stats cards */}
+      {stats && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            { label: "Total",       value: stats.total,     color: "bg-stone-50  text-stone-600"  },
+            { label: "Actives",     value: stats.active,    color: "bg-green-50  text-green-700"  },
+            { label: "En attente",  value: stats.pending,   color: "bg-amber-50  text-amber-700"  },
+            { label: "Suspendues",  value: stats.suspended, color: "bg-red-50    text-red-700"    },
+          ].map((s) => (
+            <div key={s.label} className="bg-white border border-stone-100 p-4 flex items-center gap-3">
+              <div className={cn("w-9 h-9 flex items-center justify-center", s.color.split(" ")[0])}>
+                <Store size={15} strokeWidth={1.5} className={s.color.split(" ")[1]} />
+              </div>
+              <div>
+                <p className="text-lg font-semibold text-stone-900">{s.value}</p>
+                <p className="text-[11px] text-stone-400">{s.label}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2 border border-stone-200 bg-white px-3 py-2 w-64">
+          <Search size={13} strokeWidth={1.5} className="text-stone-400 shrink-0" />
+          <input type="text" placeholder="Nom, description…" value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="flex-1 text-sm text-stone-900 placeholder-stone-400 outline-none bg-transparent" />
+        </div>
+        {["all", "pending", "active", "suspended", "deleted"].map((s) => (
+          <button key={s} onClick={() => { setStatusFilter(s); setPage(1); }}
+            className={cn("text-xs px-3 py-2 border transition-colors",
+              statusFilter === s ? "bg-stone-900 text-white border-stone-900" : "bg-white text-stone-500 border-stone-200 hover:border-stone-400"
+            )}>
+            {s === "all" ? "Toutes" : STATUS_LABEL[s]}
+          </button>
+        ))}
+      </div>
+
+      {/* Table */}
+      <div className="bg-white border border-stone-100">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-stone-100 bg-stone-50">
+              <th className="text-left text-xs font-medium text-stone-500 px-5 py-3">Boutique</th>
+              <th className="text-left text-xs font-medium text-stone-500 px-5 py-3">Description</th>
+              <th className="text-left text-xs font-medium text-stone-500 px-5 py-3">Statut</th>
+              <th className="text-left text-xs font-medium text-stone-500 px-5 py-3">Créée le</th>
+              <th className="text-right text-xs font-medium text-stone-500 px-5 py-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-stone-50">
+            {isLoading ? (
+              Array.from({ length: 5 }).map((_, i) => (
+                <tr key={i}><td colSpan={5} className="px-5 py-4"><div className="h-4 bg-stone-100 animate-pulse w-full" /></td></tr>
+              ))
+            ) : filtered.length === 0 ? (
+              <tr><td colSpan={5} className="px-5 py-12 text-center text-sm text-stone-400">Aucune boutique trouvée</td></tr>
+            ) : filtered.map((t) => (
+              <tr key={t.id} className={cn("hover:bg-stone-50 transition-colors", t.status === "deleted" && "opacity-40")}>
+                <td className="px-5 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <div className="w-7 h-7 bg-stone-100 flex items-center justify-center shrink-0">
+                      <Store size={13} strokeWidth={1.5} className="text-stone-500" />
+                    </div>
+                    <span className="text-xs font-medium text-stone-900">{t.name}</span>
+                  </div>
+                </td>
+                <td className="px-5 py-3.5 text-xs text-stone-400 max-w-[200px] truncate">
+                  {t.description ?? <span className="italic">—</span>}
+                </td>
+                <td className="px-5 py-3.5">
+                  <span className={cn("text-[10px] font-medium px-2 py-0.5", STATUS_STYLE[t.status])}>
+                    {STATUS_LABEL[t.status]}
+                  </span>
+                </td>
+                <td className="px-5 py-3.5 text-xs text-stone-400">{fmtDate(t.created_at)}</td>
+                <td className="px-5 py-3.5">
+                  <div className="flex items-center justify-end gap-2">
+                    {/* Actions rapides inline pour "pending" */}
+                    {t.status === "pending" && (
+                      <>
+                        <button
+                          onClick={() => statusMutation.mutate({ userId: t.user_id, status: "active" })}
+                          disabled={statusMutation.isPending}
+                          className="flex items-center gap-1 text-[10px] text-green-600 hover:text-green-800 transition-colors disabled:opacity-50"
+                        >
+                          <CheckCircle size={12} strokeWidth={1.5} /> Activer
+                        </button>
+                        <button
+                          onClick={() => setModal({ type: "reject", tenant: t })}
+                          className="flex items-center gap-1 text-[10px] text-red-500 hover:text-red-700 transition-colors"
+                        >
+                          <XCircle size={12} strokeWidth={1.5} /> Rejeter
+                        </button>
+                      </>
+                    )}
+                    <Link to={ROUTES.ADMIN_TENANT_DETAIL(t.id)}
+                      className="flex items-center gap-0.5 text-[10px] text-stone-400 hover:text-stone-900 transition-colors">
+                      Détail <ChevronRight size={11} />
+                    </Link>
+                    {t.status !== "deleted" && <ActionMenu tenant={t} onAction={handleAction} />}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Pagination */}
+        {!isLoading && total > LIMIT && (
+          <div className="flex items-center justify-between px-5 py-3 border-t border-stone-100">
+            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}
+              className="text-xs text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors">
+              ← Précédent
+            </button>
+            <span className="text-xs text-stone-400">Page {page} · {total} boutiques</span>
+            <button onClick={() => setPage((p) => p + 1)} disabled={page * LIMIT >= total}
+              className="text-xs text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors">
+              Suivant →
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
