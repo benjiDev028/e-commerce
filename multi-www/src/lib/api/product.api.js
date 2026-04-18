@@ -1,9 +1,37 @@
 import client from "./client";
+import catalogClient from "./catalogClient";
 
 export const productApi = {
-  getById: (shopSlug, productId) =>
-    client.get(`/api/shops/${shopSlug}/products/${productId}`).then((r) => r.data),
+  // Vitrine publique — catalog service (port 9002)
+  getAll: (params) =>
+    catalogClient.get("/v1/products", { params }).then((r) => r.data),
+
+  getById: (productId) =>
+    catalogClient.get(`/v1/products/${productId}`).then((r) => r.data),
 
   search: (params) =>
-    client.get("/api/products", { params }).then((r) => r.data),
+    catalogClient.get("/v1/products", { params }).then((r) => r.data),
+
+  // Owner — produits de sa boutique
+  getMyProducts: (params) =>
+    catalogClient.get("/v1/products/me", { params }).then((r) => r.data),
+
+  createProduct: (data) =>
+    catalogClient.post("/v1/products", data).then((r) => r.data),
+
+  updateProduct: (id, data) =>
+    catalogClient.patch(`/v1/products/${id}`, data).then((r) => r.data),
+
+  deleteProduct: (id) =>
+    catalogClient.delete(`/v1/products/${id}`).then((r) => r.data),
+
+  addImages: (id, images) =>
+    catalogClient.post(`/v1/products/${id}/images`, { images }).then((r) => r.data),
+
+  deleteImage: (productId, imageId) =>
+    catalogClient.delete(`/v1/products/${productId}/images/${imageId}`).then((r) => r.data),
+
+  // Ancienne route via gateway (non utilisée)
+  getByShop: (shopSlug, params) =>
+    client.get(`/api/shops/${shopSlug}/products`, { params }).then((r) => r.data),
 };

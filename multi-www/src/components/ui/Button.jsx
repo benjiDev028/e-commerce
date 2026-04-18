@@ -10,6 +10,7 @@ const buttonVariants = cva(
         outline: "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50",
         ghost: "hover:bg-gray-100 text-gray-700",
         danger: "bg-red-600 text-white hover:bg-red-700",
+        light: "bg-white text-gray-900 hover:bg-stone-100 border border-white",
       },
       size: {
         sm: "h-8 px-3",

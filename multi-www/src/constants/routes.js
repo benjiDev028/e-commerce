@@ -24,13 +24,17 @@ export const ROUTES = {
   ACCOUNT_ADDRESSES: "/account/addresses",
   ACCOUNT_ORDERS: "/account/orders",
   ACCOUNT_ORDER_DETAIL: (id) => `/account/orders/${id}`,
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> 3c3546ec (fastest www)
 
   // Vendeur
   BECOME_SELLER: "/account/become-seller",
   ONBOARDING: "/onboarding",
 
+<<<<<<< HEAD
   // Dashboard owner  →  /owner/dashboard/*
   DASHBOARD:              "/owner/dashboard",
   DASHBOARD_SETTINGS:     "/owner/dashboard/settings",
@@ -61,4 +65,18 @@ export const ROUTES = {
   ADMIN_NOTIFICATIONS:    "/admin/dashboard/notifications",
   ADMIN_PROFILE:          "/admin/dashboard/profile",
 >>>>>>> Stashed changes
+=======
+  // Dashboard owner
+  DASHBOARD: "/dashboard",
+  DASHBOARD_SETTINGS: "/dashboard/settings",
+  DASHBOARD_PRODUCTS: "/dashboard/catalog/products",
+  DASHBOARD_PRODUCTS_NEW: "/dashboard/catalog/products/new",
+  DASHBOARD_PRODUCT_EDIT: (id) => `/dashboard/catalog/products/${id}/edit`,
+  DASHBOARD_ORDERS: "/dashboard/orders",
+  DASHBOARD_ORDER_DETAIL: (id) => `/dashboard/orders/${id}`,
+  DASHBOARD_FINANCES: "/dashboard/finances",
+  DASHBOARD_REFUNDS: "/dashboard/finances/refunds",
+  DASHBOARD_NOTIFICATIONS: "/dashboard/notifications",
+  DASHBOARD_PROFILE: "/dashboard/profile",
+>>>>>>> 3c3546ec (fastest www)
 };

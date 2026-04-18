@@ -2,7 +2,7 @@ import uuid
 from decimal import Decimal
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
@@ -55,7 +55,6 @@ async def list_products(
 
 @router.get("/me", response_model=ProductOwnerListResponse)
 async def list_my_products(
-    request: Request,
     status_filter: Optional[ProductStatus] = Query(None, alias="status"),
     category_id: Optional[uuid.UUID] = Query(None),
     page: int = Query(1, ge=1),
@@ -63,10 +62,9 @@ async def list_my_products(
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_roles(UserRole.owner)),
 ):
-    bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
     service = ProductService(db)
     return await service.get_my_products(
-        bearer_token=bearer_token,
+        current_user=current_user,
         status_filter=status_filter,
         category_id=category_id,
         page=page,
@@ -86,26 +84,22 @@ async def get_product(
 @router.delete("/{product_id}", response_model=ProductDeleteResponse)
 async def delete_product(
     product_id: uuid.UUID,
-    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_roles(UserRole.owner)),
 ):
-    bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
     service = ProductService(db)
-    return await service.delete_product(product_id, bearer_token)
+    return await service.delete_product(product_id, current_user)
 
 
 @router.patch("/{product_id}", response_model=ProductRead)
 async def update_product(
     product_id: uuid.UUID,
     data: ProductUpdate,
-    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_roles(UserRole.owner)),
 ):
-    bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
     service = ProductService(db)
-    return await service.update_product(product_id, data, bearer_token)
+    return await service.update_product(product_id, data, current_user)
 
 
 @router.delete(
@@ -116,13 +110,11 @@ async def update_product(
 async def delete_product_image(
     product_id: uuid.UUID,
     image_id: uuid.UUID,
-    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_roles(UserRole.owner)),
 ):
-    bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
     service = ProductService(db)
-    await service.delete_image(product_id, image_id, bearer_token)
+    await service.delete_image(product_id, image_id, current_user)
 
 
 @router.post(
@@ -133,13 +125,11 @@ async def delete_product_image(
 async def presign_image_upload(
     product_id: uuid.UUID,
     data: PresignRequest,
-    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_roles(UserRole.owner)),
 ):
-    bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
     service = ProductService(db)
-    return await service.get_presign_url(product_id, data, bearer_token)
+    return await service.get_presign_url(product_id, data, current_user)
 
 
 @router.post(
@@ -151,22 +141,18 @@ async def presign_image_upload(
 async def add_product_images(
     product_id: uuid.UUID,
     data: ProductImagesCreate,
-    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_roles(UserRole.owner)),
 ):
-    bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
     service = ProductService(db)
-    return await service.add_images(product_id, data, bearer_token)
+    return await service.add_images(product_id, data, current_user)
 
 
 @router.post("", response_model=ProductRead, status_code=status.HTTP_201_CREATED)
 async def create_product(
     data: ProductCreate,
-    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_roles(UserRole.owner)),
 ):
-    bearer_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
     service = ProductService(db)
-    return await service.create_product(data, bearer_token)
+    return await service.create_product(data, current_user)
