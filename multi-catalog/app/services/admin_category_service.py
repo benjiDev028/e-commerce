@@ -6,9 +6,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models.category import Category
 from app.db.schemas.category import CategoryCreate, CategoryRead, CategoryUpdate
 from app.repositories.admin_category_repository import AdminCategoryRepository
+from app.core.cache import get_redis
 from app.core.logging import get_logger
 
 logger = get_logger("admin_category_service")
+
+_CACHE_KEYS = ("categories:flat", "categories:tree")
+
+
+async def _invalidate_category_cache() -> None:
+    """Supprime les clés Redis du cache catégories après toute modification."""
+    redis = await get_redis()
+    if redis:
+        await redis.delete(*_CACHE_KEYS)
+        logger.info("category_cache invalidated")
 
 
 class AdminCategoryService:
@@ -48,6 +59,7 @@ class AdminCategoryService:
                 detail=str(e)
             )
 
+        await _invalidate_category_cache()
         return CategoryRead.model_validate(created)
 
     async def delete_category(self, category_id: uuid.UUID) -> None:
@@ -72,6 +84,8 @@ class AdminCategoryService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=str(e),
             )
+
+        await _invalidate_category_cache()
 
     async def update_category(self, category_id: uuid.UUID, data: CategoryUpdate) -> CategoryRead:
         category = await self.repo.get_by_id(category_id)
@@ -107,4 +121,5 @@ class AdminCategoryService:
                 detail=str(e)
             )
 
+        await _invalidate_category_cache()
         return CategoryRead.model_validate(updated)

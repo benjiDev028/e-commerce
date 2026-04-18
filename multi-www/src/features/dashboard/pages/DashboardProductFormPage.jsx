@@ -1,0 +1,538 @@
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  Upload, X, ImageIcon, Info, Trash2, ArrowLeft,
+} from "lucide-react";
+import { productApi } from "../../../lib/api/product.api";
+import { categoryApi } from "../../../lib/api/category.api";
+import { ROUTES } from "../../../constants/routes";
+import { cn } from "../../../utils/cn";
+
+// ─── Validation ───────────────────────────────────────────────────────────────
+
+const createSchema = z.object({
+  title: z.string().min(1, "Requis").max(200, "200 caractères max"),
+  description: z.string().max(2000, "2000 caractères max").optional().or(z.literal("")),
+  category_id: z.string().min(1, "Veuillez sélectionner une catégorie"),
+  price: z.coerce.number({ invalid_type_error: "Prix invalide" }).positive("Doit être > 0"),
+  currency: z.enum(["EUR", "USD", "GBP", "MAD", "CAD", "CHF"]),
+  stock: z.coerce.number({ invalid_type_error: "Stock invalide" }).int("Entier requis").min(0, "≥ 0"),
+});
+
+const editSchema = z.object({
+  description: z.string().max(2000, "2000 caractères max").optional().or(z.literal("")),
+  price: z.coerce.number({ invalid_type_error: "Prix invalide" }).positive("Doit être > 0"),
+  stock: z.coerce.number({ invalid_type_error: "Stock invalide" }).int("Entier requis").min(0, "≥ 0"),
+  status: z.enum(["ACTIVE", "INACTIVE"]),
+});
+
+const CURRENCIES = ["CAD", "USD", "EUR", "GBP", "MAD", "CHF"];
+
+// ─── Composants ───────────────────────────────────────────────────────────────
+
+function Field({ label, id, error, hint, required, children }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium text-stone-700">
+        {label}
+        {required && <span className="text-red-400 ml-0.5">*</span>}
+      </label>
+      {children}
+      {hint && !error && <p className="text-xs text-stone-400">{hint}</p>}
+      {error && <p className="text-xs text-red-500">{error}</p>}
+    </div>
+  );
+}
+
+// Zone d'upload — UI complète, upload désactivé jusqu'à config S3
+function ImageZone({ existingImages = [], onDeleteExisting, isEditMode }) {
+  const inputRef = useRef(null);
+  const [dragging, setDragging] = useState(false);
+  const [previews, setPreviews] = useState([]);
+
+  const handleFiles = (files) => {
+    const valid = Array.from(files)
+      .filter((f) => f.type.startsWith("image/"))
+      .slice(0, 5 - previews.length - existingImages.length);
+
+    valid.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setPreviews((prev) => [
+          ...prev,
+          { id: Math.random().toString(36).slice(2), url: e.target.result, file },
+        ]);
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const removePreview = (id) =>
+    setPreviews((prev) => prev.filter((p) => p.id !== id));
+
+  const totalImages = existingImages.length + previews.length;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Note S3 */}
+      <div className="flex items-start gap-2 bg-blue-50 border border-blue-100 px-4 py-3">
+        <Info size={13} className="text-blue-500 mt-0.5 shrink-0" strokeWidth={1.5} />
+        <p className="text-xs text-blue-700 leading-relaxed">
+          L'upload d'images sera disponible après la configuration S3.
+          Vous pouvez préparer le produit maintenant.
+        </p>
+      </div>
+
+      {/* Zone drag & drop */}
+      {totalImages < 5 && (
+        <div
+          className={cn(
+            "border-2 border-dashed flex flex-col items-center justify-center py-8 px-4 text-center cursor-pointer transition-colors opacity-50",
+            dragging ? "border-stone-400 bg-stone-50" : "border-stone-200"
+          )}
+          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { e.preventDefault(); setDragging(false); handleFiles(e.dataTransfer.files); }}
+          onClick={() => inputRef.current?.click()}
+        >
+          <Upload size={22} strokeWidth={1} className="text-stone-400 mb-3" />
+          <p className="text-sm text-stone-500">
+            Déposez vos images ici ou <span className="underline">cliquez</span>
+          </p>
+          <p className="text-xs text-stone-400 mt-1">
+            JPG, PNG, WEBP · Max 5 Mo · {5 - totalImages} emplacement{5 - totalImages > 1 ? "s" : ""} restant{5 - totalImages > 1 ? "s" : ""}
+          </p>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            className="hidden"
+            onChange={(e) => handleFiles(e.target.files)}
+          />
+        </div>
+      )}
+
+      {/* Grille de prévisualisations */}
+      {totalImages > 0 && (
+        <div className="grid grid-cols-5 gap-2">
+          {/* Images existantes (edit mode) */}
+          {existingImages.map((img, i) => (
+            <div key={img.id} className="relative group aspect-square bg-stone-100">
+              <img
+                src={img.url}
+                alt=""
+                className="w-full h-full object-cover"
+              />
+              {i === 0 && (
+                <span className="absolute bottom-0 left-0 right-0 bg-stone-900/70 text-white text-[9px] text-center py-0.5">
+                  Principale
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => onDeleteExisting?.(img.id)}
+                className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+              >
+                <Trash2 size={10} strokeWidth={2} />
+              </button>
+            </div>
+          ))}
+
+          {/* Nouvelles images sélectionnées (preview local) */}
+          {previews.map((p, i) => (
+            <div key={p.id} className="relative group aspect-square bg-stone-100 opacity-60">
+              <img src={p.url} alt="" className="w-full h-full object-cover" />
+              {existingImages.length === 0 && i === 0 && (
+                <span className="absolute bottom-0 left-0 right-0 bg-stone-900/70 text-white text-[9px] text-center py-0.5">
+                  Principale
+                </span>
+              )}
+              <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                <span className="text-[9px] text-white">En attente S3</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => removePreview(p.id)}
+                className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+              >
+                <X size={10} strokeWidth={2} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {totalImages === 0 && (
+        <div className="flex items-center gap-2 text-xs text-stone-400">
+          <ImageIcon size={12} strokeWidth={1.5} />
+          Le produit sera <strong className="text-stone-600">INACTIVE</strong> jusqu'à l'ajout d'une image.
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
+
+export default function DashboardProductFormPage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { id } = useParams();
+  const isEdit = Boolean(id);
+
+  // Catégories
+  const { data: categoriesData } = useQuery({
+    queryKey: ["nav-categories"],
+    queryFn: categoryApi.getAll,
+    staleTime: 10 * 60 * 1000,
+  });
+
+  // Produit existant (edit)
+  const { data: product, isLoading: loadingProduct } = useQuery({
+    queryKey: ["product", id],
+    queryFn: () => productApi.getById(id),
+    enabled: isEdit,
+  });
+
+  const categories = categoriesData ?? [];
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors, isDirty },
+  } = useForm({
+    resolver: zodResolver(isEdit ? editSchema : createSchema),
+    defaultValues: { currency: "CAD", status: "ACTIVE" },
+  });
+
+  // Pré-remplir en mode édition
+  useEffect(() => {
+    if (isEdit && product) {
+      reset({
+        description: product.description ?? "",
+        price:       Number(product.price),
+        stock:       product.stock,
+        status:      product.status,
+      });
+    }
+  }, [isEdit, product, reset]);
+
+  const descValue = watch("description") ?? "";
+
+  // État images existantes (edit)
+  const [existingImages, setExistingImages] = useState([]);
+  useEffect(() => {
+    if (product?.images) setExistingImages(product.images);
+  }, [product]);
+
+  const handleDeleteExistingImage = (imageId) => {
+    // L'API delete image est appelée ici quand S3 sera configuré
+    setExistingImages((prev) => prev.filter((i) => i.id !== imageId));
+    toast.info("Image retirée (sera supprimée lors de la prochaine sauvegarde)");
+  };
+
+  // Mutations
+  const { mutate: createProduct, isPending: creating } = useMutation({
+    mutationFn: productApi.createProduct,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-products"] });
+      queryClient.invalidateQueries({ queryKey: ["my-products-count"] });
+      toast.success("Produit créé avec succès");
+      navigate(ROUTES.DASHBOARD_PRODUCTS);
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.detail ?? "Erreur lors de la création");
+    },
+  });
+
+  const { mutate: updateProduct, isPending: updating } = useMutation({
+    mutationFn: (data) => productApi.updateProduct(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-products"] });
+      queryClient.invalidateQueries({ queryKey: ["product", id] });
+      toast.success("Produit mis à jour");
+      navigate(ROUTES.DASHBOARD_PRODUCTS);
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.detail ?? "Erreur lors de la mise à jour");
+    },
+  });
+
+  const isPending = creating || updating;
+
+  const onSubmit = (data) => {
+    if (isEdit) {
+      updateProduct({
+        description: data.description?.trim() || null,
+        price:       data.price,
+        stock:       data.stock,
+        status:      data.status,
+      });
+    } else {
+      createProduct({
+        title:       data.title.trim(),
+        description: data.description?.trim() || null,
+        category_id: data.category_id,
+        price:       data.price,
+        currency:    data.currency,
+        stock:       data.stock,
+        status:      "ACTIVE",
+      });
+    }
+  };
+
+  if (isEdit && loadingProduct) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-5 h-5 border-2 border-stone-200 border-t-stone-600 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6 max-w-3xl">
+
+      {/* Titre */}
+      <div className="flex items-center gap-4">
+        <button
+          onClick={() => navigate(ROUTES.DASHBOARD_PRODUCTS)}
+          className="text-stone-400 hover:text-stone-900 transition-colors"
+        >
+          <ArrowLeft size={18} strokeWidth={1.5} />
+        </button>
+        <div>
+          <h1 className="text-2xl font-light text-stone-900 tracking-wide">
+            {isEdit ? "Modifier le produit" : "Nouveau produit"}
+          </h1>
+          {isEdit && product && (
+            <p className="text-xs text-stone-400 mt-0.5 truncate max-w-xs">
+              {product.title}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6">
+        <div className="grid grid-cols-5 gap-6">
+
+          {/* ── Colonne principale (3/5) ─────────────────────────────── */}
+          <div className="col-span-3 flex flex-col gap-5">
+
+            <div className="bg-white border border-stone-100 p-6 flex flex-col gap-5">
+              <h2 className="text-sm font-medium text-stone-900 border-b border-stone-50 pb-3">
+                Informations
+              </h2>
+
+              {/* Titre — read-only en édition */}
+              <Field
+                label="Titre"
+                id="title"
+                error={errors.title?.message}
+                required={!isEdit}
+              >
+                {isEdit ? (
+                  <div className="w-full border border-stone-100 bg-stone-50 px-4 py-3 text-sm text-stone-500">
+                    {product?.title}
+                  </div>
+                ) : (
+                  <input
+                    id="title"
+                    type="text"
+                    maxLength={200}
+                    placeholder="Nom du produit"
+                    className={cn(
+                      "w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors",
+                      errors.title ? "border-red-400" : "border-stone-200"
+                    )}
+                    {...register("title")}
+                  />
+                )}
+                {isEdit && (
+                  <p className="text-xs text-stone-400">Le titre ne peut pas être modifié après création.</p>
+                )}
+              </Field>
+
+              {/* Description */}
+              <Field
+                label="Description"
+                id="description"
+                error={errors.description?.message}
+                hint="Optionnel — max 2000 caractères"
+              >
+                <div className="relative">
+                  <textarea
+                    id="description"
+                    rows={5}
+                    placeholder="Décrivez votre produit…"
+                    className={cn(
+                      "w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors resize-none",
+                      errors.description ? "border-red-400" : "border-stone-200"
+                    )}
+                    {...register("description")}
+                  />
+                  <span className="absolute bottom-2 right-3 text-xs text-stone-300 pointer-events-none">
+                    {descValue.length}/2000
+                  </span>
+                </div>
+              </Field>
+
+              {/* Catégorie — read-only en édition */}
+              <Field
+                label="Catégorie"
+                id="category_id"
+                error={errors.category_id?.message}
+                required={!isEdit}
+              >
+                {isEdit ? (
+                  <div className="w-full border border-stone-100 bg-stone-50 px-4 py-3 text-sm text-stone-500">
+                    {product?.category?.name}
+                  </div>
+                ) : (
+                  <select
+                    id="category_id"
+                    defaultValue=""
+                    className={cn(
+                      "w-full border px-4 py-3 text-sm text-stone-900 bg-white focus:outline-none focus:border-stone-500 transition-colors appearance-none",
+                      errors.category_id ? "border-red-400" : "border-stone-200"
+                    )}
+                    {...register("category_id")}
+                  >
+                    <option value="" disabled>Sélectionner une catégorie…</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                )}
+                {isEdit && (
+                  <p className="text-xs text-stone-400">La catégorie ne peut pas être modifiée après création.</p>
+                )}
+              </Field>
+            </div>
+
+            {/* Prix, devise, stock */}
+            <div className="bg-white border border-stone-100 p-6 flex flex-col gap-5">
+              <h2 className="text-sm font-medium text-stone-900 border-b border-stone-50 pb-3">
+                Prix & stock
+              </h2>
+
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Prix" id="price" error={errors.price?.message} required>
+                  <input
+                    id="price"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    placeholder="0.00"
+                    className={cn(
+                      "w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors",
+                      errors.price ? "border-red-400" : "border-stone-200"
+                    )}
+                    {...register("price")}
+                  />
+                </Field>
+
+                <Field label="Devise" id="currency" error={errors.currency?.message} required={!isEdit}>
+                  {isEdit ? (
+                    <div className="w-full border border-stone-100 bg-stone-50 px-4 py-3 text-sm text-stone-500">
+                      {product?.currency}
+                    </div>
+                  ) : (
+                    <select
+                      id="currency"
+                      className="w-full border border-stone-200 px-4 py-3 text-sm text-stone-900 bg-white focus:outline-none focus:border-stone-500 transition-colors appearance-none"
+                      {...register("currency")}
+                    >
+                      {CURRENCIES.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+              </div>
+
+              <Field label="Stock" id="stock" error={errors.stock?.message} required>
+                <input
+                  id="stock"
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="0"
+                  className={cn(
+                    "w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors",
+                    errors.stock ? "border-red-400" : "border-stone-200"
+                  )}
+                  {...register("stock")}
+                />
+              </Field>
+            </div>
+          </div>
+
+          {/* ── Colonne droite (2/5) ─────────────────────────────────── */}
+          <div className="col-span-2 flex flex-col gap-5">
+
+            {/* Images */}
+            <div className="bg-white border border-stone-100 p-5 flex flex-col gap-4">
+              <h2 className="text-sm font-medium text-stone-900 border-b border-stone-50 pb-3">
+                Images
+              </h2>
+              <ImageZone
+                existingImages={existingImages}
+                onDeleteExisting={handleDeleteExistingImage}
+                isEditMode={isEdit}
+              />
+            </div>
+
+            {/* Statut (edit uniquement) */}
+            {isEdit && (
+              <div className="bg-white border border-stone-100 p-5 flex flex-col gap-4">
+                <h2 className="text-sm font-medium text-stone-900 border-b border-stone-50 pb-3">
+                  Visibilité
+                </h2>
+                <Field label="Statut" id="status" error={errors.status?.message}>
+                  <select
+                    id="status"
+                    className="w-full border border-stone-200 px-4 py-3 text-sm text-stone-900 bg-white focus:outline-none focus:border-stone-500 transition-colors appearance-none"
+                    {...register("status")}
+                  >
+                    <option value="ACTIVE">Actif — visible sur la vitrine</option>
+                    <option value="INACTIVE">Inactif — masqué</option>
+                  </select>
+                </Field>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex items-center gap-3 pt-2">
+          <button
+            type="submit"
+            disabled={isPending || (isEdit && !isDirty)}
+            className="bg-stone-900 text-white px-6 py-2.5 text-xs font-medium tracking-[0.15em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 flex items-center gap-2"
+          >
+            {isPending && (
+              <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            )}
+            {isEdit ? "Enregistrer les modifications" : "Créer le produit"}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(ROUTES.DASHBOARD_PRODUCTS)}
+            className="px-5 py-2.5 text-xs font-medium text-stone-500 hover:text-stone-900 transition-colors"
+          >
+            Annuler
+          </button>
+        </div>
+
+      </form>
+    </div>
+  );
+}

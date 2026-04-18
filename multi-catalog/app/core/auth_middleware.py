@@ -25,6 +25,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
                     "role": payload.get("role"),
                     "email": payload.get("email"),
                 }
+                request.state.token = token
 
         start = time.time()
         response = await call_next(request)

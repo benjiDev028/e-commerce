@@ -1,7 +1,4 @@
-
-
 services:
-
   postgres_user:
     image: postgres:16-alpine
     container_name: postgres_user
@@ -62,10 +59,10 @@ services:
       API_PORT: "9000"
       RUN_MIGRATIONS: "1"
     ports:
-      - "${API_PORT:-9000}:9000"
+      - "9000:9000"
     volumes:
       - ./multi-user:/app
-      - logs_multi_tenant:/app/logs
+      - logs_multi_user:/app/logs
     depends_on:
       postgres_user:
         condition: service_healthy
@@ -75,11 +72,7 @@ services:
     networks:
       - multi_network
 
-      
-
-
-
-  poatgres_tenant:
+  postgres_tenant:
     image: postgres:16-alpine
     container_name: postgres_tenant
     environment:
@@ -97,7 +90,8 @@ services:
       retries: 20
     restart: unless-stopped
     networks:
-      - multi_network      
+      - multi_network
+
   multi_tenant:
     build:
       context: ./multi-tenant
@@ -110,7 +104,7 @@ services:
       API_PORT: "9001"
       RUN_MIGRATIONS: "1"
     ports:
-      - "${API_PORT:-9001}:9001"
+      - "9001:9001"
     volumes:
       - ./multi-tenant:/app
     depends_on:
@@ -143,7 +137,7 @@ services:
   multi_catalog:
     build:
       context: ./multi-catalog
-      dockerfile: dockerfile
+      dockerfile: Dockerfile
     container_name: catalog_api
     env_file:
       - ${CATALOG_ENV_FILE:-.env.catalog.ci.example}
