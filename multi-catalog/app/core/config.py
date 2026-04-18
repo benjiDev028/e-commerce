@@ -22,9 +22,31 @@ class Settings(BaseSettings):
     RABBITMQ_URL: Optional[str] = None
 
     # ----------------------
+    # Redis
+    # ----------------------
+    REDIS_URL: Optional[str] = None
+
+    # ----------------------
     # Environment
     # ----------------------
     ENVIRONMENT: str = "development"
+
+    # ----------------------
+    # Tenant service
+    # ----------------------
+    TENANT_SERVICE_URL: str = "http://tenant_api:9001"
+
+    # ----------------------
+    # AWS S3
+    # ----------------------
+    AWS_S3_BUCKET: Optional[str] = None
+    AWS_S3_REGION: str = "eu-west-3"
+    AWS_ACCESS_KEY_ID: Optional[str] = None
+    AWS_SECRET_ACCESS_KEY: Optional[str] = None
+    # CDN CloudFront devant le bucket (ex: https://xxx.cloudfront.net)
+    AWS_CLOUDFRONT_URL: Optional[str] = None
+    # Domaines autorisés pour les URLs d'images (suffixes)
+    ALLOWED_IMAGE_DOMAINS: list[str] = ["amazonaws.com", "cloudfront.net"]
 
     model_config = SettingsConfigDict(
         env_file=".env.catalog.ci.example",
