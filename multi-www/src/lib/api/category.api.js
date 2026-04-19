@@ -6,4 +6,7 @@ export const categoryApi = {
 
   getTree: () =>
     catalogClient.get("/v1/categories", { params: { tree: true } }).then((r) => r.data),
+
+  getAttributes: (categoryId) =>
+    catalogClient.get(`/v1/categories/${categoryId}/attributes`).then((r) => r.data),
 };

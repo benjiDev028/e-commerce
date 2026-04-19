@@ -1,10 +1,14 @@
 # app/main.py
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 
 from app.core.logging import setup_logging, get_logger
+from app.core.config import settings
 from app.core.auth_middleware import AuthMiddleware
 from app.core.cache import close_redis
 from app.api.admin_category_router import router as admin_category_router
@@ -46,6 +50,11 @@ app.include_router(category_router, prefix="/v1")
 app.include_router(admin_category_router, prefix="/v1")
 app.include_router(admin_product_router, prefix="/v1")
 app.include_router(product_router, prefix="/v1")
+
+# Fichiers statiques — uploads locaux (remplacé par CDN/S3 en prod)
+_upload_dir = Path(settings.UPLOAD_DIR)
+_upload_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(_upload_dir)), name="uploads")
 
 
 @app.get("/")

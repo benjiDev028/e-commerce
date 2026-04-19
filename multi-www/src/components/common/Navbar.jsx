@@ -61,6 +61,10 @@ export function Navbar({ variant = "default", className }) {
     retry: false,
   });
 
+  const cats   = Array.isArray(categories) ? categories : [];
+  const roots  = cats.filter((c) => !c.parent_id);
+  const childrenOf = (id) => cats.filter((c) => c.parent_id === id);
+
   // ── Fermer tout au changement de route ──────────────────────────────────────
   useEffect(() => {
     setMobileOpen(false);
@@ -218,7 +222,7 @@ export function Navbar({ variant = "default", className }) {
                     : "opacity-0 -translate-y-2 pointer-events-none"
                 )}
               >
-                {categories.length === 0 ? (
+                {roots.length === 0 ? (
                   /* Skeleton */
                   Array.from({ length: 4 }).map((_, i) => (
                     <div key={i} className="px-4 py-2.5">
@@ -226,15 +230,28 @@ export function Navbar({ variant = "default", className }) {
                     </div>
                   ))
                 ) : (
-                  categories.map((cat) => (
-                    <Link
-                      key={cat.id}
-                      to={ROUTES.CATEGORY(toSlug(cat.name))}
-                      className="block px-4 py-2.5 text-xs text-stone-600 hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
-                    >
-                      {cat.name}
-                    </Link>
-                  ))
+                  roots.map((cat) => {
+                    const children = childrenOf(cat.id);
+                    return (
+                      <div key={cat.id}>
+                        <Link
+                          to={ROUTES.CATEGORY(toSlug(cat.name))}
+                          className="block px-4 py-2 text-xs font-medium text-stone-700 hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
+                        >
+                          {cat.name}
+                        </Link>
+                        {children.map((child) => (
+                          <Link
+                            key={child.id}
+                            to={ROUTES.CATEGORY(toSlug(child.name))}
+                            className="block px-7 py-1.5 text-[11px] text-stone-400 hover:text-stone-700 hover:bg-stone-50 tracking-wide transition-colors"
+                          >
+                            {child.name}
+                          </Link>
+                        ))}
+                      </div>
+                    );
+                  })
                 )}
                 <div className="border-t border-stone-100 mt-1 pt-1">
                   <Link
@@ -489,19 +506,32 @@ export function Navbar({ variant = "default", className }) {
           <div
             className={cn(
               "overflow-hidden transition-all duration-300",
-              mobileCatsOpen ? "max-h-96" : "max-h-0"
+              mobileCatsOpen ? "max-h-[70vh] overflow-y-auto" : "max-h-0"
             )}
           >
-            {categories.map((cat) => (
-              <Link
-                key={cat.id}
-                to={ROUTES.CATEGORY(toSlug(cat.name))}
-                className="flex items-center justify-between pl-4 py-2.5 text-xs text-stone-500 hover:text-stone-900 border-b border-stone-50 transition-colors"
-              >
-                {cat.name}
-                <ArrowRight size={11} strokeWidth={1.5} className="text-stone-300" />
-              </Link>
-            ))}
+            {roots.map((cat) => {
+              const children = childrenOf(cat.id);
+              return (
+                <div key={cat.id}>
+                  <Link
+                    to={ROUTES.CATEGORY(toSlug(cat.name))}
+                    className="flex items-center justify-between pl-4 py-2.5 text-xs font-medium text-stone-600 hover:text-stone-900 border-b border-stone-50 transition-colors"
+                  >
+                    {cat.name}
+                    <ArrowRight size={11} strokeWidth={1.5} className="text-stone-300" />
+                  </Link>
+                  {children.map((child) => (
+                    <Link
+                      key={child.id}
+                      to={ROUTES.CATEGORY(toSlug(child.name))}
+                      className="flex items-center pl-8 py-2 text-[11px] text-stone-400 hover:text-stone-700 border-b border-stone-50/50 transition-colors"
+                    >
+                      {child.name}
+                    </Link>
+                  ))}
+                </div>
+              );
+            })}
           </div>
         </nav>
 
