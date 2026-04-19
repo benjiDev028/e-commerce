@@ -37,7 +37,7 @@ export default function Footer() {
           <div className="col-span-2 md:col-span-1">
             <p className="text-sm font-semibold tracking-[0.2em] uppercase mb-3">Multi</p>
             <p className="text-xs text-stone-400 leading-relaxed max-w-[180px]">
-              La marketplace des boutiques indépendantes au Québec.
+              La marketplace des boutiques indépendantes en Afrique .
             </p>
           </div>
 

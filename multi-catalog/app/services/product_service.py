@@ -26,6 +26,7 @@ from app.db.schemas.product import (
     ProductOwnerListResponse,
     ProductRead,
     ProductUpdate,
+    ProductVariantRead,
 )
 from app.enums.currency import Currency
 from app.enums.product_status import ProductStatus
@@ -33,7 +34,8 @@ from app.repositories.product_repository import ProductRepository
 from app.core.clients.tenant_client import get_tenant_for_owner, get_tenant_public
 from app.core.cache import get_redis
 from app.core.config import settings
-from app.core.storage.s3 import generate_presigned_upload
+from fastapi import UploadFile
+from app.core.storage.local import delete_file, save_upload
 from app.core.logging import get_logger
 
 logger = get_logger("product_service")
@@ -70,6 +72,21 @@ class ProductService:
                 detail="Category not found or inactive",
             )
 
+        has_variants = bool(data.variants)
+        effective_stock = (
+            sum(v.stock for v in data.variants) if has_variants else data.stock
+        )
+
+        # Attributs : snapshot depuis la catégorie si non fourni dans le payload
+        if data.attributes:
+            attrs_snapshot = [a.model_dump() for a in data.attributes]
+        else:
+            cat_attrs = await self.repo.get_category_attributes(data.category_id)
+            attrs_snapshot = (
+                [{"name": a.name, "type": a.type, "values": a.values} for a in cat_attrs]
+                if cat_attrs else None
+            )
+
         product = Product(
             tenant_id=tenant_id,
             category_id=data.category_id,
@@ -77,8 +94,9 @@ class ProductService:
             description=data.description,
             price=data.price,
             currency=data.currency,
-            stock=data.stock,
+            stock=effective_stock,
             status=data.status,
+            attributes=attrs_snapshot,
         )
 
         try:
@@ -88,6 +106,18 @@ class ProductService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=str(e),
             )
+
+        if has_variants:
+            try:
+                await self.repo.sync_variants(
+                    created.id,
+                    [v.model_dump() for v in data.variants],
+                )
+            except RuntimeError as e:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=str(e),
+                )
 
         return ProductRead.model_validate(created)
 
@@ -107,12 +137,30 @@ class ProductService:
 
         if data.price is not None:
             product.price = data.price
-        if data.stock is not None:
-            product.stock = data.stock
         if data.description is not None:
             product.description = data.description
         if data.status is not None:
             product.status = data.status
+
+        # Sync variantes si fournies
+        if data.variants is not None:
+            product.attributes = (
+                [a.model_dump() for a in data.attributes]
+                if data.attributes is not None
+                else []
+            )
+            variant_dicts = [v.model_dump() for v in data.variants]
+            try:
+                await self.repo.sync_variants(product.id, variant_dicts)
+            except RuntimeError as e:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=str(e),
+                )
+            # Stock = somme des variantes
+            product.stock = sum(v.stock for v in data.variants)
+        elif data.stock is not None:
+            product.stock = data.stock
 
         # Stock épuisé → forcer INACTIVE
         if product.stock == 0:
@@ -151,19 +199,36 @@ class ProductService:
         return ProductDeleteResponse.model_validate(deleted)
 
     # ------------------------------------------------------------------
-    # POST /products/{product_id}/images/presign
+    # POST /products/{product_id}/images/upload
     # ------------------------------------------------------------------
 
-    async def get_presign_url(
-        self, product_id: uuid.UUID, data: PresignRequest, current_user: dict
-    ) -> PresignResponse:
+    async def upload_images(
+        self, product_id: uuid.UUID, files: list[UploadFile], current_user: dict
+    ) -> list[ProductImageRead]:
         tenant = await get_tenant_for_owner(current_user["token"])
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
 
-        result = generate_presigned_upload(str(product_id), data.filename, data.content_type)
-        return PresignResponse(**result)
+        existing_orders = await self.repo.get_existing_sort_orders(product_id)
+        if len(existing_orders) + len(files) > 5:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Maximum 5 images par produit ({len(existing_orders)} existantes)",
+            )
+
+        next_order = max(existing_orders, default=0) + 1
+        images = []
+        for i, file in enumerate(files):
+            url = await save_upload(file, str(product_id))
+            images.append(ProductImage(product_id=product_id, url=url, sort_order=next_order + i))
+
+        try:
+            created = await self.repo.bulk_insert_images(images)
+        except (ValueError, RuntimeError) as e:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+        return [ProductImageRead.model_validate(img) for img in created]
 
     # ------------------------------------------------------------------
     # POST /products/{product_id}/images
@@ -234,6 +299,7 @@ class ProductService:
 
         try:
             await self.repo.delete_image(image)
+            delete_file(image.url)  # nettoyage fichier local (silencieux si S3)
         except RuntimeError as e:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -261,10 +327,13 @@ class ProductService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
 
         images = await self.repo.get_images(product_id)
+        variants = await self.repo.get_variants(product_id)
 
         redis = await get_redis()
         tenant_info = await self._get_tenant_cached(row["tenant_id"], redis)
         tenant_name = tenant_info["name"] if tenant_info else f"Tenant #{row['tenant_id']}"
+
+        main_image = images[0]["url"] if images else None
 
         return ProductDetail(
             id=row["id"],
@@ -277,7 +346,10 @@ class ProductService:
             currency=row["currency"],
             stock=row["stock"],
             status=row["status"],
+            main_image=main_image,
             images=[ProductImageRead(**img) for img in images],
+            attributes=row.get("attributes") or [],
+            variants=[ProductVariantRead.model_validate(v) for v in variants],
             created_at=row["created_at"],
         )
 

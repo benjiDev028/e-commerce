@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     TENANT_SERVICE_URL: str = "http://tenant_api:9001"
 
     # ----------------------
+    # Stockage local (dev) → S3 en prod
+    # ----------------------
+    UPLOAD_DIR: str = "/app/uploads"
+    API_BASE_URL: str = "http://localhost:9002"
+
+    # ----------------------
     # AWS S3
     # ----------------------
     AWS_S3_BUCKET: Optional[str] = None

@@ -25,8 +25,11 @@ export const productApi = {
   deleteProduct: (id) =>
     catalogClient.delete(`/v1/products/${id}`).then((r) => r.data),
 
-  addImages: (id, images) =>
-    catalogClient.post(`/v1/products/${id}/images`, { images }).then((r) => r.data),
+  uploadImages: (productId, files) => {
+    const form = new FormData();
+    files.forEach((f) => form.append("files", f));
+    return catalogClient.post(`/v1/products/${productId}/images/upload`, form).then((r) => r.data);
+  },
 
   deleteImage: (productId, imageId) =>
     catalogClient.delete(`/v1/products/${productId}/images/${imageId}`).then((r) => r.data),

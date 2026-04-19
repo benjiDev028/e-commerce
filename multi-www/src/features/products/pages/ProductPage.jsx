@@ -10,6 +10,7 @@ import { toSlug } from "../../../utils/toSlug";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import WishlistButton from "../../../components/ui/WishlistButton";
+import VariantSelector, { findVariant } from "../components/VariantSelector";
 
 // ─── Skeleton ──────────────────────────────────────────────────────────────────
 
@@ -39,6 +40,7 @@ export default function ProductPage() {
   const navigate = useNavigate();
   const addItem = useCartStore((s) => s.addItem);
   const [qty, setQty] = useState(1);
+  const [selectedAttrs, setSelectedAttrs] = useState({});
 
   const { data: product, isLoading, isError } = useQuery({
     queryKey: ["product", productId],
@@ -48,7 +50,15 @@ export default function ProductPage() {
 
   const handleAddToCart = () => {
     if (!product) return;
-    addItem({ ...product, price: parseFloat(product.price) }, shopSlug, qty);
+    const _hasVariants = product.attributes?.length > 0 && product.variants?.length > 0;
+    const _variant = _hasVariants ? findVariant(product.variants, selectedAttrs) : null;
+    const basePrice = parseFloat(product.price);
+    const effectivePrice = _variant?.price ?? basePrice;
+    addItem(
+      { ...product, price: effectivePrice, variant: _variant ?? undefined },
+      shopSlug,
+      qty
+    );
     toast.success(`${product.title} ajouté au panier`, {
       action: {
         label: "Voir le panier",
@@ -81,9 +91,17 @@ export default function ProductPage() {
     );
   }
 
-  const price = parseFloat(product.price);
-  const inStock = product.stock > 0;
-  const maxQty = Math.min(product.stock, 10);
+  const basePrice = parseFloat(product.price);
+  const hasVariants = product.attributes?.length > 0 && product.variants?.length > 0;
+  const selectedVariant = hasVariants ? findVariant(product.variants, selectedAttrs) : null;
+  const allAttrsSelected = hasVariants ? product.attributes.every((a) => selectedAttrs[a.name]) : true;
+  const effectivePrice = selectedVariant?.price ?? basePrice;
+  const variantStock = selectedVariant?.stock ?? null;
+  const inStock = hasVariants
+    ? (allAttrsSelected ? (variantStock ?? 0) > 0 : true)
+    : product.stock > 0;
+  const displayStock = hasVariants ? (variantStock ?? product.stock) : product.stock;
+  const maxQty = Math.min(displayStock, 10);
 
   return (
     <div className="max-w-5xl mx-auto px-6 py-12">
@@ -142,21 +160,40 @@ export default function ProductPage() {
 
           {/* Prix */}
           <p className="text-xl font-medium text-stone-900 mb-2">
-            {formatPrice(price, product.currency ?? "CAD")}
+            {formatPrice(effectivePrice, product.currency ?? "CAD")}
+            {selectedVariant?.price && selectedVariant.price !== basePrice && (
+              <span className="ml-2 text-sm text-stone-400 line-through font-normal">
+                {formatPrice(basePrice, product.currency ?? "CAD")}
+              </span>
+            )}
           </p>
 
           {/* Stock */}
-          <div className="mb-6">
-            {inStock ? (
-              <p className={cn("text-xs", product.stock <= 5 ? "text-amber-600" : "text-green-600")}>
-                {product.stock <= 5 ? `Plus que ${product.stock} en stock` : "En stock"}
-              </p>
-            ) : (
-              <p className="text-xs text-red-500 flex items-center gap-1">
-                <AlertTriangle size={11} strokeWidth={1.5} /> Rupture de stock
-              </p>
-            )}
+          <div className="mb-4">
+            {allAttrsSelected ? (
+              inStock ? (
+                <p className={cn("text-xs", displayStock <= 5 ? "text-amber-600" : "text-green-600")}>
+                  {displayStock <= 5 ? `Plus que ${displayStock} en stock` : "En stock"}
+                </p>
+              ) : (
+                <p className="text-xs text-red-500 flex items-center gap-1">
+                  <AlertTriangle size={11} strokeWidth={1.5} /> Rupture de stock
+                </p>
+              )
+            ) : null}
           </div>
+
+          {/* Sélecteur de variantes */}
+          {hasVariants && (
+            <div className="mb-6">
+              <VariantSelector
+                attributes={product.attributes}
+                variants={product.variants}
+                selected={selectedAttrs}
+                onChange={setSelectedAttrs}
+              />
+            </div>
+          )}
 
           {/* Description */}
           {product.description && (
@@ -192,11 +229,15 @@ export default function ProductPage() {
 
             <button
               onClick={handleAddToCart}
-              disabled={!inStock}
+              disabled={!inStock || (hasVariants && !allAttrsSelected)}
               className="w-full flex items-center justify-center gap-2 bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.15em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <ShoppingBag size={14} strokeWidth={1.5} />
-              {inStock ? "Ajouter au panier" : "Indisponible"}
+              {!inStock
+                ? "Indisponible"
+                : hasVariants && !allAttrsSelected
+                ? "Sélectionnez vos options"
+                : "Ajouter au panier"}
             </button>
           </div>
         </div>

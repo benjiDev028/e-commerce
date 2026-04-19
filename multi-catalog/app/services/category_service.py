@@ -1,8 +1,10 @@
 import json
+import uuid
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.category import Category
-from app.db.schemas.category import CategoryRead, CategoryTreeNode
+from app.db.schemas.category import CategoryAttributeRead, CategoryRead, CategoryTreeNode
 from app.repositories.category_repository import CategoryRepository
 from app.core.cache import get_redis
 from app.core.logging import get_logger
@@ -40,6 +42,16 @@ class CategoryService:
             await redis.set(cache_key, json.dumps(result), ex=CACHE_TTL)
 
         return result
+
+    async def get_attributes(self, category_id: uuid.UUID) -> list[CategoryAttributeRead]:
+        attrs = await self.repo.get_attributes(category_id)
+        if not attrs:
+            # Héritage : si la sous-catégorie n'a pas ses propres attributs,
+            # on utilise ceux de la catégorie parente
+            cat = await self.repo.get_by_id(category_id)
+            if cat and cat.parent_id:
+                attrs = await self.repo.get_attributes(cat.parent_id)
+        return [CategoryAttributeRead.model_validate(a) for a in attrs]
 
     @staticmethod
     def _build_tree(categories: list[Category]) -> list[CategoryTreeNode]:
