@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Plus, Pencil, Trash2, ChevronRight, FolderOpen, Folder, ToggleLeft, ToggleRight } from "lucide-react";
 import { adminCategoryApi } from "../../../lib/api/admin.api";
 import { cn } from "../../../utils/cn";
+import Modal from "../../../components/ui/Modal";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -35,17 +36,15 @@ function CategoryModal({ initial, categories, onClose, onSave, isPending }) {
 
   const roots = categories.filter((c) => !c.parent_id && c.id !== initial?.id);
 
+  const title = isEdit ? "Modifier la catégorie" : "Nouvelle catégorie";
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white w-full max-w-md mx-4 p-6 shadow-xl">
-        <h3 className="text-sm font-semibold text-stone-900 mb-4">
-          {isEdit ? "Modifier la catégorie" : "Nouvelle catégorie"}
-        </h3>
+    <Modal title={title} onClose={onClose} size="md">
+      <div className="p-6">
+        <h3 className="text-sm font-semibold text-stone-900 mb-4">{title}</h3>
         <div className="space-y-4">
           <div>
             <label className="block text-xs font-medium text-stone-700 mb-1">Nom</label>
             <input
-              autoFocus
               value={form.name}
               onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
               placeholder="Ex : Mode, Électronique…"
@@ -97,14 +96,14 @@ function CategoryModal({ initial, categories, onClose, onSave, isPending }) {
           <button onClick={onClose} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">Annuler</button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
 function DeleteModal({ category, onConfirm, onCancel, isPending }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white w-full max-w-sm mx-4 p-6 shadow-xl">
+    <Modal title="Supprimer la catégorie" onClose={onCancel} size="sm">
+      <div className="p-6">
         <h3 className="text-sm font-semibold text-stone-900">Supprimer la catégorie</h3>
         <p className="text-xs text-stone-500 mt-2 leading-relaxed">
           Supprimer <strong>"{category?.name}"</strong> ? Les produits associés conserveront leur catégorie mais elle ne sera plus accessible.
@@ -117,7 +116,7 @@ function DeleteModal({ category, onConfirm, onCancel, isPending }) {
           <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">Annuler</button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

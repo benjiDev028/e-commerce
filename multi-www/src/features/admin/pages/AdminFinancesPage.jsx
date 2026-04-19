@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { TrendingUp, Clock, Wallet, RefreshCw, ExternalLink } from "lucide-react";
+import { TrendingUp, Clock, Wallet, RefreshCw, ExternalLink, Download } from "lucide-react";
+import { KpiCardSkeleton, TableSkeleton } from "../../../components/ui/Skeleton";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
@@ -68,8 +69,32 @@ function formatShortDate(iso) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+function exportCSV(settlements) {
+  const headers = ["Date", "Boutique", "Commande", "Montant brut", "Taux %", "Commission", "Net owner", "Devise"];
+  const rows = settlements.map((s) => [
+    new Date(s.date).toLocaleDateString("fr-CA"),
+    `"${s.tenant_name}"`,
+    s.order_id,
+    s.gross,
+    s.rate,
+    s.commission,
+    s.net,
+    s.currency,
+  ]);
+  const csv = [headers, ...rows].map((r) => r.join(",")).join("\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `versements-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export default function AdminFinancesPage() {
   const cur = MOCK_SUMMARY.currency;
+  // isLoading — remplacer par useQuery quand l'endpoint sera prêt
+  const isLoading = false;
 
   return (
     <div className="space-y-6">
@@ -98,32 +123,38 @@ export default function AdminFinancesPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          icon={TrendingUp}
-          label="Revenus plateforme (mois)"
-          value={formatPrice(MOCK_SUMMARY.platform_revenue_month, cur)}
-          sub="Depuis le 1er du mois"
-          highlight
-        />
-        <KpiCard
-          icon={Wallet}
-          label="Volume total transactions"
-          value={formatPrice(MOCK_SUMMARY.volume_total, cur)}
-          sub="Toutes boutiques"
-        />
-        <KpiCard
-          icon={Clock}
-          label="Remboursements en attente"
-          value={MOCK_SUMMARY.refunds_pending}
-          sub="À traiter"
-          alert={MOCK_SUMMARY.refunds_pending > 0}
-        />
-        <KpiCard
-          icon={RefreshCw}
-          label="Prochains versements"
-          value={formatPrice(MOCK_SUMMARY.next_payout, cur)}
-          sub="Période à venir"
-        />
+        {isLoading ? (
+          Array.from({ length: 4 }).map((_, i) => <KpiCardSkeleton key={i} />)
+        ) : (
+          <>
+            <KpiCard
+              icon={TrendingUp}
+              label="Revenus plateforme (mois)"
+              value={formatPrice(MOCK_SUMMARY.platform_revenue_month, cur)}
+              sub="Depuis le 1er du mois"
+              highlight
+            />
+            <KpiCard
+              icon={Wallet}
+              label="Volume total transactions"
+              value={formatPrice(MOCK_SUMMARY.volume_total, cur)}
+              sub="Toutes boutiques"
+            />
+            <KpiCard
+              icon={Clock}
+              label="Remboursements en attente"
+              value={MOCK_SUMMARY.refunds_pending}
+              sub="À traiter"
+              alert={MOCK_SUMMARY.refunds_pending > 0}
+            />
+            <KpiCard
+              icon={RefreshCw}
+              label="Prochains versements"
+              value={formatPrice(MOCK_SUMMARY.next_payout, cur)}
+              sub="Période à venir"
+            />
+          </>
+        )}
       </div>
 
       {/* Graphe commissions */}
@@ -150,9 +181,16 @@ export default function AdminFinancesPage() {
       </div>
 
       {/* Settlements récents */}
-      <div className="bg-white border border-stone-100">
-        <div className="px-6 py-4 border-b border-stone-100">
+      <div className="bg-white border border-stone-100 overflow-x-auto">
+        <div className="px-6 py-4 border-b border-stone-100 flex items-center justify-between">
           <h2 className="text-sm font-medium text-stone-900">Versements récents</h2>
+          <button
+            onClick={() => exportCSV(MOCK_SETTLEMENTS)}
+            className="flex items-center gap-1.5 text-xs text-stone-500 hover:text-stone-900 border border-stone-200 px-3 py-1.5 hover:bg-stone-50 transition-colors"
+          >
+            <Download size={11} strokeWidth={1.5} />
+            Exporter CSV
+          </button>
         </div>
         <table className="w-full text-sm">
           <thead>
@@ -163,7 +201,10 @@ export default function AdminFinancesPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-50">
-            {MOCK_SETTLEMENTS.map((s) => (
+            {isLoading ? (
+              <TableSkeleton rows={5} cols={6} />
+            ) : null}
+            {!isLoading && MOCK_SETTLEMENTS.map((s) => (
               <tr key={s.id} className="hover:bg-stone-50 transition-colors">
                 <td className="px-5 py-3.5 text-xs text-stone-500">{formatShortDate(s.date)}</td>
                 <td className="px-5 py-3.5">

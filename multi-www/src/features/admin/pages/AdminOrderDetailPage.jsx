@@ -5,6 +5,8 @@ import { ArrowLeft, Copy, Check, Package, MapPin, User, Store, Clock, CreditCard
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
+import Modal from "../../../components/ui/Modal";
+import StatusBadge from "../../../components/ui/StatusBadge";
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
 
@@ -110,12 +112,12 @@ const MOCK_ORDERS = {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const STATUS_CONFIG = {
-  PENDING:   { label: "En attente",  bg: "#FAEEDA", color: "#633806" },
-  CONFIRMED: { label: "Confirmée",   bg: "#E6F1FB", color: "#0C447C" },
-  SHIPPED:   { label: "Expédiée",    bg: "#EEEDFE", color: "#3C3489" },
-  DELIVERED: { label: "Livrée",      bg: "#E1F5EE", color: "#085041" },
-  CANCELLED: { label: "Annulée",     bg: "#FCEBEB", color: "#791F1F" },
+const STATUS_LABELS = {
+  PENDING:   "En attente",
+  CONFIRMED: "Confirmée",
+  SHIPPED:   "Expédiée",
+  DELIVERED: "Livrée",
+  CANCELLED: "Annulée",
 };
 
 const ALL_STATUSES = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
@@ -128,16 +130,6 @@ function formatFullDate(iso) {
   });
 }
 
-function StatusPill({ status }) {
-  const cfg = STATUS_CONFIG[status];
-  if (!cfg) return <span className="text-xs text-stone-400">{status}</span>;
-  return (
-    <span className="text-[10px] font-medium px-2 py-0.5" style={{ backgroundColor: cfg.bg, color: cfg.color }}>
-      {cfg.label}
-    </span>
-  );
-}
-
 // ─── Modale force statut ──────────────────────────────────────────────────────
 
 function ForceStatusModal({ currentStatus, onConfirm, onCancel }) {
@@ -145,8 +137,8 @@ function ForceStatusModal({ currentStatus, onConfirm, onCancel }) {
   const [reason, setReason]     = useState("");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white w-full max-w-sm mx-4 p-6 shadow-xl">
+    <Modal title="Forcer le statut de la commande" onClose={onCancel} size="sm">
+      <div className="p-6">
         <h3 className="text-sm font-semibold text-stone-900 mb-4">Forcer le statut de la commande</h3>
         <div className="flex flex-col gap-3">
           <div>
@@ -157,7 +149,7 @@ function ForceStatusModal({ currentStatus, onConfirm, onCancel }) {
               className="w-full border border-stone-200 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:border-stone-400"
             >
               {ALL_STATUSES.map((s) => (
-                <option key={s} value={s}>{STATUS_CONFIG[s]?.label}</option>
+                <option key={s} value={s}>{STATUS_LABELS[s]}</option>
               ))}
             </select>
           </div>
@@ -187,7 +179,7 @@ function ForceStatusModal({ currentStatus, onConfirm, onCancel }) {
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -195,8 +187,8 @@ function ForceStatusModal({ currentStatus, onConfirm, onCancel }) {
 
 function CancelModal({ onConfirm, onCancel }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white w-full max-w-sm mx-4 p-6 shadow-xl">
+    <Modal title="Annuler la commande" onClose={onCancel} size="sm">
+      <div className="p-6">
         <h3 className="text-sm font-semibold text-stone-900">Annuler la commande</h3>
         <p className="text-xs text-stone-500 mt-2 leading-relaxed">
           Cette action est irréversible. Le customer sera notifié.
@@ -210,7 +202,7 @@ function CancelModal({ onConfirm, onCancel }) {
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -304,7 +296,7 @@ export default function AdminOrderDetailPage() {
                 ? <Check size={14} strokeWidth={2} className="text-green-500" />
                 : <Copy size={14} strokeWidth={1.5} />}
             </button>
-            <StatusPill status={order.status} />
+            <StatusBadge type="order" status={order.status} />
           </div>
           <p className="text-xs text-stone-400 mt-1.5">
             Passée le {formatFullDate(order.date)}
@@ -458,11 +450,8 @@ export default function AdminOrderDetailPage() {
         <div className="px-6 py-5 flex flex-col gap-3">
           {[...order.status_history].reverse().map((h, i) => (
             <div key={i} className="flex items-center gap-3">
-              <div
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: STATUS_CONFIG[h.status]?.color ?? "#aaa" }}
-              />
-              <StatusPill status={h.status} />
+              <div className="w-2 h-2 rounded-full shrink-0 bg-stone-400" />
+              <StatusBadge type="order" status={h.status} />
               <span className="text-xs text-stone-400">{formatFullDate(h.date)}</span>
             </div>
           ))}

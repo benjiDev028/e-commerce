@@ -24,6 +24,7 @@ export const ROUTES = {
   ACCOUNT_ADDRESSES: "/account/addresses",
   ACCOUNT_ORDERS: "/account/orders",
   ACCOUNT_ORDER_DETAIL: (id) => `/account/orders/${id}`,
+  ACCOUNT_WISHLIST: "/account/wishlist",
 
   // Vendeur
   BECOME_SELLER: "/account/become-seller",

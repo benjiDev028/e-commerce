@@ -1,9 +1,9 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useCartStore } from "../../../store/cartStore";
-import { Button } from "../../../components/ui/Button";
 import { ROUTES } from "../../../constants/routes";
 
 export default function CartPage() {
+  const navigate = useNavigate();
   const { items, removeItem, updateQuantity } = useCartStore();
   const total = items.reduce((acc, i) => acc + i.product.price * i.quantity, 0);
 
@@ -13,9 +13,12 @@ export default function CartPage() {
         <p className="text-5xl mb-6">🛒</p>
         <h1 className="text-2xl font-semibold text-gray-900 mb-2">Votre panier est vide</h1>
         <p className="text-gray-500 mb-8">Explorez nos boutiques pour trouver quelque chose.</p>
-        <Button>
-          <Link to={ROUTES.SHOPS}>Explorer les boutiques</Link>
-        </Button>
+        <Link
+          to={ROUTES.SHOPS}
+          className="inline-block bg-stone-900 text-white px-6 py-3 text-sm font-medium hover:bg-stone-800 transition-colors"
+        >
+          Explorer les boutiques
+        </Link>
       </div>
     );
   }
@@ -69,9 +72,12 @@ export default function CartPage() {
         <span className="text-2xl font-semibold text-gray-900">{total.toFixed(2)} €</span>
       </div>
 
-      <Button size="lg" className="w-full mt-4">
-        <Link to={ROUTES.CHECKOUT}>Passer la commande</Link>
-      </Button>
+      <button
+        onClick={() => navigate(ROUTES.CHECKOUT)}
+        className="w-full mt-4 h-12 bg-stone-900 text-white text-sm font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors"
+      >
+        Passer la commande
+      </button>
     </div>
   );
 }

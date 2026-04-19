@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { authApi } from "../../../lib/api/auth.api";
 import { useAuthStore } from "../../../store/authStore";
 import { ROUTES } from "../../../constants/routes";
@@ -11,14 +12,20 @@ export function useRegister() {
   return useMutation({
     mutationFn: authApi.register,
     onSuccess: async (_data, variables) => {
-      const loginData = await authApi.login({
-        username: variables.email,
-        password: variables.password,
-      });
-      setTokens(loginData.access_token, loginData.refresh_token);
-      const user = await authApi.me();
-      setUser(user);
-      navigate(ROUTES.HOME);
+      try {
+        const loginData = await authApi.login({
+          username: variables.email,
+          password: variables.password,
+        });
+        setTokens(loginData.access_token, loginData.refresh_token);
+        const user = await authApi.me();
+        setUser(user);
+        navigate(ROUTES.HOME);
+      } catch {
+        // Inscription réussie mais connexion auto échouée → rediriger vers login
+        toast.success("Compte créé ! Connectez-vous pour continuer.");
+        navigate(ROUTES.LOGIN);
+      }
     },
   });
 }

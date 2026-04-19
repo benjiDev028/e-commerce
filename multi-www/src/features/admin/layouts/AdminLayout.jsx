@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import {
   LayoutDashboard, Users, Store, Package, ShoppingBag,
-  Wallet, Bell, User, LogOut, ChevronRight, Search, X,
+  Wallet, Bell, User, LogOut, ChevronRight, Search, X, Menu,
 } from "lucide-react";
 import { adminTenantApi } from "../../../lib/api/admin.api";
 import { useAuthStore } from "../../../store/authStore";
@@ -156,7 +156,8 @@ export default function AdminLayout() {
   const navigate  = useNavigate();
   const location  = useLocation();
   const { user, logout } = useAuthStore();
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen]   = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const searchRef = useRef(null);
 
   // Tenant stats pour badge "en attente"
@@ -201,12 +202,26 @@ export default function AdminLayout() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  // Fermer la sidebar mobile quand on change de route
+  useEffect(() => { setSidebarOpen(false); }, [location.pathname]);
+
   return (
     <div className="flex h-screen overflow-hidden" style={{ background: "#F4F4F5" }}>
       <Toaster position="top-right" richColors closeButton />
 
+      {/* ── Overlay mobile ───────────────────────────────────────────── */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
       {/* ── Sidebar claire ───────────────────────────────────────────── */}
-      <aside className="w-60 flex flex-col h-full shrink-0 bg-white border-r border-stone-100">
+      <aside className={cn(
+        "fixed lg:static inset-y-0 left-0 z-50 w-60 flex flex-col h-full shrink-0 bg-white border-r border-stone-100 transition-transform duration-200",
+        sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+      )}>
         {/* Logo + badge admin */}
         <div className="h-14 flex items-center gap-3 px-5 shrink-0 border-b border-stone-100">
           <span className="text-sm font-semibold tracking-[0.15em] uppercase text-stone-900">
@@ -269,7 +284,15 @@ export default function AdminLayout() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
 
         {/* Header */}
-        <header className="h-14 bg-white border-b border-stone-100 flex items-center px-6 gap-4 shrink-0">
+        <header className="h-14 bg-white border-b border-stone-100 flex items-center px-4 lg:px-6 gap-4 shrink-0">
+          {/* Hamburger mobile */}
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="lg:hidden text-stone-400 hover:text-stone-900 transition-colors shrink-0"
+            aria-label="Ouvrir le menu"
+          >
+            <Menu size={20} strokeWidth={1.5} />
+          </button>
           {/* Breadcrumb */}
           <div className="flex items-center gap-1.5 flex-1 min-w-0 overflow-hidden">
             <span className="text-xs text-stone-400 shrink-0">Admin</span>

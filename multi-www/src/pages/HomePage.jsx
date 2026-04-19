@@ -6,6 +6,7 @@ import { productApi } from "../lib/api/product.api";
 import { categoryApi } from "../lib/api/category.api";
 import { formatPrice } from "../utils/formatPrice";
 import { toSlug } from "../utils/toSlug";
+import WishlistButton from "../components/ui/WishlistButton";
 
 // Images éditoriales (sections fixes de la page)
 import imgDiag1      from "../assets/images/diagonales/diagonale_1.png";
@@ -101,7 +102,7 @@ function ProductCard({ product }) {
 
   return (
     <Link to={ROUTES.PRODUCT(shopSlug, product.id)} className="group block">
-      <div className="aspect-[3/4] overflow-hidden bg-stone-100 mb-3">
+      <div className="aspect-[3/4] overflow-hidden bg-stone-100 mb-3 relative">
         {product.main_image ? (
           <img
             src={product.main_image}
@@ -111,6 +112,9 @@ function ProductCard({ product }) {
         ) : (
           <div className="w-full h-full bg-stone-100" />
         )}
+        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <WishlistButton product={product} />
+        </div>
       </div>
       <p className="text-[11px] text-stone-400 uppercase tracking-widest mb-1">
         {product.category?.name}

@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { useSearchParamState } from "../../../hooks/useSearchParamState";
+import { useDebounce } from "../../../hooks/useDebounce";
 import { toast } from "sonner";
 import {
   Search, Plus, ChevronRight, UserCheck, MoreVertical,
@@ -9,6 +11,9 @@ import {
 import { adminUserApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
+import StatusBadge from "../../../components/ui/StatusBadge";
+import { TableSkeleton } from "../../../components/ui/Skeleton";
+import Modal from "../../../components/ui/Modal";
 
 // ─── Mock fallback (si backend indisponible) ──────────────────────────────────
 
@@ -25,7 +30,6 @@ const MOCK_USERS = [
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const ROLE_STYLE = { admin: "bg-red-50 text-red-700", owner: "bg-indigo-50 text-indigo-700", customer: "bg-stone-100 text-stone-600" };
 const ROLE_LABEL = { admin: "Admin", owner: "Vendeur", customer: "Client" };
 
 function fmtDate(iso) {
@@ -71,22 +75,29 @@ function ActionMenu({ user, onAction }) {
 
   return (
     <div ref={ref} className="relative">
-      <button ref={btnRef} onClick={handleOpen} className="p-1 text-stone-400 hover:text-stone-900 transition-colors">
+      <button
+        ref={btnRef}
+        onClick={handleOpen}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Actions"
+        className="p-1 text-stone-400 hover:text-stone-900 transition-colors"
+      >
         <MoreVertical size={14} strokeWidth={1.5} />
       </button>
       {open && (
-        <div className={`absolute right-0 w-52 bg-white border border-stone-100 shadow-lg z-50 py-1 ${openUp ? "bottom-full mb-1" : "top-full mt-1"}`}>
-          <button onClick={() => act("edit")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-stone-700 hover:bg-stone-50">
+        <div role="menu" className={`absolute right-0 w-52 bg-white border border-stone-100 shadow-lg z-50 py-1 ${openUp ? "bottom-full mb-1" : "top-full mt-1"}`}>
+          <button role="menuitem" onClick={() => act("edit")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-stone-700 hover:bg-stone-50">
             <Pencil size={12} strokeWidth={1.5} className="text-stone-400" /> Modifier
           </button>
 
           {user.role === "customer" && (
-            <button onClick={() => act("promote-owner")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50">
+            <button role="menuitem" onClick={() => act("promote-owner")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50">
               <UserCheck size={12} strokeWidth={1.5} /> Promouvoir vendeur
             </button>
           )}
           {(user.role === "customer" || user.role === "owner") && (
-            <button onClick={() => act("promote-admin")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-700 hover:bg-red-50">
+            <button role="menuitem" onClick={() => act("promote-admin")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-700 hover:bg-red-50">
               <Shield size={12} strokeWidth={1.5} /> Promouvoir admin
             </button>
           )}
@@ -94,20 +105,20 @@ function ActionMenu({ user, onAction }) {
           <div className="border-t border-stone-100 my-1" />
 
           {user.is_active ? (
-            <button onClick={() => act("suspend")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-amber-700 hover:bg-amber-50">
+            <button role="menuitem" onClick={() => act("suspend")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-amber-700 hover:bg-amber-50">
               <ShieldAlert size={12} strokeWidth={1.5} /> Suspendre
             </button>
           ) : (
-            <button onClick={() => act("activate")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-green-700 hover:bg-green-50">
+            <button role="menuitem" onClick={() => act("activate")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-green-700 hover:bg-green-50">
               <RefreshCw size={12} strokeWidth={1.5} /> Réactiver
             </button>
           )}
-          <button onClick={() => act("ban")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
+          <button role="menuitem" onClick={() => act("ban")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
             <Ban size={12} strokeWidth={1.5} /> Bannir
           </button>
 
           <div className="border-t border-stone-100 my-1" />
-          <button onClick={() => act("delete")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
+          <button role="menuitem" onClick={() => act("delete")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
             <Trash2 size={12} strokeWidth={1.5} /> Supprimer
           </button>
         </div>
@@ -128,8 +139,8 @@ function ConfirmModal({ action, user, onConfirm, onCancel, isPending }) {
   const c = cfg[action];
   if (!c) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white w-full max-w-sm mx-4 p-6 shadow-xl">
+    <Modal title={c.title} onClose={onCancel} size="sm">
+      <div className="p-6">
         <h3 className="text-sm font-semibold text-stone-900">{c.title}</h3>
         <p className="text-xs text-stone-500 mt-2 leading-relaxed">{c.body}</p>
         <div className="flex items-center gap-3 mt-5">
@@ -139,15 +150,15 @@ function ConfirmModal({ action, user, onConfirm, onCancel, isPending }) {
           <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">Annuler</button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
 function EditModal({ user, onClose, onSave, isPending }) {
   const [form, setForm] = useState({ first_name: user.first_name ?? "", last_name: user.last_name ?? "", email: user.email });
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white w-full max-w-md mx-4 p-6 shadow-xl">
+    <Modal title="Modifier l'utilisateur" onClose={onClose} size="md">
+      <div className="p-6">
         <h3 className="text-sm font-semibold text-stone-900 mb-4">Modifier l'utilisateur</h3>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
@@ -174,7 +185,7 @@ function EditModal({ user, onClose, onSave, isPending }) {
           <button onClick={onClose} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">Annuler</button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -182,16 +193,20 @@ function EditModal({ user, onClose, onSave, isPending }) {
 
 export default function AdminUsersPage() {
   const qc = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("all");
-  const [page, setPage] = useState(0);
+  const [search, setSearch]       = useSearchParamState("q", "");
+  const [roleFilter, setRoleFilter] = useSearchParamState("role", "all");
+  const [page, setPage]           = useSearchParamState("page", "0");
+  const pageNum = Number(page);
+  const [searchInput, setSearchInput] = useState(search);
+  const debouncedSearch = useDebounce(searchInput);
+  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch]);
   const [modal, setModal] = useState(null); // { type, user }
   const LIMIT = 20;
 
   // ✅ Vraie API
   const { data: rawData, isLoading, isError } = useQuery({
-    queryKey: ["admin-users", page],
-    queryFn: () => adminUserApi.getAll({ limit: LIMIT, offset: page * LIMIT }),
+    queryKey: ["admin-users", pageNum],
+    queryFn: () => adminUserApi.getAll({ limit: LIMIT, offset: pageNum * LIMIT }),
     placeholderData: (prev) => prev,
     retry: 1,
   });
@@ -266,7 +281,7 @@ export default function AdminUsersPage() {
   // Filtre client-side
   const filtered = allUsers.filter((u) => {
     const matchRole = roleFilter === "all" || u.role === roleFilter;
-    const q = search.toLowerCase();
+    const q = searchInput.toLowerCase();
     return matchRole && (!q
       || (u.first_name ?? "").toLowerCase().includes(q)
       || (u.last_name  ?? "").toLowerCase().includes(q)
@@ -313,12 +328,12 @@ export default function AdminUsersPage() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2 border border-stone-200 bg-white px-3 py-2 w-64">
           <Search size={13} strokeWidth={1.5} className="text-stone-400 shrink-0" />
-          <input type="text" placeholder="Nom, email…" value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+          <input type="text" placeholder="Nom, email…" value={searchInput}
+            onChange={(e) => { setSearchInput(e.target.value); setPage("0"); }}
             className="flex-1 text-sm text-stone-900 placeholder-stone-400 outline-none bg-transparent" />
         </div>
         {["all", "customer", "owner", "admin"].map((r) => (
-          <button key={r} onClick={() => { setRoleFilter(r); setPage(0); }}
+          <button key={r} onClick={() => { setRoleFilter(r); setPage("0"); }}
             className={cn("text-xs px-3 py-2 border transition-colors",
               roleFilter === r ? "bg-stone-900 text-white border-stone-900" : "bg-white text-stone-500 border-stone-200 hover:border-stone-400"
             )}>
@@ -328,7 +343,7 @@ export default function AdminUsersPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-stone-100">
+      <div className="bg-white border border-stone-100 overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-stone-100 bg-stone-50">
@@ -342,13 +357,7 @@ export default function AdminUsersPage() {
           </thead>
           <tbody className="divide-y divide-stone-50">
             {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i}>
-                  <td colSpan={6} className="px-5 py-4">
-                    <div className="h-4 bg-stone-100 animate-pulse w-full" />
-                  </td>
-                </tr>
-              ))
+              <TableSkeleton rows={5} cols={6} />
             ) : filtered.length === 0 ? (
               <tr><td colSpan={6} className="px-5 py-12 text-center text-sm text-stone-400">Aucun utilisateur trouvé</td></tr>
             ) : filtered.map((u) => (
@@ -366,15 +375,10 @@ export default function AdminUsersPage() {
                 </td>
                 <td className="px-5 py-3.5 text-xs text-stone-500">{u.email}</td>
                 <td className="px-5 py-3.5">
-                  <span className={cn("text-[10px] font-medium px-2 py-0.5", ROLE_STYLE[u.role] ?? "bg-stone-100 text-stone-500")}>
-                    {ROLE_LABEL[u.role] ?? u.role}
-                  </span>
+                  <StatusBadge type="role" status={u.role} />
                 </td>
                 <td className="px-5 py-3.5">
-                  <span className={cn("text-[10px] font-medium px-2 py-0.5",
-                    u.is_active ? "bg-green-50 text-green-700" : "bg-stone-100 text-stone-500")}>
-                    {u.is_active ? "Actif" : "Inactif"}
-                  </span>
+                  <StatusBadge type="active" status={u.is_active} />
                 </td>
                 <td className="px-5 py-3.5 text-xs text-stone-400">{fmtDate(u.created_at)}</td>
                 <td className="px-5 py-3.5">
@@ -394,12 +398,12 @@ export default function AdminUsersPage() {
         {/* Pagination */}
         {!isLoading && ((rawData?.total ?? allUsers.length) > LIMIT) && (
           <div className="flex items-center justify-between px-5 py-3 border-t border-stone-100">
-            <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}
+            <button onClick={() => setPage(String(Math.max(0, pageNum - 1)))} disabled={pageNum === 0}
               className="text-xs text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors">
               ← Précédent
             </button>
-            <span className="text-xs text-stone-400">Page {page + 1}</span>
-            <button onClick={() => setPage((p) => p + 1)}
+            <span className="text-xs text-stone-400">Page {pageNum + 1}</span>
+            <button onClick={() => setPage(String(pageNum + 1))}
               className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
               Suivant →
             </button>

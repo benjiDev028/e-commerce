@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useSearchParamState } from "../../../hooks/useSearchParamState";
+import { useDebounce } from "../../../hooks/useDebounce";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  Plus, Search, Pencil, Trash2, Package, X, AlertTriangle,
+  Plus, Search, Pencil, Trash2, Package, AlertTriangle,
 } from "lucide-react";
+import Modal from "../../../components/ui/Modal";
 import { productApi } from "../../../lib/api/product.api";
 import { categoryApi } from "../../../lib/api/category.api";
 import { tenantApi } from "../../../lib/api/tenant.api";
@@ -23,15 +26,8 @@ const PRODUCT_STATUS = {
 
 function DeleteModal({ product, onConfirm, onCancel, isPending }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/30" onClick={onCancel} />
-      <div className="relative bg-white border border-stone-100 p-8 w-full max-w-sm mx-4">
-        <button
-          onClick={onCancel}
-          className="absolute top-4 right-4 text-stone-400 hover:text-stone-900 transition-colors"
-        >
-          <X size={16} strokeWidth={1.5} />
-        </button>
+    <Modal title="Supprimer le produit" onClose={onCancel} size="sm" showClose>
+      <div className="p-8">
         <div className="flex items-center gap-3 mb-5">
           <div className="w-9 h-9 bg-red-50 flex items-center justify-center shrink-0">
             <AlertTriangle size={16} strokeWidth={1.5} className="text-red-500" />
@@ -65,7 +61,7 @@ function DeleteModal({ product, onConfirm, onCancel, isPending }) {
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -75,10 +71,13 @@ export default function DashboardProductsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [search, setSearch]         = useState("");
-  const [statusFilter, setStatus]   = useState("ALL");
-  const [categoryFilter, setCategory] = useState("ALL");
-  const [toDelete, setToDelete]     = useState(null);
+  const [search, setSearch]           = useSearchParamState("q", "");
+  const [statusFilter, setStatus]     = useSearchParamState("status", "ALL");
+  const [categoryFilter, setCategory] = useSearchParamState("cat", "ALL");
+  const [toDelete, setToDelete]       = useState(null);
+  const [searchInput, setSearchInput] = useState(search);
+  const debouncedSearch = useDebounce(searchInput);
+  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch]);
 
   // Data
   const { data: tenant } = useQuery({
@@ -115,7 +114,7 @@ export default function DashboardProductsPage() {
 
   // Filtres client-side
   const products = (productsData?.data ?? []).filter((p) => {
-    const matchSearch   = p.title.toLowerCase().includes(search.toLowerCase());
+    const matchSearch   = p.title.toLowerCase().includes(searchInput.toLowerCase());
     const matchStatus   = statusFilter   === "ALL" || p.status === statusFilter;
     const matchCategory = categoryFilter === "ALL" || p.category.id === categoryFilter;
     return matchSearch && matchStatus && matchCategory;
@@ -169,8 +168,8 @@ export default function DashboardProductsPage() {
             <input
               type="text"
               placeholder="Rechercher un produit…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               className="w-full border border-stone-200 pl-8 pr-4 py-2 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-400 transition-colors bg-white"
             />
           </div>

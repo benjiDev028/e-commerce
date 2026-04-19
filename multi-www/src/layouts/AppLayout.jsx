@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Header from "./Header";
+import Footer from "./Footer";
 import { authApi } from "../lib/api/auth.api";
 import { useAuthStore } from "../store/authStore";
 
@@ -32,6 +33,7 @@ export default function AppLayout() {
       <main className="flex-1">
         <Outlet />
       </main>
+      <Footer />
     </div>
   );
 }

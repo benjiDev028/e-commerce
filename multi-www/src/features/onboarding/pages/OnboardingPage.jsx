@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Store, ArrowRight, CheckCircle } from "lucide-react";
+import Stepper from "../../../components/ui/Stepper";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { useAuthStore } from "../../../store/authStore";
 import { ROUTES } from "../../../constants/routes";
@@ -89,6 +90,16 @@ export default function OnboardingPage() {
           Configuration de votre boutique
         </span>
       </header>
+
+      {/* Stepper */}
+      <div className="bg-white border-b border-stone-100 px-6 py-4 flex justify-center">
+        <div className="w-full max-w-md">
+          <Stepper
+            steps={["Créer votre boutique", "Validation admin", "C'est parti !"]}
+            current={isSuccess ? 1 : 0}
+          />
+        </div>
+      </div>
 
       {/* Contenu centré */}
       <div className="flex-1 flex items-center justify-center px-4 py-16">

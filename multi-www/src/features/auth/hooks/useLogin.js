@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { authApi } from "../../../lib/api/auth.api";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { useAuthStore } from "../../../store/authStore";
@@ -8,6 +8,7 @@ import { ROUTES } from "../../../constants/routes";
 export function useLogin() {
   const { setTokens, setUser } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
 
   return useMutation({
     mutationFn: authApi.login,
@@ -19,20 +20,22 @@ export function useLogin() {
       const user = await authApi.me();
       setUser(user);
 
-      // 3. Redirection selon le rôle
+      // 3. Page d'origine (si redirigé depuis une route protégée)
+      const from = location.state?.from?.pathname ?? null;
+
+      // 4. Redirection selon le rôle
       if (user.role === "admin") {
-        navigate(ROUTES.ADMIN);
+        navigate(ROUTES.ADMIN, { replace: true });
       } else if (user.role === "owner") {
         try {
           await tenantApi.getMyTenant();
-          // A déjà une boutique → dashboard
-          navigate(ROUTES.DASHBOARD);
+          navigate(ROUTES.DASHBOARD, { replace: true });
         } catch {
-          // Pas encore de boutique → onboarding
-          navigate(ROUTES.ONBOARDING);
+          navigate(ROUTES.ONBOARDING, { replace: true });
         }
       } else {
-        navigate(ROUTES.HOME);
+        // Customer : reprendre là où il s'était arrêté
+        navigate(from ?? ROUTES.HOME, { replace: true });
       }
     },
   });

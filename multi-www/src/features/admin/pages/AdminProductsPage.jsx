@@ -4,14 +4,14 @@ import { toast } from "sonner";
 import { Search, Package, MoreVertical, CheckCircle, XCircle, Trash2, Store } from "lucide-react";
 import { adminProductApi, adminCategoryApi } from "../../../lib/api/admin.api";
 import { cn } from "../../../utils/cn";
+import StatusBadge from "../../../components/ui/StatusBadge";
+import { TableSkeleton } from "../../../components/ui/Skeleton";
+import Modal from "../../../components/ui/Modal";
+import { useSearchParamState } from "../../../hooks/useSearchParamState";
+import { useDebounce } from "../../../hooks/useDebounce";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const STATUS_STYLE = {
-  ACTIVE:   "bg-green-50 text-green-700",
-  INACTIVE: "bg-stone-100 text-stone-500",
-  DELETED:  "bg-red-50 text-red-400",
-};
 const STATUS_LABEL = { ACTIVE: "Actif", INACTIVE: "Inactif", DELETED: "Supprimé" };
 
 function fmt(n) {
@@ -47,26 +47,36 @@ function ActionMenu({ product, onAction }) {
 
   return (
     <div ref={ref} className="relative">
-      <button ref={btnRef} onClick={handleOpen} className="p-1 text-stone-400 hover:text-stone-900 transition-colors">
+      <button
+        ref={btnRef}
+        onClick={handleOpen}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Actions"
+        className="p-1 text-stone-400 hover:text-stone-900 transition-colors"
+      >
         <MoreVertical size={14} strokeWidth={1.5} />
       </button>
       {open && (
-        <div className={cn("absolute right-0 w-44 bg-white border border-stone-100 shadow-lg z-50 py-1",
-          openUp ? "bottom-full mb-1" : "top-full mt-1")}>
+        <div
+          role="menu"
+          className={cn("absolute right-0 w-44 bg-white border border-stone-100 shadow-lg z-50 py-1",
+            openUp ? "bottom-full mb-1" : "top-full mt-1")}
+        >
           {product.status !== "ACTIVE" && (
-            <button onClick={() => act("activate")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-green-700 hover:bg-green-50">
+            <button role="menuitem" onClick={() => act("activate")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-green-700 hover:bg-green-50">
               <CheckCircle size={12} strokeWidth={1.5} /> Activer
             </button>
           )}
           {product.status === "ACTIVE" && (
-            <button onClick={() => act("deactivate")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-amber-700 hover:bg-amber-50">
+            <button role="menuitem" onClick={() => act("deactivate")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-amber-700 hover:bg-amber-50">
               <XCircle size={12} strokeWidth={1.5} /> Désactiver
             </button>
           )}
           {product.status !== "DELETED" && (
             <>
               <div className="border-t border-stone-100 my-1" />
-              <button onClick={() => act("delete")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
+              <button role="menuitem" onClick={() => act("delete")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
                 <Trash2 size={12} strokeWidth={1.5} /> Supprimer
               </button>
             </>
@@ -90,8 +100,8 @@ function StatusModal({ action, product, onConfirm, onCancel, isPending }) {
   const c = cfg[action]; if (!c) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white w-full max-w-md mx-4 p-6 shadow-xl">
+    <Modal title={c.title} onClose={onCancel} size="md">
+      <div className="p-6">
         <h3 className="text-sm font-semibold text-stone-900">{c.title}</h3>
         <p className="text-xs text-stone-500 mt-1 truncate">Produit : <strong>{product?.title}</strong></p>
         <div className="mt-4">
@@ -99,7 +109,6 @@ function StatusModal({ action, product, onConfirm, onCancel, isPending }) {
             Raison <span className="text-red-500">*</span>
           </label>
           <textarea
-            autoFocus
             rows={3}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
@@ -120,7 +129,7 @@ function StatusModal({ action, product, onConfirm, onCancel, isPending }) {
           <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">Annuler</button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -128,10 +137,14 @@ function StatusModal({ action, product, onConfirm, onCancel, isPending }) {
 
 export default function AdminProductsPage() {
   const qc = useQueryClient();
-  const [search, setSearch]           = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch]             = useSearchParamState("q", "");
+  const [statusFilter, setStatusFilter] = useSearchParamState("status", "all");
+  const [categoryFilter, setCategoryFilter] = useSearchParamState("cat", "");
+  const [page, setPage]                 = useSearchParamState("page", "1");
+  const pageNum = Number(page);
+  const [searchInput, setSearchInput]   = useState(search);
+  const debouncedSearch = useDebounce(searchInput);
+  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch]);
   const [modal, setModal] = useState(null); // { type, product }
   const LIMIT = 20;
 
@@ -145,12 +158,12 @@ export default function AdminProductsPage() {
 
   // ✅ Produits
   const { data: rawData, isLoading } = useQuery({
-    queryKey: ["admin-products", { status: statusFilter, category_id: categoryFilter, page }],
+    queryKey: ["admin-products", { status: statusFilter, category_id: categoryFilter, page: pageNum }],
     queryFn: () => adminProductApi.getAll({
       status:      statusFilter !== "all" ? statusFilter : undefined,
       category_id: categoryFilter || undefined,
-      page,
-      limit: LIMIT,
+      page:        pageNum,
+      limit:       LIMIT,
     }),
     placeholderData: (prev) => prev,
     retry: 1,
@@ -178,8 +191,8 @@ export default function AdminProductsPage() {
   };
 
   // Filtre client-side sur la recherche
-  const filtered = search
-    ? products.filter((p) => p.title.toLowerCase().includes(search.toLowerCase()))
+  const filtered = searchInput
+    ? products.filter((p) => p.title.toLowerCase().includes(searchInput.toLowerCase()))
     : products;
 
   // Stats rapides
@@ -209,14 +222,14 @@ export default function AdminProductsPage() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2 border border-stone-200 bg-white px-3 py-2 w-56">
           <Search size={13} strokeWidth={1.5} className="text-stone-400 shrink-0" />
-          <input type="text" placeholder="Titre du produit…" value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+          <input type="text" placeholder="Titre du produit…" value={searchInput}
+            onChange={(e) => { setSearchInput(e.target.value); setPage("1"); }}
             className="flex-1 text-sm text-stone-900 placeholder-stone-400 outline-none bg-transparent" />
         </div>
 
         {/* Filtre statut */}
         {["all", "ACTIVE", "INACTIVE", "DELETED"].map((s) => (
-          <button key={s} onClick={() => { setStatusFilter(s); setPage(1); }}
+          <button key={s} onClick={() => { setStatusFilter(s); setPage("1"); }}
             className={cn("text-xs px-3 py-2 border transition-colors",
               statusFilter === s ? "bg-stone-900 text-white border-stone-900" : "bg-white text-stone-500 border-stone-200 hover:border-stone-400"
             )}>
@@ -228,7 +241,7 @@ export default function AdminProductsPage() {
         {categories.length > 0 && (
           <select
             value={categoryFilter}
-            onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}
+            onChange={(e) => { setCategoryFilter(e.target.value); setPage("1"); }}
             className="text-xs border border-stone-200 bg-white px-3 py-2 outline-none focus:border-stone-400 text-stone-600"
           >
             <option value="">Toutes catégories</option>
@@ -240,7 +253,7 @@ export default function AdminProductsPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-stone-100">
+      <div className="bg-white border border-stone-100 overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-stone-100 bg-stone-50">
@@ -256,9 +269,7 @@ export default function AdminProductsPage() {
           </thead>
           <tbody className="divide-y divide-stone-50">
             {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i}><td colSpan={8} className="px-5 py-4"><div className="h-4 bg-stone-100 animate-pulse w-full" /></td></tr>
-              ))
+              <TableSkeleton rows={5} cols={8} />
             ) : filtered.length === 0 ? (
               <tr>
                 <td colSpan={8} className="px-5 py-12 text-center">
@@ -288,9 +299,7 @@ export default function AdminProductsPage() {
                   <span className={cn(p.stock === 0 && "text-red-500 font-medium")}>{p.stock}</span>
                 </td>
                 <td className="px-5 py-3.5">
-                  <span className={cn("text-[10px] font-medium px-2 py-0.5", STATUS_STYLE[p.status])}>
-                    {STATUS_LABEL[p.status]}
-                  </span>
+                  <StatusBadge type="product" status={p.status} />
                 </td>
                 <td className="px-5 py-3.5 text-xs text-stone-400">{fmtDate(p.created_at)}</td>
                 <td className="px-5 py-3.5">
@@ -306,10 +315,10 @@ export default function AdminProductsPage() {
         {/* Pagination */}
         {!isLoading && total > LIMIT && (
           <div className="flex items-center justify-between px-5 py-3 border-t border-stone-100">
-            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}
+            <button onClick={() => setPage(String(Math.max(1, pageNum - 1)))} disabled={pageNum === 1}
               className="text-xs text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors">← Précédent</button>
-            <span className="text-xs text-stone-400">Page {page} · {total} produits</span>
-            <button onClick={() => setPage((p) => p + 1)} disabled={page * LIMIT >= total}
+            <span className="text-xs text-stone-400">Page {pageNum} · {total} produits</span>
+            <button onClick={() => setPage(String(pageNum + 1))} disabled={pageNum * LIMIT >= total}
               className="text-xs text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors">Suivant →</button>
           </div>
         )}

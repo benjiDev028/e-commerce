@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { useSearchParamState } from "../../../hooks/useSearchParamState";
+import { useDebounce } from "../../../hooks/useDebounce";
 import { toast } from "sonner";
 import {
   Search, ChevronRight, CheckCircle, XCircle, PauseCircle,
@@ -9,6 +11,9 @@ import {
 import { adminTenantApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
+import StatusBadge from "../../../components/ui/StatusBadge";
+import { TableSkeleton } from "../../../components/ui/Skeleton";
+import Modal from "../../../components/ui/Modal";
 
 // ─── Mock fallback ────────────────────────────────────────────────────────────
 
@@ -23,12 +28,6 @@ const MOCK_TENANTS = [
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const STATUS_STYLE = {
-  active:    "bg-green-50 text-green-700",
-  pending:   "bg-amber-50 text-amber-700",
-  suspended: "bg-red-50 text-red-700",
-  deleted:   "bg-stone-100 text-stone-400",
-};
 const STATUS_LABEL = {
   active: "Active", pending: "En attente", suspended: "Suspendue", deleted: "Supprimée",
 };
@@ -63,34 +62,41 @@ function ActionMenu({ tenant, onAction }) {
 
   return (
     <div ref={ref} className="relative">
-      <button ref={btnRef} onClick={handleOpen} className="p-1 text-stone-400 hover:text-stone-900 transition-colors">
+      <button
+        ref={btnRef}
+        onClick={handleOpen}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Actions"
+        className="p-1 text-stone-400 hover:text-stone-900 transition-colors"
+      >
         <MoreVertical size={14} strokeWidth={1.5} />
       </button>
       {open && (
-        <div className={cn("absolute right-0 w-48 bg-white border border-stone-100 shadow-lg z-50 py-1",
+        <div role="menu" className={cn("absolute right-0 w-48 bg-white border border-stone-100 shadow-lg z-50 py-1",
           openUp ? "bottom-full mb-1" : "top-full mt-1")}>
           {tenant.status === "pending" && (<>
-            <button onClick={() => act("activate")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-green-700 hover:bg-green-50">
+            <button role="menuitem" onClick={() => act("activate")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-green-700 hover:bg-green-50">
               <CheckCircle size={12} strokeWidth={1.5} /> Activer
             </button>
-            <button onClick={() => act("reject")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
+            <button role="menuitem" onClick={() => act("reject")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
               <XCircle size={12} strokeWidth={1.5} /> Rejeter
             </button>
           </>)}
           {tenant.status === "active" && (
-            <button onClick={() => act("suspend")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-amber-700 hover:bg-amber-50">
+            <button role="menuitem" onClick={() => act("suspend")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-amber-700 hover:bg-amber-50">
               <PauseCircle size={12} strokeWidth={1.5} /> Suspendre
             </button>
           )}
           {tenant.status === "suspended" && (
-            <button onClick={() => act("activate")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-green-700 hover:bg-green-50">
+            <button role="menuitem" onClick={() => act("activate")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-green-700 hover:bg-green-50">
               <RefreshCw size={12} strokeWidth={1.5} /> Réactiver
             </button>
           )}
           {tenant.status !== "deleted" && (
             <>
               <div className="border-t border-stone-100 my-1" />
-              <button onClick={() => act("delete")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
+              <button role="menuitem" onClick={() => act("delete")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
                 <Trash2 size={12} strokeWidth={1.5} /> Supprimer
               </button>
             </>
@@ -111,8 +117,8 @@ function ConfirmModal({ action, tenant, onConfirm, onCancel, isPending }) {
   };
   const c = cfg[action]; if (!c) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white w-full max-w-sm mx-4 p-6 shadow-xl">
+    <Modal title={c.title} onClose={onCancel} size="sm">
+      <div className="p-6">
         <h3 className="text-sm font-semibold text-stone-900">{c.title}</h3>
         <p className="text-xs text-stone-500 mt-2 leading-relaxed">{c.body}</p>
         <div className="flex items-center gap-3 mt-5">
@@ -122,7 +128,7 @@ function ConfirmModal({ action, tenant, onConfirm, onCancel, isPending }) {
           <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">Annuler</button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -130,19 +136,23 @@ function ConfirmModal({ action, tenant, onConfirm, onCancel, isPending }) {
 
 export default function AdminTenantsPage() {
   const qc = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [page, setPage] = useState(1);
+  const [search, setSearch]             = useSearchParamState("q", "");
+  const [statusFilter, setStatusFilter] = useSearchParamState("status", "all");
+  const [page, setPage]                 = useSearchParamState("page", "1");
+  const pageNum = Number(page);
+  const [searchInput, setSearchInput]   = useState(search);
+  const debouncedSearch = useDebounce(searchInput);
+  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch]);
   const [modal, setModal] = useState(null); // { type, tenant }
   const LIMIT = 20;
 
   // ✅ Vraie API
   const { data: rawData, isLoading, isError } = useQuery({
-    queryKey: ["admin-tenants", { status: statusFilter !== "all" ? statusFilter : undefined, page }],
+    queryKey: ["admin-tenants", { status: statusFilter !== "all" ? statusFilter : undefined, page: pageNum }],
     queryFn: () => adminTenantApi.getAll({
       status: statusFilter !== "all" ? statusFilter : undefined,
-      page,
-      limit: LIMIT,
+      page:   pageNum,
+      limit:  LIMIT,
     }),
     placeholderData: (prev) => prev,
     retry: 1,
@@ -187,7 +197,7 @@ export default function AdminTenantsPage() {
 
   // Filtre client-side sur la recherche
   const filtered = tenants.filter((t) => {
-    const q = search.toLowerCase();
+    const q = searchInput.toLowerCase();
     return !q || t.name.toLowerCase().includes(q) || (t.description ?? "").toLowerCase().includes(q);
   });
 
@@ -246,12 +256,12 @@ export default function AdminTenantsPage() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2 border border-stone-200 bg-white px-3 py-2 w-64">
           <Search size={13} strokeWidth={1.5} className="text-stone-400 shrink-0" />
-          <input type="text" placeholder="Nom, description…" value={search}
-            onChange={(e) => setSearch(e.target.value)}
+          <input type="text" placeholder="Nom, description…" value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             className="flex-1 text-sm text-stone-900 placeholder-stone-400 outline-none bg-transparent" />
         </div>
         {["all", "pending", "active", "suspended", "deleted"].map((s) => (
-          <button key={s} onClick={() => { setStatusFilter(s); setPage(1); }}
+          <button key={s} onClick={() => { setStatusFilter(s); setPage("1"); }}
             className={cn("text-xs px-3 py-2 border transition-colors",
               statusFilter === s ? "bg-stone-900 text-white border-stone-900" : "bg-white text-stone-500 border-stone-200 hover:border-stone-400"
             )}>
@@ -261,7 +271,7 @@ export default function AdminTenantsPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-stone-100">
+      <div className="bg-white border border-stone-100 overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-stone-100 bg-stone-50">
@@ -274,9 +284,7 @@ export default function AdminTenantsPage() {
           </thead>
           <tbody className="divide-y divide-stone-50">
             {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i}><td colSpan={5} className="px-5 py-4"><div className="h-4 bg-stone-100 animate-pulse w-full" /></td></tr>
-              ))
+              <TableSkeleton rows={5} cols={5} />
             ) : filtered.length === 0 ? (
               <tr><td colSpan={5} className="px-5 py-12 text-center text-sm text-stone-400">Aucune boutique trouvée</td></tr>
             ) : filtered.map((t) => (
@@ -293,9 +301,7 @@ export default function AdminTenantsPage() {
                   {t.description ?? <span className="italic">—</span>}
                 </td>
                 <td className="px-5 py-3.5">
-                  <span className={cn("text-[10px] font-medium px-2 py-0.5", STATUS_STYLE[t.status])}>
-                    {STATUS_LABEL[t.status]}
-                  </span>
+                  <StatusBadge type="tenant" status={t.status} />
                 </td>
                 <td className="px-5 py-3.5 text-xs text-stone-400">{fmtDate(t.created_at)}</td>
                 <td className="px-5 py-3.5">
@@ -333,12 +339,12 @@ export default function AdminTenantsPage() {
         {/* Pagination */}
         {!isLoading && total > LIMIT && (
           <div className="flex items-center justify-between px-5 py-3 border-t border-stone-100">
-            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}
+            <button onClick={() => setPage(String(Math.max(1, pageNum - 1)))} disabled={pageNum === 1}
               className="text-xs text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors">
               ← Précédent
             </button>
-            <span className="text-xs text-stone-400">Page {page} · {total} boutiques</span>
-            <button onClick={() => setPage((p) => p + 1)} disabled={page * LIMIT >= total}
+            <span className="text-xs text-stone-400">Page {pageNum} · {total} boutiques</span>
+            <button onClick={() => setPage(String(pageNum + 1))} disabled={pageNum * LIMIT >= total}
               className="text-xs text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors">
               Suivant →
             </button>
