@@ -94,7 +94,7 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
             set -e
-            cd /opt/multi
+            cd /opt/e-commerce
 
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u benjidev028 --password-stdin
 

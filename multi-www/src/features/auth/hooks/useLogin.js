@@ -12,26 +12,17 @@ export function useLogin() {
   return useMutation({
     mutationFn: authApi.login,
     onSuccess: async (data) => {
-      // 1. Stocker les tokens — le tenantClient les lira depuis localStorage
+      // 1. Stocker les tokens
       setTokens(data.access_token, data.refresh_token);
 
       // 2. Récupérer le profil complet
       const user = await authApi.me();
       setUser(user);
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-      navigate(ROUTES.HOME);
-=======
 
       // 3. Redirection selon le rôle
       if (user.role === "admin") {
         navigate(ROUTES.ADMIN);
       } else if (user.role === "owner") {
-=======
-
-      // 3. Redirection selon le rôle
-      if (user.role === "owner") {
->>>>>>> 3c3546ec (fastest www)
         try {
           await tenantApi.getMyTenant();
           // A déjà une boutique → dashboard
@@ -43,10 +34,6 @@ export function useLogin() {
       } else {
         navigate(ROUTES.HOME);
       }
-<<<<<<< HEAD
->>>>>>> Stashed changes
-=======
->>>>>>> 3c3546ec (fastest www)
     },
   });
 }
