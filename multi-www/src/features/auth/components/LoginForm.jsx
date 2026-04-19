@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link } from "react-router-dom";
+import { Eye, EyeOff } from "lucide-react";
 import { useLogin } from "../hooks/useLogin";
 import { ROUTES } from "../../../constants/routes";
 
@@ -22,6 +24,7 @@ function Field({ label, id, error, children }) {
 
 export default function LoginForm() {
   const { mutate: login, isPending, error } = useLogin();
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -45,13 +48,23 @@ export default function LoginForm() {
       </Field>
 
       <Field label="Mot de passe" id="password" error={errors.password?.message}>
-        <input
-          id="password"
-          type="password"
-          placeholder="••••••••"
-          className={`auth-field__input${errors.password ? " auth-field__input--error" : ""}`}
-          {...register("password")}
-        />
+        <div className="relative">
+          <input
+            id="password"
+            type={showPassword ? "text" : "password"}
+            placeholder="••••••••"
+            className={`auth-field__input${errors.password ? " auth-field__input--error" : ""}`}
+            {...register("password")}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 transition-colors"
+          >
+            {showPassword ? <EyeOff size={15} strokeWidth={1.5} /> : <Eye size={15} strokeWidth={1.5} />}
+          </button>
+        </div>
       </Field>
 
       {error && (

@@ -9,6 +9,7 @@ import {
 import { adminTenantApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
+import Modal from "../../../components/ui/Modal";
 
 // ─── Mock fallback ────────────────────────────────────────────────────────────
 
@@ -49,8 +50,8 @@ function ConfirmModal({ action, tenant, onConfirm, onCancel, isPending }) {
   };
   const c = cfg[action]; if (!c) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white w-full max-w-sm mx-4 p-6 shadow-xl">
+    <Modal title={c.title} onClose={onCancel} size="sm">
+      <div className="p-6">
         <h3 className="text-sm font-semibold text-stone-900">{c.title}</h3>
         <p className="text-xs text-stone-500 mt-2 leading-relaxed">{c.body}</p>
         <div className="flex items-center gap-3 mt-5">
@@ -60,7 +61,7 @@ function ConfirmModal({ action, tenant, onConfirm, onCancel, isPending }) {
           <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">Annuler</button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

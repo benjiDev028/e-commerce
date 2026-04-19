@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "../../../store/authStore";
 import { userApi } from "../../../lib/api/user.api";
 import { MapPin, Plus, Pencil, Trash2, Star } from "lucide-react";
+import Modal from "../../../components/ui/Modal";
 
 // ─── Modal ajout / modification ───────────────────────────────────────────────
 
@@ -27,13 +28,11 @@ function AddressModal({ initial, onClose, onSubmit, isPending }) {
     onSubmit(form);
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-5">
-          {initial ? "Modifier l'adresse" : "Nouvelle adresse"}
-        </h3>
+  const title = initial ? "Modifier l'adresse" : "Nouvelle adresse";
 
+  return (
+    <Modal title={title} onClose={onClose} size="lg">
+      <div className="p-6">
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Étiquette */}
           <div>
@@ -149,7 +148,7 @@ function AddressModal({ initial, onClose, onSubmit, isPending }) {
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -349,8 +348,8 @@ export default function AddressesPage() {
 
       {/* Confirmation suppression */}
       {deleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 text-center">
+        <Modal title="Supprimer l'adresse" onClose={() => setDeleteId(null)} size="sm">
+          <div className="p-6 text-center">
             <p className="font-semibold text-gray-900 mb-2">Supprimer cette adresse ?</p>
             <p className="text-sm text-gray-500 mb-6">Cette action est irréversible.</p>
             <div className="flex justify-center gap-3">
@@ -369,7 +368,7 @@ export default function AddressesPage() {
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

@@ -1,9 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { useSearchParamState } from "../../../hooks/useSearchParamState";
+import { useDebounce } from "../../../hooks/useDebounce";
 import { Search, ShoppingBag, ChevronRight } from "lucide-react";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
+import StatusBadge from "../../../components/ui/StatusBadge";
+import { TableSkeleton } from "../../../components/ui/Skeleton";
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
 
@@ -25,12 +29,12 @@ const MOCK_TENANTS = [
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const STATUS_CONFIG = {
-  PENDING:   { label: "En attente",  bg: "#FAEEDA", color: "#633806" },
-  CONFIRMED: { label: "Confirmée",   bg: "#E6F1FB", color: "#0C447C" },
-  SHIPPED:   { label: "Expédiée",    bg: "#EEEDFE", color: "#3C3489" },
-  DELIVERED: { label: "Livrée",      bg: "#E1F5EE", color: "#085041" },
-  CANCELLED: { label: "Annulée",     bg: "#FCEBEB", color: "#791F1F" },
+const STATUS_LABELS = {
+  PENDING:   "En attente",
+  CONFIRMED: "Confirmée",
+  SHIPPED:   "Expédiée",
+  DELIVERED: "Livrée",
+  CANCELLED: "Annulée",
 };
 
 const STATUSES = ["ALL", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
@@ -65,33 +69,24 @@ function isInPeriod(iso, period) {
   return true;
 }
 
-function StatusPill({ status }) {
-  const cfg = STATUS_CONFIG[status];
-  if (!cfg) return <span className="text-xs text-stone-400">{status}</span>;
-  return (
-    <span
-      className="text-[10px] font-medium px-2 py-0.5"
-      style={{ backgroundColor: cfg.bg, color: cfg.color }}
-    >
-      {cfg.label}
-    </span>
-  );
-}
-
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AdminOrdersPage() {
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [tenantFilter, setTenantFilter] = useState("all");
-  const [period, setPeriod]             = useState("all");
-  const [search, setSearch]             = useState("");
+  const [statusFilter, setStatusFilter] = useSearchParamState("status", "ALL");
+  const [tenantFilter, setTenantFilter] = useSearchParamState("tenant", "all");
+  const [period, setPeriod]             = useSearchParamState("period", "all");
+  const [search, setSearch]             = useSearchParamState("q", "");
+  const [searchInput, setSearchInput]   = useState(search);
+  const debouncedSearch = useDebounce(searchInput);
+  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch]);
 
   // Mock — remplacer par useQuery(adminOrderApi.getAll) quand l'endpoint sera prêt
+  const isLoading = false;
   const filtered = MOCK_ORDERS.filter((o) => {
     const matchStatus = statusFilter === "ALL" || o.status === statusFilter;
     const matchTenant = tenantFilter === "all" || String(o.tenant_id) === tenantFilter;
     const matchPeriod = isInPeriod(o.date, period);
-    const matchSearch = !search || o.id.toLowerCase().includes(search.toLowerCase());
+    const matchSearch = !searchInput || o.id.toLowerCase().includes(searchInput.toLowerCase());
     return matchStatus && matchTenant && matchPeriod && matchSearch;
   });
 
@@ -120,7 +115,7 @@ export default function AdminOrdersPage() {
                 : "bg-white text-stone-500 border-stone-200 hover:border-stone-400"
             )}
           >
-            {s === "ALL" ? "Toutes" : STATUS_CONFIG[s]?.label}
+            {s === "ALL" ? "Toutes" : STATUS_LABELS[s]}
           </button>
         ))}
       </div>
@@ -132,8 +127,8 @@ export default function AdminOrdersPage() {
           <input
             type="text"
             placeholder="Rechercher par ID…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             className="border border-stone-200 pl-8 pr-4 py-2 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-400 bg-white w-56"
           />
         </div>
@@ -166,8 +161,10 @@ export default function AdminOrdersPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-stone-100">
-        {filtered.length === 0 ? (
+      <div className="bg-white border border-stone-100 overflow-x-auto">
+        {isLoading ? (
+          <table className="w-full"><tbody><TableSkeleton rows={6} cols={7} /></tbody></table>
+        ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <ShoppingBag size={36} strokeWidth={1} className="text-stone-200 mb-4" />
             <p className="text-sm font-medium text-stone-900 mb-1">Aucune commande</p>
@@ -207,7 +204,7 @@ export default function AdminOrdersPage() {
                     {formatPrice(o.amount, o.currency)}
                   </td>
                   <td className="px-5 py-3.5">
-                    <StatusPill status={o.status} />
+                    <StatusBadge type="order" status={o.status} />
                   </td>
                   <td
                     className="px-5 py-3.5 text-xs text-stone-400"

@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   XCircle,
   User,
+  Menu,
 } from "lucide-react";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { useAuthStore } from "../../../store/authStore";
@@ -221,6 +222,7 @@ export default function DashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuthStore();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const { data: tenant } = useQuery({
     queryKey: ["my-tenant"],
@@ -232,6 +234,9 @@ export default function DashboardLayout() {
     logout();
     navigate(ROUTES.LOGIN);
   };
+
+  // Fermer la sidebar mobile quand on change de route
+  useEffect(() => { setSidebarOpen(false); }, [location.pathname]);
 
   // Breadcrumb — derived from path segments after /dashboard
   const segments = location.pathname.replace(/^\/dashboard\/?/, "").split("/").filter(Boolean);
@@ -248,8 +253,19 @@ export default function DashboardLayout() {
     <div className="flex h-screen overflow-hidden bg-stone-50">
       <Toaster position="top-right" richColors closeButton />
 
+      {/* ── Overlay mobile ──────────────────────────────────────────────── */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
       {/* ── Sidebar ─────────────────────────────────────────────────────── */}
-      <aside className="w-60 bg-white border-r border-stone-100 flex flex-col h-full shrink-0">
+      <aside className={cn(
+        "fixed lg:static inset-y-0 left-0 z-50 w-60 bg-white border-r border-stone-100 flex flex-col h-full shrink-0 transition-transform duration-200",
+        sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+      )}>
 
         {/* Logo */}
         <div className="h-14 flex items-center px-5 border-b border-stone-100 shrink-0">
@@ -319,7 +335,15 @@ export default function DashboardLayout() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
 
         {/* Header */}
-        <header className="h-14 bg-white border-b border-stone-100 flex items-center px-6 gap-4 shrink-0">
+        <header className="h-14 bg-white border-b border-stone-100 flex items-center px-4 lg:px-6 gap-4 shrink-0">
+          {/* Hamburger mobile */}
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="lg:hidden text-stone-400 hover:text-stone-900 transition-colors shrink-0"
+            aria-label="Ouvrir le menu"
+          >
+            <Menu size={20} strokeWidth={1.5} />
+          </button>
           {/* Breadcrumb */}
           <div className="flex items-center gap-1.5 flex-1 min-w-0 overflow-hidden">
             <span className="text-xs text-stone-400 shrink-0">Dashboard</span>

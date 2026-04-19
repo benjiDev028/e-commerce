@@ -1,4 +1,6 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter, Navigate, useLocation } from "react-router-dom";
+import NotFoundPage from "../pages/NotFoundPage";
+import ErrorPage from "../pages/ErrorPage";
 import { useAuthStore } from "../store/authStore";
 
 import AppLayout from "../layouts/AppLayout";
@@ -23,6 +25,7 @@ import ProfilePage from "../features/account/pages/ProfilePage";
 import AddressesPage from "../features/account/pages/AddressesPage";
 import CustomerRegisterPage from "../features/auth/pages/CustomerRegisterPage";
 import BecomeSellerPage from "../features/account/pages/BecomeSellerPage";
+import WishlistPage from "../features/account/pages/WishlistPage";
 import OnboardingPage from "../features/onboarding/pages/OnboardingPage";
 
 import DashboardHomePage from "../features/dashboard/pages/DashboardHomePage";
@@ -57,13 +60,15 @@ import AdminProfilePage from "../features/admin/pages/AdminProfilePage";
 
 function ProtectedRoute({ children }) {
   const token = useAuthStore((s) => s.token);
-  if (!token) return <Navigate to="/login" replace />;
+  const location = useLocation();
+  if (!token) return <Navigate to="/login" state={{ from: location }} replace />;
   return children;
 }
 
 function CustomerOnlyRoute({ children }) {
   const { token, user } = useAuthStore();
-  if (!token) return <Navigate to="/login" replace />;
+  const location = useLocation();
+  if (!token) return <Navigate to="/login" state={{ from: location }} replace />;
   if (user && user.role !== "customer") return <Navigate to="/" replace />;
   return children;
 }
@@ -88,6 +93,7 @@ export const router = createBrowserRouter([
   // Login — avec header
   {
     element: <LoginLayout />,
+    errorElement: <ErrorPage />,
     children: [
       { path: "/login", element: <LoginPage /> },
     ],
@@ -96,6 +102,7 @@ export const router = createBrowserRouter([
   // Register — sans header
   {
     element: <AuthLayout />,
+    errorElement: <ErrorPage />,
     children: [
       { path: "/register", element: <RegisterPage /> },
       { path: "/register/customer", element: <CustomerRegisterPage /> },
@@ -105,6 +112,7 @@ export const router = createBrowserRouter([
   // Onboarding owner — page full-screen hors AppLayout
   {
     path: "/onboarding",
+    errorElement: <ErrorPage />,
     element: (
       <OwnerOnlyRoute>
         <OnboardingPage />
@@ -115,6 +123,7 @@ export const router = createBrowserRouter([
   // Dashboard owner — hors AppLayout
   {
     path: "/dashboard",
+    errorElement: <ErrorPage />,
     element: (
       <OwnerOnlyRoute>
         <DashboardLayout />
@@ -132,12 +141,14 @@ export const router = createBrowserRouter([
       { path: "finances/refunds",                   element: <DashboardRefundsPage /> },
       { path: "notifications",                      element: <DashboardNotificationsPage /> },
       { path: "profile",                            element: <DashboardProfilePage /> },
+      { path: "*",                                  element: <NotFoundPage /> },
     ],
   },
 
   // Dashboard admin — hors AppLayout
   {
     path: "/admin",
+    errorElement: <ErrorPage />,
     element: (
       <AdminOnlyRoute>
         <AdminLayout />
@@ -159,12 +170,14 @@ export const router = createBrowserRouter([
       { path: "finances/refunds/:id",                   element: <AdminRefundDetailPage /> },
       { path: "notifications",                          element: <AdminNotificationsPage /> },
       { path: "profile",                                element: <AdminProfilePage /> },
+      { path: "*",                                      element: <NotFoundPage /> },
     ],
   },
 
   // Routes avec Header public
   {
     element: <AppLayout />,
+    errorElement: <ErrorPage />,
     children: [
       { path: "/", element: <HomePage /> },
       {
@@ -201,6 +214,7 @@ export const router = createBrowserRouter([
           { path: "addresses", element: <AddressesPage /> },
           { path: "orders", element: <OrdersPage /> },
           { path: "orders/:id", element: <OrderDetailPage /> },
+          { path: "wishlist", element: <WishlistPage /> },
           {
             path: "become-seller",
             element: (
@@ -211,6 +225,10 @@ export const router = createBrowserRouter([
           },
         ],
       },
+      { path: "*", element: <NotFoundPage /> },
     ],
   },
+
+  // Catch-all global
+  { path: "*", element: <NotFoundPage /> },
 ]);

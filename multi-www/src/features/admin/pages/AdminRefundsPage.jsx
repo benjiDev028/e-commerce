@@ -1,11 +1,16 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { useSearchParamState } from "../../../hooks/useSearchParamState";
+import { useDebounce } from "../../../hooks/useDebounce";
 import { Search, ChevronRight, RefreshCw } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
+import StatusBadge from "../../../components/ui/StatusBadge";
+import { TableSkeleton } from "../../../components/ui/Skeleton";
+import Modal from "../../../components/ui/Modal";
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
 
@@ -25,11 +30,11 @@ const MOCK_TENANTS = [
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const STATUS_CONFIG = {
-  PENDING:   { label: "En attente",  bg: "#FAEEDA", color: "#633806" },
-  APPROVED:  { label: "Approuvé",    bg: "#E6F1FB", color: "#0C447C" },
-  REJECTED:  { label: "Refusé",      bg: "#FCEBEB", color: "#791F1F" },
-  COMPLETED: { label: "Complété",    bg: "#EAF3DE", color: "#27500A" },
+const STATUS_LABELS = {
+  PENDING:   "En attente",
+  APPROVED:  "Approuvé",
+  REJECTED:  "Refusé",
+  COMPLETED: "Complété",
 };
 
 const STATUSES = ["ALL", "PENDING", "APPROVED", "REJECTED", "COMPLETED"];
@@ -39,13 +44,12 @@ const STATUSES = ["ALL", "PENDING", "APPROVED", "REJECTED", "COMPLETED"];
 function DecisionModal({ refund, decision, onConfirm, onCancel, isPending }) {
   const [note, setNote] = useState("");
   const isRefuse = decision === "REJECTED";
+  const title = isRefuse ? "Refuser le remboursement" : "Approuver le remboursement";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white w-full max-w-sm mx-4 p-6 shadow-xl">
-        <h3 className="text-sm font-semibold text-stone-900 mb-1">
-          {isRefuse ? "Refuser le remboursement" : "Approuver le remboursement"}
-        </h3>
+    <Modal title={title} onClose={onCancel} size="sm">
+      <div className="p-6">
+        <h3 className="text-sm font-semibold text-stone-900 mb-1">{title}</h3>
         <p className="text-xs text-stone-500 mb-4">
           {isRefuse
             ? "Le customer sera notifié avec votre note."
@@ -76,17 +80,7 @@ function DecisionModal({ refund, decision, onConfirm, onCancel, isPending }) {
           </button>
         </div>
       </div>
-    </div>
-  );
-}
-
-function StatusPill({ status }) {
-  const cfg = STATUS_CONFIG[status];
-  if (!cfg) return null;
-  return (
-    <span className="text-[10px] font-medium px-2 py-0.5" style={{ backgroundColor: cfg.bg, color: cfg.color }}>
-      {cfg.label}
-    </span>
+    </Modal>
   );
 }
 
@@ -101,10 +95,16 @@ function relativeDate(iso) {
 
 export default function AdminRefundsPage() {
   const [refunds, setRefunds]           = useState(MOCK_REFUNDS_INIT);
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [tenantFilter, setTenantFilter] = useState("all");
-  const [search, setSearch]             = useState("");
+  const [statusFilter, setStatusFilter] = useSearchParamState("status", "ALL");
+  const [tenantFilter, setTenantFilter] = useSearchParamState("tenant", "all");
+  const [search, setSearch]             = useSearchParamState("q", "");
+  const [searchInput, setSearchInput]   = useState(search);
+  const debouncedSearch = useDebounce(searchInput);
+  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch]);
   const [modal, setModal]               = useState(null); // { refund, decision }
+
+  // isLoading — remplacer par useQuery quand l'endpoint sera prêt
+  const isLoading = false;
 
   // Mock mutation — câbler sur PATCH /admin/refunds/:id/decision quand prêt
   const mutation = useMutation({
@@ -125,7 +125,7 @@ export default function AdminRefundsPage() {
   const filtered = refunds.filter((r) => {
     const matchStatus = statusFilter === "ALL" || r.status === statusFilter;
     const matchTenant = tenantFilter === "all" || String(r.tenant_id) === tenantFilter;
-    const matchSearch = !search || r.id.toLowerCase().includes(search.toLowerCase()) || r.order_id.includes(search.toLowerCase());
+    const matchSearch = !searchInput || r.id.toLowerCase().includes(searchInput.toLowerCase()) || r.order_id.includes(searchInput.toLowerCase());
     return matchStatus && matchTenant && matchSearch;
   });
 
@@ -173,7 +173,7 @@ export default function AdminRefundsPage() {
                 : "bg-white text-stone-500 border-stone-200 hover:border-stone-400"
             )}
           >
-            {s === "ALL" ? "Tous" : STATUS_CONFIG[s]?.label}
+            {s === "ALL" ? "Tous" : STATUS_LABELS[s]}
           </button>
         ))}
       </div>
@@ -185,8 +185,8 @@ export default function AdminRefundsPage() {
           <input
             type="text"
             placeholder="ID remboursement ou commande…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             className="border border-stone-200 pl-8 pr-4 py-2 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-400 bg-white w-64"
           />
         </div>
@@ -203,8 +203,10 @@ export default function AdminRefundsPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-stone-100">
-        {filtered.length === 0 ? (
+      <div className="bg-white border border-stone-100 overflow-x-auto">
+        {isLoading ? (
+          <table className="w-full"><tbody><TableSkeleton rows={6} cols={8} /></tbody></table>
+        ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <RefreshCw size={36} strokeWidth={1} className="text-stone-200 mb-4" />
             <p className="text-sm font-medium text-stone-900 mb-1">Aucune demande</p>
@@ -250,7 +252,7 @@ export default function AdminRefundsPage() {
                     {r.reason}
                   </td>
                   <td className="px-5 py-3.5">
-                    <StatusPill status={r.status} />
+                    <StatusBadge type="refund" status={r.status} />
                   </td>
                   <td className="px-5 py-3.5 text-xs text-stone-400" title={new Date(r.date).toLocaleString("fr-FR")}>
                     {relativeDate(r.date)}
