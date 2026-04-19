@@ -8,6 +8,7 @@ const BASE_NAV = [
   { label: "Profil", to: ROUTES.ACCOUNT_PROFILE },
   { label: "Adresses", to: ROUTES.ACCOUNT_ADDRESSES },
   { label: "Commandes", to: ROUTES.ACCOUNT_ORDERS },
+  { label: "Favoris", to: ROUTES.ACCOUNT_WISHLIST },
 ];
 
 export default function AccountLayout() {

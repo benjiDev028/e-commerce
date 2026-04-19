@@ -1,12 +1,12 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link, useNavigate } from "react-router-dom";
+import { Eye, EyeOff } from "lucide-react";
 import { useRegister } from "../hooks/useRegister";
 import { ROUTES } from "../../../constants/routes";
-import { phoneRegex } from "../../../utils/validators";
 import PasswordStrength from "../../../components/Passwordstrength";
-import PhoneField from "../../../components/Phonefield";
 
 // ─── Validation Schema ────────────────────────────────────────────────────────
 
@@ -16,9 +16,6 @@ const registerSchema = z
     first_name: z.string().min(2, "Prénom requis (min. 2 caractères)"),
     last_name: z.string().min(2, "Nom requis (min. 2 caractères)"),
     email: z.string().email("Adresse e-mail invalide"),
-    phone: z
-      .string()
-      .regex(phoneRegex, "Format invalide (ex: (514) 123-4567)"),
     password: z.string().min(8, "Minimum 8 caractères requis"),
     confirm_password: z.string(),
     number_phone: z.string().min(10, "Numéro de téléphone requis"),
@@ -46,6 +43,8 @@ function Field({ label, id, error, children }) {
 export default function RegisterForm() {
   const navigate = useNavigate();
   const { mutate: registerUser, isPending, error } = useRegister();
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm]   = useState(false);
 
   const {
     register,
@@ -125,18 +124,26 @@ export default function RegisterForm() {
 
       {/* Mot de passe */}
       <Field label="Mot de passe" id="password" error={errors.password?.message}>
-        <input
-          id="password"
-          type="password"
-          placeholder="Minimum 8 caractères"
-          autoComplete="new-password"
-          className={`auth-field__input${errors.password ? " auth-field__input--error" : ""}`}
-          {...register("password")}
-        />
+        <div className="relative">
+          <input
+            id="password"
+            type={showPassword ? "text" : "password"}
+            placeholder="Minimum 8 caractères"
+            autoComplete="new-password"
+            className={`auth-field__input${errors.password ? " auth-field__input--error" : ""}`}
+            {...register("password")}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 transition-colors"
+          >
+            {showPassword ? <EyeOff size={15} strokeWidth={1.5} /> : <Eye size={15} strokeWidth={1.5} />}
+          </button>
+        </div>
         {passwordValue && <PasswordStrength value={passwordValue} />}
       </Field>
-
-    
 
       {/* Confirmer */}
       <Field
@@ -144,14 +151,24 @@ export default function RegisterForm() {
         id="confirm_password"
         error={errors.confirm_password?.message}
       >
-        <input
-          id="confirm_password"
-          type="password"
-          placeholder="••••••••"
-          autoComplete="new-password"
-          className={`auth-field__input${errors.confirm_password ? " auth-field__input--error" : ""}`}
-          {...register("confirm_password")}
-        />
+        <div className="relative">
+          <input
+            id="confirm_password"
+            type={showConfirm ? "text" : "password"}
+            placeholder="••••••••"
+            autoComplete="new-password"
+            className={`auth-field__input${errors.confirm_password ? " auth-field__input--error" : ""}`}
+            {...register("confirm_password")}
+          />
+          <button
+            type="button"
+            onClick={() => setShowConfirm((v) => !v)}
+            aria-label={showConfirm ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 transition-colors"
+          >
+            {showConfirm ? <EyeOff size={15} strokeWidth={1.5} /> : <Eye size={15} strokeWidth={1.5} />}
+          </button>
+        </div>
       </Field>
 
       {/* Erreur API */}
