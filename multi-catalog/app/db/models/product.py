@@ -2,7 +2,7 @@ from sqlalchemy import (
     Column, String, Text, Integer, Numeric, BigInteger, DateTime,
     ForeignKey, Enum, Index, CheckConstraint, text, func,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
@@ -68,6 +68,9 @@ class Product(Base):
         server_default=text("'ACTIVE'"),
     )
 
+    # Liste d'attributs : [{"name": "Taille", "type": "size", "values": ["S","M","L"]}]
+    attributes = Column(JSONB, nullable=True)
+
     deleted_at = Column(
         DateTime(timezone=True),
         nullable=True,
@@ -88,6 +91,7 @@ class Product(Base):
 
     category = relationship("Category", back_populates="products")
     images = relationship("ProductImage", back_populates="product", cascade="all, delete-orphan")
+    variants = relationship("ProductVariant", back_populates="product", cascade="all, delete-orphan")
 
     def __repr__(self):
         return f"<Product {self.title} (tenant={self.tenant_id}, status={self.status})>"

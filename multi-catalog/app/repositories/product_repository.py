@@ -2,14 +2,16 @@ import uuid
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import select, func, and_, asc, desc, or_
+from sqlalchemy import select, delete, func, and_, asc, desc, or_
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.db.models.category import Category
+from app.db.models.category_attribute import CategoryAttribute
 from app.db.models.product import Product
 from app.db.models.product_image import ProductImage
+from app.db.models.product_variant import ProductVariant
 from app.enums.currency import Currency
 from app.enums.product_status import ProductStatus
 from app.core.logging import get_logger
@@ -109,6 +111,7 @@ class ProductRepository:
                     Product.currency,
                     Product.stock,
                     Product.status,
+                    Product.attributes,
                     Product.created_at,
                     Category.name.label("category_name"),
                 )
@@ -287,6 +290,70 @@ class ProductRepository:
         except SQLAlchemyError as e:
             logger.error(f"Erreur get_admin_listing: {e}")
             raise RuntimeError("Database error while fetching admin products") from e
+
+    async def get_category_attributes(self, category_id: uuid.UUID) -> list[CategoryAttribute]:
+        """Retourne les attributs de la catégorie, avec héritage depuis le parent si vide."""
+        try:
+            def _attrs_stmt(cid):
+                return (
+                    select(CategoryAttribute)
+                    .where(CategoryAttribute.category_id == cid)
+                    .order_by(asc(CategoryAttribute.position), asc(CategoryAttribute.name))
+                )
+
+            attrs = list((await self.db.execute(_attrs_stmt(category_id))).scalars().all())
+            if not attrs:
+                # Héritage : remonter au parent si la sous-catégorie n'a pas ses propres attributs
+                cat_result = await self.db.execute(
+                    select(Category.parent_id).where(Category.id == category_id)
+                )
+                parent_id = cat_result.scalar_one_or_none()
+                if parent_id:
+                    attrs = list((await self.db.execute(_attrs_stmt(parent_id))).scalars().all())
+            return attrs
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_category_attributes category_id={category_id}: {e}")
+            raise RuntimeError("Database error while fetching category attributes") from e
+
+    async def get_variants(self, product_id: uuid.UUID) -> list[ProductVariant]:
+        try:
+            stmt = (
+                select(ProductVariant)
+                .where(ProductVariant.product_id == product_id)
+                .order_by(asc(ProductVariant.id))
+            )
+            return list((await self.db.execute(stmt)).scalars().all())
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_variants product_id={product_id}: {e}")
+            raise RuntimeError("Database error while fetching variants") from e
+
+    async def sync_variants(
+        self, product_id: uuid.UUID, variants_data: list[dict]
+    ) -> list[ProductVariant]:
+        """Supprime toutes les variantes existantes et insère les nouvelles."""
+        try:
+            await self.db.execute(
+                delete(ProductVariant).where(ProductVariant.product_id == product_id)
+            )
+            new_variants: list[ProductVariant] = []
+            for vd in variants_data:
+                variant = ProductVariant(
+                    product_id=product_id,
+                    attrs=vd["attrs"],
+                    stock=vd["stock"],
+                    price=vd.get("price"),
+                )
+                self.db.add(variant)
+                new_variants.append(variant)
+            await self.db.commit()
+            for v in new_variants:
+                await self.db.refresh(v)
+            logger.info(f"sync_variants product_id={product_id} count={len(new_variants)}")
+            return new_variants
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur sync_variants product_id={product_id}: {e}")
+            raise RuntimeError("Database error while syncing variants") from e
 
     async def get_listing(
         self,

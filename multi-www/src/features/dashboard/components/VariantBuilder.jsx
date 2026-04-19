@@ -1,15 +1,7 @@
-import { useState } from "react";
-import { Plus, X, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { cn } from "../../../utils/cn";
 
-const ATTR_TYPES = [
-  { value: "size",   label: "Taille" },
-  { value: "color",  label: "Couleur" },
-  { value: "number", label: "Numérique" },
-  { value: "other",  label: "Autre" },
-];
-
-// Produit cartésien de toutes les valeurs d'attributs
+// Produit cartésien
 function cartesian(attrs) {
   if (!attrs.length) return [];
   return attrs.reduce(
@@ -25,123 +17,25 @@ function uid() {
   return Math.random().toString(36).slice(2, 9);
 }
 
-// ─── Ligne attribut ───────────────────────────────────────────────────────────
-
-function AttributeRow({ attr, onChange, onRemove }) {
-  const [input, setInput] = useState("");
-
-  const addValue = () => {
-    const v = input.trim();
-    if (!v || attr.values.includes(v)) return;
-    onChange({ ...attr, values: [...attr.values, v] });
-    setInput("");
-  };
-
-  const removeValue = (val) =>
-    onChange({ ...attr, values: attr.values.filter((v) => v !== val) });
-
-  return (
-    <div className="border border-stone-200 p-4 space-y-3">
-      <div className="flex items-center gap-3">
-        <input
-          type="text"
-          value={attr.name}
-          onChange={(e) => onChange({ ...attr, name: e.target.value })}
-          placeholder="Nom de l'attribut (ex: Taille)"
-          className="flex-1 border border-stone-200 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500"
-        />
-        <select
-          value={attr.type}
-          onChange={(e) => onChange({ ...attr, type: e.target.value })}
-          className="border border-stone-200 px-3 py-2 text-sm text-stone-700 bg-white focus:outline-none focus:border-stone-500"
-        >
-          {ATTR_TYPES.map((t) => (
-            <option key={t.value} value={t.value}>{t.label}</option>
-          ))}
-        </select>
-        <button
-          type="button"
-          onClick={onRemove}
-          className="p-1.5 text-stone-400 hover:text-red-500 transition-colors"
-        >
-          <X size={14} strokeWidth={1.5} />
-        </button>
-      </div>
-
-      {/* Valeurs */}
-      <div className="flex flex-wrap items-center gap-2">
-        {attr.values.map((val) => (
-          <span
-            key={val}
-            className="inline-flex items-center gap-1.5 bg-stone-100 text-stone-700 text-xs px-2.5 py-1"
-          >
-            {val}
-            <button
-              type="button"
-              onClick={() => removeValue(val)}
-              className="text-stone-400 hover:text-red-500 transition-colors"
-            >
-              <X size={10} strokeWidth={2} />
-            </button>
-          </span>
-        ))}
-        <div className="flex items-center gap-1.5">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addValue(); } }}
-            placeholder="Ajouter une valeur…"
-            className="border border-stone-200 px-2.5 py-1 text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 w-36"
-          />
-          <button
-            type="button"
-            onClick={addValue}
-            className="text-xs text-stone-500 hover:text-stone-900 transition-colors px-2 py-1 border border-stone-200 hover:border-stone-400"
-          >
-            +
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
+// ─── Mode libre (admin-only, non utilisé par l'owner) ─────────────────────────
+// Conservé pour compatibilité future, non exposé dans l'UI owner.
 
 // ─── Composant principal ──────────────────────────────────────────────────────
+// locked=true  → attributs définis par l'admin (lecture seule), owner remplit stock/prix
+// locked=false → mode libre (owner définit ses propres attributs)
 
-export default function VariantBuilder({ attributes, variants, onChange }) {
-  const setAttributes = (next) => {
-    const newAttrs = typeof next === "function" ? next(attributes) : next;
-    onChange({ attributes: newAttrs, variants });
-  };
-
+export default function VariantBuilder({ attributes, variants, onChange, locked = false }) {
   const setVariants = (next) => {
     const newVars = typeof next === "function" ? next(variants) : next;
     onChange({ attributes, variants: newVars });
   };
 
-  const addAttribute = () => {
-    setAttributes((prev) => [
-      ...prev,
-      { id: uid(), name: "", type: "size", values: [] },
-    ]);
-  };
-
-  const updateAttribute = (id, updated) => {
-    setAttributes((prev) => prev.map((a) => (a.id === id ? updated : a)));
-  };
-
-  const removeAttribute = (id) => {
-    setAttributes((prev) => prev.filter((a) => a.id !== id));
-  };
-
   const generateVariants = () => {
-    const valid = attributes.filter((a) => a.name.trim() && a.values.length > 0);
+    const valid = attributes.filter((a) => a.name && a.values?.length > 0);
     if (!valid.length) return;
     const combos = cartesian(valid);
     setVariants(
       combos.map((attrs) => {
-        // Conserver stock/prix si la variante existait déjà
         const existing = variants.find((v) =>
           valid.every((a) => v.attrs?.[a.name] === attrs[a.name])
         );
@@ -161,36 +55,48 @@ export default function VariantBuilder({ attributes, variants, onChange }) {
     );
   };
 
-  const attrNames = attributes
-    .filter((a) => a.name.trim() && a.values.length > 0)
-    .map((a) => a.name);
-  const totalCombos = attributes
-    .filter((a) => a.name.trim() && a.values.length > 0)
-    .reduce((acc, a) => acc * a.values.length, 1);
+  const validAttrs = attributes.filter((a) => a.name && a.values?.length > 0);
+  const attrNames  = validAttrs.map((a) => a.name);
+  const totalCombos = validAttrs.reduce((acc, a) => acc * a.values.length, 1);
+
+  if (!locked && attributes.length === 0) {
+    return (
+      <p className="text-xs text-stone-400 italic">
+        Aucun attribut de variante défini pour cette catégorie.
+      </p>
+    );
+  }
 
   return (
     <div className="space-y-4">
-      {/* Attributs */}
-      <div className="space-y-3">
-        {attributes.map((attr) => (
-          <AttributeRow
-            key={attr.id}
-            attr={attr}
-            onChange={(updated) => updateAttribute(attr.id, updated)}
-            onRemove={() => removeAttribute(attr.id)}
-          />
-        ))}
-        <button
-          type="button"
-          onClick={addAttribute}
-          className="flex items-center gap-2 text-xs text-stone-500 hover:text-stone-900 border border-dashed border-stone-300 hover:border-stone-500 px-4 py-2.5 w-full justify-center transition-colors"
-        >
-          <Plus size={12} strokeWidth={1.5} /> Ajouter un attribut
-        </button>
-      </div>
+      {/* ── Résumé attributs (locked) ───────────────────────────────────── */}
+      {locked && validAttrs.length > 0 && (
+        <div className="bg-stone-50 border border-stone-100 px-4 py-3 space-y-1.5">
+          <p className="text-[11px] uppercase tracking-widest text-stone-400 font-medium mb-2">
+            Attributs définis par l'administrateur
+          </p>
+          {validAttrs.map((attr) => (
+            <div key={attr.name} className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-medium text-stone-700 min-w-[80px]">
+                {attr.name}
+              </span>
+              <div className="flex flex-wrap gap-1">
+                {attr.values.map((v) => (
+                  <span
+                    key={v}
+                    className="text-[11px] bg-white border border-stone-200 text-stone-600 px-2 py-0.5"
+                  >
+                    {v}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
-      {/* Générer */}
-      {attributes.some((a) => a.name.trim() && a.values.length > 0) && (
+      {/* ── Bouton générer ──────────────────────────────────────────────── */}
+      {validAttrs.length > 0 && (
         <button
           type="button"
           onClick={generateVariants}
@@ -201,7 +107,7 @@ export default function VariantBuilder({ attributes, variants, onChange }) {
         </button>
       )}
 
-      {/* Table variantes */}
+      {/* ── Table variantes ─────────────────────────────────────────────── */}
       {variants.length > 0 && (
         <div className="border border-stone-200 overflow-x-auto">
           <table className="w-full text-sm">
