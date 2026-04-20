@@ -11,6 +11,10 @@ const catalogClient = axios.create({
 catalogClient.interceptors.request.use((config) => {
   const token = localStorage.getItem("access_token");
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  // Pour les uploads FormData, laisser le browser gérer Content-Type (avec boundary)
+  if (config.data instanceof FormData) {
+    delete config.headers["Content-Type"];
+  }
   return config;
 });
 

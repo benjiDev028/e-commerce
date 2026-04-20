@@ -31,6 +31,8 @@ body:
         - svc:multi-tenant
 
         - svc:multi-catalog
+
+        - svc:multi-cart
     validations:
       required: true
   - type: dropdown
