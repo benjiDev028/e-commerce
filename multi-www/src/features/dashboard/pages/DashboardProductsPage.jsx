@@ -5,7 +5,7 @@ import { useDebounce } from "../../../hooks/useDebounce";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  Plus, Search, Pencil, Trash2, Package, AlertTriangle,
+  Plus, Search, Pencil, Trash2, Package, AlertTriangle, X,
 } from "lucide-react";
 import Modal from "../../../components/ui/Modal";
 import { productApi } from "../../../lib/api/product.api";
@@ -252,8 +252,14 @@ export default function DashboardProductsPage() {
                     >
                       {/* Image */}
                       <td className="px-5 py-3">
-                        <div className="w-10 h-10 bg-stone-100 flex items-center justify-center shrink-0">
-                          <Package size={14} strokeWidth={1} className="text-stone-300" />
+                        <div className="w-10 h-10 bg-stone-100 shrink-0 overflow-hidden">
+                          {p.main_image ? (
+                            <img src={p.main_image} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center">
+                              <Package size={14} strokeWidth={1} className="text-stone-300" />
+                            </div>
+                          )}
                         </div>
                       </td>
 

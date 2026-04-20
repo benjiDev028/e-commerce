@@ -249,20 +249,48 @@ export default function DashboardProductFormPage() {
     if (product?.images) setExistingImages(product.images);
   }, [product]);
 
-  const handleDeleteExistingImage = (imageId) => {
-    // L'API delete image est appelée ici quand S3 sera configuré
-    setExistingImages((prev) => prev.filter((i) => i.id !== imageId));
-    toast.info("Image retirée (sera supprimée lors de la prochaine sauvegarde)");
+  // Fichiers en attente d'upload
+  const [pendingFiles, setPendingFiles] = useState([]);
+
+  const handleDeleteExistingImage = async (imageId) => {
+    if (isEdit) {
+      try {
+        await productApi.deleteImage(id, imageId);
+        setExistingImages((prev) => prev.filter((i) => i.id !== imageId));
+        queryClient.invalidateQueries({ queryKey: ["product", id] });
+      } catch {
+        toast.error("Impossible de supprimer l'image");
+      }
+    } else {
+      setExistingImages((prev) => prev.filter((i) => i.id !== imageId));
+    }
   };
 
   // Mutations
+  const { mutate: uploadImages, isPending: uploading } = useMutation({
+    mutationFn: ({ productId, files }) => productApi.uploadImages(productId, files),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-products"] });
+      queryClient.invalidateQueries({ queryKey: ["product", id] });
+      navigate(ROUTES.DASHBOARD_PRODUCTS);
+    },
+    onError: () => {
+      toast.error("Erreur lors de l'upload des images");
+      navigate(ROUTES.DASHBOARD_PRODUCTS);
+    },
+  });
+
   const { mutate: createProduct, isPending: creating } = useMutation({
     mutationFn: productApi.createProduct,
-    onSuccess: () => {
+    onSuccess: (newProduct) => {
       queryClient.invalidateQueries({ queryKey: ["my-products"] });
       queryClient.invalidateQueries({ queryKey: ["my-products-count"] });
       toast.success("Produit créé avec succès");
-      navigate(ROUTES.DASHBOARD_PRODUCTS);
+      if (pendingFiles.length > 0) {
+        uploadImages({ productId: newProduct.id, files: pendingFiles });
+      } else {
+        navigate(ROUTES.DASHBOARD_PRODUCTS);
+      }
     },
     onError: (err) => {
       toast.error(err.response?.data?.detail ?? "Erreur lors de la création");
@@ -275,14 +303,18 @@ export default function DashboardProductFormPage() {
       queryClient.invalidateQueries({ queryKey: ["my-products"] });
       queryClient.invalidateQueries({ queryKey: ["product", id] });
       toast.success("Produit mis à jour");
-      navigate(ROUTES.DASHBOARD_PRODUCTS);
+      if (pendingFiles.length > 0) {
+        uploadImages({ productId: id, files: pendingFiles });
+      } else {
+        navigate(ROUTES.DASHBOARD_PRODUCTS);
+      }
     },
     onError: (err) => {
       toast.error(err.response?.data?.detail ?? "Erreur lors de la mise à jour");
     },
   });
 
-  const isPending = creating || updating;
+  const isPending = creating || updating || uploading;
 
   const onSubmit = (data) => {
     const hasVariants = variantData.variants.length > 0;
@@ -553,7 +585,7 @@ export default function DashboardProductFormPage() {
               <ImageZone
                 existingImages={existingImages}
                 onDeleteExisting={handleDeleteExistingImage}
-                isEditMode={isEdit}
+                onFilesChange={setPendingFiles}
               />
             </div>
 
@@ -582,7 +614,7 @@ export default function DashboardProductFormPage() {
         <div className="flex items-center gap-3 pt-2">
           <button
             type="submit"
-            disabled={isPending || (isEdit && !isDirty)}
+            disabled={isPending || (isEdit && !isDirty && pendingFiles.length === 0)}
             className="bg-stone-900 text-white px-6 py-2.5 text-xs font-medium tracking-[0.15em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 flex items-center gap-2"
           >
             {isPending && (

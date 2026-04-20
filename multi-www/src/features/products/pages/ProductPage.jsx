@@ -41,6 +41,7 @@ export default function ProductPage() {
   const addItem = useCartStore((s) => s.addItem);
   const [qty, setQty] = useState(1);
   const [selectedAttrs, setSelectedAttrs] = useState({});
+  const [selectedImage, setSelectedImage] = useState(null);
 
   const { data: product, isLoading, isError } = useQuery({
     queryKey: ["product", productId],
@@ -92,6 +93,8 @@ export default function ProductPage() {
   }
 
   const basePrice = parseFloat(product.price);
+  const allImages = product.images ?? [];
+  const displayImage = selectedImage ?? product.main_image;
   const hasVariants = product.attributes?.length > 0 && product.variants?.length > 0;
   const selectedVariant = hasVariants ? findVariant(product.variants, selectedAttrs) : null;
   const allAttrsSelected = hasVariants ? product.attributes.every((a) => selectedAttrs[a.name]) : true;
@@ -121,24 +124,45 @@ export default function ProductPage() {
       </nav>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-        {/* Image */}
-        <div className="relative">
-          <div className="aspect-[3/4] bg-stone-100 overflow-hidden">
-            {product.main_image ? (
+        {/* Galerie images */}
+        <div className="flex flex-col gap-3">
+          {/* Image principale */}
+          <div className="relative aspect-[3/4] bg-stone-100 overflow-hidden">
+            {displayImage ? (
               <img
-                src={product.main_image}
+                src={displayImage}
                 alt={product.title}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover transition-opacity duration-200"
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
                 <Package size={48} strokeWidth={1} className="text-stone-300" />
               </div>
             )}
+            <div className="absolute top-3 right-3">
+              <WishlistButton product={product} />
+            </div>
           </div>
-          <div className="absolute top-3 right-3">
-            <WishlistButton product={product} />
-          </div>
+
+          {/* Thumbnails */}
+          {allImages.length > 1 && (
+            <div className="flex gap-2 flex-wrap">
+              {allImages.map((img) => (
+                <button
+                  key={img.id ?? img.url}
+                  onClick={() => setSelectedImage(img.url)}
+                  className={cn(
+                    "w-16 h-16 bg-stone-100 overflow-hidden border-2 transition-colors shrink-0",
+                    displayImage === img.url
+                      ? "border-stone-900"
+                      : "border-transparent hover:border-stone-300"
+                  )}
+                >
+                  <img src={img.url} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Infos */}
