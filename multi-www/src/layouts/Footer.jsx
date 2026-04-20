@@ -65,7 +65,7 @@ export default function Footer() {
 
         <div className="border-t border-stone-800 mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-[11px] text-stone-600">
-            © {new Date().getFullYear()} Multi. Tous droits réservés.
+            © {new Date().getFullYear()} Core technologies. Tous droits réservés.
           </p>
           <p className="text-[11px] text-stone-700">Fait au Québec 🍁</p>
         </div>
