@@ -103,5 +103,5 @@ jobs:
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u benjidev028 --password-stdin
 
             docker compose -f docker-compose.prod.yml pull catalog_api
-            docker compose -f docker-compose.prod.yml up -d catalog_api
+            docker compose -f docker-compose.prod.yml up -d --no-deps catalog_api
             docker image prune -f
