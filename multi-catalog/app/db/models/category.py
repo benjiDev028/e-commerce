@@ -46,6 +46,12 @@ class Category(Base):
 
     parent = relationship("Category", remote_side="Category.id", backref="children")
     products = relationship("Product", back_populates="category")
+    category_attributes = relationship(
+        "CategoryAttribute",
+        back_populates="category",
+        cascade="all, delete-orphan",
+        order_by="CategoryAttribute.position",
+    )
 
     def __repr__(self):
         return f"<Category {self.name} (active={self.is_active})>"

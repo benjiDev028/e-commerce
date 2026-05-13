@@ -4,7 +4,15 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.category import Category
-from app.db.schemas.category import CategoryCreate, CategoryRead, CategoryUpdate
+from app.db.models.category_attribute import CategoryAttribute
+from app.db.schemas.category import (
+    CategoryCreate,
+    CategoryRead,
+    CategoryUpdate,
+    CategoryAttributeCreate,
+    CategoryAttributeRead,
+    CategoryAttributeUpdate,
+)
 from app.repositories.admin_category_repository import AdminCategoryRepository
 from app.core.cache import get_redis
 from app.core.logging import get_logger
@@ -123,3 +131,65 @@ class AdminCategoryService:
 
         await _invalidate_category_cache()
         return CategoryRead.model_validate(updated)
+
+    # ── Attributs ─────────────────────────────────────────────────────────────
+
+    async def get_attributes(self, category_id: uuid.UUID) -> list[CategoryAttributeRead]:
+        category = await self.repo.get_by_id(category_id)
+        if not category:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
+        attrs = await self.repo.get_attributes(category_id)
+        return [CategoryAttributeRead.model_validate(a) for a in attrs]
+
+    async def create_attribute(
+        self, category_id: uuid.UUID, data: CategoryAttributeCreate
+    ) -> CategoryAttributeRead:
+        category = await self.repo.get_by_id(category_id)
+        if not category:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
+
+        attr = CategoryAttribute(
+            category_id=category_id,
+            name=data.name.strip(),
+            type=data.type,
+            values=data.values,
+            position=data.position,
+        )
+        try:
+            created = await self.repo.create_attribute(attr)
+        except RuntimeError as e:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+        return CategoryAttributeRead.model_validate(created)
+
+    async def update_attribute(
+        self, attr_id: uuid.UUID, data: CategoryAttributeUpdate
+    ) -> CategoryAttributeRead:
+        attr = await self.repo.get_attribute_by_id(attr_id)
+        if not attr:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attribute not found")
+
+        if data.name is not None:
+            attr.name = data.name.strip()
+        if data.type is not None:
+            attr.type = data.type
+        if data.values is not None:
+            attr.values = data.values
+        if data.position is not None:
+            attr.position = data.position
+
+        try:
+            updated = await self.repo.update_attribute(attr)
+        except RuntimeError as e:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+        return CategoryAttributeRead.model_validate(updated)
+
+    async def delete_attribute(self, attr_id: uuid.UUID) -> None:
+        attr = await self.repo.get_attribute_by_id(attr_id)
+        if not attr:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attribute not found")
+        try:
+            await self.repo.delete_attribute(attr)
+        except RuntimeError as e:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))

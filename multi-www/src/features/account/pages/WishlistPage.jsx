@@ -1,12 +1,16 @@
-import { Link } from "react-router-dom";
-import { Heart, Package } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Heart, Package, ShoppingBag } from "lucide-react";
+import { toast } from "sonner";
 import { useWishlistStore } from "../../../store/wishlistStore";
+import { useCartStore } from "../../../store/cartStore";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { toSlug } from "../../../utils/toSlug";
 import WishlistButton from "../../../components/ui/WishlistButton";
 
 export default function WishlistPage() {
+  const navigate = useNavigate();
+  const addItem = useCartStore((s) => s.addItem);
   const { items } = useWishlistStore();
 
   if (items.length === 0) {
@@ -39,10 +43,24 @@ export default function WishlistPage() {
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
         {items.map((product) => {
           const shopSlug = product.tenant_name ? toSlug(product.tenant_name) : "boutique";
+          const productUrl = ROUTES.PRODUCT(shopSlug, product.id);
+          const isLowStock = product.stock > 0 && product.stock <= 5;
+          const hasVariants = product.attributes?.length > 0;
+
+          const handleQuickAdd = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (hasVariants) { navigate(productUrl); return; }
+            addItem({ ...product }, shopSlug, 1);
+            toast.success(`${product.title} ajouté au panier`, {
+              action: { label: "Voir le panier", onClick: () => navigate(ROUTES.CART) },
+            });
+          };
+
           return (
-            <div key={product.id} className="group relative">
-              <Link to={ROUTES.PRODUCT(shopSlug, product.id)} className="block">
-                <div className="aspect-[3/4] overflow-hidden bg-stone-100 mb-3 relative">
+            <div key={product.id} className="group">
+              <div className="relative aspect-[3/4] bg-stone-100 overflow-hidden mb-3">
+                <Link to={productUrl} className="block w-full h-full">
                   {product.main_image ? (
                     <img
                       src={product.main_image}
@@ -54,18 +72,38 @@ export default function WishlistPage() {
                       <Package size={24} strokeWidth={1} className="text-stone-300" />
                     </div>
                   )}
-                  <div className="absolute top-2 right-2">
-                    <WishlistButton product={product} />
+                </Link>
+                {isLowStock && (
+                  <div className="absolute top-2 left-2 pointer-events-none">
+                    <span className="bg-stone-900 text-white text-[9px] tracking-[0.15em] uppercase px-2 py-0.5 font-semibold">
+                      Dernières pièces
+                    </span>
                   </div>
+                )}
+                <div className="absolute top-2 right-2">
+                  <WishlistButton product={product} />
                 </div>
-                <p className="text-[11px] text-stone-400 uppercase tracking-widest mb-1">
-                  {product.category?.name}
-                </p>
-                <p className="text-sm font-medium text-stone-900 truncate">{product.title}</p>
-                <p className="text-sm text-stone-500 mt-0.5">
-                  {formatPrice(product.price, product.currency)}
+                <div className="absolute inset-x-0 bottom-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out">
+                  <button
+                    onClick={handleQuickAdd}
+                    className="w-full flex items-center justify-center gap-2 bg-white/95 backdrop-blur-sm py-3 text-[10px] tracking-[0.2em] uppercase font-semibold text-stone-900 hover:bg-stone-900 hover:text-white transition-colors duration-200"
+                  >
+                    <ShoppingBag size={12} strokeWidth={1.5} />
+                    {hasVariants ? "Choisir les options" : "Ajouter au panier"}
+                  </button>
+                </div>
+              </div>
+              <p className="text-[10px] text-accent-500 uppercase tracking-widest mb-1">
+                {product.category?.name}
+              </p>
+              <Link to={productUrl} className="block">
+                <p className="text-sm font-medium text-stone-900 truncate hover:underline underline-offset-2">
+                  {product.title}
                 </p>
               </Link>
+              <p className="text-sm text-stone-500 mt-0.5">
+                {formatPrice(product.price, product.currency)}
+              </p>
             </div>
           );
         })}

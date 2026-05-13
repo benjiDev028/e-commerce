@@ -1,4 +1,7 @@
 import axios from "axios";
+import { useAuthStore } from "../../store/authStore";
+
+
 
 const API_BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:9000";
 
@@ -32,7 +35,7 @@ client.interceptors.response.use(
       const refreshToken = localStorage.getItem("refresh_token");
 
       if (!refreshToken) {
-        clearAndRedirect();
+        triggerSessionExpired();
         return Promise.reject(error);
       }
 
@@ -59,7 +62,6 @@ client.interceptors.response.use(
         localStorage.setItem("access_token", access_token);
         localStorage.setItem("refresh_token", refresh_token);
 
-        // Met à jour le store sans import circulaire
         client.defaults.headers.common.Authorization = `Bearer ${access_token}`;
 
         pendingRequests.forEach((p) => p.resolve(access_token));
@@ -70,7 +72,7 @@ client.interceptors.response.use(
       } catch {
         pendingRequests.forEach((p) => p.reject());
         pendingRequests = [];
-        clearAndRedirect();
+        triggerSessionExpired();
         return Promise.reject(error);
       } finally {
         isRefreshing = false;
@@ -81,10 +83,13 @@ client.interceptors.response.use(
   }
 );
 
-function clearAndRedirect() {
+function triggerSessionExpired() {
   localStorage.removeItem("access_token");
   localStorage.removeItem("refresh_token");
-  window.location.href = "/login";
+  // Utilise getState() de Zustand (hors React) — aucun import circulaire
+  const { logout, setSessionExpired } = useAuthStore.getState();
+  logout();
+  setSessionExpired(true);
 }
 
 export default client;

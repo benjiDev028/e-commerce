@@ -62,6 +62,21 @@ export const adminCategoryApi = {
     catalogClient.delete(`/v1/admin/categories/${id}`).then((r) => r.data),
 };
 
+// ─── Category attributes ──────────────────────────────────────────────────────
+export const adminCategoryAttributeApi = {
+  getAll: (categoryId) =>
+    catalogClient.get(`/v1/admin/categories/${categoryId}/attributes`).then((r) => r.data),
+
+  create: (categoryId, data) =>
+    catalogClient.post(`/v1/admin/categories/${categoryId}/attributes`, data).then((r) => r.data),
+
+  update: (attrId, data) =>
+    catalogClient.patch(`/v1/admin/categories/attributes/${attrId}`, data).then((r) => r.data),
+
+  delete: (attrId) =>
+    catalogClient.delete(`/v1/admin/categories/attributes/${attrId}`).then((r) => r.data),
+};
+
 // ─── Products (modération) ────────────────────────────────────────────────────
 export const adminProductApi = {
   getAll: (params) =>

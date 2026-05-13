@@ -28,8 +28,8 @@ export default function Stepper({ steps, current }) {
                 <div
                   className={cn(
                     "w-7 h-7 flex items-center justify-center text-xs font-medium border-2 transition-colors",
-                    done   && "bg-stone-900 border-stone-900 text-white",
-                    active && "bg-white border-stone-900 text-stone-900",
+                    done   && "bg-accent-500 border-accent-500 text-white",
+                    active && "bg-white border-accent-500 text-accent-600",
                     !done && !active && "bg-white border-stone-200 text-stone-400"
                   )}
                   aria-current={active ? "step" : undefined}
@@ -43,7 +43,7 @@ export default function Stepper({ steps, current }) {
                 <span
                   className={cn(
                     "text-[10px] font-medium whitespace-nowrap",
-                    active ? "text-stone-900" : done ? "text-stone-600" : "text-stone-400"
+                    active ? "text-accent-600" : done ? "text-stone-600" : "text-stone-400"
                   )}
                 >
                   {label}
@@ -55,7 +55,7 @@ export default function Stepper({ steps, current }) {
                 <div
                   className={cn(
                     "flex-1 h-[1px] mx-2 mb-4 transition-colors",
-                    done ? "bg-stone-900" : "bg-stone-200"
+                    done ? "bg-accent-500" : "bg-stone-200"
                   )}
                 />
               )}

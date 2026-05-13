@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useNavigate, useLocation, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { useNotificationStore } from "../../../store/notificationStore";
@@ -16,11 +16,15 @@ import {
   XCircle,
   User,
   Menu,
+  ArrowLeft,
 } from "lucide-react";
 import { tenantApi } from "../../../lib/api/tenant.api";
+import { authApi } from "../../../lib/api/auth.api";
 import { useAuthStore } from "../../../store/authStore";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
+import SessionExpiredModal from "../../../components/ui/SessionExpiredModal";
+import { useInactivityTimer } from "../../../hooks/useInactivityTimer";
 
 // ─── Nav items ──────────────────────────────────────────────────────────────
 
@@ -221,8 +225,18 @@ function BellDropdown() {
 export default function DashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, logout } = useAuthStore();
+  const { user, token, setUser, logout } = useAuthStore();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Rehydrate user from token on page reload
+  useEffect(() => {
+    if (token && !user) {
+      authApi.me().then(setUser).catch(() => {});
+    }
+  }, []);
+
+  // Déconnexion après 20 min d'inactivité
+  useInactivityTimer(20);
 
   const { data: tenant } = useQuery({
     queryKey: ["my-tenant"],
@@ -238,11 +252,16 @@ export default function DashboardLayout() {
   // Fermer la sidebar mobile quand on change de route
   useEffect(() => { setSidebarOpen(false); }, [location.pathname]);
 
-  // Breadcrumb — derived from path segments after /dashboard
-  const segments = location.pathname.replace(/^\/dashboard\/?/, "").split("/").filter(Boolean);
-  const crumbs = segments
-    .filter((s) => !/^[0-9a-f-]{8,}$/i.test(s)) // skip UUIDs
-    .map((s) => CRUMB_MAP[s] ?? s);
+  // Breadcrumb cliquable — construit des chemins cumulatifs depuis les segments de l'URL
+  const rawSegs = location.pathname.split("/").filter(Boolean);
+  const crumbs = [];
+  for (let i = 1; i < rawSegs.length; i++) {
+    const seg = rawSegs[i];
+    if (/^[0-9a-f-]{8,}$/i.test(seg) || /^\d+$/.test(seg)) continue; // skip UUIDs/IDs
+    const label = CRUMB_MAP[seg] ?? seg;
+    const path = "/" + rawSegs.slice(0, i + 1).join("/");
+    crumbs.push({ label, path });
+  }
 
   const initials = [user?.first_name?.[0], user?.last_name?.[0]]
     .filter(Boolean)
@@ -251,6 +270,7 @@ export default function DashboardLayout() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-stone-50">
+      <SessionExpiredModal />
       <Toaster position="top-right" richColors closeButton />
 
       {/* ── Overlay mobile ──────────────────────────────────────────────── */}
@@ -267,14 +287,24 @@ export default function DashboardLayout() {
         sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
       )}>
 
-        {/* Logo */}
-        <div className="h-14 flex items-center px-5 border-b border-stone-100 shrink-0">
-          <span className="text-sm font-semibold tracking-[0.15em] uppercase text-stone-900">
-            MultiShop
-          </span>
-          <span className="ml-2 text-[10px] text-stone-400 tracking-widest uppercase">
-            seller
-          </span>
+        {/* Logo + retour site */}
+        <div className="h-14 flex items-center justify-between px-5 border-b border-stone-100 shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold tracking-[0.15em] uppercase text-stone-900">
+              MultiShop
+            </span>
+            <span className="text-[10px] text-stone-400 tracking-widest uppercase">
+              seller
+            </span>
+          </div>
+          <Link
+            to={ROUTES.HOME}
+            className="flex items-center gap-1 text-[10px] text-stone-400 hover:text-stone-700 transition-colors"
+            title="Retour au site"
+          >
+            <ArrowLeft size={11} strokeWidth={1.5} />
+            Site
+          </Link>
         </div>
 
         {/* Navigation */}
@@ -344,22 +374,24 @@ export default function DashboardLayout() {
           >
             <Menu size={20} strokeWidth={1.5} />
           </button>
-          {/* Breadcrumb */}
+          {/* Breadcrumb cliquable */}
           <div className="flex items-center gap-1.5 flex-1 min-w-0 overflow-hidden">
-            <span className="text-xs text-stone-400 shrink-0">Dashboard</span>
+            <Link to={ROUTES.DASHBOARD} className="text-xs text-stone-400 hover:text-stone-700 transition-colors shrink-0">
+              Dashboard
+            </Link>
             {crumbs.map((crumb, i) => (
               <span key={i} className="flex items-center gap-1.5 min-w-0">
                 <ChevronRight size={11} className="text-stone-300 shrink-0" />
-                <span
-                  className={cn(
-                    "text-xs truncate",
-                    i === crumbs.length - 1
-                      ? "text-stone-900 font-medium"
-                      : "text-stone-400"
-                  )}
-                >
-                  {crumb}
-                </span>
+                {i === crumbs.length - 1 ? (
+                  <span className="text-xs text-stone-900 font-medium truncate">{crumb.label}</span>
+                ) : (
+                  <Link
+                    to={crumb.path}
+                    className="text-xs text-stone-400 hover:text-stone-700 transition-colors truncate"
+                  >
+                    {crumb.label}
+                  </Link>
+                )}
               </span>
             ))}
           </div>
