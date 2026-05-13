@@ -90,5 +90,5 @@ jobs:
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u benjidev028 --password-stdin
 
             docker compose -f docker-compose.prod.yml pull multi_www
-            docker compose -f docker-compose.prod.yml up -d multi_www
+            docker compose -f docker-compose.prod.yml up -d --no-deps multi_www
             docker image prune -f
