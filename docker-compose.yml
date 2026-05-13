@@ -160,10 +160,100 @@ services:
     networks:
       - multi_network
 
+  postgres_cart:
+    image: postgres:16-alpine
+    container_name: postgres_cart
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi_password
+      POSTGRES_DB: multi_cart
+    ports:
+      - "5436:5432"
+    volumes:
+      - pg_cart_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_cart"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  multi_cart:
+    build:
+      context: ./multi-cart
+      dockerfile: dockerfile
+    container_name: cart_api
+    env_file:
+      - ${CART_ENV_FILE:-.env.cart.ci.example}
+    environment:
+      UVICORN_RELOAD: "1"
+      API_PORT: "9003"
+      RUN_MIGRATIONS: "1"
+    ports:
+      - "9003:9003"
+    volumes:
+      - ./multi-cart:/app
+    depends_on:
+      postgres_cart:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  postgres_order:
+    image: postgres:16-alpine
+    container_name: postgres_order
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi_password
+      POSTGRES_DB: multi_order
+    ports:
+      - "5437:5432"
+    volumes:
+      - pg_order_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_order"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  multi_order:
+    build:
+      context: ./multi-order
+      dockerfile: dockerfile
+    container_name: order_api
+    env_file:
+      - ${ORDER_ENV_FILE:-.env.order.ci.example}
+    environment:
+      UVICORN_RELOAD: "1"
+      API_PORT: "9004"
+      RUN_MIGRATIONS: "1"
+    ports:
+      - "9004:9004"
+    volumes:
+      - ./multi-order:/app
+    depends_on:
+      postgres_order:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - multi_network
+
 volumes:
   pg_user_data:
   pg_tenant_data:
   pg_catalog_data:
+  pg_cart_data:
+  pg_order_data:
   logs_multi_user:
   logs_multi_tenant:
 

@@ -75,7 +75,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./multi-order
-          file: ./multi-oreder/dockerfile
+          file: ./multi-order/dockerfile
           push: true
           tags: |
             ghcr.io/benjidev028/multi-order:${{ github.ref_name }}

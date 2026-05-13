@@ -140,12 +140,164 @@ services:
     networks:
       - multi_network
 
+  # PostgreSQL for Tenant Service
+  postgres_tenant:
+    image: postgres:16-alpine
+    container_name: multi_postgres_tenant
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi
+      POSTGRES_DB: multi_tenant
+    volumes:
+      - pg_tenant_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_tenant"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  # Tenant Service API
+  tenant_api:
+    image: ghcr.io/benjidev028/multi-tenant:latest
+    container_name: multi_tenant_api
+    env_file:
+      - .env.tenant
+    environment:
+      UVICORN_RELOAD: "0"
+      RUN_MIGRATIONS: "1"
+      DB_WAIT_SECONDS: "60"
+      RABBIT_WAIT_SECONDS: "60"
+    entrypoint: ["/app/entrypoint.sh"]
+    ports:
+      - "9001:9001"
+    depends_on:
+      postgres_tenant:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9001/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  # PostgreSQL for Cart Service
+  postgres_cart:
+    image: postgres:16-alpine
+    container_name: multi_postgres_cart
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi
+      POSTGRES_DB: multi_cart
+    volumes:
+      - pg_cart_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_cart"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  # Cart Service API
+  cart_api:
+    image: ghcr.io/benjidev028/multi-cart:latest
+    container_name: multi_cart_api
+    env_file:
+      - .env.cart
+    environment:
+      UVICORN_RELOAD: "0"
+      RUN_MIGRATIONS: "1"
+      DB_WAIT_SECONDS: "60"
+      RABBIT_WAIT_SECONDS: "60"
+    entrypoint: ["/app/entrypoint.sh"]
+    ports:
+      - "9003:9003"
+    depends_on:
+      postgres_cart:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9003/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  # PostgreSQL for Order Service
+  postgres_order:
+    image: postgres:16-alpine
+    container_name: multi_postgres_order
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi
+      POSTGRES_DB: multi_order
+    volumes:
+      - pg_order_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_order"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  # Order Service API
+  order_api:
+    image: ghcr.io/benjidev028/multi-order:latest
+    container_name: multi_order_api
+    env_file:
+      - .env.order
+    environment:
+      UVICORN_RELOAD: "0"
+      RUN_MIGRATIONS: "1"
+      DB_WAIT_SECONDS: "60"
+      RABBIT_WAIT_SECONDS: "60"
+    entrypoint: ["/app/entrypoint.sh"]
+    ports:
+      - "9004:9004"
+    depends_on:
+      postgres_order:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9004/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - multi_network
+
 volumes:
   pg_user_data:
     driver: local
+  pg_tenant_data:
+    driver: local
   pg_catalog_data:
     driver: local
-  
+  pg_cart_data:
+    driver: local
+  pg_order_data:
+    driver: local
 
 networks:
   multi_network:
