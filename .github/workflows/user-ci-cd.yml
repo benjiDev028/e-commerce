@@ -26,6 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Cleanup previous runs
+        run: docker compose down -v --remove-orphans || true
+
       - name: Create CI env file
         run: cp .env.user.ci.example .env.user.local
 
