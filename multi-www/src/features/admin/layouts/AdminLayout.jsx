@@ -158,7 +158,7 @@ function NavBadge({ count }) {
 export default function AdminLayout() {
   const navigate  = useNavigate();
   const location  = useLocation();
-  const { user, token, setUser, logout } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const [searchOpen,   setSearchOpen]   = useState(false);
   const [sidebarOpen,  setSidebarOpen]  = useState(false);
   const [openSections, setOpenSections] = useState(() => {
@@ -190,8 +190,9 @@ export default function AdminLayout() {
 
   // Rehydrate user from token on page reload
   useEffect(() => {
-    if (token && !user) {
-      authApi.me().then(setUser).catch(() => {});
+    const { token: t, user: u, setUser: su } = useAuthStore.getState();
+    if (t && !u) {
+      authApi.me().then(su).catch(() => {});
     }
   }, []);
 

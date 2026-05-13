@@ -1,5 +1,3 @@
-import { Link } from "react-router-dom";
-import { ROUTES } from "../../../constants/routes";
 import RegisterForm from "../components/RegisterForm";
 import { Navbar } from "../../../components/common/Navbar";
 
@@ -52,8 +50,8 @@ export default function CustomerRegisterPage() {
 
             <p className="auth-legal">
               En créant un compte, vous acceptez nos{" "}
-              <a href="#">Conditions d'utilisation</a> et notre{" "}
-              <a href="#">Politique de confidentialité</a>.
+              <a href="/conditions-utilisation">Conditions d'utilisation</a> et notre{" "}
+              <a href="/politique-confidentialite">Politique de confidentialité</a>.
             </p>
           </div>
         </div>

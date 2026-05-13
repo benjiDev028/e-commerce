@@ -77,7 +77,7 @@ export default function DashboardProductsPage() {
   const [toDelete, setToDelete]       = useState(null);
   const [searchInput, setSearchInput] = useState(search);
   const debouncedSearch = useDebounce(searchInput);
-  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch]);
+  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
 
   // Data
   const { data: tenant } = useQuery({

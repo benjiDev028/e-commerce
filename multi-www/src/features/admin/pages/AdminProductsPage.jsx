@@ -144,7 +144,7 @@ export default function AdminProductsPage() {
   const pageNum = Number(page);
   const [searchInput, setSearchInput]   = useState(search);
   const debouncedSearch = useDebounce(searchInput);
-  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch]);
+  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
   const [modal, setModal] = useState(null); // { type, product }
   const LIMIT = 20;
 
@@ -195,9 +195,6 @@ export default function AdminProductsPage() {
     ? products.filter((p) => p.title.toLowerCase().includes(searchInput.toLowerCase()))
     : products;
 
-  // Stats rapides
-  const allCount    = total;
-  const activeCount = statusFilter === "ACTIVE" ? total : "—";
 
   return (
     <div className="space-y-6">

@@ -15,7 +15,7 @@ export default function LoginPage() {
 
       <p className="auth-legal">
         Vos informations sont protégées conformément à notre{" "}
-        <a href="#">Politique de confidentialité</a>.
+        <a href="/politique-confidentialite">Politique de confidentialité</a>.
       </p>
 
     </div>
