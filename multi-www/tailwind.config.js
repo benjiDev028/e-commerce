@@ -23,6 +23,23 @@ module.exports = {
           800: "#292524",
           900: "#1C1917",
         },
+        // ─── Couleur accent — terracotta chaud ───────────────────────────
+        accent: {
+          50:  "#FDF7F3",
+          100: "#FAE9DE",
+          200: "#F4CCBA",
+          300: "#ECA888",
+          400: "#E08054",
+          500: "#C26840",  // couleur principale
+          600: "#A55330",
+          700: "#883F24",
+          800: "#6B2F1A",
+          900: "#4D200E",
+        },
+      },
+      fontFamily: {
+        serif: ["Cormorant Garamond", "Georgia", "serif"],
+        sans:  ["Inter", "system-ui", "sans-serif"],
       },
     },
   },

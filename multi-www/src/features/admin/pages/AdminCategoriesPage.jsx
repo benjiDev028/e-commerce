@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, ChevronRight, FolderOpen, Folder, ToggleLeft, ToggleRight, Settings2, X } from "lucide-react";
+import {
+  Plus, Pencil, Trash2, ChevronRight, FolderOpen, Folder,
+  ToggleLeft, ToggleRight, Settings2, X, FolderPlus,
+} from "lucide-react";
 import { adminCategoryApi, adminCategoryAttributeApi } from "../../../lib/api/admin.api";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
@@ -12,7 +15,6 @@ function fmtDate(iso) {
   return new Date(iso).toLocaleDateString("fr-CA", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-// Construit l'arbre parent→enfants
 function buildTree(cats) {
   const map = {};
   const roots = [];
@@ -24,50 +26,58 @@ function buildTree(cats) {
   return roots;
 }
 
-// ─── Modals ───────────────────────────────────────────────────────────────────
+const isHexColor = (v) => /^#[0-9A-Fa-f]{3,6}$/.test(v);
 
-function CategoryModal({ initial, categories, onClose, onSave, isPending }) {
+// ─── Modal catégorie ──────────────────────────────────────────────────────────
+
+function CategoryModal({ initial, categories, defaultParentId, onClose, onSave, isPending }) {
   const isEdit = !!initial;
   const [form, setForm] = useState({
     name:      initial?.name      ?? "",
-    parent_id: initial?.parent_id ?? "",
+    parent_id: initial?.parent_id ?? defaultParentId ?? "",
     is_active: initial?.is_active ?? true,
   });
 
-  const roots = categories.filter((c) => !c.parent_id && c.id !== initial?.id);
+  // Parents disponibles : catégories racines, sans soi-même
+  const parents = categories.filter((c) => !c.parent_id && c.id !== initial?.id);
 
   const title = isEdit ? "Modifier la catégorie" : "Nouvelle catégorie";
+
   return (
     <Modal title={title} onClose={onClose} size="md">
       <div className="p-6">
         <h3 className="text-sm font-semibold text-stone-900 mb-4">{title}</h3>
         <div className="space-y-4">
+
           <div>
             <label className="block text-xs font-medium text-stone-700 mb-1">Nom</label>
             <input
+              autoFocus
               value={form.name}
               onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+              onKeyDown={(e) => { if (e.key === "Enter" && form.name.trim()) onSave(form); }}
               placeholder="Ex : Mode, Électronique…"
               className="w-full border border-stone-200 text-sm px-3 py-2.5 outline-none focus:border-stone-900 bg-white"
             />
           </div>
-          {!isEdit && (
-            <div>
-              <label className="block text-xs font-medium text-stone-700 mb-1">
-                Catégorie parente <span className="text-stone-400 font-normal">— optionnel</span>
-              </label>
-              <select
-                value={form.parent_id}
-                onChange={(e) => setForm((p) => ({ ...p, parent_id: e.target.value }))}
-                className="w-full border border-stone-200 text-sm px-3 py-2.5 outline-none focus:border-stone-900 bg-white"
-              >
-                <option value="">Aucune (catégorie racine)</option>
-                {roots.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </div>
-          )}
+
+          <div>
+            <label className="block text-xs font-medium text-stone-700 mb-1">
+              Catégorie parente{" "}
+              <span className="text-stone-400 font-normal">— optionnel</span>
+            </label>
+            <select
+              value={form.parent_id}
+              onChange={(e) => setForm((p) => ({ ...p, parent_id: e.target.value }))}
+              className="w-full border border-stone-200 text-sm px-3 py-2.5 outline-none focus:border-stone-900 bg-white"
+            >
+              <option value="">Aucune (catégorie racine)</option>
+              {parents.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+
           {isEdit && (
             <div className="flex items-center justify-between">
               <label className="text-xs font-medium text-stone-700">Statut</label>
@@ -85,6 +95,7 @@ function CategoryModal({ initial, categories, onClose, onSave, isPending }) {
             </div>
           )}
         </div>
+
         <div className="flex items-center gap-3 mt-5 pt-4 border-t border-stone-100">
           <button
             onClick={() => onSave(form)}
@@ -93,12 +104,16 @@ function CategoryModal({ initial, categories, onClose, onSave, isPending }) {
           >
             {isPending ? "Enregistrement…" : isEdit ? "Enregistrer" : "Créer"}
           </button>
-          <button onClick={onClose} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">Annuler</button>
+          <button onClick={onClose} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
+            Annuler
+          </button>
         </div>
       </div>
     </Modal>
   );
 }
+
+// ─── Modal suppression ────────────────────────────────────────────────────────
 
 function DeleteModal({ category, onConfirm, onCancel, isPending }) {
   return (
@@ -106,14 +121,20 @@ function DeleteModal({ category, onConfirm, onCancel, isPending }) {
       <div className="p-6">
         <h3 className="text-sm font-semibold text-stone-900">Supprimer la catégorie</h3>
         <p className="text-xs text-stone-500 mt-2 leading-relaxed">
-          Supprimer <strong>"{category?.name}"</strong> ? Les produits associés conserveront leur catégorie mais elle ne sera plus accessible.
+          Supprimer <strong>"{category?.name}"</strong> ? Les produits associés conserveront
+          leur catégorie mais elle ne sera plus accessible.
         </p>
         <div className="flex items-center gap-3 mt-5">
-          <button onClick={onConfirm} disabled={isPending}
-            className="bg-red-600 hover:bg-red-700 text-white text-xs px-4 py-2 transition-colors disabled:opacity-50">
+          <button
+            onClick={onConfirm}
+            disabled={isPending}
+            className="bg-red-600 hover:bg-red-700 text-white text-xs px-4 py-2 transition-colors disabled:opacity-50"
+          >
             {isPending ? "Suppression…" : "Supprimer"}
           </button>
-          <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">Annuler</button>
+          <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
+            Annuler
+          </button>
         </div>
       </div>
     </Modal>
@@ -131,13 +152,21 @@ const ATTR_TYPES = [
 
 function AttributeForm({ onSave, isPending, onCancel }) {
   const [form, setForm] = useState({ name: "", type: "size", values: [] });
-  const [input, setInput] = useState("");
+  const [textInput, setTextInput] = useState("");
+  const [colorInput, setColorInput] = useState("#c26840");
 
-  const addValue = () => {
-    const v = input.trim();
+  const isColorType = form.type === "color";
+
+  const addTextValue = () => {
+    const v = textInput.trim();
     if (!v || form.values.includes(v)) return;
     setForm((p) => ({ ...p, values: [...p.values, v] }));
-    setInput("");
+    setTextInput("");
+  };
+
+  const addColorValue = () => {
+    if (!colorInput || form.values.includes(colorInput)) return;
+    setForm((p) => ({ ...p, values: [...p.values, colorInput] }));
   };
 
   const removeValue = (v) =>
@@ -147,8 +176,10 @@ function AttributeForm({ onSave, isPending, onCancel }) {
 
   return (
     <div className="border border-stone-200 p-4 space-y-3 bg-stone-50">
+      {/* Nom + Type */}
       <div className="flex items-center gap-2">
         <input
+          autoFocus
           value={form.name}
           onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
           placeholder="Nom de l'attribut (ex : Taille)"
@@ -156,36 +187,74 @@ function AttributeForm({ onSave, isPending, onCancel }) {
         />
         <select
           value={form.type}
-          onChange={(e) => setForm((p) => ({ ...p, type: e.target.value }))}
+          onChange={(e) => setForm((p) => ({ ...p, type: e.target.value, values: [] }))}
           className="border border-stone-200 px-3 py-2 text-sm text-stone-700 bg-white focus:outline-none focus:border-stone-900"
         >
           {ATTR_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {form.values.map((v) => (
-          <span key={v} className="inline-flex items-center gap-1 bg-white border border-stone-200 text-stone-700 text-xs px-2.5 py-1">
-            {v}
-            <button type="button" onClick={() => removeValue(v)} className="text-stone-400 hover:text-red-500">
-              <X size={10} strokeWidth={2} />
-            </button>
-          </span>
-        ))}
-        <div className="flex items-center gap-1">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addValue(); } }}
-            placeholder="Ajouter une valeur…"
-            className="border border-stone-200 px-2.5 py-1 text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-900 w-36 bg-white"
-          />
-          <button type="button" onClick={addValue}
-            className="text-xs text-stone-500 hover:text-stone-900 px-2 py-1 border border-stone-200 hover:border-stone-400">+</button>
-        </div>
+      {/* Valeurs existantes */}
+      <div className="flex flex-wrap items-center gap-2 min-h-[2rem]">
+        {form.values.map((v) =>
+          isHexColor(v) ? (
+            <span key={v} className="inline-flex items-center gap-1.5 bg-white border border-stone-200 text-stone-700 text-xs px-2 py-1">
+              <span style={{ backgroundColor: v }} className="inline-block w-3 h-3 rounded-full border border-stone-300 shrink-0" />
+              <span className="font-mono">{v}</span>
+              <button type="button" onClick={() => removeValue(v)} className="text-stone-400 hover:text-red-500">
+                <X size={10} strokeWidth={2} />
+              </button>
+            </span>
+          ) : (
+            <span key={v} className="inline-flex items-center gap-1 bg-white border border-stone-200 text-stone-700 text-xs px-2.5 py-1">
+              {v}
+              <button type="button" onClick={() => removeValue(v)} className="text-stone-400 hover:text-red-500">
+                <X size={10} strokeWidth={2} />
+              </button>
+            </span>
+          )
+        )}
       </div>
 
-      <div className="flex items-center gap-2">
+      {/* Input selon le type */}
+      {isColorType ? (
+        <div className="flex items-center gap-2">
+          <input
+            type="color"
+            value={colorInput}
+            onChange={(e) => setColorInput(e.target.value)}
+            className="w-9 h-9 border border-stone-200 cursor-pointer p-0.5 bg-white shrink-0"
+          />
+          <span className="text-xs text-stone-500 font-mono w-16">{colorInput}</span>
+          <button
+            type="button"
+            onClick={addColorValue}
+            disabled={form.values.includes(colorInput)}
+            className="text-xs text-stone-500 hover:text-stone-900 px-3 py-1.5 border border-stone-200 hover:border-stone-400 disabled:opacity-40"
+          >
+            Ajouter cette couleur
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-1">
+          <input
+            value={textInput}
+            onChange={(e) => setTextInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTextValue(); } }}
+            placeholder="Ajouter une valeur…"
+            className="border border-stone-200 px-2.5 py-1 text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-900 w-40 bg-white"
+          />
+          <button
+            type="button"
+            onClick={addTextValue}
+            className="text-xs text-stone-500 hover:text-stone-900 px-2 py-1 border border-stone-200 hover:border-stone-400"
+          >
+            +
+          </button>
+        </div>
+      )}
+
+      <div className="flex items-center gap-2 pt-1">
         <button
           type="button"
           onClick={() => onSave(form)}
@@ -194,7 +263,9 @@ function AttributeForm({ onSave, isPending, onCancel }) {
         >
           {isPending ? "Enregistrement…" : "Ajouter"}
         </button>
-        <button type="button" onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900">Annuler</button>
+        <button type="button" onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900">
+          Annuler
+        </button>
       </div>
     </div>
   );
@@ -215,7 +286,6 @@ function AttributesModal({ category, onClose }) {
     onSuccess: () => {
       toast.success("Attribut ajouté");
       qc.invalidateQueries({ queryKey: ["admin-cat-attrs", category.id] });
-      // Invalider aussi les attributs publics utilisés par le formulaire produit
       qc.invalidateQueries({ queryKey: ["category-attributes", category.id] });
       setShowForm(false);
     },
@@ -232,15 +302,14 @@ function AttributesModal({ category, onClose }) {
     onError: (err) => toast.error(err?.response?.data?.detail ?? "Erreur"),
   });
 
-  const typeLabel = (type) =>
-    ATTR_TYPES.find((t) => t.value === type)?.label ?? type;
+  const typeLabel = (type) => ATTR_TYPES.find((t) => t.value === type)?.label ?? type;
 
   return (
     <Modal title={`Attributs — ${category.name}`} onClose={onClose} size="lg">
       <div className="p-6 space-y-4">
         <p className="text-xs text-stone-400">
-          Ces attributs définissent les options de variantes disponibles pour les produits de cette catégorie
-          (ex : Taille, Couleur, Pointure…).
+          Ces attributs définissent les options de variantes disponibles pour les produits de
+          cette catégorie (ex : Taille, Couleur, Pointure…).
         </p>
 
         {/* Liste des attributs existants */}
@@ -257,20 +326,39 @@ function AttributesModal({ category, onClose }) {
             {attrs.map((attr) => (
               <div key={attr.id} className="flex items-start justify-between gap-3 border border-stone-100 px-4 py-3">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1.5">
+                  <div className="flex items-center gap-2 mb-2">
                     <span className="text-xs font-medium text-stone-900">{attr.name}</span>
                     <span className="text-[10px] text-stone-400 bg-stone-50 px-1.5 py-0.5 border border-stone-100">
                       {typeLabel(attr.type)}
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-1">
-                    {attr.values.map((v) => (
-                      <span key={v} className="text-[11px] bg-stone-50 text-stone-600 px-2 py-0.5 border border-stone-100">
-                        {v}
-                      </span>
-                    ))}
-                  </div>
+
+                  {attr.type === "color" ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {attr.values.map((v) =>
+                        isHexColor(v) ? (
+                          <span key={v} title={v} className="flex items-center gap-1 text-[11px] bg-stone-50 px-2 py-0.5 border border-stone-100 text-stone-500">
+                            <span style={{ backgroundColor: v }} className="inline-block w-3 h-3 rounded-full border border-stone-200 shrink-0" />
+                            <span className="font-mono">{v}</span>
+                          </span>
+                        ) : (
+                          <span key={v} className="text-[11px] bg-stone-50 text-stone-600 px-2 py-0.5 border border-stone-100">
+                            {v}
+                          </span>
+                        )
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1">
+                      {attr.values.map((v) => (
+                        <span key={v} className="text-[11px] bg-stone-50 text-stone-600 px-2 py-0.5 border border-stone-100">
+                          {v}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
+
                 <button
                   onClick={() => deleteMutation.mutate(attr.id)}
                   disabled={deleteMutation.isPending}
@@ -312,17 +400,20 @@ function AttributesModal({ category, onClose }) {
 
 // ─── Row récursif ─────────────────────────────────────────────────────────────
 
-function CategoryRow({ node, depth, onEdit, onDelete, onAttributes }) {
+function CategoryRow({ node, depth, onEdit, onDelete, onAttributes, onAddSub }) {
   const [expanded, setExpanded] = useState(true);
   const hasChildren = node.children?.length > 0;
 
   return (
     <>
-      <tr className={cn("hover:bg-stone-50 transition-colors", !node.is_active && "opacity-50")}>
+      <tr className={cn("group hover:bg-stone-50 transition-colors", !node.is_active && "opacity-50")}>
         <td className="px-5 py-3.5">
           <div className="flex items-center gap-2" style={{ paddingLeft: depth * 20 }}>
             {hasChildren ? (
-              <button onClick={() => setExpanded((v) => !v)} className="text-stone-400 hover:text-stone-700 transition-colors shrink-0">
+              <button
+                onClick={() => setExpanded((v) => !v)}
+                className="text-stone-400 hover:text-stone-700 transition-colors shrink-0"
+              >
                 {expanded
                   ? <FolderOpen size={14} strokeWidth={1.5} className="text-amber-500" />
                   : <Folder     size={14} strokeWidth={1.5} className="text-amber-500" />
@@ -331,39 +422,72 @@ function CategoryRow({ node, depth, onEdit, onDelete, onAttributes }) {
             ) : (
               <ChevronRight size={14} strokeWidth={1.5} className="text-stone-300 shrink-0" />
             )}
+
             <span className={cn("text-xs font-medium", depth === 0 ? "text-stone-900" : "text-stone-700")}>
               {node.name}
             </span>
-            {depth > 0 && <span className="text-[10px] text-stone-400">sous-catégorie</span>}
+
+            {depth > 0 && (
+              <span className="text-[10px] text-stone-400">sous-catégorie</span>
+            )}
+
+            {/* Bouton rapide : ajouter sous-catégorie (visible au hover) */}
+            {depth === 0 && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onAddSub(node); }}
+                title="Ajouter une sous-catégorie"
+                className="opacity-0 group-hover:opacity-100 transition-opacity text-stone-300 hover:text-stone-700 ml-0.5"
+              >
+                <FolderPlus size={12} strokeWidth={1.5} />
+              </button>
+            )}
           </div>
         </td>
+
         <td className="px-5 py-3.5">
           <span className={cn("text-[10px] font-medium px-2 py-0.5",
             node.is_active ? "bg-green-50 text-green-700" : "bg-stone-100 text-stone-500")}>
             {node.is_active ? "Active" : "Inactive"}
           </span>
         </td>
+
         <td className="px-5 py-3.5 text-xs text-stone-400">{fmtDate(node.created_at)}</td>
         <td className="px-5 py-3.5 text-xs text-stone-400 font-mono text-[10px]">{node.id.slice(0, 8)}…</td>
+
         <td className="px-5 py-3.5">
           <div className="flex items-center justify-end gap-3">
-            <button onClick={() => onAttributes(node)}
-              className="flex items-center gap-1 text-[10px] text-stone-400 hover:text-stone-700 transition-colors">
+            <button
+              onClick={() => onAttributes(node)}
+              className="flex items-center gap-1 text-[10px] text-stone-400 hover:text-stone-700 transition-colors"
+            >
               <Settings2 size={11} strokeWidth={1.5} /> Attributs
             </button>
-            <button onClick={() => onEdit(node)}
-              className="flex items-center gap-1 text-[10px] text-stone-400 hover:text-stone-900 transition-colors">
+            <button
+              onClick={() => onEdit(node)}
+              className="flex items-center gap-1 text-[10px] text-stone-400 hover:text-stone-900 transition-colors"
+            >
               <Pencil size={11} strokeWidth={1.5} /> Modifier
             </button>
-            <button onClick={() => onDelete(node)}
-              className="flex items-center gap-1 text-[10px] text-red-400 hover:text-red-600 transition-colors">
+            <button
+              onClick={() => onDelete(node)}
+              className="flex items-center gap-1 text-[10px] text-red-400 hover:text-red-600 transition-colors"
+            >
               <Trash2 size={11} strokeWidth={1.5} /> Supprimer
             </button>
           </div>
         </td>
       </tr>
+
       {expanded && hasChildren && node.children.map((child) => (
-        <CategoryRow key={child.id} node={child} depth={depth + 1} onEdit={onEdit} onDelete={onDelete} onAttributes={onAttributes} />
+        <CategoryRow
+          key={child.id}
+          node={child}
+          depth={depth + 1}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onAttributes={onAttributes}
+          onAddSub={onAddSub}
+        />
       ))}
     </>
   );
@@ -373,9 +497,9 @@ function CategoryRow({ node, depth, onEdit, onDelete, onAttributes }) {
 
 export default function AdminCategoriesPage() {
   const qc = useQueryClient();
-  const [modal, setModal] = useState(null); // { type: "create"|"edit"|"delete", category? }
+  const [modal, setModal] = useState(null);
+  // { type: "create"|"edit"|"delete"|"attributes", category?, defaultParentId? }
 
-  // ✅ Vraie API — GET /v1/categories
   const { data: categories = [], isLoading } = useQuery({
     queryKey: ["nav-categories"],
     queryFn: () => adminCategoryApi.getAll(),
@@ -385,7 +509,8 @@ export default function AdminCategoriesPage() {
   const flat = Array.isArray(categories) ? categories : categories.data ?? [];
   const tree = buildTree(flat);
 
-  // ✅ Créer
+  // ── Mutations ──────────────────────────────────────────────────────────────
+
   const createMutation = useMutation({
     mutationFn: (data) => adminCategoryApi.create({
       name:      data.name,
@@ -400,11 +525,11 @@ export default function AdminCategoriesPage() {
     onError: (err) => toast.error(err?.response?.data?.detail ?? "Échec de la création"),
   });
 
-  // ✅ Modifier
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => adminCategoryApi.update(id, {
       name:      data.name      || null,
       is_active: data.is_active,
+      parent_id: data.parent_id || null,
     }),
     onSuccess: () => {
       toast.success("Catégorie mise à jour");
@@ -414,7 +539,6 @@ export default function AdminCategoriesPage() {
     onError: (err) => toast.error(err?.response?.data?.detail ?? "Échec de la mise à jour"),
   });
 
-  // ✅ Supprimer
   const deleteMutation = useMutation({
     mutationFn: (id) => adminCategoryApi.delete(id),
     onSuccess: () => {
@@ -425,9 +549,15 @@ export default function AdminCategoriesPage() {
     onError: (err) => toast.error(err?.response?.data?.detail ?? "Échec de la suppression"),
   });
 
+  // ── Handlers ───────────────────────────────────────────────────────────────
+
   const handleSave = (form) => {
     if (modal.type === "create") createMutation.mutate(form);
     if (modal.type === "edit")   updateMutation.mutate({ id: modal.category.id, data: form });
+  };
+
+  const handleAddSub = (parentCategory) => {
+    setModal({ type: "create", defaultParentId: parentCategory.id });
   };
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
@@ -435,11 +565,13 @@ export default function AdminCategoriesPage() {
   return (
     <div className="space-y-6">
 
-      {/* Modals */}
+      {/* ── Modals ──────────────────────────────────────────────────────── */}
+
       {(modal?.type === "create" || modal?.type === "edit") && (
         <CategoryModal
           initial={modal.type === "edit" ? modal.category : null}
           categories={flat}
+          defaultParentId={modal.defaultParentId}
           onClose={() => setModal(null)}
           onSave={handleSave}
           isPending={isSaving}
@@ -460,12 +592,15 @@ export default function AdminCategoriesPage() {
         />
       )}
 
-      {/* Header */}
+      {/* ── Header ──────────────────────────────────────────────────────── */}
+
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-lg font-semibold text-stone-900">Catégories</h1>
           <p className="text-xs text-stone-400 mt-0.5">
-            {flat.length} catégories · {flat.filter((c) => !c.parent_id).length} racines · {flat.filter((c) => !!c.parent_id).length} sous-catégories
+            {flat.length} catégories ·{" "}
+            {flat.filter((c) => !c.parent_id).length} racines ·{" "}
+            {flat.filter((c) => !!c.parent_id).length} sous-catégories
           </p>
         </div>
         <button
@@ -477,7 +612,8 @@ export default function AdminCategoriesPage() {
         </button>
       </div>
 
-      {/* Table */}
+      {/* ── Table ───────────────────────────────────────────────────────── */}
+
       <div className="bg-white border border-stone-100">
         <table className="w-full text-sm">
           <thead>
@@ -492,10 +628,18 @@ export default function AdminCategoriesPage() {
           <tbody className="divide-y divide-stone-50">
             {isLoading ? (
               Array.from({ length: 4 }).map((_, i) => (
-                <tr key={i}><td colSpan={5} className="px-5 py-4"><div className="h-4 bg-stone-100 animate-pulse w-full" /></td></tr>
+                <tr key={i}>
+                  <td colSpan={5} className="px-5 py-4">
+                    <div className="h-4 bg-stone-100 animate-pulse w-full" />
+                  </td>
+                </tr>
               ))
             ) : tree.length === 0 ? (
-              <tr><td colSpan={5} className="px-5 py-12 text-center text-sm text-stone-400">Aucune catégorie</td></tr>
+              <tr>
+                <td colSpan={5} className="px-5 py-12 text-center text-sm text-stone-400">
+                  Aucune catégorie
+                </td>
+              </tr>
             ) : tree.map((node) => (
               <CategoryRow
                 key={node.id}
@@ -504,6 +648,7 @@ export default function AdminCategoriesPage() {
                 onEdit={(c) => setModal({ type: "edit", category: c })}
                 onDelete={(c) => setModal({ type: "delete", category: c })}
                 onAttributes={(c) => setModal({ type: "attributes", category: c })}
+                onAddSub={handleAddSub}
               />
             ))}
           </tbody>

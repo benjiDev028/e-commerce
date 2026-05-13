@@ -42,12 +42,12 @@ export function Navbar({ variant = "default", className }) {
   );
 
   // États UI
-  const [searchOpen,    setSearchOpen]    = useState(false);
-  const [mobileOpen,    setMobileOpen]    = useState(false);
-  const [accountOpen,   setAccountOpen]   = useState(false);
-  const [catsOpen,      setCatsOpen]      = useState(false);
+  const [searchOpen,     setSearchOpen]     = useState(false);
+  const [mobileOpen,     setMobileOpen]     = useState(false);
+  const [accountOpen,    setAccountOpen]    = useState(false);
+  const [catsOpen,       setCatsOpen]       = useState(false);
   const [mobileCatsOpen, setMobileCatsOpen] = useState(false);
-  const [searchQuery,   setSearchQuery]   = useState("");
+  const [searchQuery,    setSearchQuery]    = useState("");
 
   const searchInputRef = useRef(null);
   const accountRef     = useRef(null);
@@ -230,35 +230,23 @@ export function Navbar({ variant = "default", className }) {
                     </div>
                   ))
                 ) : (
-                  roots.map((cat) => {
-                    const children = childrenOf(cat.id);
-                    return (
-                      <div key={cat.id}>
-                        <Link
-                          to={ROUTES.CATEGORY(toSlug(cat.name))}
-                          className="block px-4 py-2 text-xs font-medium text-stone-700 hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
-                        >
-                          {cat.name}
-                        </Link>
-                        {children.map((child) => (
-                          <Link
-                            key={child.id}
-                            to={ROUTES.CATEGORY(toSlug(child.name))}
-                            className="block px-7 py-1.5 text-[11px] text-stone-400 hover:text-stone-700 hover:bg-stone-50 tracking-wide transition-colors"
-                          >
-                            {child.name}
-                          </Link>
-                        ))}
-                      </div>
-                    );
-                  })
+                  roots.map((cat) => (
+                    <Link
+                      key={cat.id}
+                      to={ROUTES.CATEGORY(toSlug(cat.name))}
+                      className="block px-4 py-2 text-xs font-medium text-stone-700 hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
+                    >
+                      {cat.name}
+                    </Link>
+                  ))
                 )}
+
                 <div className="border-t border-stone-100 mt-1 pt-1">
                   <Link
-                    to={ROUTES.SHOPS}
+                    to={ROUTES.CATEGORIES}
                     className="flex items-center justify-between px-4 py-2.5 text-xs text-stone-400 hover:text-stone-900 tracking-wide transition-colors"
                   >
-                    Voir tout <ArrowRight size={11} strokeWidth={1.5} />
+                    Voir toutes les catégories <ArrowRight size={11} strokeWidth={1.5} />
                   </Link>
                 </div>
               </div>
@@ -380,12 +368,7 @@ export function Navbar({ variant = "default", className }) {
               <ShoppingBag size={20} strokeWidth={1.5} />
               {cartCount > 0 && (
                 <span
-                  className={cn(
-                    "absolute -top-1 -right-1 w-4 h-4 rounded-full text-[10px] font-semibold flex items-center justify-center",
-                    variant === "transparent"
-                      ? "bg-white text-stone-900"
-                      : "bg-stone-900 text-white"
-                  )}
+                  className="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] px-0.5 rounded-full text-[9px] font-bold flex items-center justify-center bg-accent-500 text-white"
                 >
                   {cartCount}
                 </span>
@@ -521,29 +504,15 @@ export function Navbar({ variant = "default", className }) {
               mobileCatsOpen ? "max-h-[70vh] overflow-y-auto" : "max-h-0"
             )}
           >
-            {roots.map((cat) => {
-              const children = childrenOf(cat.id);
-              return (
-                <div key={cat.id}>
-                  <Link
-                    to={ROUTES.CATEGORY(toSlug(cat.name))}
-                    className="flex items-center justify-between pl-4 py-2.5 text-xs font-medium text-stone-600 hover:text-stone-900 border-b border-stone-50 transition-colors"
-                  >
-                    {cat.name}
-                    <ArrowRight size={11} strokeWidth={1.5} className="text-stone-300" />
-                  </Link>
-                  {children.map((child) => (
-                    <Link
-                      key={child.id}
-                      to={ROUTES.CATEGORY(toSlug(child.name))}
-                      className="flex items-center pl-8 py-2 text-[11px] text-stone-400 hover:text-stone-700 border-b border-stone-50/50 transition-colors"
-                    >
-                      {child.name}
-                    </Link>
-                  ))}
-                </div>
-              );
-            })}
+            {roots.map((cat) => (
+              <Link
+                key={cat.id}
+                to={ROUTES.CATEGORY(toSlug(cat.name))}
+                className="flex items-center justify-between pl-4 py-2.5 text-xs font-medium text-stone-600 hover:text-stone-900 border-b border-stone-50 transition-colors"
+              >
+                {cat.name}
+              </Link>
+            ))}
           </div>
         </nav>
 
