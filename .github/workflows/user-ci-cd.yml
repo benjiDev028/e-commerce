@@ -80,6 +80,7 @@ jobs:
           file: ./multi-user/Dockerfile
           push: true
           tags: |
+            ghcr.io/benjidev028/multi-user:latest
             ghcr.io/benjidev028/multi-user:${{ github.ref_name }}
             ghcr.io/benjidev028/multi-user:${{ github.sha }}
 

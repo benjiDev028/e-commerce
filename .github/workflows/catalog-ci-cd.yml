@@ -78,6 +78,7 @@ jobs:
           file: ./multi-catalog/dockerfile
           push: true
           tags: |
+            ghcr.io/benjidev028/multi-catalog:latest
             ghcr.io/benjidev028/multi-catalog:${{ github.ref_name }}
             ghcr.io/benjidev028/multi-catalog:${{ github.sha }}
 

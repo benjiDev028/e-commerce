@@ -80,6 +80,7 @@ jobs:
           file: ./multi-tenant/dockerfile
           push: true
           tags: |
+            ghcr.io/benjidev028/multi-tenant:latest
             ghcr.io/benjidev028/multi-tenant:${{ github.ref_name }}
             ghcr.io/benjidev028/multi-tenant:${{ github.sha }}
 
