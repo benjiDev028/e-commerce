@@ -5,8 +5,6 @@ import { toast } from "sonner";
 import { shopApi } from "../../../lib/api/shop.api";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
-import { toSlug } from "../../../utils/toSlug";
-import { cn } from "../../../utils/cn";
 import { useCartStore } from "../../../store/cartStore";
 import WishlistButton from "../../../components/ui/WishlistButton";
 

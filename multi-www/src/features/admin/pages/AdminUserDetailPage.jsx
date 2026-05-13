@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ArrowLeft, UserCheck, Store, ChevronRight, Mail, Phone, Calendar,
-  Shield, ShieldAlert, RefreshCw, Trash2, Pencil, Ban, CheckCircle,
+  Shield, ShieldAlert, RefreshCw, Trash2, Ban,
 } from "lucide-react";
 import { adminUserApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
@@ -83,7 +83,6 @@ function ConfirmModal({ action, user, onConfirm, onCancel, isPending }) {
 export default function AdminUserDetailPage() {
   const { id } = useParams();
   const qc = useQueryClient();
-  const navigate = useNavigate();
   const [modal, setModal] = useState(null);
 
   // Essaie d'abord le cache de la liste, puis l'API, puis le mock
