@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Optional
+from typing import Any, Optional
 import uuid
 
 from pydantic import BaseModel, Field, field_validator
@@ -11,14 +11,41 @@ from app.enums.currency import Currency
 from app.enums.product_status import ProductStatus
 
 
+# ─── Variantes ────────────────────────────────────────────────────────────────
+
+class AttributeSchema(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
+    type: str = Field(pattern="^(size|color|number|other)$")
+    values: list[str] = Field(min_length=1)
+
+
+class ProductVariantIn(BaseModel):
+    attrs: dict[str, str]
+    stock: int = Field(ge=0, default=0)
+    price: Optional[Decimal] = Field(None, gt=0, decimal_places=2)
+
+
+class ProductVariantRead(BaseModel):
+    id: uuid.UUID
+    attrs: dict[str, Any]
+    stock: int
+    price: Optional[Decimal]
+
+    model_config = {"from_attributes": True}
+
+
+# ─── Create / Update ──────────────────────────────────────────────────────────
+
 class ProductCreate(BaseModel):
     category_id: uuid.UUID
     title: str = Field(min_length=1, max_length=200)
     description: Optional[str] = None
     price: Decimal = Field(gt=0, decimal_places=2)
     currency: Currency
-    stock: int = Field(ge=0)
+    stock: int = Field(ge=0, default=0)
     status: ProductStatus = ProductStatus.active
+    attributes: list[AttributeSchema] = Field(default_factory=list)
+    variants: list[ProductVariantIn] = Field(default_factory=list)
 
 
 class ProductDeleteResponse(BaseModel):
@@ -33,6 +60,8 @@ class ProductUpdate(BaseModel):
     stock: Optional[int] = Field(None, ge=0)
     description: Optional[str] = None
     status: Optional[ProductStatus] = None
+    attributes: Optional[list[AttributeSchema]] = None
+    variants: Optional[list[ProductVariantIn]] = None
 
 
 class ProductRead(BaseModel):
@@ -77,7 +106,10 @@ class ProductDetail(BaseModel):
     currency: Currency
     stock: int
     status: ProductStatus
+    main_image: Optional[str] = None
     images: list[ProductImageRead]
+    attributes: list[Any] = []
+    variants: list[ProductVariantRead] = []
     created_at: datetime
 
 

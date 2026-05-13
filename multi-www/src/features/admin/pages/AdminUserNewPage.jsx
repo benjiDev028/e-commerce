@@ -16,6 +16,7 @@ const schema = z.object({
   email:        z.string().email("Email invalide"),
   password:     z.string().min(8, "Minimum 8 caractères"),
   phone_number: z.string().regex(/^\+?[0-9]{8,15}$/, "Format invalide").optional().or(z.literal("")),
+  role:         z.enum(["customer", "owner", "admin"]).default("customer"),
 });
 
 function Field({ label, error, hint, optional, children }) {
@@ -44,6 +45,7 @@ export default function AdminUserNewPage() {
 
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
+    defaultValues: { role: "customer" },
   });
 
   const mutation = useMutation({
@@ -52,6 +54,7 @@ export default function AdminUserNewPage() {
       first_name:   data.first_name   || undefined,
       last_name:    data.last_name    || undefined,
       phone_number: data.phone_number || undefined,
+      role:         data.role,
     }),
     onSuccess: () => {
       toast.success("Utilisateur créé avec succès");
@@ -97,6 +100,14 @@ export default function AdminUserNewPage() {
             <input {...register("phone_number")} placeholder="+1 514 555-0101" className={inputCls(errors.phone_number)} />
           </Field>
 
+          <Field label="Rôle" error={errors.role?.message}>
+            <select {...register("role")} className={inputCls(errors.role)}>
+              <option value="customer">Client</option>
+              <option value="owner">Vendeur (Owner)</option>
+              <option value="admin">Administrateur</option>
+            </select>
+          </Field>
+
           <Field label="Mot de passe" error={errors.password?.message} hint="Minimum 8 caractères">
             <div className="relative">
               <input {...register("password")} type={showPw ? "text" : "password"}
@@ -125,12 +136,12 @@ export default function AdminUserNewPage() {
               <span className="text-xs font-medium text-stone-700">Informations</span>
             </div>
             <p className="text-[11px] text-stone-500 leading-relaxed">
-              Le compte est créé avec le rôle <strong>Client</strong> par défaut.
+              Choisissez le rôle approprié lors de la création. Vous pouvez également le modifier depuis la page de détail après création.
             </p>
             <div className="border-t border-stone-100 pt-3 flex items-start gap-2">
               <UserCheck size={13} strokeWidth={1.5} className="text-indigo-500 mt-0.5 shrink-0" />
               <p className="text-[11px] text-stone-500 leading-relaxed">
-                Pour promouvoir en <strong>Vendeur</strong> ou <strong>Admin</strong>, utilisez les actions disponibles sur la page de détail après création.
+                <strong>Admin</strong> : accès complet au back-office. <strong>Vendeur</strong> : peut gérer une boutique. <strong>Client</strong> : rôle standard.
               </p>
             </div>
           </div>

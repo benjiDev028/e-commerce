@@ -1,9 +1,11 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ShoppingBag } from "lucide-react";
+import { toast } from "sonner";
 import { ROUTES } from "../constants/routes";
 import { productApi } from "../lib/api/product.api";
 import { categoryApi } from "../lib/api/category.api";
+import { useCartStore } from "../store/cartStore";
 import { formatPrice } from "../utils/formatPrice";
 import { toSlug } from "../utils/toSlug";
 import WishlistButton from "../components/ui/WishlistButton";
@@ -95,35 +97,84 @@ function CategorySkeleton() {
   );
 }
 
-function ProductCard({ product }) {
-  const shopSlug = product.tenant_name
-    ? toSlug(product.tenant_name)
-    : "boutique";
+function ProductCard({ product, isNew = false }) {
+  const navigate = useNavigate();
+  const addItem = useCartStore((s) => s.addItem);
+  const shopSlug = product.tenant_name ? toSlug(product.tenant_name) : "boutique";
+  const productUrl = ROUTES.PRODUCT(shopSlug, product.id);
+  const isLowStock = product.stock > 0 && product.stock <= 5;
+  const hasVariants = product.attributes?.length > 0;
+
+  const handleQuickAdd = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (hasVariants) { navigate(productUrl); return; }
+    addItem({ ...product }, shopSlug, 1);
+    toast.success(`${product.title} ajouté au panier`, {
+      action: { label: "Voir le panier", onClick: () => navigate(ROUTES.CART) },
+    });
+  };
 
   return (
-    <Link to={ROUTES.PRODUCT(shopSlug, product.id)} className="group block">
-      <div className="aspect-[3/4] overflow-hidden bg-stone-100 mb-3 relative">
-        {product.main_image ? (
-          <img
-            src={product.main_image}
-            alt={product.title}
-            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-          />
-        ) : (
-          <div className="w-full h-full bg-stone-100" />
-        )}
-        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+    <div className="group">
+      {/* Image */}
+      <div className="relative aspect-[3/4] bg-stone-100 overflow-hidden mb-3">
+        <Link to={productUrl} className="block w-full h-full">
+          {product.main_image ? (
+            <img
+              src={product.main_image}
+              alt={product.title}
+              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            />
+          ) : (
+            <div className="w-full h-full bg-stone-100" />
+          )}
+        </Link>
+
+        {/* Badges — pointer-events-none pour ne pas bloquer le lien */}
+        <div className="absolute top-2 left-2 flex flex-col gap-1 pointer-events-none">
+          {isNew && (
+            <span className="bg-accent-500 text-white text-[9px] tracking-[0.2em] uppercase px-2 py-0.5 font-semibold">
+              Nouveau
+            </span>
+          )}
+          {isLowStock && (
+            <span className="bg-stone-900 text-white text-[9px] tracking-[0.15em] uppercase px-2 py-0.5 font-semibold">
+              Dernières pièces
+            </span>
+          )}
+        </div>
+
+        {/* Wishlist */}
+        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
           <WishlistButton product={product} />
         </div>
+
+        {/* Quick-add — slide du bas */}
+        <div className="absolute inset-x-0 bottom-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out">
+          <button
+            onClick={handleQuickAdd}
+            className="w-full flex items-center justify-center gap-2 bg-white/95 backdrop-blur-sm py-3 text-[10px] tracking-[0.2em] uppercase font-semibold text-stone-900 hover:bg-stone-900 hover:text-white transition-colors duration-200"
+          >
+            <ShoppingBag size={12} strokeWidth={1.5} />
+            {hasVariants ? "Choisir les options" : "Ajouter au panier"}
+          </button>
+        </div>
       </div>
-      <p className="text-[11px] text-stone-400 uppercase tracking-widest mb-1">
+
+      {/* Infos */}
+      <p className="text-[10px] text-accent-500 uppercase tracking-widest mb-1">
         {product.category?.name}
       </p>
-      <p className="text-sm font-medium text-gray-900 truncate">{product.title}</p>
+      <Link to={productUrl} className="block">
+        <p className="text-sm font-medium text-gray-900 truncate hover:underline underline-offset-2">
+          {product.title}
+        </p>
+      </Link>
       <p className="text-sm text-stone-500 mt-0.5">
         {formatPrice(product.price, product.currency)}
       </p>
-    </Link>
+    </div>
   );
 }
 
@@ -170,18 +221,18 @@ export default function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/20 to-black/55" />
 
         <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-center px-6">
-          <p className="text-[11px] tracking-[0.4em] uppercase mb-6 text-white/70">
+          <p className="text-[11px] tracking-[0.5em] uppercase mb-6 text-accent-300">
             Nouvelle Collection
           </p>
-          <h1 className="text-5xl md:text-7xl lg:text-8xl font-light tracking-tight mb-4 leading-[1.05]">
+          <h1 className="font-serif text-6xl md:text-8xl lg:text-9xl font-light italic tracking-tight mb-5 leading-[1.0]">
             Vivre autrement
           </h1>
-          <p className="text-base text-white/70 font-light mb-10 max-w-sm">
+          <p className="text-sm text-white/60 font-light mb-10 max-w-xs leading-relaxed">
             Découvrez des boutiques soigneusement sélectionnées.
           </p>
           <Link
             to={ROUTES.SHOPS}
-            className="inline-flex items-center gap-3 bg-white text-gray-900 px-10 py-3.5 text-xs font-medium tracking-[0.2em] uppercase transition-colors hover:bg-stone-100"
+            className="inline-flex items-center gap-3 bg-accent-500 text-white px-10 py-3.5 text-xs font-medium tracking-[0.25em] uppercase transition-colors hover:bg-accent-600"
           >
             Découvrir
             <ArrowRight size={14} strokeWidth={1.5} />
@@ -190,7 +241,7 @@ export default function HomePage() {
 
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-white/40">
           <span className="text-[10px] tracking-[0.3em] uppercase">Scroll</span>
-          <div className="w-px h-8 bg-white/30 animate-pulse" />
+          <div className="w-px h-8 bg-accent-400/60 animate-pulse" />
         </div>
       </section>
 
@@ -198,8 +249,8 @@ export default function HomePage() {
       <section className="max-w-7xl mx-auto px-6 py-24">
         <div className="flex items-end justify-between mb-12">
           <div>
-            <p className="text-[11px] tracking-[0.3em] uppercase text-stone-400 mb-2">Explorer</p>
-            <h2 className="text-3xl font-light text-gray-900">Nos catégories</h2>
+            <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">Explorer</p>
+            <h2 className="text-4xl font-serif font-light text-gray-900">Nos catégories</h2>
           </div>
           <Link
             to={ROUTES.SHOPS}
@@ -226,10 +277,10 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex items-end justify-between mb-12">
             <div>
-              <p className="text-[11px] tracking-[0.3em] uppercase text-stone-400 mb-2">
+              <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">
                 Vient d'arriver
               </p>
-              <h2 className="text-3xl font-light text-gray-900">Nouveautés</h2>
+              <h2 className="text-4xl font-serif font-light text-gray-900">Nouveautés</h2>
             </div>
             <Link
               to={ROUTES.SHOPS}
@@ -243,7 +294,7 @@ export default function HomePage() {
             {productsLoading
               ? Array.from({ length: 8 }).map((_, i) => <ProductSkeleton key={i} />)
               : products.length > 0
-              ? products.map((p) => <ProductCard key={p.id} product={p} />)
+              ? products.map((p) => <ProductCard key={p.id} product={p} isNew />)
               : Array.from({ length: 4 }).map((_, i) => (
                   <div key={i}>
                     <div className="aspect-[3/4] bg-stone-200 mb-3" />
@@ -283,10 +334,10 @@ export default function HomePage() {
                   className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                 />
               </div>
-              <p className="text-[11px] tracking-[0.3em] uppercase text-stone-400 mb-2">
+              <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">
                 {item.label}
               </p>
-              <h3 className="text-xl font-light text-gray-900 mb-1">{item.title}</h3>
+              <h3 className="text-2xl font-serif font-light italic text-gray-900 mb-1">{item.title}</h3>
               <p className="text-sm text-stone-500 mb-4">{item.description}</p>
               <span className="inline-flex items-center gap-2 text-xs tracking-wider uppercase text-gray-900 border-b border-gray-300 pb-0.5 group-hover:border-gray-900 transition-colors">
                 {item.cta} <ArrowRight size={12} strokeWidth={1.5} />
@@ -301,10 +352,10 @@ export default function HomePage() {
       {/* ── DIAGONALE ────────────────────────────────────────────────────────── */}
       <section className="max-w-7xl mx-auto px-6 py-24 overflow-hidden">
         <div className="mb-16">
-          <p className="text-[11px] tracking-[0.3em] uppercase text-stone-400 mb-2">
+          <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">
             Inspirations
           </p>
-          <h2 className="text-3xl font-light text-gray-900">Coup de cœur</h2>
+          <h2 className="text-4xl font-serif font-light text-gray-900">Coup de cœur</h2>
         </div>
 
         <div className="flex gap-4 items-start">
@@ -331,10 +382,10 @@ export default function HomePage() {
       <section className="bg-stone-50 py-24">
         <div className="max-w-7xl mx-auto px-6">
           <div className="mb-12">
-            <p className="text-[11px] tracking-[0.3em] uppercase text-stone-400 mb-2">
+            <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">
               À découvrir
             </p>
-            <h2 className="text-3xl font-light text-gray-900">Univers & styles</h2>
+            <h2 className="text-4xl font-serif font-light text-gray-900">Univers & styles</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -350,7 +401,7 @@ export default function HomePage() {
               <div className="absolute inset-0 bg-black/20 group-hover:bg-black/30 transition-colors duration-300" />
               <div className="absolute bottom-8 left-8">
                 <p className="text-[11px] tracking-[0.3em] uppercase text-white/70 mb-1">Univers</p>
-                <p className="text-2xl font-light text-white">Maison & Déco</p>
+                <p className="text-3xl font-serif font-light italic text-white">Maison & Déco</p>
               </div>
             </Link>
 
@@ -366,7 +417,7 @@ export default function HomePage() {
               <div className="absolute inset-0 bg-black/20 group-hover:bg-black/30 transition-colors duration-300" />
               <div className="absolute bottom-8 left-8">
                 <p className="text-[11px] tracking-[0.3em] uppercase text-white/70 mb-1">Univers</p>
-                <p className="text-2xl font-light text-white">Électronique</p>
+                <p className="text-3xl font-serif font-light italic text-white">Électronique</p>
               </div>
             </Link>
           </div>
@@ -378,10 +429,10 @@ export default function HomePage() {
       {/* ── NEWSLETTER ──────────────────────────────────────────────────────── */}
       <section className="bg-stone-900 py-24 px-6">
         <div className="max-w-xl mx-auto text-center">
-          <p className="text-[11px] tracking-[0.4em] uppercase text-stone-400 mb-4">
+          <p className="text-[11px] tracking-[0.4em] uppercase text-accent-400 mb-4">
             Rejoignez-nous
           </p>
-          <h2 className="text-3xl font-light text-white mb-3">Restez inspiré(e)</h2>
+          <h2 className="text-4xl font-serif font-light text-white mb-3">Restez inspiré(e)</h2>
           <p className="text-stone-400 text-sm mb-10 leading-relaxed">
             Recevez en avant-première nos nouvelles collections, offres exclusives et
             sélections de la semaine.
@@ -392,7 +443,7 @@ export default function HomePage() {
               placeholder="Votre adresse e-mail"
               className="flex-1 bg-white/5 border border-stone-700 text-white placeholder-stone-500 px-4 py-3 text-sm focus:outline-none focus:border-stone-400 transition-colors"
             />
-            <button className="bg-white text-stone-900 px-6 py-3 text-xs font-medium tracking-[0.15em] uppercase hover:bg-stone-100 transition-colors whitespace-nowrap">
+            <button className="bg-accent-500 text-white px-6 py-3 text-xs font-medium tracking-[0.15em] uppercase hover:bg-accent-600 transition-colors whitespace-nowrap">
               S'inscrire
             </button>
           </div>

@@ -57,7 +57,7 @@ function AddressStep({ userId, selected, onSelect, onNext }) {
             className={cn(
               "w-full text-left border p-4 transition-colors",
               selected?.id === addr.id
-                ? "border-stone-900 bg-stone-50"
+                ? "border-accent-500 bg-accent-50"
                 : "border-stone-200 hover:border-stone-400"
             )}
           >
@@ -70,7 +70,7 @@ function AddressStep({ userId, selected, onSelect, onNext }) {
                 <p className="text-xs text-stone-500">{addr.postal_code} {addr.city}, {addr.province}</p>
               </div>
               {selected?.id === addr.id && (
-                <CheckCircle size={16} strokeWidth={1.5} className="text-stone-900 shrink-0 mt-0.5" />
+                <CheckCircle size={16} strokeWidth={1.5} className="text-accent-500 shrink-0 mt-0.5" />
               )}
             </div>
           </button>

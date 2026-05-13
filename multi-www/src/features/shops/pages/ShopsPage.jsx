@@ -1,39 +1,161 @@
-export default function ShopsPage() {
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Store, ArrowRight } from "lucide-react";
+import { shopApi } from "../../../lib/api/shop.api";
+import { ROUTES } from "../../../constants/routes";
+import { cn } from "../../../utils/cn";
+
+const FILTERS = ["Tous", "Mode", "Maison", "Électronique", "Beauté", "Sport"];
+
+// ─── Skeletons ────────────────────────────────────────────────────────────────
+
+function ShopSkeleton() {
   return (
-    <div className="max-w-6xl mx-auto px-6 py-16">
-      <h1 className="text-4xl font-semibold text-gray-900 mb-2">Toutes les boutiques</h1>
-      <p className="text-gray-500 mb-12">Explorez notre sélection de vendeurs</p>
+    <div className="animate-pulse">
+      <div className="aspect-[4/3] bg-stone-100 mb-4" />
+      <div className="h-2.5 bg-stone-100 w-1/4 mb-2" />
+      <div className="h-4 bg-stone-100 w-2/3 mb-1.5" />
+      <div className="h-3 bg-stone-100 w-1/2" />
+    </div>
+  );
+}
 
-      {/* Filtres */}
-      <div className="flex gap-3 mb-10 overflow-x-auto pb-2">
-        {["Tous", "Mode", "Maison", "Électronique", "Beauté", "Sport"].map((f) => (
-          <button
-            key={f}
-            className="shrink-0 px-5 py-2 rounded-full text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-900 hover:text-white transition-colors"
-          >
-            {f}
-          </button>
-        ))}
-      </div>
+// ─── Shop Card ────────────────────────────────────────────────────────────────
 
-      {/* Grille placeholder */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div
-            key={i}
-            className="rounded-2xl border border-gray-100 bg-white overflow-hidden hover:shadow-md transition-shadow cursor-pointer"
-          >
-            <div className="h-44 bg-gray-50" />
-            <div className="p-5 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-gray-100 shrink-0" />
-              <div>
-                <div className="h-4 w-28 bg-gray-100 rounded mb-1" />
-                <div className="h-3 w-20 bg-gray-50 rounded" />
-              </div>
-            </div>
+function ShopCard({ shop }) {
+  const slug = shop.slug ?? shop.tenant_slug ?? shop.id;
+
+  return (
+    <Link to={ROUTES.SHOP(slug)} className="group block">
+      {/* Image / placeholder éditorial */}
+      <div className="aspect-[4/3] bg-stone-100 overflow-hidden mb-4 relative">
+        {shop.banner_image || shop.cover_image ? (
+          <img
+            src={shop.banner_image ?? shop.cover_image}
+            alt={shop.name}
+            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+        ) : (
+          <div className="w-full h-full bg-stone-100 flex items-center justify-center transition-colors group-hover:bg-stone-200">
+            <Store size={24} strokeWidth={1} className="text-stone-300" />
           </div>
-        ))}
+        )}
+
+        {/* Badge catégorie */}
+        {shop.category && (
+          <span className="absolute top-3 left-3 text-[10px] tracking-[0.2em] uppercase bg-white text-stone-700 px-2.5 py-1">
+            {shop.category}
+          </span>
+        )}
       </div>
+
+      {/* Infos */}
+      <p className="text-[10px] tracking-[0.3em] uppercase text-accent-500 mb-1.5">
+        {shop.category ?? "Boutique"}
+      </p>
+      <h3 className="text-sm font-medium text-stone-900 mb-1 group-hover:underline underline-offset-2 transition-all">
+        {shop.name ?? shop.tenant_name}
+      </h3>
+      {shop.description && (
+        <p className="text-xs text-stone-400 line-clamp-2 leading-relaxed">
+          {shop.description}
+        </p>
+      )}
+      <span className="inline-flex items-center gap-1.5 mt-3 text-[11px] text-stone-500 group-hover:text-accent-600 transition-colors tracking-wide">
+        Visiter <ArrowRight size={11} strokeWidth={1.5} />
+      </span>
+    </Link>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
+
+export default function ShopsPage() {
+  const [activeFilter, setActiveFilter] = useState("Tous");
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["shops", activeFilter],
+    queryFn: () => shopApi.getAll(
+      activeFilter !== "Tous" ? { category: activeFilter } : undefined
+    ),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+
+  const shops = Array.isArray(data) ? data : data?.data ?? [];
+
+  return (
+    <div className="min-h-screen bg-white">
+
+      {/* ── En-tête éditorial ────────────────────────────────────────────── */}
+      <div className="max-w-7xl mx-auto px-6 pt-16 pb-12 border-b border-stone-100">
+        <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-3">
+          Marketplace
+        </p>
+        <div className="flex items-end justify-between gap-6">
+          <h1 className="text-5xl font-serif font-light text-stone-900 tracking-tight">
+            Toutes les boutiques
+          </h1>
+          <p className="text-xs text-stone-400 mb-1 hidden md:block">
+            {isLoading ? "—" : `${shops.length} boutique${shops.length !== 1 ? "s" : ""}`}
+          </p>
+        </div>
+      </div>
+
+      {/* ── Filtres ──────────────────────────────────────────────────────── */}
+      <div className="max-w-7xl mx-auto px-6 py-6">
+        <div className="flex items-center gap-1 border-b border-stone-100 overflow-x-auto pb-0">
+          {FILTERS.map((f) => (
+            <button
+              key={f}
+              onClick={() => setActiveFilter(f)}
+              className={cn(
+                "shrink-0 px-5 py-3 text-xs tracking-wide transition-colors border-b-2 -mb-px",
+                activeFilter === f
+                  ? "border-accent-500 text-accent-600 font-medium"
+                  : "border-transparent text-stone-400 hover:text-stone-700"
+              )}
+            >
+              {f}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Grille ───────────────────────────────────────────────────────── */}
+      <div className="max-w-7xl mx-auto px-6 pb-24">
+        {isLoading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-12">
+            {Array.from({ length: 8 }).map((_, i) => <ShopSkeleton key={i} />)}
+          </div>
+        ) : shops.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-32 text-center">
+            <Store size={40} strokeWidth={1} className="text-stone-200 mb-4" />
+            <p className="text-sm font-medium text-stone-900 mb-1">Aucune boutique</p>
+            <p className="text-xs text-stone-400">
+              {activeFilter !== "Tous"
+                ? `Aucune boutique dans la catégorie « ${activeFilter} » pour le moment.`
+                : "Aucune boutique disponible pour le moment."}
+            </p>
+            {activeFilter !== "Tous" && (
+              <button
+                onClick={() => setActiveFilter("Tous")}
+                className="mt-6 text-xs text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
+              >
+                Voir toutes les boutiques
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-12">
+            {shops.map((shop) => (
+              <ShopCard key={shop.id ?? shop.slug} shop={shop} />
+            ))}
+          </div>
+        )}
+      </div>
+
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { toSlug } from "../../../utils/toSlug";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import WishlistButton from "../../../components/ui/WishlistButton";
+import VariantSelector, { findVariant } from "../components/VariantSelector";
 
 // ─── Skeleton ──────────────────────────────────────────────────────────────────
 
@@ -39,6 +40,8 @@ export default function ProductPage() {
   const navigate = useNavigate();
   const addItem = useCartStore((s) => s.addItem);
   const [qty, setQty] = useState(1);
+  const [selectedAttrs, setSelectedAttrs] = useState({});
+  const [selectedImage, setSelectedImage] = useState(null);
 
   const { data: product, isLoading, isError } = useQuery({
     queryKey: ["product", productId],
@@ -48,7 +51,15 @@ export default function ProductPage() {
 
   const handleAddToCart = () => {
     if (!product) return;
-    addItem({ ...product, price: parseFloat(product.price) }, shopSlug, qty);
+    const _hasVariants = product.attributes?.length > 0 && product.variants?.length > 0;
+    const _variant = _hasVariants ? findVariant(product.variants, selectedAttrs) : null;
+    const basePrice = parseFloat(product.price);
+    const effectivePrice = _variant?.price ?? basePrice;
+    addItem(
+      { ...product, price: effectivePrice, variant: _variant ?? undefined },
+      shopSlug,
+      qty
+    );
     toast.success(`${product.title} ajouté au panier`, {
       action: {
         label: "Voir le panier",
@@ -81,9 +92,19 @@ export default function ProductPage() {
     );
   }
 
-  const price = parseFloat(product.price);
-  const inStock = product.stock > 0;
-  const maxQty = Math.min(product.stock, 10);
+  const basePrice = parseFloat(product.price);
+  const allImages = product.images ?? [];
+  const displayImage = selectedImage ?? product.main_image;
+  const hasVariants = product.attributes?.length > 0 && product.variants?.length > 0;
+  const selectedVariant = hasVariants ? findVariant(product.variants, selectedAttrs) : null;
+  const allAttrsSelected = hasVariants ? product.attributes.every((a) => selectedAttrs[a.name]) : true;
+  const effectivePrice = selectedVariant?.price ?? basePrice;
+  const variantStock = selectedVariant?.stock ?? null;
+  const inStock = hasVariants
+    ? (allAttrsSelected ? (variantStock ?? 0) > 0 : true)
+    : product.stock > 0;
+  const displayStock = hasVariants ? (variantStock ?? product.stock) : product.stock;
+  const maxQty = Math.min(displayStock, 10);
 
   return (
     <div className="max-w-5xl mx-auto px-6 py-12">
@@ -103,24 +124,45 @@ export default function ProductPage() {
       </nav>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-        {/* Image */}
-        <div className="relative">
-          <div className="aspect-[3/4] bg-stone-100 overflow-hidden">
-            {product.main_image ? (
+        {/* Galerie images */}
+        <div className="flex flex-col gap-3">
+          {/* Image principale */}
+          <div className="relative aspect-[3/4] bg-stone-100 overflow-hidden">
+            {displayImage ? (
               <img
-                src={product.main_image}
+                src={displayImage}
                 alt={product.title}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover transition-opacity duration-200"
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
                 <Package size={48} strokeWidth={1} className="text-stone-300" />
               </div>
             )}
+            <div className="absolute top-3 right-3">
+              <WishlistButton product={product} />
+            </div>
           </div>
-          <div className="absolute top-3 right-3">
-            <WishlistButton product={product} />
-          </div>
+
+          {/* Thumbnails */}
+          {allImages.length > 1 && (
+            <div className="flex gap-2 flex-wrap">
+              {allImages.map((img) => (
+                <button
+                  key={img.id ?? img.url}
+                  onClick={() => setSelectedImage(img.url)}
+                  className={cn(
+                    "w-16 h-16 bg-stone-100 overflow-hidden border-2 transition-colors shrink-0",
+                    displayImage === img.url
+                      ? "border-accent-500"
+                      : "border-transparent hover:border-stone-300"
+                  )}
+                >
+                  <img src={img.url} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Infos */}
@@ -129,34 +171,53 @@ export default function ProductPage() {
           {product.tenant_name && (
             <Link
               to={ROUTES.SHOP(shopSlug)}
-              className="text-[11px] uppercase tracking-widest text-stone-400 hover:text-stone-700 transition-colors mb-3"
+              className="text-[11px] uppercase tracking-widest text-accent-500 hover:text-accent-600 transition-colors mb-3"
             >
               {product.tenant_name}
             </Link>
           )}
 
           {/* Titre */}
-          <h1 className="text-2xl font-light text-stone-900 tracking-wide leading-snug mb-4">
+          <h1 className="text-3xl font-serif font-light text-stone-900 leading-snug mb-4">
             {product.title}
           </h1>
 
           {/* Prix */}
           <p className="text-xl font-medium text-stone-900 mb-2">
-            {formatPrice(price, product.currency ?? "CAD")}
+            {formatPrice(effectivePrice, product.currency ?? "CAD")}
+            {selectedVariant?.price && selectedVariant.price !== basePrice && (
+              <span className="ml-2 text-sm text-stone-400 line-through font-normal">
+                {formatPrice(basePrice, product.currency ?? "CAD")}
+              </span>
+            )}
           </p>
 
           {/* Stock */}
-          <div className="mb-6">
-            {inStock ? (
-              <p className={cn("text-xs", product.stock <= 5 ? "text-amber-600" : "text-green-600")}>
-                {product.stock <= 5 ? `Plus que ${product.stock} en stock` : "En stock"}
-              </p>
-            ) : (
-              <p className="text-xs text-red-500 flex items-center gap-1">
-                <AlertTriangle size={11} strokeWidth={1.5} /> Rupture de stock
-              </p>
-            )}
+          <div className="mb-4">
+            {allAttrsSelected ? (
+              inStock ? (
+                <p className={cn("text-xs", displayStock <= 5 ? "text-amber-600" : "text-green-600")}>
+                  {displayStock <= 5 ? `Plus que ${displayStock} en stock` : "En stock"}
+                </p>
+              ) : (
+                <p className="text-xs text-red-500 flex items-center gap-1">
+                  <AlertTriangle size={11} strokeWidth={1.5} /> Rupture de stock
+                </p>
+              )
+            ) : null}
           </div>
+
+          {/* Sélecteur de variantes */}
+          {hasVariants && (
+            <div className="mb-6">
+              <VariantSelector
+                attributes={product.attributes}
+                variants={product.variants}
+                selected={selectedAttrs}
+                onChange={setSelectedAttrs}
+              />
+            </div>
+          )}
 
           {/* Description */}
           {product.description && (
@@ -192,11 +253,15 @@ export default function ProductPage() {
 
             <button
               onClick={handleAddToCart}
-              disabled={!inStock}
+              disabled={!inStock || (hasVariants && !allAttrsSelected)}
               className="w-full flex items-center justify-center gap-2 bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.15em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <ShoppingBag size={14} strokeWidth={1.5} />
-              {inStock ? "Ajouter au panier" : "Indisponible"}
+              {!inStock
+                ? "Indisponible"
+                : hasVariants && !allAttrsSelected
+                ? "Sélectionnez vos options"
+                : "Ajouter au panier"}
             </button>
           </div>
         </div>

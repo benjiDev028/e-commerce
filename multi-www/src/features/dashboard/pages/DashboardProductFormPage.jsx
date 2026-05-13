@@ -5,13 +5,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import {
-  Upload, X, ImageIcon, Info, Trash2, ArrowLeft,
-} from "lucide-react";
+import { Upload, X, ImageIcon, Trash2, ArrowLeft } from "lucide-react";
 import { productApi } from "../../../lib/api/product.api";
 import { categoryApi } from "../../../lib/api/category.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
+import VariantBuilder from "../components/VariantBuilder";
 
 // ─── Validation ───────────────────────────────────────────────────────────────
 
@@ -49,51 +48,50 @@ function Field({ label, id, error, hint, required, children }) {
   );
 }
 
-// Zone d'upload — UI complète, upload désactivé jusqu'à config S3
-function ImageZone({ existingImages = [], onDeleteExisting, isEditMode }) {
+// Zone d'upload — upload direct vers le backend (local storage → S3 en prod)
+function ImageZone({ existingImages = [], onDeleteExisting, onFilesChange }) {
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [previews, setPreviews] = useState([]);
 
   const handleFiles = (files) => {
+    const slots = 5 - previews.length - existingImages.length;
+    if (slots <= 0) return;
     const valid = Array.from(files)
-      .filter((f) => f.type.startsWith("image/"))
-      .slice(0, 5 - previews.length - existingImages.length);
+      .filter((f) => ["image/jpeg", "image/png", "image/webp"].includes(f.type))
+      .slice(0, slots);
 
     valid.forEach((file) => {
       const reader = new FileReader();
       reader.onload = (e) => {
-        setPreviews((prev) => [
-          ...prev,
-          { id: Math.random().toString(36).slice(2), url: e.target.result, file },
-        ]);
+        setPreviews((prev) => {
+          const next = [...prev, { id: Math.random().toString(36).slice(2), url: e.target.result, file }];
+          onFilesChange?.(next.map((p) => p.file));
+          return next;
+        });
       };
       reader.readAsDataURL(file);
     });
   };
 
-  const removePreview = (id) =>
-    setPreviews((prev) => prev.filter((p) => p.id !== id));
+  const removePreview = (id) => {
+    setPreviews((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      onFilesChange?.(next.map((p) => p.file));
+      return next;
+    });
+  };
 
   const totalImages = existingImages.length + previews.length;
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Note S3 */}
-      <div className="flex items-start gap-2 bg-blue-50 border border-blue-100 px-4 py-3">
-        <Info size={13} className="text-blue-500 mt-0.5 shrink-0" strokeWidth={1.5} />
-        <p className="text-xs text-blue-700 leading-relaxed">
-          L'upload d'images sera disponible après la configuration S3.
-          Vous pouvez préparer le produit maintenant.
-        </p>
-      </div>
-
       {/* Zone drag & drop */}
       {totalImages < 5 && (
         <div
           className={cn(
-            "border-2 border-dashed flex flex-col items-center justify-center py-8 px-4 text-center cursor-pointer transition-colors opacity-50",
-            dragging ? "border-stone-400 bg-stone-50" : "border-stone-200"
+            "border-2 border-dashed flex flex-col items-center justify-center py-8 px-4 text-center cursor-pointer transition-colors",
+            dragging ? "border-stone-400 bg-stone-50" : "border-stone-200 hover:border-stone-300"
           )}
           onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
           onDragLeave={() => setDragging(false)}
@@ -118,49 +116,34 @@ function ImageZone({ existingImages = [], onDeleteExisting, isEditMode }) {
         </div>
       )}
 
-      {/* Grille de prévisualisations */}
+      {/* Grille */}
       {totalImages > 0 && (
         <div className="grid grid-cols-5 gap-2">
-          {/* Images existantes (edit mode) */}
           {existingImages.map((img, i) => (
             <div key={img.id} className="relative group aspect-square bg-stone-100">
-              <img
-                src={img.url}
-                alt=""
-                className="w-full h-full object-cover"
-              />
+              <img src={img.url} alt="" className="w-full h-full object-cover" />
               {i === 0 && (
                 <span className="absolute bottom-0 left-0 right-0 bg-stone-900/70 text-white text-[9px] text-center py-0.5">
                   Principale
                 </span>
               )}
-              <button
-                type="button"
-                onClick={() => onDeleteExisting?.(img.id)}
-                className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-              >
+              <button type="button" onClick={() => onDeleteExisting?.(img.id)}
+                className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                 <Trash2 size={10} strokeWidth={2} />
               </button>
             </div>
           ))}
 
-          {/* Nouvelles images sélectionnées (preview local) */}
           {previews.map((p, i) => (
-            <div key={p.id} className="relative group aspect-square bg-stone-100 opacity-60">
+            <div key={p.id} className="relative group aspect-square bg-stone-100">
               <img src={p.url} alt="" className="w-full h-full object-cover" />
               {existingImages.length === 0 && i === 0 && (
                 <span className="absolute bottom-0 left-0 right-0 bg-stone-900/70 text-white text-[9px] text-center py-0.5">
                   Principale
                 </span>
               )}
-              <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                <span className="text-[9px] text-white">En attente S3</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => removePreview(p.id)}
-                className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-              >
+              <button type="button" onClick={() => removePreview(p.id)}
+                className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                 <X size={10} strokeWidth={2} />
               </button>
             </div>
@@ -200,7 +183,9 @@ export default function DashboardProductFormPage() {
     enabled: isEdit,
   });
 
-  const categories = categoriesData ?? [];
+  const categories = Array.isArray(categoriesData) ? categoriesData : categoriesData?.data ?? [];
+  const catRoots = categories.filter((c) => !c.parent_id);
+  const catChildrenOf = (id) => categories.filter((c) => c.parent_id === id);
 
   const {
     register,
@@ -225,7 +210,38 @@ export default function DashboardProductFormPage() {
     }
   }, [isEdit, product, reset]);
 
-  const descValue = watch("description") ?? "";
+  const descValue       = watch("description") ?? "";
+  const selectedCatId   = watch("category_id");
+
+  // Attributs de la catégorie sélectionnée (création uniquement)
+  const { data: catAttrs = [] } = useQuery({
+    queryKey: ["category-attributes", selectedCatId],
+    queryFn:  () => categoryApi.getAttributes(selectedCatId),
+    enabled:  !isEdit && !!selectedCatId,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  // État variantes
+  const [variantData, setVariantData] = useState({ attributes: [], variants: [] });
+
+  // Pré-remplir depuis la catégorie (mode création)
+  useEffect(() => {
+    if (!isEdit && catAttrs.length > 0) {
+      setVariantData({ attributes: catAttrs, variants: [] });
+    } else if (!isEdit) {
+      setVariantData({ attributes: [], variants: [] });
+    }
+  }, [isEdit, catAttrs]);
+
+  // Pré-remplir depuis le produit existant (mode édition)
+  useEffect(() => {
+    if (isEdit && product) {
+      setVariantData({
+        attributes: product.attributes ?? [],
+        variants:   product.variants   ?? [],
+      });
+    }
+  }, [isEdit, product]);
 
   // État images existantes (edit)
   const [existingImages, setExistingImages] = useState([]);
@@ -233,20 +249,48 @@ export default function DashboardProductFormPage() {
     if (product?.images) setExistingImages(product.images);
   }, [product]);
 
-  const handleDeleteExistingImage = (imageId) => {
-    // L'API delete image est appelée ici quand S3 sera configuré
-    setExistingImages((prev) => prev.filter((i) => i.id !== imageId));
-    toast.info("Image retirée (sera supprimée lors de la prochaine sauvegarde)");
+  // Fichiers en attente d'upload
+  const [pendingFiles, setPendingFiles] = useState([]);
+
+  const handleDeleteExistingImage = async (imageId) => {
+    if (isEdit) {
+      try {
+        await productApi.deleteImage(id, imageId);
+        setExistingImages((prev) => prev.filter((i) => i.id !== imageId));
+        queryClient.invalidateQueries({ queryKey: ["product", id] });
+      } catch {
+        toast.error("Impossible de supprimer l'image");
+      }
+    } else {
+      setExistingImages((prev) => prev.filter((i) => i.id !== imageId));
+    }
   };
 
   // Mutations
+  const { mutate: uploadImages, isPending: uploading } = useMutation({
+    mutationFn: ({ productId, files }) => productApi.uploadImages(productId, files),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-products"] });
+      queryClient.invalidateQueries({ queryKey: ["product", id] });
+      navigate(ROUTES.DASHBOARD_PRODUCTS);
+    },
+    onError: () => {
+      toast.error("Erreur lors de l'upload des images");
+      navigate(ROUTES.DASHBOARD_PRODUCTS);
+    },
+  });
+
   const { mutate: createProduct, isPending: creating } = useMutation({
     mutationFn: productApi.createProduct,
-    onSuccess: () => {
+    onSuccess: (newProduct) => {
       queryClient.invalidateQueries({ queryKey: ["my-products"] });
       queryClient.invalidateQueries({ queryKey: ["my-products-count"] });
       toast.success("Produit créé avec succès");
-      navigate(ROUTES.DASHBOARD_PRODUCTS);
+      if (pendingFiles.length > 0) {
+        uploadImages({ productId: newProduct.id, files: pendingFiles });
+      } else {
+        navigate(ROUTES.DASHBOARD_PRODUCTS);
+      }
     },
     onError: (err) => {
       toast.error(err.response?.data?.detail ?? "Erreur lors de la création");
@@ -259,22 +303,34 @@ export default function DashboardProductFormPage() {
       queryClient.invalidateQueries({ queryKey: ["my-products"] });
       queryClient.invalidateQueries({ queryKey: ["product", id] });
       toast.success("Produit mis à jour");
-      navigate(ROUTES.DASHBOARD_PRODUCTS);
+      if (pendingFiles.length > 0) {
+        uploadImages({ productId: id, files: pendingFiles });
+      } else {
+        navigate(ROUTES.DASHBOARD_PRODUCTS);
+      }
     },
     onError: (err) => {
       toast.error(err.response?.data?.detail ?? "Erreur lors de la mise à jour");
     },
   });
 
-  const isPending = creating || updating;
+  const isPending = creating || updating || uploading;
 
   const onSubmit = (data) => {
+    const hasVariants = variantData.variants.length > 0;
+    // Si variantes : stock = somme des stocks de variantes
+    const totalStock = hasVariants
+      ? variantData.variants.reduce((acc, v) => acc + (v.stock || 0), 0)
+      : data.stock;
+
     if (isEdit) {
       updateProduct({
         description: data.description?.trim() || null,
         price:       data.price,
-        stock:       data.stock,
+        stock:       totalStock,
         status:      data.status,
+        attributes:  variantData.attributes,
+        variants:    variantData.variants,
       });
     } else {
       createProduct({
@@ -283,8 +339,10 @@ export default function DashboardProductFormPage() {
         category_id: data.category_id,
         price:       data.price,
         currency:    data.currency,
-        stock:       data.stock,
+        stock:       totalStock,
         status:      "ACTIVE",
+        attributes:  variantData.attributes,
+        variants:    variantData.variants,
       });
     }
   };
@@ -406,9 +464,24 @@ export default function DashboardProductFormPage() {
                     {...register("category_id")}
                   >
                     <option value="" disabled>Sélectionner une catégorie…</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
+                    {catRoots.map((parent) => {
+                      const children = catChildrenOf(parent.id);
+                      if (children.length === 0) {
+                        return (
+                          <option key={parent.id} value={parent.id}>
+                            {parent.name}
+                          </option>
+                        );
+                      }
+                      return (
+                        <optgroup key={parent.id} label={parent.name}>
+                          <option value={parent.id}>{parent.name} — Général</option>
+                          {children.map((c) => (
+                            <option key={c.id} value={c.id}>{c.name}</option>
+                          ))}
+                        </optgroup>
+                      );
+                    })}
                   </select>
                 )}
                 {isEdit && (
@@ -458,20 +531,46 @@ export default function DashboardProductFormPage() {
                 </Field>
               </div>
 
-              <Field label="Stock" id="stock" error={errors.stock?.message} required>
-                <input
-                  id="stock"
-                  type="number"
-                  min="0"
-                  step="1"
-                  placeholder="0"
-                  className={cn(
-                    "w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors",
-                    errors.stock ? "border-red-400" : "border-stone-200"
-                  )}
-                  {...register("stock")}
-                />
-              </Field>
+              {variantData.variants.length === 0 && (
+                <Field label="Stock" id="stock" error={errors.stock?.message} required>
+                  <input
+                    id="stock"
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="0"
+                    className={cn(
+                      "w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors",
+                      errors.stock ? "border-red-400" : "border-stone-200"
+                    )}
+                    {...register("stock")}
+                  />
+                </Field>
+              )}
+            </div>
+            {/* Variantes */}
+            <div className="bg-white border border-stone-100 p-6 flex flex-col gap-5">
+              <div className="border-b border-stone-50 pb-3">
+                <h2 className="text-sm font-medium text-stone-900">Variantes</h2>
+                <p className="text-xs text-stone-400 mt-0.5">
+                  {isEdit
+                    ? "Modifiez le stock et le prix par variante."
+                    : variantData.attributes.length > 0
+                    ? "Attributs chargés depuis la catégorie. Générez les variantes puis renseignez stock et prix."
+                    : "Cette catégorie ne possède pas de variantes configurées."}
+                </p>
+              </div>
+              <VariantBuilder
+                attributes={variantData.attributes}
+                variants={variantData.variants}
+                onChange={setVariantData}
+                locked={!isEdit}
+              />
+              {variantData.variants.length > 0 && (
+                <p className="text-xs text-stone-400">
+                  Le stock global sera calculé automatiquement à partir des variantes.
+                </p>
+              )}
             </div>
           </div>
 
@@ -486,7 +585,7 @@ export default function DashboardProductFormPage() {
               <ImageZone
                 existingImages={existingImages}
                 onDeleteExisting={handleDeleteExistingImage}
-                isEditMode={isEdit}
+                onFilesChange={setPendingFiles}
               />
             </div>
 
@@ -515,7 +614,7 @@ export default function DashboardProductFormPage() {
         <div className="flex items-center gap-3 pt-2">
           <button
             type="submit"
-            disabled={isPending || (isEdit && !isDirty)}
+            disabled={isPending || (isEdit && !isDirty && pendingFiles.length === 0)}
             className="bg-stone-900 text-white px-6 py-2.5 text-xs font-medium tracking-[0.15em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 flex items-center gap-2"
           >
             {isPending && (

@@ -1,11 +1,12 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, asc
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.category import Category
+from app.db.models.category_attribute import CategoryAttribute
 from app.db.models.product import Product
 from app.enums.product_status import ProductStatus
 from app.core.logging import get_logger
@@ -92,3 +93,58 @@ class AdminCategoryRepository:
             await self.db.rollback()
             logger.error(f"Erreur create category: {e}")
             raise RuntimeError("Database error while creating category") from e
+
+    # ── Attributs de catégorie ────────────────────────────────────────────────
+
+    async def get_attributes(self, category_id: uuid.UUID) -> list[CategoryAttribute]:
+        try:
+            stmt = (
+                select(CategoryAttribute)
+                .where(CategoryAttribute.category_id == category_id)
+                .order_by(asc(CategoryAttribute.position), asc(CategoryAttribute.name))
+            )
+            return list((await self.db.execute(stmt)).scalars().all())
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_attributes category_id={category_id}: {e}")
+            raise RuntimeError("Database error while fetching attributes") from e
+
+    async def get_attribute_by_id(self, attr_id: uuid.UUID) -> CategoryAttribute | None:
+        try:
+            stmt = select(CategoryAttribute).where(CategoryAttribute.id == attr_id)
+            return (await self.db.execute(stmt)).scalar_one_or_none()
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_attribute_by_id attr_id={attr_id}: {e}")
+            raise RuntimeError("Database error while fetching attribute") from e
+
+    async def create_attribute(self, attr: CategoryAttribute) -> CategoryAttribute:
+        try:
+            self.db.add(attr)
+            await self.db.commit()
+            await self.db.refresh(attr)
+            logger.info(f"CategoryAttribute créé id={attr.id} name={attr.name}")
+            return attr
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur create_attribute: {e}")
+            raise RuntimeError("Database error while creating attribute") from e
+
+    async def update_attribute(self, attr: CategoryAttribute) -> CategoryAttribute:
+        try:
+            await self.db.commit()
+            await self.db.refresh(attr)
+            logger.info(f"CategoryAttribute mis à jour id={attr.id}")
+            return attr
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur update_attribute id={attr.id}: {e}")
+            raise RuntimeError("Database error while updating attribute") from e
+
+    async def delete_attribute(self, attr: CategoryAttribute) -> None:
+        try:
+            await self.db.delete(attr)
+            await self.db.commit()
+            logger.info(f"CategoryAttribute supprimé id={attr.id}")
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur delete_attribute id={attr.id}: {e}")
+            raise RuntimeError("Database error while deleting attribute") from e

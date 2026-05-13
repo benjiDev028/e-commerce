@@ -246,7 +246,7 @@ export default function AdminOrderDetailPage() {
       status_updated_at: new Date().toISOString(),
       status_history: [...prev.status_history, { status: newStatus, date: new Date().toISOString() }],
     }));
-    toast.success(`Statut forcé : ${STATUS_CONFIG[newStatus]?.label}`);
+    toast.success(`Statut forcé : ${newStatus}`);
     setShowForce(false);
   };
 
