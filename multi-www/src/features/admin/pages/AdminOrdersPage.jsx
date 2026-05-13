@@ -78,7 +78,7 @@ export default function AdminOrdersPage() {
   const [search, setSearch]             = useSearchParamState("q", "");
   const [searchInput, setSearchInput]   = useState(search);
   const debouncedSearch = useDebounce(searchInput);
-  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch]);
+  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
 
   // Mock — remplacer par useQuery(adminOrderApi.getAll) quand l'endpoint sera prêt
   const isLoading = false;

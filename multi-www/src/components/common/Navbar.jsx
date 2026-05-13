@@ -63,7 +63,6 @@ export function Navbar({ variant = "default", className }) {
 
   const cats   = Array.isArray(categories) ? categories : [];
   const roots  = cats.filter((c) => !c.parent_id);
-  const childrenOf = (id) => cats.filter((c) => c.parent_id === id);
 
   // ── Fermer tout au changement de route ──────────────────────────────────────
   useEffect(() => {

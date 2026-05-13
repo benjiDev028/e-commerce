@@ -142,7 +142,7 @@ export default function AdminTenantsPage() {
   const pageNum = Number(page);
   const [searchInput, setSearchInput]   = useState(search);
   const debouncedSearch = useDebounce(searchInput);
-  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch]);
+  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
   const [modal, setModal] = useState(null); // { type, tenant }
   const LIMIT = 20;
 
