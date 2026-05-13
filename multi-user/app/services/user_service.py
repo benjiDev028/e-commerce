@@ -101,6 +101,28 @@ class UserService:
             "pages": total_pages
         }
 
+    async def become_owner_self(self, user_id: UUID) -> User:
+        """
+        Auto-promotion en owner — réservé aux customers authentifiés.
+        """
+        user = await self.repo.get_by_id(user_id)
+
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Utilisateur introuvable"
+            )
+
+        if user.role != UserRole.customer:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Seuls les customers peuvent devenir owner"
+            )
+
+        user.role = UserRole.owner
+        logger.info(f"Auto-promotion owner user_id={user_id}")
+        return await self.repo.update(user)
+
     async def promote_to_owner(self, user_id: UUID) -> User:
         """
         Promotion d'un utilisateur en owner (admin seulement)
