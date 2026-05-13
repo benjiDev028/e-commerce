@@ -78,6 +78,7 @@ jobs:
           file: ./multi-cart/dockerfile
           push: true
           tags: |
+            ghcr.io/benjidev028/multi-cart:latest
             ghcr.io/benjidev028/multi-cart:${{ github.ref_name }}
             ghcr.io/benjidev028/multi-cart:${{ github.sha }}
 
