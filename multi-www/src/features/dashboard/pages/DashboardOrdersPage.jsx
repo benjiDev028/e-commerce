@@ -11,6 +11,8 @@ const MOCK_ORDERS = [
   {
     id: "ord-7f3a91bc",
     date: "2026-04-17T09:14:00Z",
+    customer_name: "Marie Tremblay",
+    customer_email: "marie.tremblay@gmail.com",
     items_count: 3,
     amount: 187.50,
     currency: "CAD",
@@ -19,6 +21,8 @@ const MOCK_ORDERS = [
   {
     id: "ord-2c8e04df",
     date: "2026-04-16T14:32:00Z",
+    customer_name: "Jean Leclerc",
+    customer_email: "jean.leclerc@outlook.com",
     items_count: 1,
     amount: 64.00,
     currency: "CAD",
@@ -27,6 +31,8 @@ const MOCK_ORDERS = [
   {
     id: "ord-5b1d72aa",
     date: "2026-04-15T11:05:00Z",
+    customer_name: "Sophie Gagnon",
+    customer_email: "sophie.gagnon@gmail.com",
     items_count: 2,
     amount: 210.75,
     currency: "CAD",
@@ -35,6 +41,8 @@ const MOCK_ORDERS = [
   {
     id: "ord-9a0e38c1",
     date: "2026-04-14T08:50:00Z",
+    customer_name: "Alexandre Dubois",
+    customer_email: "alexandre.dubois@hotmail.com",
     items_count: 4,
     amount: 345.00,
     currency: "CAD",
@@ -43,6 +51,8 @@ const MOCK_ORDERS = [
   {
     id: "ord-3d6f11e8",
     date: "2026-04-13T16:20:00Z",
+    customer_name: "Claire Beaumont",
+    customer_email: "claire.beaumont@yahoo.com",
     items_count: 1,
     amount: 45.00,
     currency: "CAD",
@@ -51,6 +61,8 @@ const MOCK_ORDERS = [
   {
     id: "ord-c4a7b290",
     date: "2026-04-12T10:00:00Z",
+    customer_name: "Marc Pelletier",
+    customer_email: "marc.pelletier@gmail.com",
     items_count: 2,
     amount: 128.00,
     currency: "CAD",
@@ -59,6 +71,8 @@ const MOCK_ORDERS = [
   {
     id: "ord-e1f9d53b",
     date: "2026-04-11T13:45:00Z",
+    customer_name: "Isabelle Roy",
+    customer_email: "isabelle.roy@gmail.com",
     items_count: 1,
     amount: 89.00,
     currency: "CAD",
@@ -212,7 +226,7 @@ export default function DashboardOrdersPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-stone-100">
-                {["ID", "Date", "Articles", "Montant", "Statut", "Action rapide", ""].map((h) => (
+                {["ID", "Client", "Date", "Articles", "Montant", "Statut", "Action rapide", ""].map((h) => (
                   <th
                     key={h}
                     className="text-left text-[10px] font-medium text-stone-400 uppercase tracking-wide px-5 py-3.5"
@@ -234,6 +248,12 @@ export default function DashboardOrdersPage() {
                       <span className="text-sm font-medium text-stone-900 font-mono">
                         #{o.id.slice(-8).toUpperCase()}
                       </span>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-xs font-medium text-stone-800">{o.customer_name}</span>
+                        <span className="text-[11px] text-stone-400">{o.customer_email}</span>
+                      </div>
                     </td>
                     <td className="px-5 py-3.5">
                       <span

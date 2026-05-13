@@ -2,7 +2,7 @@ import uuid
 from decimal import Decimal
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
@@ -118,18 +118,19 @@ async def delete_product_image(
 
 
 @router.post(
-    "/{product_id}/images/presign",
-    response_model=PresignResponse,
+    "/{product_id}/images/upload",
+    response_model=list[ProductImageRead],
+    status_code=status.HTTP_201_CREATED,
     tags=["products - images"],
 )
-async def presign_image_upload(
+async def upload_product_images(
     product_id: uuid.UUID,
-    data: PresignRequest,
+    files: list[UploadFile] = File(...),
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_roles(UserRole.owner)),
 ):
     service = ProductService(db)
-    return await service.get_presign_url(product_id, data, current_user)
+    return await service.upload_images(product_id, files, current_user)
 
 
 @router.post(

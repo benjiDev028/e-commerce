@@ -1,8 +1,14 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { toast } from "sonner";
 import { ArrowRight, CheckCircle, Store } from "lucide-react";
+import { userApi } from "../../../lib/api/user.api";
+import { authApi } from "../../../lib/api/auth.api";
+import { useAuthStore } from "../../../store/authStore";
+import { ROUTES } from "../../../constants/routes";
 
 const schema = z.object({
   business_type: z.enum(
@@ -44,6 +50,8 @@ function Field({ label, id, error, hint, required, children }) {
 }
 
 export default function BecomeSellerPage() {
+  const navigate = useNavigate();
+  const { setUser, setTokens } = useAuthStore();
   const [submitted, setSubmitted] = useState(false);
 
   const {
@@ -57,9 +65,29 @@ export default function BecomeSellerPage() {
   const motivationValue = watch("motivation") ?? "";
 
   const onSubmit = async () => {
-    // Simule un appel API (backend endpoint à créer ultérieurement)
-    await new Promise((resolve) => setTimeout(resolve, 900));
-    setSubmitted(true);
+    try {
+      // 1. Changer le rôle en base
+      const updatedUser = await userApi.becomeOwner();
+      setUser(updatedUser);
+
+      // 2. Rafraîchir le JWT — le nouveau token contiendra role: "owner"
+      //    Sans ça, le service tenant voit encore l'ancien token "customer"
+      const refreshToken = localStorage.getItem("refresh_token");
+      if (refreshToken) {
+        const tokens = await authApi.refresh(refreshToken);
+        setTokens(tokens.access_token, tokens.refresh_token);
+      }
+
+      setSubmitted(true);
+      setTimeout(() => navigate(ROUTES.ONBOARDING), 1800);
+    } catch (err) {
+      const detail = err?.response?.data?.detail;
+      if (detail === "Seuls les customers peuvent devenir owner") {
+        toast.error("Votre compte est déjà vendeur ou administrateur.");
+      } else {
+        toast.error(detail ?? "Une erreur est survenue. Veuillez réessayer.");
+      }
+    }
   };
 
   if (submitted) {

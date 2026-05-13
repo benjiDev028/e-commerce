@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, Search, ShoppingBag, User, X, ChevronDown, ArrowRight } from "lucide-react";
+import { Menu, Search, ShoppingBag, User, X, ChevronDown, ArrowRight, LayoutDashboard } from "lucide-react";
 import { cn } from "../../utils/cn";
 import { toSlug } from "../../utils/toSlug";
 import { useAuthStore } from "../../store/authStore";
@@ -42,12 +42,12 @@ export function Navbar({ variant = "default", className }) {
   );
 
   // États UI
-  const [searchOpen,    setSearchOpen]    = useState(false);
-  const [mobileOpen,    setMobileOpen]    = useState(false);
-  const [accountOpen,   setAccountOpen]   = useState(false);
-  const [catsOpen,      setCatsOpen]      = useState(false);
+  const [searchOpen,     setSearchOpen]     = useState(false);
+  const [mobileOpen,     setMobileOpen]     = useState(false);
+  const [accountOpen,    setAccountOpen]    = useState(false);
+  const [catsOpen,       setCatsOpen]       = useState(false);
   const [mobileCatsOpen, setMobileCatsOpen] = useState(false);
-  const [searchQuery,   setSearchQuery]   = useState("");
+  const [searchQuery,    setSearchQuery]    = useState("");
 
   const searchInputRef = useRef(null);
   const accountRef     = useRef(null);
@@ -60,6 +60,10 @@ export function Navbar({ variant = "default", className }) {
     staleTime: 1000 * 60 * 10,
     retry: false,
   });
+
+  const cats   = Array.isArray(categories) ? categories : [];
+  const roots  = cats.filter((c) => !c.parent_id);
+  const childrenOf = (id) => cats.filter((c) => c.parent_id === id);
 
   // ── Fermer tout au changement de route ──────────────────────────────────────
   useEffect(() => {
@@ -218,7 +222,7 @@ export function Navbar({ variant = "default", className }) {
                     : "opacity-0 -translate-y-2 pointer-events-none"
                 )}
               >
-                {categories.length === 0 ? (
+                {roots.length === 0 ? (
                   /* Skeleton */
                   Array.from({ length: 4 }).map((_, i) => (
                     <div key={i} className="px-4 py-2.5">
@@ -226,22 +230,23 @@ export function Navbar({ variant = "default", className }) {
                     </div>
                   ))
                 ) : (
-                  categories.map((cat) => (
+                  roots.map((cat) => (
                     <Link
                       key={cat.id}
                       to={ROUTES.CATEGORY(toSlug(cat.name))}
-                      className="block px-4 py-2.5 text-xs text-stone-600 hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
+                      className="block px-4 py-2 text-xs font-medium text-stone-700 hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
                     >
                       {cat.name}
                     </Link>
                   ))
                 )}
+
                 <div className="border-t border-stone-100 mt-1 pt-1">
                   <Link
-                    to={ROUTES.SHOPS}
+                    to={ROUTES.CATEGORIES}
                     className="flex items-center justify-between px-4 py-2.5 text-xs text-stone-400 hover:text-stone-900 tracking-wide transition-colors"
                   >
-                    Voir tout <ArrowRight size={11} strokeWidth={1.5} />
+                    Voir toutes les catégories <ArrowRight size={11} strokeWidth={1.5} />
                   </Link>
                 </div>
               </div>
@@ -298,6 +303,18 @@ export function Navbar({ variant = "default", className }) {
                       : "opacity-0 -translate-y-2 pointer-events-none"
                   )}
                 >
+                  {(user?.role === "owner" || user?.role === "admin") && (
+                    <>
+                      <Link
+                        to={user?.role === "admin" ? ROUTES.ADMIN : ROUTES.DASHBOARD}
+                        className="flex items-center gap-2 px-4 py-2.5 text-xs text-stone-700 font-medium hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
+                      >
+                        <LayoutDashboard size={13} strokeWidth={1.5} />
+                        Mon Dashboard
+                      </Link>
+                      <div className="border-t border-stone-100" />
+                    </>
+                  )}
                   <Link
                     to={ROUTES.ACCOUNT_PROFILE}
                     className="block px-4 py-2.5 text-xs text-stone-600 hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
@@ -351,12 +368,7 @@ export function Navbar({ variant = "default", className }) {
               <ShoppingBag size={20} strokeWidth={1.5} />
               {cartCount > 0 && (
                 <span
-                  className={cn(
-                    "absolute -top-1 -right-1 w-4 h-4 rounded-full text-[10px] font-semibold flex items-center justify-center",
-                    variant === "transparent"
-                      ? "bg-white text-stone-900"
-                      : "bg-stone-900 text-white"
-                  )}
+                  className="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] px-0.5 rounded-full text-[9px] font-bold flex items-center justify-center bg-accent-500 text-white"
                 >
                   {cartCount}
                 </span>
@@ -489,17 +501,16 @@ export function Navbar({ variant = "default", className }) {
           <div
             className={cn(
               "overflow-hidden transition-all duration-300",
-              mobileCatsOpen ? "max-h-96" : "max-h-0"
+              mobileCatsOpen ? "max-h-[70vh] overflow-y-auto" : "max-h-0"
             )}
           >
-            {categories.map((cat) => (
+            {roots.map((cat) => (
               <Link
                 key={cat.id}
                 to={ROUTES.CATEGORY(toSlug(cat.name))}
-                className="flex items-center justify-between pl-4 py-2.5 text-xs text-stone-500 hover:text-stone-900 border-b border-stone-50 transition-colors"
+                className="flex items-center justify-between pl-4 py-2.5 text-xs font-medium text-stone-600 hover:text-stone-900 border-b border-stone-50 transition-colors"
               >
                 {cat.name}
-                <ArrowRight size={11} strokeWidth={1.5} className="text-stone-300" />
               </Link>
             ))}
           </div>
@@ -512,6 +523,15 @@ export function Navbar({ variant = "default", className }) {
               <p className="text-[11px] text-stone-400 uppercase tracking-wider mb-3">
                 {user.first_name} {user.last_name}
               </p>
+              {(user?.role === "owner" || user?.role === "admin") && (
+                <Link
+                  to={user?.role === "admin" ? ROUTES.ADMIN : ROUTES.DASHBOARD}
+                  className="flex items-center gap-2 py-2 text-xs font-medium text-stone-700 hover:text-stone-900 transition-colors"
+                >
+                  <LayoutDashboard size={13} strokeWidth={1.5} />
+                  Mon Dashboard
+                </Link>
+              )}
               <Link
                 to={ROUTES.ACCOUNT_PROFILE}
                 className="block py-2 text-xs text-stone-600 hover:text-stone-900 transition-colors"

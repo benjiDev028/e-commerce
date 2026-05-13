@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { Truck, RefreshCw, ShieldCheck } from "lucide-react";
 import Header from "./Header";
 import Footer from "./Footer";
 import { authApi } from "../lib/api/auth.api";
 import { useAuthStore } from "../store/authStore";
+import SessionExpiredModal from "../components/ui/SessionExpiredModal";
+import { useInactivityTimer } from "../hooks/useInactivityTimer";
+
+const REASSURANCE = [
+  { Icon: Truck,        label: "Livraison au Québec" },
+  { Icon: RefreshCw,   label: "Retours 30 jours" },
+  { Icon: ShieldCheck, label: "Paiement sécurisé SSL" },
+];
 
 export default function AppLayout() {
   const { token, setUser } = useAuthStore();
@@ -17,6 +26,9 @@ export default function AppLayout() {
     }
   }, []);
 
+  // Déconnexion après 20 min d'inactivité (seulement si connecté)
+  useInactivityTimer(20);
+
   useEffect(() => {
     if (!isHome) return;
     setScrolled(false);
@@ -29,7 +41,24 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SessionExpiredModal />
       <Header variant={navVariant} />
+
+      {/* ── Bandeau réassurance (toutes pages sauf accueil) ── */}
+      {!isHome && (
+        <div className="bg-stone-50 border-b border-stone-100">
+          <div className="max-w-7xl mx-auto px-6 py-2.5 flex items-center justify-center gap-8 sm:gap-14">
+            {REASSURANCE.map(({ Icon, label }) => (
+              <div key={label} className="flex items-center gap-1.5">
+                <Icon size={12} strokeWidth={1.5} className="text-accent-500 shrink-0" />
+                <span className="text-[11px] text-stone-500 tracking-wide hidden sm:inline">{label}</span>
+                <span className="text-[11px] text-stone-500 tracking-wide sm:hidden">{label.split(" ")[0]}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <main className="flex-1">
         <Outlet />
       </main>

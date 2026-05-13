@@ -31,6 +31,10 @@ body:
         - svc:multi-tenant
 
         - svc:multi-catalog
+
+        - svc:multi-cart
+
+        - svc:multi-order
     validations:
       required: true
   - type: dropdown
@@ -38,8 +42,8 @@ body:
     attributes:
       label: Priority
       options:
-        - prio:P0
-        - prio:P1
-        - prio:P2
+        - prio:faible
+        - prio:moyen
+        - prio:high
     validations:
       required: true

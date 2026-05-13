@@ -81,7 +81,7 @@ export default function WishlistButton({ product, className }) {
         strokeWidth={1.5}
         className={cn(
           "transition-colors",
-          active ? "fill-red-500 stroke-red-500" : "stroke-stone-500"
+          active ? "fill-accent-500 stroke-accent-500" : "stroke-stone-500"
         )}
       />
     </button>

@@ -1,42 +1,99 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Store, Package } from "lucide-react";
+import { Store, Package, ShoppingBag } from "lucide-react";
+import { toast } from "sonner";
 import { shopApi } from "../../../lib/api/shop.api";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { toSlug } from "../../../utils/toSlug";
 import { cn } from "../../../utils/cn";
+import { useCartStore } from "../../../store/cartStore";
 import WishlistButton from "../../../components/ui/WishlistButton";
 
 // ─── Product card ──────────────────────────────────────────────────────────────
 
 function ProductCard({ product, shopSlug }) {
+  const navigate = useNavigate();
+  const addItem = useCartStore((s) => s.addItem);
+  const productUrl = ROUTES.PRODUCT(shopSlug, product.id);
+  const isLowStock = product.stock > 0 && product.stock <= 5;
+  const isNew = product.created_at
+    ? (Date.now() - new Date(product.created_at).getTime()) < 30 * 24 * 60 * 60 * 1000
+    : false;
+  const hasVariants = product.attributes?.length > 0;
+
+  const handleQuickAdd = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (hasVariants) { navigate(productUrl); return; }
+    addItem({ ...product }, shopSlug, 1);
+    toast.success(`${product.title} ajouté au panier`, {
+      action: { label: "Voir le panier", onClick: () => navigate(ROUTES.CART) },
+    });
+  };
+
   return (
-    <Link to={ROUTES.PRODUCT(shopSlug, product.id)} className="group block">
-      <div className="aspect-[3/4] overflow-hidden bg-stone-100 mb-3 relative">
-        {product.main_image ? (
-          <img
-            src={product.main_image}
-            alt={product.title}
-            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <Package size={20} strokeWidth={1} className="text-stone-300" />
-          </div>
-        )}
-        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+    <div className="group">
+      {/* Image */}
+      <div className="relative aspect-[3/4] bg-stone-100 overflow-hidden mb-3">
+        <Link to={productUrl} className="block w-full h-full">
+          {product.main_image ? (
+            <img
+              src={product.main_image}
+              alt={product.title}
+              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center">
+              <Package size={20} strokeWidth={1} className="text-stone-300" />
+            </div>
+          )}
+        </Link>
+
+        {/* Badges */}
+        <div className="absolute top-2 left-2 flex flex-col gap-1 pointer-events-none">
+          {isNew && (
+            <span className="bg-accent-500 text-white text-[9px] tracking-[0.2em] uppercase px-2 py-0.5 font-semibold">
+              Nouveau
+            </span>
+          )}
+          {isLowStock && (
+            <span className="bg-stone-900 text-white text-[9px] tracking-[0.15em] uppercase px-2 py-0.5 font-semibold">
+              Dernières pièces
+            </span>
+          )}
+        </div>
+
+        {/* Wishlist */}
+        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
           <WishlistButton product={product} />
         </div>
+
+        {/* Quick-add — slide du bas */}
+        <div className="absolute inset-x-0 bottom-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out">
+          <button
+            onClick={handleQuickAdd}
+            className="w-full flex items-center justify-center gap-2 bg-white/95 backdrop-blur-sm py-3 text-[10px] tracking-[0.2em] uppercase font-semibold text-stone-900 hover:bg-stone-900 hover:text-white transition-colors duration-200"
+          >
+            <ShoppingBag size={12} strokeWidth={1.5} />
+            {hasVariants ? "Choisir les options" : "Ajouter au panier"}
+          </button>
+        </div>
       </div>
-      <p className="text-[11px] text-stone-400 uppercase tracking-widest mb-1">
+
+      {/* Infos */}
+      <p className="text-[10px] text-accent-500 uppercase tracking-widest mb-1">
         {product.category?.name}
       </p>
-      <p className="text-sm font-medium text-stone-900 truncate">{product.title}</p>
+      <Link to={productUrl} className="block">
+        <p className="text-sm font-medium text-stone-900 truncate hover:underline underline-offset-2">
+          {product.title}
+        </p>
+      </Link>
       <p className="text-sm text-stone-500 mt-0.5">
         {formatPrice(parseFloat(product.price), product.currency ?? "CAD")}
       </p>
-    </Link>
+    </div>
   );
 }
 
@@ -75,52 +132,80 @@ export default function ShopPage() {
   const shopName = shop?.name ?? shop?.tenant_name ?? shopSlug;
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-12">
-      {/* Header boutique */}
-      <div className="flex items-center gap-5 mb-12 pb-10 border-b border-stone-100">
-        <div className="w-16 h-16 bg-stone-100 flex items-center justify-center shrink-0">
-          {shopLoading ? (
-            <div className="w-16 h-16 bg-stone-100 animate-pulse" />
-          ) : (
-            <Store size={22} strokeWidth={1.5} className="text-stone-400" />
-          )}
-        </div>
-        <div>
-          {shopLoading ? (
-            <div className="animate-pulse space-y-2">
-              <div className="h-6 bg-stone-100 rounded w-40" />
-              <div className="h-3 bg-stone-100 rounded w-60" />
-            </div>
-          ) : (
-            <>
-              <h1 className="text-xl font-light text-stone-900 tracking-wide">{shopName}</h1>
-              {shop?.description && (
-                <p className="text-xs text-stone-400 mt-1 max-w-lg leading-relaxed">{shop.description}</p>
-              )}
-              <p className="text-xs text-stone-400 mt-1">
-                {products.length} produit{products.length > 1 ? "s" : ""}
-              </p>
-            </>
+    <div className="min-h-screen bg-white">
+
+      {/* ── Bandeau éditorial boutique ───────────────────────────────────── */}
+      <div className="relative bg-stone-100 overflow-hidden">
+        {shop?.banner_image || shop?.cover_image ? (
+          <img
+            src={shop.banner_image ?? shop.cover_image}
+            alt={shopName}
+            className="w-full h-56 md:h-72 object-cover"
+          />
+        ) : (
+          <div className="h-40 md:h-56 bg-stone-100" />
+        )}
+        <div className="absolute inset-0 bg-black/20" />
+      </div>
+
+      {/* ── Identité boutique ────────────────────────────────────────────── */}
+      <div className="max-w-7xl mx-auto px-6">
+        <div className="border-b border-stone-100 py-8 flex items-end gap-6">
+          {/* Avatar */}
+          <div className="w-14 h-14 bg-white border border-stone-200 flex items-center justify-center shrink-0 -mt-7 shadow-sm">
+            {shopLoading ? (
+              <div className="w-14 h-14 bg-stone-100 animate-pulse" />
+            ) : (
+              <Store size={18} strokeWidth={1.5} className="text-stone-400" />
+            )}
+          </div>
+
+          {/* Infos */}
+          <div className="flex-1 min-w-0 pb-1">
+            {shopLoading ? (
+              <div className="animate-pulse space-y-2">
+                <div className="h-6 bg-stone-100 w-48" />
+                <div className="h-3 bg-stone-100 w-72" />
+              </div>
+            ) : (
+              <>
+                <h1 className="text-3xl font-serif font-light text-stone-900">{shopName}</h1>
+                {shop?.description && (
+                  <p className="text-xs text-stone-400 mt-1.5 max-w-lg leading-relaxed">
+                    {shop.description}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Compteur */}
+          {!productsLoading && (
+            <p className="text-xs text-stone-400 shrink-0 pb-1">
+              {products.length} produit{products.length !== 1 ? "s" : ""}
+            </p>
           )}
         </div>
       </div>
 
-      {/* Grille produits */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-5 gap-y-10">
-        {productsLoading
-          ? Array.from({ length: 8 }).map((_, i) => <ProductSkeleton key={i} />)
-          : products.length === 0
-          ? (
-            <div className="col-span-full flex flex-col items-center justify-center py-20 text-center">
-              <Package size={36} strokeWidth={1} className="text-stone-200 mb-4" />
-              <p className="text-sm font-medium text-stone-900 mb-1">Aucun produit pour l'instant</p>
-              <p className="text-xs text-stone-400">Cette boutique n'a pas encore de produits.</p>
-            </div>
-          )
-          : products.map((p) => (
-            <ProductCard key={p.id} product={p} shopSlug={shopSlug} />
-          ))
-        }
+      {/* ── Grille produits ──────────────────────────────────────────────── */}
+      <div className="max-w-7xl mx-auto px-6 py-12">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-5 gap-y-10">
+          {productsLoading
+            ? Array.from({ length: 8 }).map((_, i) => <ProductSkeleton key={i} />)
+            : products.length === 0
+            ? (
+              <div className="col-span-full flex flex-col items-center justify-center py-24 text-center">
+                <Package size={36} strokeWidth={1} className="text-stone-200 mb-4" />
+                <p className="text-sm font-medium text-stone-900 mb-1">Aucun produit pour l'instant</p>
+                <p className="text-xs text-stone-400">Cette boutique n'a pas encore de produits.</p>
+              </div>
+            )
+            : products.map((p) => (
+              <ProductCard key={p.id} product={p} shopSlug={shopSlug} />
+            ))
+          }
+        </div>
       </div>
     </div>
   );

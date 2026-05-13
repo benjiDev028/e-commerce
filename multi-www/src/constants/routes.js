@@ -7,7 +7,8 @@ export const ROUTES = {
   CUSTOMER_REGISTER: "/register/customer",
 
   // Catégories
-  CATEGORY: (slug) => `/categories/${slug}`,
+  CATEGORIES: "/categories",
+  CATEGORY:   (slug) => `/categories/${slug}`,
 
   // Boutiques & produits
   SHOPS: "/shops",
