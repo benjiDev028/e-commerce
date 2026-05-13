@@ -195,10 +195,12 @@ export default function AdminTenantsPage() {
     statusMutation.mutate({ userId: tenant.user_id, status: statusMap[type] });
   };
 
-  // Filtre client-side sur la recherche
+  // Filtre client-side : recherche + statut (double sécurité si mock ou API sans filtre)
   const filtered = tenants.filter((t) => {
     const q = searchInput.toLowerCase();
-    return !q || t.name.toLowerCase().includes(q) || (t.description ?? "").toLowerCase().includes(q);
+    const matchSearch = !q || t.name.toLowerCase().includes(q) || (t.description ?? "").toLowerCase().includes(q);
+    const matchStatus = statusFilter === "all" || t.status === statusFilter;
+    return matchSearch && matchStatus;
   });
 
   const pendingCount = stats?.pending ?? tenants.filter((t) => t.status === "pending").length;

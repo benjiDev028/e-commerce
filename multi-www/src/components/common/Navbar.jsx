@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, Search, ShoppingBag, User, X, ChevronDown, ArrowRight } from "lucide-react";
+import { Menu, Search, ShoppingBag, User, X, ChevronDown, ArrowRight, LayoutDashboard } from "lucide-react";
 import { cn } from "../../utils/cn";
 import { toSlug } from "../../utils/toSlug";
 import { useAuthStore } from "../../store/authStore";
@@ -315,6 +315,18 @@ export function Navbar({ variant = "default", className }) {
                       : "opacity-0 -translate-y-2 pointer-events-none"
                   )}
                 >
+                  {(user?.role === "owner" || user?.role === "admin") && (
+                    <>
+                      <Link
+                        to={user?.role === "admin" ? ROUTES.ADMIN : ROUTES.DASHBOARD}
+                        className="flex items-center gap-2 px-4 py-2.5 text-xs text-stone-700 font-medium hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
+                      >
+                        <LayoutDashboard size={13} strokeWidth={1.5} />
+                        Mon Dashboard
+                      </Link>
+                      <div className="border-t border-stone-100" />
+                    </>
+                  )}
                   <Link
                     to={ROUTES.ACCOUNT_PROFILE}
                     className="block px-4 py-2.5 text-xs text-stone-600 hover:text-stone-900 hover:bg-stone-50 tracking-wide transition-colors"
@@ -542,6 +554,15 @@ export function Navbar({ variant = "default", className }) {
               <p className="text-[11px] text-stone-400 uppercase tracking-wider mb-3">
                 {user.first_name} {user.last_name}
               </p>
+              {(user?.role === "owner" || user?.role === "admin") && (
+                <Link
+                  to={user?.role === "admin" ? ROUTES.ADMIN : ROUTES.DASHBOARD}
+                  className="flex items-center gap-2 py-2 text-xs font-medium text-stone-700 hover:text-stone-900 transition-colors"
+                >
+                  <LayoutDashboard size={13} strokeWidth={1.5} />
+                  Mon Dashboard
+                </Link>
+              )}
               <Link
                 to={ROUTES.ACCOUNT_PROFILE}
                 className="block py-2 text-xs text-stone-600 hover:text-stone-900 transition-colors"
