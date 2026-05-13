@@ -195,8 +195,7 @@ services:
     container_name: multi_postgres_cart
     environment:
       POSTGRES_USER: multi
-      POSTGRES_PASSWORD:
-       multi
+      POSTGRES_PASSWORD: multi
       POSTGRES_DB: multi_cart
     volumes:
       - pg_cart_data:/var/lib/postgresql/data
@@ -255,6 +254,16 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  # Frontend
+  multi_www:
+    image: ghcr.io/benjidev028/multi-www:master
+    container_name: multi_www
+    ports:
+      - "80:80"
     restart: unless-stopped
     networks:
       - multi_network
