@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import {
   LayoutDashboard, Users, Store, Package, ShoppingBag,
-  Wallet, Bell, User, LogOut, ChevronRight, Search, X, Menu, ArrowLeft,
+  Wallet, Bell, User, LogOut, ChevronRight, ChevronDown, Search, X, Menu, ArrowLeft,
 } from "lucide-react";
 import { adminTenantApi } from "../../../lib/api/admin.api";
 import { authApi } from "../../../lib/api/auth.api";
@@ -159,9 +159,34 @@ export default function AdminLayout() {
   const navigate  = useNavigate();
   const location  = useLocation();
   const { user, token, setUser, logout } = useAuthStore();
-  const [searchOpen, setSearchOpen]   = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [searchOpen,   setSearchOpen]   = useState(false);
+  const [sidebarOpen,  setSidebarOpen]  = useState(false);
+  const [openSections, setOpenSections] = useState(() => {
+    const init = new Set();
+    if (location.pathname.startsWith("/admin/catalog"))  init.add("catalog");
+    if (location.pathname.startsWith("/admin/finances")) init.add("finances");
+    return init;
+  });
   const searchRef = useRef(null);
+
+  // Auto-ouvrir la section active au changement de route
+  useEffect(() => {
+    setOpenSections((prev) => {
+      const next = new Set(prev);
+      if (location.pathname.startsWith("/admin/catalog"))  next.add("catalog");
+      if (location.pathname.startsWith("/admin/finances")) next.add("finances");
+      return next;
+    });
+  }, [location.pathname]);
+
+  const toggleSection = (key) => {
+    setOpenSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   // Rehydrate user from token on page reload
   useEffect(() => {
@@ -183,14 +208,30 @@ export default function AdminLayout() {
   const pendingTenants = tenantStats?.pending ?? 0;
 
   const NAV_ITEMS = [
-    { label: "Vue d'ensemble",  to: ROUTES.ADMIN,               icon: LayoutDashboard, end: true },
-    { label: "Utilisateurs",    to: ROUTES.ADMIN_USERS,         icon: Users },
-    { label: "Boutiques",       to: ROUTES.ADMIN_TENANTS,       icon: Store,       badge: pendingTenants },
-    { label: "Catalogue",       to: ROUTES.ADMIN_CATEGORIES,    icon: Package },
-    { label: "Commandes",       to: ROUTES.ADMIN_ORDERS,        icon: ShoppingBag },
-    { label: "Finances",        to: ROUTES.ADMIN_FINANCES,      icon: Wallet },
-    { label: "Notifications",   to: ROUTES.ADMIN_NOTIFICATIONS, icon: Bell },
-    { label: "Profil",          to: ROUTES.ADMIN_PROFILE,       icon: User },
+    { label: "Vue d'ensemble", to: ROUTES.ADMIN,               icon: LayoutDashboard, end: true },
+    { label: "Utilisateurs",   to: ROUTES.ADMIN_USERS,         icon: Users },
+    { label: "Boutiques",      to: ROUTES.ADMIN_TENANTS,       icon: Store, badge: pendingTenants },
+    {
+      label: "Catalogue",
+      icon: Package,
+      sectionKey: "catalog",
+      children: [
+        { label: "Catégories", to: ROUTES.ADMIN_CATEGORIES },
+        { label: "Produits",   to: ROUTES.ADMIN_PRODUCTS },
+      ],
+    },
+    { label: "Commandes",      to: ROUTES.ADMIN_ORDERS,        icon: ShoppingBag },
+    {
+      label: "Finances",
+      icon: Wallet,
+      sectionKey: "finances",
+      children: [
+        { label: "Tableau de bord",  to: ROUTES.ADMIN_FINANCES },
+        { label: "Remboursements",   to: ROUTES.ADMIN_REFUNDS },
+      ],
+    },
+    { label: "Notifications",  to: ROUTES.ADMIN_NOTIFICATIONS, icon: Bell },
+    { label: "Profil",         to: ROUTES.ADMIN_PROFILE,       icon: User },
   ];
 
   // Breadcrumb cliquable — construit des chemins cumulatifs
@@ -263,25 +304,88 @@ export default function AdminLayout() {
 
         {/* Navigation */}
         <nav className="flex-1 px-3 py-4 flex flex-col gap-0.5 overflow-y-auto">
-          {NAV_ITEMS.map(({ label, to, icon: Icon, end, badge }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-3 px-3 py-2.5 text-sm transition-colors",
-                  isActive
-                    ? "bg-stone-900 text-white"
-                    : "text-stone-500 hover:text-stone-900 hover:bg-stone-50"
-                )
-              }
-            >
-              <Icon size={15} strokeWidth={1.5} />
-              {label}
-              <NavBadge count={badge} />
-            </NavLink>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const { label, icon: Icon, sectionKey, children, to, end, badge } = item;
+
+            // ── Section dépliable (Catalogue, Finances…) ─────────────────
+            if (children) {
+              const isOpen = openSections.has(sectionKey);
+              const isChildActive = children.some(
+                (c) => location.pathname === c.to || location.pathname.startsWith(c.to + "/")
+              );
+
+              return (
+                <div key={label}>
+                  <button
+                    onClick={() => toggleSection(sectionKey)}
+                    className={cn(
+                      "w-full flex items-center gap-3 px-3 py-2.5 text-sm transition-colors",
+                      isChildActive
+                        ? "text-stone-900 font-medium"
+                        : "text-stone-500 hover:text-stone-900 hover:bg-stone-50"
+                    )}
+                  >
+                    <Icon size={15} strokeWidth={1.5} />
+                    {label}
+                    <ChevronDown
+                      size={12}
+                      strokeWidth={1.5}
+                      className={cn(
+                        "ml-auto transition-transform duration-200",
+                        isOpen && "rotate-180"
+                      )}
+                    />
+                  </button>
+
+                  <div
+                    className={cn(
+                      "overflow-hidden transition-all duration-200",
+                      isOpen ? "max-h-40" : "max-h-0"
+                    )}
+                  >
+                    {children.map((child) => (
+                      <NavLink
+                        key={child.to}
+                        to={child.to}
+                        className={({ isActive }) =>
+                          cn(
+                            "flex items-center gap-2.5 pl-9 pr-3 py-2 text-sm transition-colors",
+                            isActive
+                              ? "bg-stone-900 text-white"
+                              : "text-stone-400 hover:text-stone-900 hover:bg-stone-50"
+                          )
+                        }
+                      >
+                        <span className="w-1 h-1 rounded-full bg-current opacity-60 shrink-0" />
+                        {child.label}
+                      </NavLink>
+                    ))}
+                  </div>
+                </div>
+              );
+            }
+
+            // ── Lien simple ───────────────────────────────────────────────
+            return (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  cn(
+                    "flex items-center gap-3 px-3 py-2.5 text-sm transition-colors",
+                    isActive
+                      ? "bg-stone-900 text-white"
+                      : "text-stone-500 hover:text-stone-900 hover:bg-stone-50"
+                  )
+                }
+              >
+                <Icon size={15} strokeWidth={1.5} />
+                {label}
+                <NavBadge count={badge} />
+              </NavLink>
+            );
+          })}
         </nav>
 
         {/* Footer */}

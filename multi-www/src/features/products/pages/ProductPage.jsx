@@ -154,7 +154,7 @@ export default function ProductPage() {
                   className={cn(
                     "w-16 h-16 bg-stone-100 overflow-hidden border-2 transition-colors shrink-0",
                     displayImage === img.url
-                      ? "border-stone-900"
+                      ? "border-accent-500"
                       : "border-transparent hover:border-stone-300"
                   )}
                 >
@@ -171,14 +171,14 @@ export default function ProductPage() {
           {product.tenant_name && (
             <Link
               to={ROUTES.SHOP(shopSlug)}
-              className="text-[11px] uppercase tracking-widest text-stone-400 hover:text-stone-700 transition-colors mb-3"
+              className="text-[11px] uppercase tracking-widest text-accent-500 hover:text-accent-600 transition-colors mb-3"
             >
               {product.tenant_name}
             </Link>
           )}
 
           {/* Titre */}
-          <h1 className="text-2xl font-light text-stone-900 tracking-wide leading-snug mb-4">
+          <h1 className="text-3xl font-serif font-light text-stone-900 leading-snug mb-4">
             {product.title}
           </h1>
 

@@ -14,6 +14,7 @@ import RegisterPage from "../features/auth/pages/RegisterPage";
 import WelcomePage from "../pages/WelcomePage";
 import HomePage from "../pages/HomePage";
 import CategoryPage from "../pages/CategoryPage";
+import AllCategoriesPage from "../pages/AllCategoriesPage";
 import ShopsPage from "../features/shops/pages/ShopsPage";
 import ShopPage from "../features/shops/pages/ShopPage";
 import ProductPage from "../features/products/pages/ProductPage";
@@ -189,6 +190,7 @@ export const router = createBrowserRouter([
         ),
       },
       { path: "/shops", element: <ShopsPage /> },
+      { path: "/categories", element: <AllCategoriesPage /> },
       { path: "/categories/:slug", element: <CategoryPage /> },
       { path: "/shops/:shopSlug", element: <ShopPage /> },
       { path: "/shops/:shopSlug/:productId", element: <ProductPage /> },

@@ -62,6 +62,23 @@ async def me(
 
 
 # =========================
+# 🏪 BECOME OWNER (self)
+# =========================
+@router.patch("/me/become-owner", response_model=UserRead)
+async def become_owner(
+    user: Dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Permet à un customer authentifié de devenir owner (auto-approbation).
+    """
+    user_id: UUID = user["user_id"]
+    logger.info(f"Become-owner request user_id={user_id}")
+    service = UserService(db)
+    return await service.become_owner_self(user_id)
+
+
+# =========================
 # 👑 ADMIN ONLY
 # =========================
 @router.get("/admin", response_model=list[UserRead])
