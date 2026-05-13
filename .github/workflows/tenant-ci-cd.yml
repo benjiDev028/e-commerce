@@ -30,10 +30,10 @@ jobs:
         run: cp .env.tenant.ci.example .env.tenant.local
 
       - name: Build containers
-        run: docker compose build
+        run: docker compose build postgres_tenant multi_tenant
 
       - name: Start containers
-        run: docker compose up -d
+        run: docker compose up -d postgres_tenant multi_tenant rabbitmq
 
       - name: Wait for API (smoke test)
         run: |
@@ -100,6 +100,6 @@ jobs:
 
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u benjidev028 --password-stdin
 
-            docker compose -f docker-compose.prod.yml pull
-            docker compose -f docker-compose.prod.yml up -d
+            docker compose -f docker-compose.prod.yml pull tenant_api
+            docker compose -f docker-compose.prod.yml up -d tenant_api
             docker image prune -f
