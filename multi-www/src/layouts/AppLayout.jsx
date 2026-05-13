@@ -15,14 +15,14 @@ const REASSURANCE = [
 ];
 
 export default function AppLayout() {
-  const { token, setUser } = useAuthStore();
   const location = useLocation();
   const isHome = location.pathname === "/";
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    if (token) {
-      authApi.me().then(setUser).catch(() => {});
+    const { token: t, setUser: su } = useAuthStore.getState();
+    if (t) {
+      authApi.me().then(su).catch(() => {});
     }
   }, []);
 

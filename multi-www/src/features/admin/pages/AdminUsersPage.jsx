@@ -199,7 +199,7 @@ export default function AdminUsersPage() {
   const pageNum = Number(page);
   const [searchInput, setSearchInput] = useState(search);
   const debouncedSearch = useDebounce(searchInput);
-  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch]);
+  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
   const [modal, setModal] = useState(null); // { type, user }
   const LIMIT = 20;
 

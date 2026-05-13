@@ -118,13 +118,6 @@ function relativeDate(iso) {
   return `Il y a ${Math.floor(h / 24)}j`;
 }
 
-const NOTIF_ICON_COLOR = {
-  new_order:        "text-blue-500",
-  payment_confirmed:"text-green-500",
-  refund_requested: "text-amber-500",
-  tenant_activated: "text-green-500",
-  tenant_suspended: "text-red-500",
-};
 
 function BellDropdown() {
   const navigate = useNavigate();
@@ -225,13 +218,14 @@ function BellDropdown() {
 export default function DashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, token, setUser, logout } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Rehydrate user from token on page reload
   useEffect(() => {
-    if (token && !user) {
-      authApi.me().then(setUser).catch(() => {});
+    const { token: t, user: u, setUser: su } = useAuthStore.getState();
+    if (t && !u) {
+      authApi.me().then(su).catch(() => {});
     }
   }, []);
 

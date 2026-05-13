@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MapPin, Package, CheckCircle, ShoppingBag } from "lucide-react";
@@ -197,7 +197,6 @@ function SuccessStep({ orderId }) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function CheckoutPage() {
-  const navigate = useNavigate();
   const { items, clearCart } = useCartStore();
   const user = useAuthStore((s) => s.user);
   const [step, setStep] = useState(0);
