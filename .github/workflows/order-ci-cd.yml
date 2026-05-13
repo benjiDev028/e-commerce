@@ -78,6 +78,7 @@ jobs:
           file: ./multi-order/dockerfile
           push: true
           tags: |
+            ghcr.io/benjidev028/multi-order:latest
             ghcr.io/benjidev028/multi-order:${{ github.ref_name }}
             ghcr.io/benjidev028/multi-order:${{ github.sha }}
 
