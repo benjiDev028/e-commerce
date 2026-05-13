@@ -4,6 +4,8 @@ import Header from "./Header";
 import Footer from "./Footer";
 import { authApi } from "../lib/api/auth.api";
 import { useAuthStore } from "../store/authStore";
+import SessionExpiredModal from "../components/ui/SessionExpiredModal";
+import { useInactivityTimer } from "../hooks/useInactivityTimer";
 
 export default function AppLayout() {
   const { token, setUser } = useAuthStore();
@@ -17,6 +19,9 @@ export default function AppLayout() {
     }
   }, []);
 
+  // Déconnexion après 20 min d'inactivité (seulement si connecté)
+  useInactivityTimer(20);
+
   useEffect(() => {
     if (!isHome) return;
     setScrolled(false);
@@ -29,6 +34,7 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SessionExpiredModal />
       <Header variant={navVariant} />
       <main className="flex-1">
         <Outlet />
