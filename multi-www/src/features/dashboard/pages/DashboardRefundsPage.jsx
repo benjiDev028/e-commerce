@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import {
-  ArrowLeft, CheckCircle, AlertTriangle, Info, Plus, X, RefreshCw,
+  ArrowLeft, AlertTriangle, Info, Plus, X, RefreshCw,
 } from "lucide-react";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
@@ -249,7 +249,7 @@ export default function DashboardRefundsPage() {
   const [searchParams] = useSearchParams();
   const prefilledOrderId = searchParams.get("order_id") ?? "";
   const [showForm, setShowForm] = useState(!!prefilledOrderId);
-  const [refunds, setRefunds]   = useState(MOCK_MY_REFUNDS);
+  const [refunds] = useState(MOCK_MY_REFUNDS);
   const [statusFilter, setStatusFilter] = useState("ALL");
 
   const filtered = statusFilter === "ALL"
