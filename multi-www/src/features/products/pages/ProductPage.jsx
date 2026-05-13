@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, Package, Minus, Plus, ShoppingBag, AlertTriangle } from "lucide-react";
+import { Package, Minus, Plus, ShoppingBag, AlertTriangle } from "lucide-react";
 import { productApi } from "../../../lib/api/product.api";
 import { useCartStore } from "../../../store/cartStore";
 import { formatPrice } from "../../../utils/formatPrice";

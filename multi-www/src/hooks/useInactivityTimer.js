@@ -10,19 +10,19 @@ const INACTIVITY_EVENTS = ["mousemove", "mousedown", "keydown", "scroll", "touch
 export function useInactivityTimer(minutes = 20) {
   const timerRef = useRef(null);
 
-  const reset = () => {
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      const { token, logout, setSessionExpired } = useAuthStore.getState();
-      if (!token) return; // déjà déconnecté
-      logout();
-      setSessionExpired(true);
-    }, minutes * 60 * 1000);
-  };
-
   useEffect(() => {
     const { token } = useAuthStore.getState();
     if (!token) return; // pas connecté, rien à faire
+
+    const reset = () => {
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
+        const { token: t, logout, setSessionExpired } = useAuthStore.getState();
+        if (!t) return; // déjà déconnecté
+        logout();
+        setSessionExpired(true);
+      }, minutes * 60 * 1000);
+    };
 
     reset();
     INACTIVITY_EVENTS.forEach((e) => window.addEventListener(e, reset, { passive: true }));

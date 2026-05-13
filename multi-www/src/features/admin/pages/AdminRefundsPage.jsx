@@ -100,7 +100,7 @@ export default function AdminRefundsPage() {
   const [search, setSearch]             = useSearchParamState("q", "");
   const [searchInput, setSearchInput]   = useState(search);
   const debouncedSearch = useDebounce(searchInput);
-  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch]);
+  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
   const [modal, setModal]               = useState(null); // { refund, decision }
 
   // isLoading — remplacer par useQuery quand l'endpoint sera prêt
