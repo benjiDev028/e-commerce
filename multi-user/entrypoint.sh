@@ -148,7 +148,18 @@ fi
 
 
 # ---------------------------
-# 4) Start FastAPI
+# 4) Seed data
+# ---------------------------
+export RUN_SEED="${RUN_SEED:-1}"
+if [ "$RUN_SEED" = "1" ]; then
+  echo "🌱 Running seed..."
+  python seed.py
+else
+  echo "⚠️ RUN_SEED=$RUN_SEED => skipping seed."
+fi
+
+# ---------------------------
+# 5) Start FastAPI
 # ---------------------------
 echo "🚀 Starting Multi-User API on port $API_PORT..."
 if [ "${UVICORN_RELOAD:-0}" = "1" ]; then
