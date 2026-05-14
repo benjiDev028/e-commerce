@@ -40,7 +40,7 @@ const NAV = [
 ];
 
 const GUARANTEES = [
-  { icon: Truck,        label: "Livraison rapide",     sub: "Partout au Québec" },
+  { icon: Truck,        label: "Livraison rapide",     sub: "Partout a kinshasa" },
   { icon: RefreshCw,    label: "Retours sous 30 jours", sub: "Sans frais cachés" },
   { icon: ShieldCheck,  label: "Paiement sécurisé",    sub: "Chiffrement SSL" },
   { icon: Mail,         label: "Support 7j/7",         sub: "Réponse en 24h" },
@@ -78,7 +78,7 @@ export default function Footer() {
               Multi<span className="text-accent-500">Shop</span>
             </p>
             <p className="text-[11px] text-stone-500 leading-relaxed mt-3 max-w-[160px]">
-              La marketplace des boutiques indépendantes au Québec.
+              La marketplace des boutiques indépendantes au Congo.
             </p>
             <div className="flex items-center gap-3 mt-5">
               <a href="/" aria-label="Instagram" className="text-stone-600 hover:text-accent-400 transition-colors">
@@ -93,7 +93,7 @@ export default function Footer() {
             </div>
             <div className="flex items-center gap-1.5 mt-4">
               <MapPin size={11} strokeWidth={1.5} className="text-stone-600 shrink-0" />
-              <p className="text-[11px] text-stone-600">Montréal, Québec 🍁</p>
+              <p className="text-[11px] text-stone-600">Congo Kinshasa</p>
             </div>
           </div>
 
@@ -122,10 +122,10 @@ export default function Footer() {
         {/* ── Bottom bar ─────────────────────────────────────────────── */}
         <div className="border-t border-stone-800 mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-[11px] text-stone-600">
-            © {new Date().getFullYear()} Core Technologies Inc. Tous droits réservés.
+            © {new Date().getFullYear()} Core Technologies . Tous droits réservés.
           </p>
           <div className="flex items-center gap-4">
-            <p className="text-[11px] text-stone-700">Visa · Mastercard · PayPal</p>
+            <p className="text-[11px] text-stone-700">Visa · Mastercard · PayPal · Mobile Money</p>
             <span className="text-stone-800">·</span>
             <p className="text-[11px] text-stone-700">SSL Sécurisé</p>
           </div>
