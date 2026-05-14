@@ -12,6 +12,6 @@ async def health():
     logger.info("Health check endpoint called")
 
     return {
-        "status": "ok",
+        "status": "ok user",
         "service": "user-service"
     }
