@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const CATALOG_URL = process.env.REACT_APP_CATALOG_URL || "http://localhost:9002";
+const CATALOG_URL = process.env.REACT_APP_CATALOG_URL;
 
 const catalogClient = axios.create({
   baseURL: CATALOG_URL,
