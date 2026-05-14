@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const TENANT_URL = process.env.REACT_APP_TENANT_URL || "http://localhost:9001";
+const TENANT_URL = process.env.REACT_APP_TENANT_URL;
 
 const tenantClient = axios.create({
   baseURL: TENANT_URL,
