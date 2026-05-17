@@ -50,7 +50,7 @@ services:
   multi_user:
     build:
       context: ./multi-user
-      dockerfile: Dockerfile
+      dockerfile: dockerfile
     container_name: user_api
     env_file:
       - ${USER_ENV_FILE:-.env.user.ci.example}
@@ -114,7 +114,7 @@ services:
   multi_tenant:
     build:
       context: ./multi-tenant
-      dockerfile: Dockerfile
+      dockerfile: dockerfile
     container_name: tenant_api
     env_file:
       - ${TENANT_ENV_FILE:-.env.tenant.ci.example}
@@ -156,7 +156,7 @@ services:
   multi_catalog:
     build:
       context: ./multi-catalog
-      dockerfile: Dockerfile
+      dockerfile: dockerfile
     container_name: catalog_api
     env_file:
       - ${CATALOG_ENV_FILE:-.env.catalog.ci.example}
