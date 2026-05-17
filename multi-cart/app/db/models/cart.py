@@ -1,17 +1,11 @@
 from datetime import datetime
-import enum
 import uuid
 
 from sqlalchemy import Column, DateTime, Index, String, text
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
-
-
-class CartStatus(str, enum.Enum):
-    ACTIVE = "ACTIVE"
-    MERGED = "MERGED"
-    COMPLETED = "COMPLETED"
+from app.enums.cart_status import CartStatus
 
 
 class Cart(Base):
