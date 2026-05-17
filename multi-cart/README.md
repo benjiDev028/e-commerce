@@ -9,6 +9,7 @@ Le service cart permet actuellement de:
 - verifier l'etat du service;
 - creer un panier guest;
 - creer ou recuperer le panier actif d'un utilisateur authentifie;
+- ajouter un produit au panier avec snapshot depuis Catalog-service;
 - executer ses migrations PostgreSQL automatiquement via Docker.
 
 ## Endpoints
@@ -18,6 +19,7 @@ Le service cart permet actuellement de:
 | GET | `/health` | Non | Health check simple |
 | GET | `/v1/health` | Non | Health check versionne |
 | POST | `/cart` | Optionnelle | Cree ou recupere un panier actif |
+| POST | `/cart/items` | JWT ou `X-Cart-Token` | Ajoute un produit au panier actif |
 
 Pour reutiliser un panier guest, le frontend doit renvoyer:
 
@@ -54,6 +56,8 @@ JWT_SECRET=change_me
 RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
 REDIS_URL=redis://redis:6379/0
 JWT_ISSUER=identity-service
+JWT_AUDIENCE=identity-service-users
+CATALOG_URL=http://multi_catalog:9002/v1
 ```
 
 ## Migrations
@@ -121,6 +125,30 @@ curl -X POST http://localhost:9003/cart \
   -d '{}'
 ```
 
+Ajouter un produit au panier guest:
+
+```bash
+curl -X POST http://localhost:9003/cart/items \
+  -H "Content-Type: application/json" \
+  -H "X-Cart-Token: <CART_TOKEN>" \
+  -d '{
+    "product_id": "<PRODUCT_ID>",
+    "qty": 2
+  }'
+```
+
+Ajouter un produit au panier authentifie:
+
+```bash
+curl -X POST http://localhost:9003/cart/items \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -d '{
+    "product_id": "<PRODUCT_ID>",
+    "qty": 2
+  }'
+```
+
 Reponse typique:
 
 ```json
@@ -156,7 +184,10 @@ Health / Cart Health
 Health / Cart V1 Health
 Cart / Create Guest Cart
 Cart / Reuse Guest Cart
+Cart / Add Product To Guest Cart
+Cart / Increment Product In Guest Cart
 Cart / Create Auth Cart
+Cart / Add Product To Auth Cart
 ```
 
 Pour tester `Create Auth Cart`, lancer d'abord:
@@ -171,7 +202,57 @@ Le script Postman stocke automatiquement:
 ```text
 customer_access_token
 cart_id
+cart_item_id
 cart_token
+```
+
+## CART-002: Ajout Produit Au Panier
+
+`POST /cart/items` resout d'abord le panier actif:
+
+- avec `Authorization: Bearer <ACCESS_TOKEN>` pour un customer authentifie;
+- avec `X-Cart-Token: <CART_TOKEN>` pour un guest.
+
+Si aucun panier `ACTIVE` n'existe, le service renvoie `404`.
+
+Request:
+
+```json
+{
+  "product_id": "uuid-product",
+  "qty": 2
+}
+```
+
+Le service appelle ensuite Catalog-service:
+
+```text
+GET {CATALOG_URL}/products/{product_id}
+```
+
+Regles appliquees:
+
+- `404` si le produit n'existe pas ou si son `status` n'est pas `ACTIVE`;
+- `400` si le stock disponible est inferieur a la quantite demandee;
+- `tenant_id`, `title_snapshot`, `unit_price_snapshot` et `currency` sont copies depuis Catalog-service uniquement;
+- le body client ne peut jamais fournir `tenant_id`, le prix, le titre ou la devise;
+- si le produit existe deja dans le panier, la ligne existante est incrementee et la nouvelle quantite est revalidee contre le stock;
+- une contrainte unique `uq_cart_items_cart_product` garantit un seul item par couple `(cart_id, product_id)`.
+
+Response:
+
+```json
+{
+  "id": "uuid-item",
+  "cart_id": "uuid-cart",
+  "product_id": "uuid-product",
+  "tenant_id": 1,
+  "title_snapshot": "iPhone 15 Pro",
+  "unit_price_snapshot": 999.99,
+  "currency": "USD",
+  "qty": 2,
+  "subtotal": 1999.98
+}
 ```
 
 ## Schema Base De Donnees
@@ -193,7 +274,7 @@ cart_token
 | --- | --- | --- | --- |
 | `id` | VARCHAR(36) | Non | Primary key |
 | `cart_id` | VARCHAR(36) | Non | FK vers `carts.id` |
-| `tenant_id` | VARCHAR(36) | Non | Snapshot tenant |
+| `tenant_id` | Integer | Non | Snapshot tenant |
 | `product_id` | VARCHAR(36) | Non | ID produit catalog |
 | `qty` | Integer | Non | Quantite |
 | `unit_price_snapshot` | Decimal(10,2) | Non | Prix snapshot |
@@ -213,6 +294,7 @@ ix_carts_status_updated_at
 cart_items_pkey
 ix_cart_items_cart_id
 ix_cart_items_cart_product
+uq_cart_items_cart_product
 ```
 
 Roles:
@@ -222,6 +304,7 @@ Roles:
 - `ix_carts_status_updated_at`: utile pour les jobs futurs de nettoyage;
 - `ix_cart_items_cart_id`: chargement rapide des items d'un panier;
 - `ix_cart_items_cart_product`: recherche rapide d'un produit dans un panier.
+- `uq_cart_items_cart_product`: empeche les doublons pour un meme produit dans un meme panier.
 
 Verifier les index dans PostgreSQL:
 
