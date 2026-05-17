@@ -496,6 +496,36 @@
           }
         },
         {
+          "name": "Get Active Guest Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('active guest cart returned', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('cart is grouped by tenants', function () {",
+                  "    pm.expect(json.id).to.eql(pm.environment.get('cart_id'));",
+                  "    pm.expect(json.status).to.eql('ACTIVE');",
+                  "    pm.expect(json.tenants).to.be.an('array');",
+                  "    pm.expect(json.total).to.be.a('number');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Cart-Token", "value": "{{cart_token}}" }
+            ],
+            "url": "{{cart_url}}/cart"
+          }
+        },
+        {
           "name": "Create Auth Cart",
           "event": [
             {
@@ -550,6 +580,33 @@
               "raw": "{\n  \"product_id\": \"{{product_id}}\",\n  \"qty\": 1\n}"
             },
             "url": "{{cart_url}}/cart/items"
+          }
+        },
+        {
+          "name": "Get Active Auth Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('active auth cart returned', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('cart is grouped by tenants', function () {",
+                  "    pm.expect(json.status).to.eql('ACTIVE');",
+                  "    pm.expect(json.tenants).to.be.an('array');",
+                  "    pm.expect(json.total).to.be.a('number');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "url": "{{cart_url}}/cart"
           }
         }
       ]

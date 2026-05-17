@@ -134,8 +134,10 @@ Tenant / Create Tenant
 Catalog / Admin Create Category
 Catalog / Owner Create Product
 Cart / Add Product To Guest Cart
+Cart / Get Active Guest Cart
 Cart / Create Auth Cart
 Cart / Add Product To Auth Cart
+Cart / Get Active Auth Cart
 ```
 
 La collection stocke automatiquement les tokens et IDs utiles dans l'environnement Postman:
@@ -202,6 +204,7 @@ POST /v1/products/{product_id}/images
 ```text
 GET  /health
 GET  /v1/health
+GET  /cart
 POST /cart
 POST /cart/items
 ```
@@ -222,6 +225,22 @@ Ajouter un produit au panier:
 ```
 
 `POST /cart/items` accepte soit `Authorization: Bearer <token>`, soit `X-Cart-Token: <cart_token>`. Le service Cart appelle Catalog-service pour verifier le produit et le stock, puis copie `tenant_id`, `title`, `price` et `currency` en snapshot dans `cart_items`.
+
+Lire le panier actif:
+
+```text
+GET /cart
+Authorization: Bearer <token>
+```
+
+ou:
+
+```text
+GET /cart
+X-Cart-Token: <cart_token>
+```
+
+La reponse groupe les items par tenant, recupere le nom de boutique depuis Tenant-service, puis calcule les sous-totaux par tenant et le total global.
 
 ### Order
 

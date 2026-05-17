@@ -16,3 +16,27 @@ class CartRead(BaseModel):
     status: str
     items: List[CartItemRead] = Field(default_factory=list)
     created_at: datetime
+
+
+class CartTenantItemRead(BaseModel):
+    id: UUID
+    product_id: UUID
+    title_snapshot: str
+    unit_price_snapshot: float
+    qty: int
+    subtotal: float
+
+
+class CartTenantGroupRead(BaseModel):
+    tenant_id: int
+    tenant_name: str
+    subtotal: float
+    items: list[CartTenantItemRead]
+
+
+class CartActiveRead(BaseModel):
+    id: UUID
+    status: str
+    total: float
+    currency: str
+    tenants: list[CartTenantGroupRead]
