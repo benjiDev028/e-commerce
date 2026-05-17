@@ -16,6 +16,19 @@ class CartItemRepository:
         result = await self.db.execute(stmt)
         return result.scalars().first()
 
+    async def get_by_id(self, item_id: str) -> CartItem | None:
+        stmt = select(CartItem).where(CartItem.id == item_id)
+        result = await self.db.execute(stmt)
+        return result.scalars().first()
+
+    async def get_by_id_and_cart(self, item_id: str, cart_id: str) -> CartItem | None:
+        stmt = select(CartItem).where(
+            CartItem.id == item_id,
+            CartItem.cart_id == cart_id,
+        )
+        result = await self.db.execute(stmt)
+        return result.scalars().first()
+
     async def list_by_cart(self, cart_id: str) -> list[CartItem]:
         stmt = (
             select(CartItem)
@@ -36,3 +49,7 @@ class CartItemRepository:
         await self.db.commit()
         await self.db.refresh(cart_item)
         return cart_item
+
+    async def delete(self, cart_item: CartItem) -> None:
+        await self.db.delete(cart_item)
+        await self.db.commit()
