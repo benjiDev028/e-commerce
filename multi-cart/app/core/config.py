@@ -1,0 +1,28 @@
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    project_name: str = "multi-cart"
+    database_url: str = "postgresql+asyncpg://multi:multi_password@localhost/multi_cart"
+    jwt_secret_key: str = Field(default="changeme-in-production", alias="JWT_SECRET")
+    jwt_algorithm: str = Field(default="HS256", alias="ALGORITHM")
+    access_token_expire_minutes: int = 60
+    log_level: str = "INFO"
+
+    # JWT
+    jwt_issuer: str = Field(default="identity-service", alias="JWT_ISSUER")
+    jwt_audience: str = Field(default="identity-service-users", alias="JWT_AUDIENCE")
+
+    # Environment
+    environment: str = "development"
+
+    model_config = SettingsConfigDict(
+        env_file=".env.cart.ci.example",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        populate_by_name=True,
+    )
+
+
+settings = Settings()
