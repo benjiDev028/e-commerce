@@ -22,3 +22,6 @@ logs/*.log.*
 # OS
 .DS_Store
 Thumbs.db
+
+#checklist
+multi-cart/CART_001_CHECKLIST.md
