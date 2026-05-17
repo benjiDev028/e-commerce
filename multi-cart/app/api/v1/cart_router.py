@@ -1,13 +1,13 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Header, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 
 from app.core.dependencies.auth import get_optional_current_user
 from app.db.database import get_db
 from app.db.models.cart_item import CartItem
-from app.db.schemas.cart import CartActiveRead, CartRead
+from app.db.schemas.cart import CartActiveRead, CartMergeRequest, CartMergeResponse, CartRead
 from app.db.schemas.cart_item import (
     CartItemAddResponse,
     CartItemCreate,
@@ -81,6 +81,31 @@ async def create_or_get_cart(
     response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
 
     return cart
+
+
+@router.post("/merge", response_model=CartMergeResponse)
+async def merge_guest_cart(
+    data: CartMergeRequest,
+    current_user: UUID | None = Depends(get_optional_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> CartMergeResponse:
+    """
+    Merge a guest cart into the authenticated user's active cart.
+
+    The Authorization Bearer token is required because the target cart belongs
+    to the newly logged-in user.
+    """
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+        )
+
+    service = CartService(db)
+    return await service.merge_guest_cart(
+        user_id=current_user,
+        cart_token=data.cart_token,
+    )
 
 
 @router.post("/items", response_model=CartItemAddResponse, status_code=status.HTTP_201_CREATED)

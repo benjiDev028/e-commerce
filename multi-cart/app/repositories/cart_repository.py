@@ -31,3 +31,10 @@ class CartRepository:
         await self.db.refresh(cart)
         await self.db.refresh(cart, attribute_names=["items"])
         return cart
+
+    async def update_status(self, cart: Cart, status: str) -> Cart:
+        cart.status = status
+        await self.db.commit()
+        await self.db.refresh(cart)
+        await self.db.refresh(cart, attribute_names=["items"])
+        return cart
