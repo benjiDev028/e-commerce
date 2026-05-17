@@ -7,12 +7,32 @@ from uuid import UUID
 from app.core.dependencies.auth import get_optional_current_user
 from app.db.database import get_db
 from app.db.models.cart_item import CartItem
-from app.db.schemas.cart import CartRead
+from app.db.schemas.cart import CartActiveRead, CartRead
 from app.db.schemas.cart_item import CartItemAddResponse, CartItemCreate
 from app.services.cart_service import CartService
 from app.core.logging import logger
 
 router = APIRouter(prefix="/cart", tags=["cart"])
+
+
+@router.get("", response_model=CartActiveRead)
+async def get_active_cart(
+    x_cart_token: str | None = Header(default=None, alias="X-Cart-Token"),
+    current_user: UUID | None = Depends(get_optional_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> CartActiveRead:
+    """
+    Read the active cart with items grouped by tenant.
+
+    The cart is resolved from the authenticated user_id or from X-Cart-Token.
+    Tenant names are fetched from Tenant-service.
+    """
+    cart_token = None if current_user else (x_cart_token.strip() if x_cart_token else None)
+    service = CartService(db)
+    return await service.get_active_cart_details(
+        user_id=current_user,
+        cart_token=cart_token,
+    )
 
 
 @router.post("", response_model=CartRead)
