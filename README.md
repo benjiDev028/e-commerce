@@ -127,13 +127,15 @@ Auth & Users / Signup Customer
 Auth & Users / Login Customer
 Cart / Create Guest Cart
 Cart / Reuse Guest Cart
-Cart / Create Auth Cart
 Auth & Users / Signup Owner Candidate
 Auth & Users / Login Owner Candidate
 Auth & Users / Become Owner
 Tenant / Create Tenant
 Catalog / Admin Create Category
 Catalog / Owner Create Product
+Cart / Add Product To Guest Cart
+Cart / Create Auth Cart
+Cart / Add Product To Auth Cart
 ```
 
 La collection stocke automatiquement les tokens et IDs utiles dans l'environnement Postman:
@@ -146,6 +148,7 @@ tenant_id
 category_id
 product_id
 cart_id
+cart_item_id
 cart_token
 ```
 
@@ -200,6 +203,7 @@ POST /v1/products/{product_id}/images
 GET  /health
 GET  /v1/health
 POST /cart
+POST /cart/items
 ```
 
 Pour reutiliser un panier guest, renvoyer le token stocke cote frontend:
@@ -207,6 +211,17 @@ Pour reutiliser un panier guest, renvoyer le token stocke cote frontend:
 ```text
 X-Cart-Token: <cart_token>
 ```
+
+Ajouter un produit au panier:
+
+```json
+{
+  "product_id": "uuid-product",
+  "qty": 2
+}
+```
+
+`POST /cart/items` accepte soit `Authorization: Bearer <token>`, soit `X-Cart-Token: <cart_token>`. Le service Cart appelle Catalog-service pour verifier le produit et le stock, puis copie `tenant_id`, `title`, `price` et `currency` en snapshot dans `cart_items`.
 
 ### Order
 
