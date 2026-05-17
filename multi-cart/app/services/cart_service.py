@@ -9,7 +9,13 @@ from app.core.catalog_client import CatalogClient
 from app.core.tenant_client import TenantClient
 from app.db.models.cart import Cart
 from app.db.models.cart_item import CartItem
-from app.db.schemas.cart import CartActiveRead, CartTenantGroupRead, CartTenantItemRead
+from app.db.schemas.cart import (
+    CartActiveRead,
+    CartMergeResponse,
+    CartTenantGroupRead,
+    CartTenantItemRead,
+)
+from app.enums.cart_status import CartStatus
 from app.repositories.cart_repository import CartRepository
 from app.repositories.cart_item_repository import CartItemRepository
 from app.core.logging import logger
@@ -232,6 +238,70 @@ class CartService:
 
         logger.info(f"Removing cart item id={item.id} cart_id={cart.id}")
         await self.item_repository.delete(item)
+
+    async def merge_guest_cart(
+        self,
+        *,
+        user_id: UUID,
+        cart_token: str,
+    ) -> CartMergeResponse:
+        guest_cart = await self.repository.get_active_by_token(cart_token)
+        if not guest_cart:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Guest cart not found",
+            )
+
+        user_cart, _ = await self.get_or_create_cart(user_id=user_id, cart_token=None)
+        guest_items = await self.item_repository.list_by_cart(str(guest_cart.id))
+        items_merged = 0
+        items_skipped = 0
+
+        for guest_item in guest_items:
+            product = await self.catalog_client.get_active_product(UUID(guest_item.product_id))
+            existing_item = await self.item_repository.get_by_cart_and_product(
+                str(user_cart.id),
+                guest_item.product_id,
+            )
+            target_qty = guest_item.qty + (existing_item.qty if existing_item else 0)
+
+            if product.stock < target_qty:
+                logger.info(
+                    f"Skipping merge item id={guest_item.id} product_id={guest_item.product_id} target_qty={target_qty} stock={product.stock}"
+                )
+                items_skipped += 1
+                continue
+
+            if existing_item:
+                await self.item_repository.update_quantity(existing_item, target_qty)
+            else:
+                await self.item_repository.create(
+                    CartItem(
+                        cart_id=str(user_cart.id),
+                        tenant_id=guest_item.tenant_id,
+                        product_id=guest_item.product_id,
+                        qty=guest_item.qty,
+                        unit_price_snapshot=guest_item.unit_price_snapshot,
+                        title_snapshot=guest_item.title_snapshot,
+                        currency=guest_item.currency,
+                    )
+                )
+            items_merged += 1
+
+        await self.repository.update_status(guest_cart, CartStatus.MERGED.value)
+        merged_items = await self.item_repository.list_by_cart(str(user_cart.id))
+        total = sum(
+            Decimal(item.unit_price_snapshot) * item.qty
+            for item in merged_items
+        )
+
+        return CartMergeResponse(
+            id=user_cart.id,
+            status=user_cart.status,
+            items_merged=items_merged,
+            items_skipped=items_skipped,
+            total=_money_to_float(total),
+        )
 
 
 def _money_to_float(value: Decimal) -> float:
