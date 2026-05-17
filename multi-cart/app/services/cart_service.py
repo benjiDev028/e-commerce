@@ -6,11 +6,15 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.catalog_client import CatalogClient
+from app.core.order_client import OrderClient
 from app.core.tenant_client import TenantClient
 from app.db.models.cart import Cart
 from app.db.models.cart_item import CartItem
 from app.db.schemas.cart import (
     CartActiveRead,
+    CartCheckoutOrderRead,
+    CartCheckoutRequest,
+    CartCheckoutResponse,
     CartMergeResponse,
     CartTenantGroupRead,
     CartTenantItemRead,
@@ -28,6 +32,7 @@ class CartService:
         self.item_repository = CartItemRepository(db)
         self.catalog_client = CatalogClient()
         self.tenant_client = TenantClient()
+        self.order_client = OrderClient()
 
     async def get_active_guest_cart(self, cart_token: str) -> Cart | None:
         """Get an active guest cart by token without creating a new cart."""
@@ -302,6 +307,89 @@ class CartService:
             items_skipped=items_skipped,
             total=_money_to_float(total),
         )
+
+    async def checkout(
+        self,
+        *,
+        user_id: UUID,
+        checkout_data: CartCheckoutRequest,
+    ) -> CartCheckoutResponse:
+        cart = await self.resolve_active_cart(user_id=user_id, cart_token=None)
+        items = await self.item_repository.list_by_cart(str(cart.id))
+
+        if not items:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cart is empty",
+            )
+
+        grouped_items: dict[int, list[CartItem]] = {}
+        for item in items:
+            grouped_items.setdefault(item.tenant_id, []).append(item)
+
+        created_orders: list[CartCheckoutOrderRead] = []
+        created_order_ids: list[UUID] = []
+        total = Decimal("0.00")
+
+        try:
+            for tenant_id, tenant_items in grouped_items.items():
+                tenant = await self.tenant_client.get_public_tenant(tenant_id)
+                subtotal = sum(
+                    Decimal(item.unit_price_snapshot) * item.qty
+                    for item in tenant_items
+                )
+                payload = {
+                    "cart_id": cart.id,
+                    "user_id": user_id,
+                    "tenant_id": tenant_id,
+                    "tenant_name": tenant.name,
+                    "delivery_method": checkout_data.delivery_method.value,
+                    "address_id": checkout_data.address_id,
+                    "pickup_info": checkout_data.pickup_info,
+                    "currency": tenant_items[0].currency,
+                    "subtotal": subtotal,
+                    "items_snapshot": [
+                        {
+                            "cart_item_id": item.id,
+                            "product_id": item.product_id,
+                            "title_snapshot": item.title_snapshot,
+                            "unit_price_snapshot": item.unit_price_snapshot,
+                            "qty": item.qty,
+                            "subtotal": Decimal(item.unit_price_snapshot) * item.qty,
+                        }
+                        for item in tenant_items
+                    ],
+                }
+                order = await self.order_client.create_order(payload)
+                created_order_ids.append(order.order_id)
+                created_orders.append(
+                    CartCheckoutOrderRead(
+                        order_id=order.order_id,
+                        tenant_id=tenant_id,
+                        tenant_name=tenant.name,
+                        subtotal=_money_to_float(subtotal),
+                        status=order.status,
+                    )
+                )
+                total += subtotal
+        except HTTPException as exc:
+            await self._rollback_orders(created_order_ids)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Checkout failed. Created orders were rolled back.",
+            ) from exc
+
+        await self.repository.update_status(cart, CartStatus.CHECKED_OUT.value)
+
+        return CartCheckoutResponse(
+            cart_id=cart.id,
+            orders=created_orders,
+            total=_money_to_float(total),
+        )
+
+    async def _rollback_orders(self, order_ids: list[UUID]) -> None:
+        for order_id in reversed(order_ids):
+            await self.order_client.cancel_order(order_id)
 
 
 def _money_to_float(value: Decimal) -> float:

@@ -755,6 +755,38 @@
           }
         },
         {
+          "name": "Checkout Auth Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('cart checked out', function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('orders created by tenant', function () {",
+                  "    pm.expect(json.cart_id).to.exist;",
+                  "    pm.expect(json.orders).to.be.an('array').that.is.not.empty;",
+                  "    pm.expect(json.total).to.be.a('number');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"delivery_method\": \"PICKUP\",\n  \"address_id\": null,\n  \"pickup_info\": {\n    \"note\": \"Pickup at store\"\n  }\n}"
+            },
+            "url": "{{cart_url}}/cart/checkout"
+          }
+        },
+        {
           "name": "Delete Auth Cart Item",
           "event": [
             {

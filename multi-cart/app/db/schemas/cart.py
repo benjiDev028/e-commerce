@@ -1,8 +1,9 @@
 from datetime import datetime
+from enum import Enum
 from typing import List
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.db.schemas.cart_item import CartItemRead
 
@@ -51,4 +52,35 @@ class CartMergeResponse(BaseModel):
     status: str
     items_merged: int
     items_skipped: int
+    total: float
+
+
+class DeliveryMethod(str, Enum):
+    HOME = "HOME"
+    PICKUP = "PICKUP"
+
+
+class CartCheckoutRequest(BaseModel):
+    delivery_method: DeliveryMethod
+    address_id: UUID | None = None
+    pickup_info: dict | None = None
+
+    @model_validator(mode="after")
+    def validate_delivery_details(self):
+        if self.delivery_method == DeliveryMethod.HOME and self.address_id is None:
+            raise ValueError("address_id is required for HOME delivery")
+        return self
+
+
+class CartCheckoutOrderRead(BaseModel):
+    order_id: UUID
+    tenant_id: int
+    tenant_name: str
+    subtotal: float
+    status: str
+
+
+class CartCheckoutResponse(BaseModel):
+    cart_id: UUID
+    orders: list[CartCheckoutOrderRead]
     total: float
