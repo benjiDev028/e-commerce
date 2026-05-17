@@ -18,6 +18,7 @@ Le service cart permet actuellement de:
 | --- | --- | --- | --- |
 | GET | `/health` | Non | Health check simple |
 | GET | `/v1/health` | Non | Health check versionne |
+| GET | `/cart` | JWT ou `X-Cart-Token` | Lit le panier actif groupe par tenant |
 | POST | `/cart` | Optionnelle | Cree ou recupere un panier actif |
 | POST | `/cart/items` | JWT ou `X-Cart-Token` | Ajoute un produit au panier actif |
 
@@ -58,6 +59,7 @@ REDIS_URL=redis://redis:6379/0
 JWT_ISSUER=identity-service
 JWT_AUDIENCE=identity-service-users
 CATALOG_URL=http://multi_catalog:9002/v1
+TENANT_URL=http://multi_tenant:9001/v1
 ```
 
 ## Migrations
@@ -116,6 +118,13 @@ curl -X POST http://localhost:9003/cart \
   -d '{}'
 ```
 
+Lire le panier actif guest:
+
+```bash
+curl http://localhost:9003/cart \
+  -H "X-Cart-Token: <CART_TOKEN>"
+```
+
 Creer ou recuperer un panier authentifie:
 
 ```bash
@@ -123,6 +132,13 @@ curl -X POST http://localhost:9003/cart \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <ACCESS_TOKEN>" \
   -d '{}'
+```
+
+Lire le panier actif authentifie:
+
+```bash
+curl http://localhost:9003/cart \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
 
 Ajouter un produit au panier guest:
@@ -186,8 +202,10 @@ Cart / Create Guest Cart
 Cart / Reuse Guest Cart
 Cart / Add Product To Guest Cart
 Cart / Increment Product In Guest Cart
+Cart / Get Active Guest Cart
 Cart / Create Auth Cart
 Cart / Add Product To Auth Cart
+Cart / Get Active Auth Cart
 ```
 
 Pour tester `Create Auth Cart`, lancer d'abord:
@@ -254,6 +272,61 @@ Response:
   "subtotal": 1999.98
 }
 ```
+
+## CART-003: Lecture Panier Actif
+
+`GET /cart` resout le panier actif avec la meme logique que l'ajout d'item:
+
+- `Authorization: Bearer <ACCESS_TOKEN>` pour un customer authentifie;
+- `X-Cart-Token: <CART_TOKEN>` pour un guest;
+- `404` si aucun panier `ACTIVE` n'est trouve.
+
+Le service charge les items du panier:
+
+```text
+SELECT cart_items WHERE cart_id = ?
+```
+
+Puis il groupe les items en memoire par `tenant_id`, sans JOIN complexe. Pour chaque tenant, il appelle Tenant-service:
+
+```text
+GET {TENANT_URL}/tenants/{tenant_id}/public
+```
+
+Response:
+
+```json
+{
+  "id": "uuid-cart",
+  "status": "ACTIVE",
+  "total": 1799.98,
+  "currency": "USD",
+  "tenants": [
+    {
+      "tenant_id": 1,
+      "tenant_name": "BoutiqueA",
+      "subtotal": 999.99,
+      "items": [
+        {
+          "id": "uuid-item",
+          "product_id": "uuid",
+          "title_snapshot": "iPhone 15 Pro",
+          "unit_price_snapshot": 999.99,
+          "qty": 1,
+          "subtotal": 999.99
+        }
+      ]
+    }
+  ]
+}
+```
+
+Calculs:
+
+- `item.subtotal = unit_price_snapshot * qty`;
+- `tenant.subtotal = somme des sous-totaux des items du tenant`;
+- `total = somme des sous-totaux par tenant`;
+- `tenant_name` vient de Tenant-service.
 
 ## Schema Base De Donnees
 

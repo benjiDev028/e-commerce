@@ -16,6 +16,15 @@ class CartItemRepository:
         result = await self.db.execute(stmt)
         return result.scalars().first()
 
+    async def list_by_cart(self, cart_id: str) -> list[CartItem]:
+        stmt = (
+            select(CartItem)
+            .where(CartItem.cart_id == cart_id)
+            .order_by(CartItem.tenant_id, CartItem.created_at)
+        )
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
     async def create(self, cart_item: CartItem) -> CartItem:
         self.db.add(cart_item)
         await self.db.commit()
