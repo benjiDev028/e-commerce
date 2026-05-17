@@ -429,6 +429,73 @@
           }
         },
         {
+          "name": "Add Product To Guest Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('item added to guest cart', function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  pm.environment.set('cart_item_id', json.id || '');",
+                  "  pm.test('snapshot fields returned', function () {",
+                  "    pm.expect(json.product_id).to.eql(pm.environment.get('product_id'));",
+                  "    pm.expect(json.tenant_id).to.exist;",
+                  "    pm.expect(json.title_snapshot).to.be.a('string');",
+                  "    pm.expect(json.unit_price_snapshot).to.be.a('number');",
+                  "    pm.expect(json.currency).to.be.a('string');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Cart-Token", "value": "{{cart_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": \"{{product_id}}\",\n  \"qty\": 2\n}"
+            },
+            "url": "{{cart_url}}/cart/items"
+          }
+        },
+        {
+          "name": "Increment Product In Guest Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('existing item incremented', function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201 && pm.environment.get('cart_item_id')) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('same item id reused', function () { pm.expect(json.id).to.eql(pm.environment.get('cart_item_id')); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Cart-Token", "value": "{{cart_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": \"{{product_id}}\",\n  \"qty\": 1\n}"
+            },
+            "url": "{{cart_url}}/cart/items"
+          }
+        },
+        {
           "name": "Create Auth Cart",
           "event": [
             {
@@ -448,6 +515,41 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": { "mode": "raw", "raw": "{}" },
             "url": "{{cart_url}}/cart"
+          }
+        },
+        {
+          "name": "Add Product To Auth Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('item added to auth cart', function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  pm.environment.set('cart_item_id', json.id || '');",
+                  "  pm.test('snapshot fields returned', function () {",
+                  "    pm.expect(json.product_id).to.eql(pm.environment.get('product_id'));",
+                  "    pm.expect(json.tenant_id).to.exist;",
+                  "    pm.expect(json.title_snapshot).to.be.a('string');",
+                  "    pm.expect(json.unit_price_snapshot).to.be.a('number');",
+                  "    pm.expect(json.currency).to.be.a('string');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": \"{{product_id}}\",\n  \"qty\": 1\n}"
+            },
+            "url": "{{cart_url}}/cart/items"
           }
         }
       ]
