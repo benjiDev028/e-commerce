@@ -181,6 +181,58 @@ class CartService:
             tenants=tenant_groups,
         )
 
+    async def update_item_quantity(
+        self,
+        *,
+        user_id: UUID | None,
+        cart_token: str | None,
+        item_id: UUID,
+        qty: int,
+    ) -> CartItem | None:
+        cart = await self.resolve_active_cart(user_id=user_id, cart_token=cart_token)
+        item = await self.item_repository.get_by_id(str(item_id))
+
+        if not item or item.cart_id != str(cart.id):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Cart item not found",
+            )
+
+        if qty == 0:
+            logger.info(f"Deleting cart item id={item.id} cart_id={cart.id}")
+            await self.item_repository.delete(item)
+            return None
+
+        if qty > item.qty:
+            product = await self.catalog_client.get_active_product(UUID(item.product_id))
+            if product.stock < qty:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Insufficient stock",
+                )
+
+        logger.info(f"Updating cart item id={item.id} qty={item.qty}->{qty}")
+        return await self.item_repository.update_quantity(item, qty)
+
+    async def remove_item(
+        self,
+        *,
+        user_id: UUID | None,
+        cart_token: str | None,
+        item_id: UUID,
+    ) -> None:
+        cart = await self.resolve_active_cart(user_id=user_id, cart_token=cart_token)
+        item = await self.item_repository.get_by_id_and_cart(str(item_id), str(cart.id))
+
+        if not item:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Cart item not found",
+            )
+
+        logger.info(f"Removing cart item id={item.id} cart_id={cart.id}")
+        await self.item_repository.delete(item)
+
 
 def _money_to_float(value: Decimal) -> float:
     return float(value.quantize(Decimal("0.01")))
