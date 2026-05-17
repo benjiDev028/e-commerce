@@ -20,6 +20,7 @@ Le service cart permet actuellement de:
 | GET | `/v1/health` | Non | Health check versionne |
 | GET | `/cart` | JWT ou `X-Cart-Token` | Lit le panier actif groupe par tenant |
 | POST | `/cart` | Optionnelle | Cree ou recupere un panier actif |
+| POST | `/cart/merge` | JWT | Fusionne un panier guest dans le panier user |
 | POST | `/cart/items` | JWT ou `X-Cart-Token` | Ajoute un produit au panier actif |
 | PATCH | `/cart/items/{item_id}` | JWT ou `X-Cart-Token` | Modifie ou supprime un item |
 | DELETE | `/cart/items/{item_id}` | JWT ou `X-Cart-Token` | Supprime explicitement un item |
@@ -196,6 +197,17 @@ curl -X DELETE http://localhost:9003/cart/items/<ITEM_ID> \
   -H "X-Cart-Token: <CART_TOKEN>"
 ```
 
+Fusionner un panier guest dans le panier authentifie:
+
+```bash
+curl -X POST http://localhost:9003/cart/merge \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -d '{
+    "cart_token": "<GUEST_CART_TOKEN>"
+  }'
+```
+
 Reponse typique:
 
 ```json
@@ -235,6 +247,7 @@ Cart / Add Product To Guest Cart
 Cart / Increment Product In Guest Cart
 Cart / Update Guest Cart Item Quantity
 Cart / Get Active Guest Cart
+Cart / Merge Guest Cart Into Auth Cart
 Cart / Delete Guest Cart Item
 Cart / Remove Guest Cart Item
 Cart / Create Auth Cart
@@ -420,6 +433,49 @@ Exemple:
 ```bash
 curl -X DELETE http://localhost:9003/cart/items/<ITEM_ID> \
   -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+## CART-006: Fusion Guest Vers Auth
+
+`POST /cart/merge` fusionne le panier guest dans le panier du customer au moment du login.
+
+Request:
+
+```json
+{
+  "cart_token": "guest-cart-token"
+}
+```
+
+Headers:
+
+```text
+Authorization: Bearer <ACCESS_TOKEN>
+```
+
+Regles appliquees:
+
+- JWT obligatoire pour identifier le `user_id`;
+- recherche du panier guest avec `cart_token` et `status = ACTIVE`;
+- `404` si le panier guest est absent;
+- recuperation ou creation du panier actif du user connecte;
+- pour chaque item guest, appel Catalog-service pour verifier le stock;
+- si le produit existe deja dans le panier user, addition des quantites;
+- si le produit n'existe pas dans le panier user, insertion avec les snapshots du guest;
+- si le stock est insuffisant, l'item est ignore et `items_skipped` est incremente;
+- le panier guest est marque `MERGED`;
+- retour `200`.
+
+Response:
+
+```json
+{
+  "id": "uuid-cart-connecte",
+  "status": "ACTIVE",
+  "items_merged": 3,
+  "items_skipped": 1,
+  "total": 2799.97
+}
 ```
 
 ## Schema Base De Donnees

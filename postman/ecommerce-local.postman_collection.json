@@ -558,6 +558,40 @@
           }
         },
         {
+          "name": "Merge Guest Cart Into Auth Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('guest cart merged', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.environment.set('cart_id', json.id || '');",
+                  "  pm.test('merge counters returned', function () {",
+                  "    pm.expect(json.status).to.eql('ACTIVE');",
+                  "    pm.expect(json.items_merged).to.be.a('number');",
+                  "    pm.expect(json.items_skipped).to.be.a('number');",
+                  "    pm.expect(json.total).to.be.a('number');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cart_token\": \"{{cart_token}}\"\n}"
+            },
+            "url": "{{cart_url}}/cart/merge"
+          }
+        },
+        {
           "name": "Delete Guest Cart Item",
           "event": [
             {
