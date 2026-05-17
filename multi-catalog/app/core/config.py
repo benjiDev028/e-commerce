@@ -40,8 +40,6 @@ class Settings(BaseSettings):
     # Stockage local (dev) → S3 en prod
     # ----------------------
     UPLOAD_DIR: str = "/app/uploads"
-    
-    API_BASE_URL = process.env.REACT_APP_TENANT_URL
 
     # ----------------------
     # AWS S3
