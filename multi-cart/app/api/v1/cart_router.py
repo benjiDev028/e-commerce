@@ -6,7 +6,9 @@ from uuid import UUID
 
 from app.core.dependencies.auth import get_optional_current_user
 from app.db.database import get_db
+from app.db.models.cart_item import CartItem
 from app.db.schemas.cart import CartRead
+from app.db.schemas.cart_item import CartItemAddResponse, CartItemCreate
 from app.services.cart_service import CartService
 from app.core.logging import logger
 
@@ -55,3 +57,43 @@ async def create_or_get_cart(
     response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
 
     return cart
+
+
+@router.post("/items", response_model=CartItemAddResponse, status_code=status.HTTP_201_CREATED)
+async def add_cart_item(
+    data: CartItemCreate,
+    x_cart_token: str | None = Header(default=None, alias="X-Cart-Token"),
+    current_user: UUID | None = Depends(get_optional_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> CartItemAddResponse:
+    """
+    Add a product to the active cart.
+
+    The cart is resolved from the authenticated user_id or from X-Cart-Token.
+    Product tenant, title, price and currency are always fetched from Catalog.
+    """
+    cart_token = None if current_user else (x_cart_token.strip() if x_cart_token else None)
+    service = CartService(db)
+    item = await service.add_item(
+        user_id=current_user,
+        cart_token=cart_token,
+        product_id=data.product_id,
+        qty=data.qty,
+    )
+    return _cart_item_response(item)
+
+
+def _cart_item_response(item: CartItem) -> CartItemAddResponse:
+    unit_price = float(item.unit_price_snapshot)
+    subtotal = round(unit_price * item.qty, 2)
+    return CartItemAddResponse(
+        id=item.id,
+        cart_id=item.cart_id,
+        product_id=item.product_id,
+        tenant_id=item.tenant_id,
+        title_snapshot=item.title_snapshot,
+        unit_price_snapshot=unit_price,
+        currency=item.currency,
+        qty=item.qty,
+        subtotal=subtotal,
+    )
