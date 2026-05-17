@@ -24,6 +24,7 @@ env/
 # OS
 .DS_Store
 Thumbs.db
+*:Zone.Identifier
 
 # VS Code
 .vscode/
@@ -36,4 +37,3 @@ htmlcov/
 # Env files
 .env
 .env.*
-
