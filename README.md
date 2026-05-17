@@ -136,6 +136,7 @@ Catalog / Owner Create Product
 Cart / Add Product To Guest Cart
 Cart / Update Guest Cart Item Quantity
 Cart / Get Active Guest Cart
+Cart / Merge Guest Cart Into Auth Cart
 Cart / Delete Guest Cart Item
 Cart / Remove Guest Cart Item
 Cart / Create Auth Cart
@@ -212,6 +213,7 @@ GET  /health
 GET  /v1/health
 GET  /cart
 POST /cart
+POST /cart/merge
 POST /cart/items
 PATCH /cart/items/{item_id}
 DELETE /cart/items/{item_id}
@@ -267,6 +269,16 @@ DELETE /cart/items/{item_id}
 ```
 
 `DELETE /cart/items/{item_id}` resout le panier actif puis supprime uniquement si l'item appartient a ce panier. La reponse attendue est `204 No Content`.
+
+Fusionner un panier guest apres login:
+
+```json
+{
+  "cart_token": "guest-cart-token"
+}
+```
+
+`POST /cart/merge` requiert `Authorization: Bearer <token>`. Le service recupere le panier guest actif, recupere ou cree le panier actif du customer, fusionne les items sans depasser le stock Catalog, puis marque le panier guest en `MERGED`.
 
 ### Order
 

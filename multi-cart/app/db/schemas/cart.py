@@ -40,3 +40,15 @@ class CartActiveRead(BaseModel):
     total: float
     currency: str
     tenants: list[CartTenantGroupRead]
+
+
+class CartMergeRequest(BaseModel):
+    cart_token: str = Field(min_length=1)
+
+
+class CartMergeResponse(BaseModel):
+    id: UUID
+    status: str
+    items_merged: int
+    items_skipped: int
+    total: float
