@@ -8,7 +8,11 @@ from app.core.dependencies.auth import get_optional_current_user
 from app.db.database import get_db
 from app.db.models.cart_item import CartItem
 from app.db.schemas.cart import CartActiveRead, CartRead
-from app.db.schemas.cart_item import CartItemAddResponse, CartItemCreate
+from app.db.schemas.cart_item import (
+    CartItemAddResponse,
+    CartItemCreate,
+    CartItemQuantityUpdate,
+)
 from app.services.cart_service import CartService
 from app.core.logging import logger
 
@@ -100,6 +104,64 @@ async def add_cart_item(
         product_id=data.product_id,
         qty=data.qty,
     )
+    return _cart_item_response(item)
+
+
+@router.delete(
+    "/items/{item_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_cart_item(
+    item_id: UUID,
+    x_cart_token: str | None = Header(default=None, alias="X-Cart-Token"),
+    current_user: UUID | None = Depends(get_optional_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """
+    Explicitly remove an item from the active cart.
+
+    Ownership is checked through the active cart before deletion.
+    """
+    cart_token = None if current_user else (x_cart_token.strip() if x_cart_token else None)
+    service = CartService(db)
+    await service.remove_item(
+        user_id=current_user,
+        cart_token=cart_token,
+        item_id=item_id,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.patch(
+    "/items/{item_id}",
+    response_model=CartItemAddResponse,
+    responses={status.HTTP_204_NO_CONTENT: {"description": "Item deleted"}},
+)
+async def update_cart_item_quantity(
+    item_id: UUID,
+    data: CartItemQuantityUpdate,
+    x_cart_token: str | None = Header(default=None, alias="X-Cart-Token"),
+    current_user: UUID | None = Depends(get_optional_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> CartItemAddResponse | Response:
+    """
+    Update an existing item quantity.
+
+    qty=0 deletes the item. Ownership is checked through the active cart.
+    Stock is checked through Catalog-service only when quantity increases.
+    """
+    cart_token = None if current_user else (x_cart_token.strip() if x_cart_token else None)
+    service = CartService(db)
+    item = await service.update_item_quantity(
+        user_id=current_user,
+        cart_token=cart_token,
+        item_id=item_id,
+        qty=data.qty,
+    )
+
+    if item is None:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
     return _cart_item_response(item)
 
 

@@ -496,6 +496,38 @@
           }
         },
         {
+          "name": "Update Guest Cart Item Quantity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('guest item quantity updated', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.environment.set('cart_item_id', json.id || '');",
+                  "  pm.test('quantity is updated', function () { pm.expect(json.qty).to.eql(4); });",
+                  "  pm.test('subtotal is returned', function () { pm.expect(json.subtotal).to.be.a('number'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Cart-Token", "value": "{{cart_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qty\": 4\n}"
+            },
+            "url": "{{cart_url}}/cart/items/{{cart_item_id}}"
+          }
+        },
+        {
           "name": "Get Active Guest Cart",
           "event": [
             {
@@ -523,6 +555,55 @@
               { "key": "X-Cart-Token", "value": "{{cart_token}}" }
             ],
             "url": "{{cart_url}}/cart"
+          }
+        },
+        {
+          "name": "Delete Guest Cart Item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('guest item deleted', function () { pm.response.to.have.status(204); });",
+                  "if (pm.response.code === 204) { pm.environment.set('cart_item_id', ''); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Cart-Token", "value": "{{cart_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qty\": 0\n}"
+            },
+            "url": "{{cart_url}}/cart/items/{{cart_item_id}}"
+          }
+        },
+        {
+          "name": "Remove Guest Cart Item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('guest item removed', function () { pm.response.to.have.status(204); });",
+                  "if (pm.response.code === 204) { pm.environment.set('cart_item_id', ''); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "X-Cart-Token", "value": "{{cart_token}}" }
+            ],
+            "url": "{{cart_url}}/cart/items/{{cart_item_id}}"
           }
         },
         {
@@ -583,6 +664,36 @@
           }
         },
         {
+          "name": "Update Auth Cart Item Quantity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('auth item quantity updated', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.environment.set('cart_item_id', json.id || '');",
+                  "  pm.test('quantity is updated', function () { pm.expect(json.qty).to.eql(2); });",
+                  "  pm.test('subtotal is returned', function () { pm.expect(json.subtotal).to.be.a('number'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qty\": 2\n}"
+            },
+            "url": "{{cart_url}}/cart/items/{{cart_item_id}}"
+          }
+        },
+        {
           "name": "Get Active Auth Cart",
           "event": [
             {
@@ -607,6 +718,51 @@
             "method": "GET",
             "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
             "url": "{{cart_url}}/cart"
+          }
+        },
+        {
+          "name": "Delete Auth Cart Item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('auth item deleted', function () { pm.response.to.have.status(204); });",
+                  "if (pm.response.code === 204) { pm.environment.set('cart_item_id', ''); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qty\": 0\n}"
+            },
+            "url": "{{cart_url}}/cart/items/{{cart_item_id}}"
+          }
+        },
+        {
+          "name": "Remove Auth Cart Item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('auth item removed', function () { pm.response.to.have.status(204); });",
+                  "if (pm.response.code === 204) { pm.environment.set('cart_item_id', ''); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "url": "{{cart_url}}/cart/items/{{cart_item_id}}"
           }
         }
       ]
