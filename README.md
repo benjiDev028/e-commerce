@@ -134,10 +134,16 @@ Tenant / Create Tenant
 Catalog / Admin Create Category
 Catalog / Owner Create Product
 Cart / Add Product To Guest Cart
+Cart / Update Guest Cart Item Quantity
 Cart / Get Active Guest Cart
+Cart / Delete Guest Cart Item
+Cart / Remove Guest Cart Item
 Cart / Create Auth Cart
 Cart / Add Product To Auth Cart
+Cart / Update Auth Cart Item Quantity
 Cart / Get Active Auth Cart
+Cart / Delete Auth Cart Item
+Cart / Remove Auth Cart Item
 ```
 
 La collection stocke automatiquement les tokens et IDs utiles dans l'environnement Postman:
@@ -207,6 +213,8 @@ GET  /v1/health
 GET  /cart
 POST /cart
 POST /cart/items
+PATCH /cart/items/{item_id}
+DELETE /cart/items/{item_id}
 ```
 
 Pour reutiliser un panier guest, renvoyer le token stocke cote frontend:
@@ -241,6 +249,24 @@ X-Cart-Token: <cart_token>
 ```
 
 La reponse groupe les items par tenant, recupere le nom de boutique depuis Tenant-service, puis calcule les sous-totaux par tenant et le total global.
+
+Modifier la quantite d'un item:
+
+```json
+{
+  "qty": 3
+}
+```
+
+`PATCH /cart/items/{item_id}` verifie que l'item appartient bien au panier actif du customer/token courant. Si `qty` augmente, Cart-service verifie le stock en temps reel via Catalog-service. Si `qty` vaut `0`, l'item est supprime et la reponse est `204 No Content`.
+
+Supprimer explicitement un item:
+
+```text
+DELETE /cart/items/{item_id}
+```
+
+`DELETE /cart/items/{item_id}` resout le panier actif puis supprime uniquement si l'item appartient a ce panier. La reponse attendue est `204 No Content`.
 
 ### Order
 

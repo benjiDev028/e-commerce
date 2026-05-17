@@ -9,6 +9,10 @@ class CartItemCreate(BaseModel):
     qty: int = Field(gt=0)
 
 
+class CartItemQuantityUpdate(BaseModel):
+    qty: int = Field(ge=0)
+
+
 class CartItemRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
