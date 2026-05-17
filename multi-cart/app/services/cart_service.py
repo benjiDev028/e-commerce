@@ -6,8 +6,10 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.catalog_client import CatalogClient
+from app.core.tenant_client import TenantClient
 from app.db.models.cart import Cart
 from app.db.models.cart_item import CartItem
+from app.db.schemas.cart import CartActiveRead, CartTenantGroupRead, CartTenantItemRead
 from app.repositories.cart_repository import CartRepository
 from app.repositories.cart_item_repository import CartItemRepository
 from app.core.logging import logger
@@ -19,6 +21,7 @@ class CartService:
         self.repository = CartRepository(db)
         self.item_repository = CartItemRepository(db)
         self.catalog_client = CatalogClient()
+        self.tenant_client = TenantClient()
 
     async def get_active_guest_cart(self, cart_token: str) -> Cart | None:
         """Get an active guest cart by token without creating a new cart."""
@@ -123,3 +126,61 @@ class CartService:
         created = await self.item_repository.create(cart_item)
         logger.info(f"Created cart item id={created.id} cart_id={cart.id}")
         return created
+
+    async def get_active_cart_details(
+        self,
+        *,
+        user_id: UUID | None,
+        cart_token: str | None,
+    ) -> CartActiveRead:
+        cart = await self.resolve_active_cart(user_id=user_id, cart_token=cart_token)
+        items = await self.item_repository.list_by_cart(str(cart.id))
+
+        grouped_items: dict[int, list[CartItem]] = {}
+        for item in items:
+            grouped_items.setdefault(item.tenant_id, []).append(item)
+
+        tenant_groups: list[CartTenantGroupRead] = []
+        total = Decimal("0.00")
+        currency = items[0].currency if items else "USD"
+
+        for tenant_id, tenant_items in grouped_items.items():
+            tenant = await self.tenant_client.get_public_tenant(tenant_id)
+            response_items: list[CartTenantItemRead] = []
+            tenant_subtotal = Decimal("0.00")
+
+            for item in tenant_items:
+                item_subtotal = Decimal(item.unit_price_snapshot) * item.qty
+                tenant_subtotal += item_subtotal
+                response_items.append(
+                    CartTenantItemRead(
+                        id=item.id,
+                        product_id=item.product_id,
+                        title_snapshot=item.title_snapshot,
+                        unit_price_snapshot=_money_to_float(item.unit_price_snapshot),
+                        qty=item.qty,
+                        subtotal=_money_to_float(item_subtotal),
+                    )
+                )
+
+            total += tenant_subtotal
+            tenant_groups.append(
+                CartTenantGroupRead(
+                    tenant_id=tenant.id,
+                    tenant_name=tenant.name,
+                    subtotal=_money_to_float(tenant_subtotal),
+                    items=response_items,
+                )
+            )
+
+        return CartActiveRead(
+            id=cart.id,
+            status=cart.status,
+            total=_money_to_float(total),
+            currency=currency,
+            tenants=tenant_groups,
+        )
+
+
+def _money_to_float(value: Decimal) -> float:
+    return float(value.quantize(Decimal("0.01")))
