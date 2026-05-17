@@ -21,6 +21,7 @@ Le service cart permet actuellement de:
 | GET | `/cart` | JWT ou `X-Cart-Token` | Lit le panier actif groupe par tenant |
 | POST | `/cart` | Optionnelle | Cree ou recupere un panier actif |
 | POST | `/cart/merge` | JWT | Fusionne un panier guest dans le panier user |
+| POST | `/cart/checkout` | JWT | Cree les orders par tenant et checkout le panier |
 | POST | `/cart/items` | JWT ou `X-Cart-Token` | Ajoute un produit au panier actif |
 | PATCH | `/cart/items/{item_id}` | JWT ou `X-Cart-Token` | Modifie ou supprime un item |
 | DELETE | `/cart/items/{item_id}` | JWT ou `X-Cart-Token` | Supprime explicitement un item |
@@ -63,6 +64,7 @@ JWT_ISSUER=identity-service
 JWT_AUDIENCE=identity-service-users
 CATALOG_URL=http://multi_catalog:9002/v1
 TENANT_URL=http://multi_tenant:9001/v1
+ORDER_URL=http://multi_order:9004
 ```
 
 ## Migrations
@@ -208,6 +210,21 @@ curl -X POST http://localhost:9003/cart/merge \
   }'
 ```
 
+Checkout du panier authentifie:
+
+```bash
+curl -X POST http://localhost:9003/cart/checkout \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -d '{
+    "delivery_method": "PICKUP",
+    "address_id": null,
+    "pickup_info": {
+      "note": "Pickup at store"
+    }
+  }'
+```
+
 Reponse typique:
 
 ```json
@@ -254,6 +271,7 @@ Cart / Create Auth Cart
 Cart / Add Product To Auth Cart
 Cart / Update Auth Cart Item Quantity
 Cart / Get Active Auth Cart
+Cart / Checkout Auth Cart
 Cart / Delete Auth Cart Item
 Cart / Remove Auth Cart Item
 ```
@@ -478,6 +496,53 @@ Response:
 }
 ```
 
+## CART-007: Checkout
+
+`POST /cart/checkout` transforme le panier actif du customer en commandes par tenant.
+
+Request:
+
+```json
+{
+  "delivery_method": "HOME",
+  "address_id": "uuid-adresse",
+  "pickup_info": null
+}
+```
+
+Regles appliquees:
+
+- JWT obligatoire: le checkout guest est refuse;
+- `address_id` est obligatoire si `delivery_method = HOME`;
+- recuperation du panier `ACTIVE` du customer;
+- retour `400` si le panier est vide;
+- groupement des items par `tenant_id` avec un dict Python;
+- appel Tenant-service pour recuperer `tenant_name`;
+- construction d'un payload order par tenant avec `items_snapshot`, livraison et subtotal;
+- appel `POST {ORDER_URL}/orders` pour chaque tenant;
+- si une creation d'order echoue, rollback via `DELETE {ORDER_URL}/orders/{order_id}` pour toutes les orders deja creees;
+- en cas d'echec, retour `503` et le panier reste `ACTIVE`;
+- si toutes les orders sont creees, le panier passe a `CHECKED_OUT`;
+- retour `201`.
+
+Response:
+
+```json
+{
+  "cart_id": "uuid",
+  "orders": [
+    {
+      "order_id": "uuid-order-1",
+      "tenant_id": 1,
+      "tenant_name": "BoutiqueA",
+      "subtotal": 999.99,
+      "status": "PENDING"
+    }
+  ],
+  "total": 999.99
+}
+```
+
 ## Schema Base De Donnees
 
 ### Table `carts`
@@ -487,7 +552,7 @@ Response:
 | `id` | VARCHAR(36) | Non | Primary key |
 | `user_id` | VARCHAR(36) | Oui | ID utilisateur pour panier authentifie |
 | `cart_token` | VARCHAR(128) | Oui | Token unique pour panier guest |
-| `status` | VARCHAR(32) | Non | `ACTIVE`, `MERGED`, `COMPLETED` |
+| `status` | VARCHAR(32) | Non | `ACTIVE`, `MERGED`, `CHECKED_OUT`, `COMPLETED` |
 | `created_at` | DateTime | Non | Creation |
 | `updated_at` | DateTime | Non | Derniere modification |
 
