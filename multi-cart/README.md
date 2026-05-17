@@ -21,6 +21,8 @@ Le service cart permet actuellement de:
 | GET | `/cart` | JWT ou `X-Cart-Token` | Lit le panier actif groupe par tenant |
 | POST | `/cart` | Optionnelle | Cree ou recupere un panier actif |
 | POST | `/cart/items` | JWT ou `X-Cart-Token` | Ajoute un produit au panier actif |
+| PATCH | `/cart/items/{item_id}` | JWT ou `X-Cart-Token` | Modifie ou supprime un item |
+| DELETE | `/cart/items/{item_id}` | JWT ou `X-Cart-Token` | Supprime explicitement un item |
 
 Pour reutiliser un panier guest, le frontend doit renvoyer:
 
@@ -165,6 +167,35 @@ curl -X POST http://localhost:9003/cart/items \
   }'
 ```
 
+Modifier la quantite d'un item:
+
+```bash
+curl -X PATCH http://localhost:9003/cart/items/<ITEM_ID> \
+  -H "Content-Type: application/json" \
+  -H "X-Cart-Token: <CART_TOKEN>" \
+  -d '{
+    "qty": 3
+  }'
+```
+
+Supprimer un item:
+
+```bash
+curl -X PATCH http://localhost:9003/cart/items/<ITEM_ID> \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -d '{
+    "qty": 0
+  }'
+```
+
+Supprimer explicitement un item:
+
+```bash
+curl -X DELETE http://localhost:9003/cart/items/<ITEM_ID> \
+  -H "X-Cart-Token: <CART_TOKEN>"
+```
+
 Reponse typique:
 
 ```json
@@ -202,10 +233,16 @@ Cart / Create Guest Cart
 Cart / Reuse Guest Cart
 Cart / Add Product To Guest Cart
 Cart / Increment Product In Guest Cart
+Cart / Update Guest Cart Item Quantity
 Cart / Get Active Guest Cart
+Cart / Delete Guest Cart Item
+Cart / Remove Guest Cart Item
 Cart / Create Auth Cart
 Cart / Add Product To Auth Cart
+Cart / Update Auth Cart Item Quantity
 Cart / Get Active Auth Cart
+Cart / Delete Auth Cart Item
+Cart / Remove Auth Cart Item
 ```
 
 Pour tester `Create Auth Cart`, lancer d'abord:
@@ -327,6 +364,63 @@ Calculs:
 - `tenant.subtotal = somme des sous-totaux des items du tenant`;
 - `total = somme des sous-totaux par tenant`;
 - `tenant_name` vient de Tenant-service.
+
+## CART-004: Modification Quantite Item
+
+`PATCH /cart/items/{item_id}` modifie la quantite d'un item existant du panier actif.
+
+Request:
+
+```json
+{
+  "qty": 3
+}
+```
+
+Regles appliquees:
+
+- le panier actif est resolu via JWT ou `X-Cart-Token`;
+- ownership obligatoire: `cart_item.cart_id` doit correspondre au panier actif;
+- `404` si l'item n'existe pas ou n'appartient pas a ce panier;
+- si `qty = 0`, l'item est supprime et le service renvoie `204 No Content`;
+- si `qty` augmente, Cart-service appelle Catalog-service et verifie `stock >= nouvelle qty`;
+- si le stock est insuffisant, retour `400`;
+- si `qty` diminue ou reste identique, pas besoin d'appel Catalog-service.
+
+Response update:
+
+```json
+{
+  "id": "uuid-item",
+  "cart_id": "uuid-cart",
+  "product_id": "uuid-product",
+  "tenant_id": 1,
+  "title_snapshot": "iPhone 15 Pro",
+  "unit_price_snapshot": 999.99,
+  "currency": "USD",
+  "qty": 3,
+  "subtotal": 2999.97
+}
+```
+
+## CART-005: Suppression Explicite Item
+
+`DELETE /cart/items/{item_id}` correspond a l'action remove du bouton poubelle frontend. Cette route est distincte du `qty = 0` de CART-004.
+
+Regles appliquees:
+
+- le panier actif est resolu via JWT ou `X-Cart-Token`;
+- ownership obligatoire: `cart_item.cart_id` doit correspondre au panier actif;
+- `404` si l'item est absent ou n'appartient pas a ce panier;
+- suppression de l'item;
+- retour `204 No Content`.
+
+Exemple:
+
+```bash
+curl -X DELETE http://localhost:9003/cart/items/<ITEM_ID> \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
 
 ## Schema Base De Donnees
 
