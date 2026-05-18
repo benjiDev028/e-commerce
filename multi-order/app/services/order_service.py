@@ -95,6 +95,24 @@ class OrderService:
             )
         return order
 
+    async def get_order_for_actor(self, order_id: UUID, actor: dict[str, Any]) -> Order:
+        order = await self.repository.get_by_id_without_details(str(order_id))
+        if order is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Order not found",
+            )
+
+        self._validate_read_access(order=order, actor=actor)
+
+        full_order = await self.repository.get_by_id(str(order_id))
+        if full_order is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Order not found",
+            )
+        return full_order
+
     async def transition_order(
         self,
         order_id: UUID,
@@ -248,3 +266,40 @@ class OrderService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Insufficient permissions",
             )
+
+    def _validate_read_access(self, *, order: Order, actor: dict[str, Any]) -> None:
+        role = actor.get("role")
+        actor_id = self._actor_user_id(actor)
+
+        if role == UserRole.admin.value:
+            return
+
+        if role == UserRole.customer.value:
+            if str(actor_id) != order.user_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Customers can only read their own orders",
+                )
+            return
+
+        if role == UserRole.owner.value:
+            tenant_id = actor.get("tenant_id")
+            try:
+                actor_tenant_id = int(tenant_id)
+            except (TypeError, ValueError):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Owner tenant_id is required",
+                )
+
+            if actor_tenant_id != order.tenant_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Owners can only read orders for their tenant",
+                )
+            return
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions",
+        )
