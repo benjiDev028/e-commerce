@@ -106,8 +106,14 @@ function ConfirmStep({ address, flatItems, total, currency, onBack, onConfirm, i
         <div className="border border-stone-100 divide-y divide-stone-50">
           {flatItems.map((item) => (
             <div key={item.id} className="flex items-center gap-4 px-4 py-3">
-              <div className="w-10 h-10 bg-stone-100 shrink-0 flex items-center justify-center">
-                <Package size={14} strokeWidth={1} className="text-stone-300" />
+              <div className="w-10 h-10 bg-stone-100 shrink-0 overflow-hidden">
+                {item.image_snapshot ? (
+                  <img src={item.image_snapshot} alt={item.title_snapshot} className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <Package size={14} strokeWidth={1} className="text-stone-300" />
+                  </div>
+                )}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-medium text-stone-900 truncate">{item.title_snapshot}</p>
