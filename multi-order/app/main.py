@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.v1.admin_order_router import router as admin_order_router
 from app.api.v1.order_router import router as order_router
 from app.core.auth_middleware import AuthMiddleware
 from app.core.logging import configure_logging
@@ -27,6 +28,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(order_router)
+    app.include_router(admin_order_router)
     return app
 
 

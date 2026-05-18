@@ -31,6 +31,7 @@ CONFIRMED -> CANCELLED
 ```text
 GET    /health
 GET    /v1/health
+GET    /admin/orders
 POST   /orders
 GET    /orders/me
 GET    /orders/tenant
@@ -173,6 +174,31 @@ Postman:
 
 - `postman/order-service-ord-006.postman_environment.json`
 - `postman/order-service-ord-006.postman_collection.json`
+
+## ORD-007
+
+`GET /admin/orders` liste toutes les commandes de la plateforme pour les admins.
+Les filtres sont optionnels et cumulables.
+
+Query supportee:
+
+```text
+tenant_id=1
+user_id=uuid
+status=PENDING|CONFIRMED|SHIPPED|DELIVERED|CANCELLED
+from=2026-01-01
+to=2026-05-11
+page=1
+limit=20
+```
+
+Le filtre de periode est inclusif sur les dates fournies. Seul le role `admin`
+peut acceder a cette vue.
+
+Postman:
+
+- `postman/order-service-ord-007.postman_environment.json`
+- `postman/order-service-ord-007.postman_collection.json`
 
 ## Postman
 
