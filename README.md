@@ -92,7 +92,7 @@ Le service `multi-user` cree un compte admin au demarrage:
 
 ```text
 email: admin@admin.com
-password: Admin1234!
+password: ********
 ```
 
 Ces valeurs peuvent etre surchargees avec:
