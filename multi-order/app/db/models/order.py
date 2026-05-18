@@ -1,0 +1,76 @@
+from datetime import datetime, timezone
+import uuid
+
+from sqlalchemy import BigInteger, CheckConstraint, Column, DateTime, Index, Numeric, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import relationship
+
+from app.db.base import Base
+from app.enums.delivery_method import DeliveryMethod
+from app.enums.order_status import OrderStatus
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Order(Base):
+    __tablename__ = "orders"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
+            name="ck_orders_status",
+        ),
+        CheckConstraint(
+            "delivery_method IN ('HOME', 'PICKUP')",
+            name="ck_orders_delivery_method",
+        ),
+        CheckConstraint(
+            """
+            (
+              delivery_method = 'HOME'
+              AND address_snapshot IS NOT NULL
+              AND pickup_snapshot IS NULL
+            )
+            OR
+            (
+              delivery_method = 'PICKUP'
+              AND pickup_snapshot IS NOT NULL
+              AND address_snapshot IS NULL
+            )
+            """,
+            name="ck_orders_delivery_snapshot",
+        ),
+        CheckConstraint(
+            """
+            status != 'CANCELLED'
+            OR (cancellation_reason IS NOT NULL AND cancelled_by IS NOT NULL)
+            """,
+            name="ck_orders_cancelled_requires_reason_and_actor",
+        ),
+        CheckConstraint("subtotal >= 0", name="ck_orders_subtotal_non_negative"),
+        CheckConstraint("delivery_fee >= 0", name="ck_orders_delivery_fee_non_negative"),
+        CheckConstraint("total = subtotal + delivery_fee", name="ck_orders_total_matches_amounts"),
+        Index("ix_orders_user_status_created_at", "user_id", "status", "created_at"),
+        Index("ix_orders_tenant_status_created_at", "tenant_id", "status", "created_at"),
+    )
+
+    id = Column(String(length=36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(String(length=36), nullable=True)
+    tenant_id = Column(BigInteger, nullable=False)
+    tenant_name_snapshot = Column(String(length=255), nullable=False)
+    status = Column(String(length=32), nullable=False, default=OrderStatus.PENDING.value)
+    delivery_method = Column(String(length=16), nullable=False, default=DeliveryMethod.HOME.value)
+    address_snapshot = Column(JSONB(none_as_null=True), nullable=True)
+    pickup_snapshot = Column(JSONB(none_as_null=True), nullable=True)
+    subtotal = Column(Numeric(12, 2), nullable=False)
+    delivery_fee = Column(Numeric(12, 2), nullable=False, default=0)
+    total = Column(Numeric(12, 2), nullable=False)
+    currency = Column(String(length=3), nullable=False)
+    cancellation_reason = Column(Text, nullable=True)
+    cancelled_by = Column(String(length=36), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    items = relationship("OrderItem", back_populates="order", cascade="all, delete-orphan")
+    events = relationship("OrderEvent", back_populates="order", cascade="all, delete-orphan")

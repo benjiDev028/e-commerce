@@ -1,63 +1,33 @@
-from uuid import uuid4
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-from fastapi import FastAPI, HTTPException, Response, status
-from pydantic import BaseModel, ConfigDict
-
-
-app = FastAPI(title="multi-order service")
-orders: dict[str, dict] = {}
+from app.api.v1.order_router import router as order_router
+from app.core.auth_middleware import AuthMiddleware
+from app.core.logging import configure_logging
 
 
-class OrderCreateRequest(BaseModel):
-    model_config = ConfigDict(extra="allow")
+def create_app() -> FastAPI:
+    configure_logging()
+    app = FastAPI(title="multi-order service")
+    app.add_middleware(AuthMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
-    cart_id: str
-    user_id: str
-    tenant_id: int
-    tenant_name: str
-    subtotal: float
-    currency: str
-    items_snapshot: list[dict]
+    @app.get("/health", tags=["health"])
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
 
+    @app.get("/v1/health", tags=["health"])
+    async def v1_health() -> dict[str, str]:
+        return {"status": "ok"}
 
-class OrderCreateResponse(BaseModel):
-    order_id: str
-    status: str
-
-
-@app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
-
-
-@app.get("/v1/health")
-async def v1_health() -> dict[str, str]:
-    return {"status": "ok"}
+    app.include_router(order_router)
+    return app
 
 
-@app.post("/orders", response_model=OrderCreateResponse, status_code=status.HTTP_201_CREATED)
-async def create_order(data: OrderCreateRequest) -> OrderCreateResponse:
-    payload = data.model_dump()
-    pickup_info = payload.get("pickup_info") or {}
-    if pickup_info.get("force_fail_tenant_id") == data.tenant_id:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Forced order failure",
-        )
-
-    order_id = str(uuid4())
-    orders[order_id] = payload
-    orders[order_id]["status"] = "PENDING"
-    return OrderCreateResponse(order_id=order_id, status="PENDING")
-
-
-@app.delete("/orders/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def cancel_order(order_id: str) -> Response:
-    if order_id not in orders:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Order not found",
-        )
-
-    orders[order_id]["status"] = "CANCELLED"
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+app = create_app()

@@ -1,0 +1,250 @@
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+from fastapi import HTTPException, status
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models.order import Order
+from app.db.models.order_event import OrderEvent
+from app.db.models.order_item import OrderItem
+from app.db.schemas.order import OrderCancelRequest, OrderCreateRequest, OrderTransitionRequest, money
+from app.enums.order_action import OrderAction
+from app.enums.order_event_type import OrderEventType
+from app.enums.order_status import OrderStatus
+from app.enums.user_role import UserRole
+from app.repositories.order_repository import OrderRepository
+from app.services.order_state_machine import EVENT_BY_STATUS, next_status
+
+
+class OrderService:
+    def __init__(self, db: AsyncSession):
+        self.db = db
+        self.repository = OrderRepository(db)
+
+    async def create_order(
+        self,
+        data: OrderCreateRequest,
+        actor: dict[str, Any] | None = None,
+    ) -> Order:
+        self._check_forced_failure(data)
+        self._validate_create_actor(data=data, actor=actor)
+
+        order = Order(
+            user_id=str(data.user_id) if data.user_id else None,
+            tenant_id=data.tenant_id,
+            tenant_name_snapshot=data.tenant_name_snapshot,
+            status=OrderStatus.PENDING.value,
+            delivery_method=data.delivery_method.value,
+            address_snapshot=data.address_snapshot,
+            pickup_snapshot=data.pickup_snapshot,
+            subtotal=money(data.subtotal),
+            delivery_fee=money(data.delivery_fee),
+            total=money(data.total),
+            currency=data.currency,
+        )
+
+        for item in data.items_snapshot:
+            order.items.append(
+                OrderItem(
+                    product_id=str(item.product_id),
+                    title_snapshot=item.title_snapshot,
+                    unit_price_snapshot=money(item.unit_price_snapshot),
+                    qty=item.qty,
+                    line_total=money(item.line_total),
+                )
+            )
+
+        order.events.append(
+            OrderEvent(
+                event_type=OrderEventType.CREATED.value,
+                triggered_by=str(data.user_id) if data.user_id else None,
+                metadata_={
+                    "cart_id": str(data.cart_id) if data.cart_id else None,
+                    "tenant_id": data.tenant_id,
+                },
+            )
+        )
+
+        try:
+            async with self.db.begin():
+                self.db.add(order)
+                await self.db.flush()
+        except SQLAlchemyError as exc:
+            await self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Order creation failed",
+            ) from exc
+
+        created = await self.repository.get_by_id(str(order.id))
+        if created is None:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Order creation failed",
+            )
+        return created
+
+    async def get_order(self, order_id: UUID) -> Order:
+        order = await self.repository.get_by_id(str(order_id))
+        if order is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Order not found",
+            )
+        return order
+
+    async def transition_order(
+        self,
+        order_id: UUID,
+        data: OrderTransitionRequest,
+        actor: dict[str, Any] | None = None,
+    ) -> Order:
+        order = await self.get_order(order_id)
+        self._validate_actor_for_action(order=order, action=data.action, actor=actor)
+        target_status = next_status(order.status, data.action)
+        triggered_by = data.triggered_by or self._actor_user_id(actor)
+
+        if target_status == OrderStatus.CANCELLED:
+            self._apply_cancellation(
+                order=order,
+                cancellation_reason=data.cancellation_reason,
+                cancelled_by=triggered_by,
+            )
+
+        order.status = target_status.value
+        order.events.append(
+            OrderEvent(
+                event_type=EVENT_BY_STATUS[target_status].value,
+                triggered_by=str(triggered_by) if triggered_by else None,
+                metadata_=data.metadata,
+            )
+        )
+        return await self.repository.save(order)
+
+    async def cancel_order(
+        self,
+        order_id: UUID,
+        data: OrderCancelRequest | None = None,
+        actor: dict[str, Any] | None = None,
+    ) -> Order:
+        order = await self.get_order(order_id)
+        cancel_data = data or OrderCancelRequest()
+        actor_id = (
+            cancel_data.cancelled_by
+            or self._actor_user_id(actor)
+            or (UUID(order.user_id) if order.user_id else None)
+        )
+
+        request = OrderTransitionRequest(
+            action=OrderAction.CANCEL,
+            triggered_by=actor_id,
+            cancellation_reason=cancel_data.cancellation_reason,
+            metadata=cancel_data.metadata,
+        )
+        return await self.transition_order(order_id, request, actor=actor)
+
+    def _apply_cancellation(
+        self,
+        *,
+        order: Order,
+        cancellation_reason: str | None,
+        cancelled_by: UUID | None,
+    ) -> None:
+        if not cancellation_reason:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="cancellation_reason is required when cancelling an order",
+            )
+        if cancelled_by is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="cancelled_by is required when cancelling an order",
+            )
+
+        order.cancellation_reason = cancellation_reason
+        order.cancelled_by = str(cancelled_by)
+
+    def _check_forced_failure(self, data: OrderCreateRequest) -> None:
+        pickup_info = data.pickup_snapshot or data.pickup_info or {}
+        if pickup_info.get("force_fail_tenant_id") == data.tenant_id:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Forced order failure",
+            )
+
+    def _validate_create_actor(
+        self,
+        *,
+        data: OrderCreateRequest,
+        actor: dict[str, Any] | None,
+    ) -> None:
+        if not actor:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Order creation requires a bearer token",
+            )
+
+        if actor.get("actor_type") == "service":
+            return
+
+        role = actor.get("role")
+        actor_id = self._actor_user_id(actor)
+        if role not in {UserRole.customer.value, UserRole.admin.value}:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions",
+            )
+        if role == UserRole.customer.value and data.user_id and actor_id != data.user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Customers can only create their own orders",
+            )
+
+    def _actor_user_id(self, actor: dict[str, Any] | None) -> UUID | None:
+        if not actor:
+            return None
+        return actor.get("user_id")
+
+    def _validate_actor_for_action(
+        self,
+        *,
+        order: Order,
+        action: OrderAction,
+        actor: dict[str, Any] | None,
+    ) -> None:
+        role = actor.get("role") if actor else None
+        actor_id = self._actor_user_id(actor)
+        current_status = OrderStatus(order.status)
+
+        if action in {OrderAction.CONFIRM, OrderAction.SHIP, OrderAction.DELIVER}:
+            self._require_roles(role, {UserRole.admin.value, UserRole.owner.value})
+            return
+
+        if action != OrderAction.CANCEL:
+            return
+
+        if current_status == OrderStatus.PENDING:
+            if role is None:
+                return
+            self._require_roles(
+                role,
+                {UserRole.customer.value, UserRole.admin.value, UserRole.owner.value},
+            )
+            if role == UserRole.customer.value and str(actor_id) != order.user_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Customers can only cancel their own pending orders",
+                )
+            return
+
+        if current_status == OrderStatus.CONFIRMED:
+            self._require_roles(role, {UserRole.admin.value, UserRole.owner.value})
+
+    def _require_roles(self, role: str | None, allowed_roles: set[str]) -> None:
+        if role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions",
+            )

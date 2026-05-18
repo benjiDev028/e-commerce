@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     catalog_url: str = Field(default="http://multi_catalog:9002/v1", alias="CATALOG_URL")
     tenant_url: str = Field(default="http://multi_tenant:9001/v1", alias="TENANT_URL")
     order_url: str = Field(default="http://multi_order:9004", alias="ORDER_URL")
+    service_jwt_secret: str = Field(default="changeme-in-production", alias="SERVICE_JWT_SECRET")
+    service_jwt_issuer: str = Field(default="cart-service", alias="SERVICE_JWT_ISSUER")
+    service_jwt_audience: str = Field(default="multi-order-service", alias="SERVICE_JWT_AUDIENCE")
 
     # Environment
     environment: str = "development"
