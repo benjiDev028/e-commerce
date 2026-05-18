@@ -9,7 +9,7 @@ export const useAuthStore = create((set) => ({
   setTokens: (accessToken, refreshToken) => {
     localStorage.setItem("access_token", accessToken);
     localStorage.setItem("refresh_token", refreshToken);
-    set({ token: accessToken });
+    set({ token: accessToken, sessionExpired: false });
   },
 
   setUser: (user) => set({ user }),
