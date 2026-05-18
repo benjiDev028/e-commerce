@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -103,3 +105,72 @@ class OrderRepository:
 
         result = await self.db.execute(statement)
         return list(result.scalars().all())
+
+    async def count_for_admin(
+        self,
+        *,
+        tenant_id: int | None,
+        user_id: str | None,
+        status_filter: str | None,
+        from_created_at: datetime | None,
+        to_created_at: datetime | None,
+    ) -> int:
+        statement = select(func.count(Order.id))
+        statement = self._apply_admin_filters(
+            statement,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            status_filter=status_filter,
+            from_created_at=from_created_at,
+            to_created_at=to_created_at,
+        )
+
+        result = await self.db.execute(statement)
+        return int(result.scalar_one())
+
+    async def list_for_admin(
+        self,
+        *,
+        tenant_id: int | None,
+        user_id: str | None,
+        status_filter: str | None,
+        from_created_at: datetime | None,
+        to_created_at: datetime | None,
+        limit: int,
+        offset: int,
+    ) -> list[Order]:
+        statement = select(Order)
+        statement = self._apply_admin_filters(
+            statement,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            status_filter=status_filter,
+            from_created_at=from_created_at,
+            to_created_at=to_created_at,
+        )
+        statement = statement.order_by(Order.created_at.desc()).limit(limit).offset(offset)
+
+        result = await self.db.execute(statement)
+        return list(result.scalars().all())
+
+    def _apply_admin_filters(
+        self,
+        statement,
+        *,
+        tenant_id: int | None,
+        user_id: str | None,
+        status_filter: str | None,
+        from_created_at: datetime | None,
+        to_created_at: datetime | None,
+    ):
+        if tenant_id is not None:
+            statement = statement.where(Order.tenant_id == tenant_id)
+        if user_id is not None:
+            statement = statement.where(Order.user_id == user_id)
+        if status_filter:
+            statement = statement.where(Order.status == status_filter)
+        if from_created_at is not None:
+            statement = statement.where(Order.created_at >= from_created_at)
+        if to_created_at is not None:
+            statement = statement.where(Order.created_at <= to_created_at)
+        return statement
