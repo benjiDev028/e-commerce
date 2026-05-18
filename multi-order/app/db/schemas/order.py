@@ -240,6 +240,24 @@ class TenantOrderListResponse(BaseModel):
     limit: int
 
 
+class OrderStatusUpdateRequest(BaseModel):
+    status: OrderStatus
+    metadata: dict = Field(default_factory=dict)
+    cancellation_reason: str | None = None
+
+
+class OrderStatusUpdateEventRead(BaseModel):
+    event_type: str
+    created_at: datetime
+
+
+class OrderStatusUpdateResponse(BaseModel):
+    id: UUID
+    status: OrderStatus
+    updated_at: datetime
+    event: OrderStatusUpdateEventRead
+
+
 class OrderTransitionRequest(BaseModel):
     action: OrderAction
     triggered_by: UUID | None = None
