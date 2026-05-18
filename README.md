@@ -143,6 +143,7 @@ Cart / Create Auth Cart
 Cart / Add Product To Auth Cart
 Cart / Update Auth Cart Item Quantity
 Cart / Get Active Auth Cart
+Cart / Checkout Auth Cart
 Cart / Delete Auth Cart Item
 Cart / Remove Auth Cart Item
 ```
@@ -214,6 +215,7 @@ GET  /v1/health
 GET  /cart
 POST /cart
 POST /cart/merge
+POST /cart/checkout
 POST /cart/items
 PATCH /cart/items/{item_id}
 DELETE /cart/items/{item_id}
@@ -280,11 +282,27 @@ Fusionner un panier guest apres login:
 
 `POST /cart/merge` requiert `Authorization: Bearer <token>`. Le service recupere le panier guest actif, recupere ou cree le panier actif du customer, fusionne les items sans depasser le stock Catalog, puis marque le panier guest en `MERGED`.
 
+Checkout du panier authentifie:
+
+```json
+{
+  "delivery_method": "PICKUP",
+  "address_id": null,
+  "pickup_info": {
+    "note": "Pickup at store"
+  }
+}
+```
+
+`POST /cart/checkout` requiert `Authorization: Bearer <token>`. Le service groupe les items par tenant, cree une order par tenant dans Order-service, rollback les orders deja creees si une creation echoue, puis marque le panier en `CHECKED_OUT`.
+
 ### Order
 
 ```text
 GET /health
 GET /v1/health
+POST /orders
+DELETE /orders/{order_id}
 ```
 
 ## Commandes Utiles
