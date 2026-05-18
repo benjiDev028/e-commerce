@@ -32,6 +32,7 @@ CONFIRMED -> CANCELLED
 GET    /health
 GET    /v1/health
 GET    /admin/orders
+GET    /admin/orders/stats
 POST   /orders
 GET    /orders/me
 GET    /orders/tenant
@@ -199,6 +200,27 @@ Postman:
 
 - `postman/order-service-ord-007.postman_environment.json`
 - `postman/order-service-ord-007.postman_collection.json`
+
+## ORD-008
+
+`GET /admin/orders/stats` retourne le widget de statistiques commandes du
+dashboard admin.
+
+Query supportee:
+
+```text
+from=2026-05-01
+to=2026-05-31
+```
+
+La periode filtre les counts par statut et le CA brut des commandes
+`DELIVERED`. `late_orders` compte les commandes encore `CONFIRMED` depuis plus
+de 3 jours, en attente d'expedition.
+
+Postman:
+
+- `postman/order-service-ord-008.postman_environment.json`
+- `postman/order-service-ord-008.postman_collection.json`
 
 ## Postman
 
