@@ -185,6 +185,26 @@ class OrderCreateRead(BaseModel):
         return self.id
 
 
+class CustomerOrderListItem(BaseModel):
+    model_config = ConfigDict(json_encoders={Decimal: float})
+
+    id: UUID
+    tenant_id: int
+    tenant_name: str
+    status: OrderStatus
+    total: Decimal
+    currency: str
+    items_count: int
+    created_at: datetime
+
+
+class CustomerOrderListResponse(BaseModel):
+    data: list[CustomerOrderListItem]
+    total: int
+    page: int
+    limit: int
+
+
 class OrderTransitionRequest(BaseModel):
     action: OrderAction
     triggered_by: UUID | None = None
