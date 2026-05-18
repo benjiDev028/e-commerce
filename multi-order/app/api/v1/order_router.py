@@ -9,6 +9,8 @@ from app.db.models.order import Order
 from app.db.schemas.order import (
     CustomerOrderListResponse,
     OrderActionContext,
+    OrderCancelDedicatedRequest,
+    OrderCancelDedicatedResponse,
     OrderCancelRequest,
     OrderCreateRead,
     OrderCreateRequest,
@@ -85,6 +87,16 @@ async def update_order_status(
     db: AsyncSession = Depends(get_db),
 ) -> OrderStatusUpdateResponse:
     return await OrderService(db).update_order_status(order_id, data, actor=current_user)
+
+
+@router.patch("/{order_id}/cancel", response_model=OrderCancelDedicatedResponse)
+async def cancel_order_dedicated(
+    order_id: UUID,
+    data: OrderCancelDedicatedRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> OrderCancelDedicatedResponse:
+    return await OrderService(db).cancel_order_dedicated(order_id, data, actor=current_user)
 
 
 @router.post("/{order_id}/transition", response_model=OrderRead)

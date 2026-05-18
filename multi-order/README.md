@@ -36,6 +36,7 @@ GET    /orders/me
 GET    /orders/tenant
 GET    /orders/{order_id}
 PATCH  /orders/{order_id}/status
+PATCH  /orders/{order_id}/cancel
 POST   /orders/{order_id}/transition
 POST   /orders/{order_id}/confirm
 POST   /orders/{order_id}/ship
@@ -149,6 +150,29 @@ Postman:
 
 - `postman/order-service-ord-005.postman_environment.json`
 - `postman/order-service-ord-005.postman_collection.json`
+
+## ORD-006
+
+`PATCH /orders/{order_id}/cancel` annule une commande avec une raison
+obligatoire et journalise l'evenement `CANCELLED`.
+
+Regles d'annulation:
+
+```text
+customer -> PENDING uniquement, commande propre au customer
+owner    -> PENDING ou CONFIRMED, commande de son tenant
+admin    -> PENDING, CONFIRMED ou SHIPPED
+```
+
+`DELIVERED` et une commande deja `CANCELLED` retournent `400 Bad Request`.
+Quand l'annulation arrive apres paiement (`CONFIRMED` ou `SHIPPED`), l'event
+marque le refund comme `pending_payment_service` pour le branchement futur avec
+Payment-service.
+
+Postman:
+
+- `postman/order-service-ord-006.postman_environment.json`
+- `postman/order-service-ord-006.postman_collection.json`
 
 ## Postman
 
