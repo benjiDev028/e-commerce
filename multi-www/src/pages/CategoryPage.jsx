@@ -249,10 +249,11 @@ export default function CategoryPage() {
     if (isLoading) return [];
     const opts = {};
     allProducts.forEach((p) => {
-      if (!p.attributes || typeof p.attributes !== "object") return;
-      Object.entries(p.attributes).forEach(([key, value]) => {
-        if (!opts[key]) opts[key] = { values: new Set(), type: "other" };
-        opts[key].values.add(String(value));
+      if (!Array.isArray(p.attributes)) return;
+      p.attributes.forEach(({ name, type, values }) => {
+        if (!name || !Array.isArray(values)) return;
+        if (!opts[name]) opts[name] = { values: new Set(), type: type || "other" };
+        values.forEach((v) => opts[name].values.add(String(v)));
       });
     });
     return Object.entries(opts).map(([name, { values, type }]) => ({
@@ -274,9 +275,12 @@ export default function CategoryPage() {
 
   const filteredProducts = hasActiveFilters
     ? tabProducts.filter((p) =>
-        Object.entries(activeFilters).every(([name, values]) => {
-          if (!values.size) return true;
-          return values.has(String(p.attributes?.[name] ?? ""));
+        Object.entries(activeFilters).every(([name, selectedValues]) => {
+          if (!selectedValues.size) return true;
+          if (!Array.isArray(p.attributes)) return false;
+          const attr = p.attributes.find((a) => a.name === name);
+          if (!attr || !Array.isArray(attr.values)) return false;
+          return [...selectedValues].some((v) => attr.values.includes(v));
         })
       )
     : tabProducts;
