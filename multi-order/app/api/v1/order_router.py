@@ -32,9 +32,10 @@ async def create_order(
 @router.get("/{order_id}", response_model=OrderRead)
 async def get_order(
     order_id: UUID,
+    current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Order:
-    return await OrderService(db).get_order(order_id)
+    return await OrderService(db).get_order_for_actor(order_id, current_user)
 
 
 @router.post("/{order_id}/transition", response_model=OrderRead)
