@@ -1,16 +1,28 @@
 import { Link, useNavigate } from "react-router-dom";
-import { Minus, Plus, X, ShoppingBag, ArrowRight } from "lucide-react";
-import { useCartStore } from "../../../store/cartStore";
+import { Minus, Plus, X, ShoppingBag, ArrowRight, Package } from "lucide-react";
+import { useCartQuery, useRemoveCartItem, useUpdateCartItemQty } from "../../../hooks/useCart";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 
 export default function CartPage() {
   const navigate = useNavigate();
-  const { items, removeItem, updateQuantity } = useCartStore();
-  const total = items.reduce((acc, i) => acc + i.product.price * i.quantity, 0);
-  const currency = items[0]?.product.currency ?? "CAD";
+  const { data, isLoading } = useCartQuery();
+  const removeItem = useRemoveCartItem();
+  const updateQty = useUpdateCartItemQty();
 
-  if (items.length === 0) {
+  const allItems = data?.tenants?.flatMap((t) => t.items) ?? [];
+  const total = data?.total ?? 0;
+  const currency = data?.currency ?? "CAD";
+
+  if (isLoading) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="w-6 h-6 border-2 border-stone-200 border-t-stone-600 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (allItems.length === 0) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-6">
         <ShoppingBag size={44} strokeWidth={1} className="text-stone-200 mb-6" />
@@ -37,7 +49,7 @@ export default function CartPage() {
       <div className="max-w-7xl mx-auto px-6 pt-14 pb-8 border-b border-stone-100">
         <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">Mon panier</p>
         <h1 className="text-4xl font-serif font-light text-stone-900">
-          {items.length} article{items.length > 1 ? "s" : ""}
+          {allItems.length} article{allItems.length > 1 ? "s" : ""}
         </h1>
       </div>
 
@@ -46,77 +58,52 @@ export default function CartPage() {
 
         {/* ── Liste articles ───────────────────────────────────────────── */}
         <div className="divide-y divide-stone-100">
-          {items.map(({ product, shopSlug, quantity }) => {
-            const variantId = product.variant?.id ?? null;
-            const stock = product.variant?.stock ?? product.stock ?? 0;
+          {allItems.map((item) => (
+            <div key={item.id} className="flex gap-5 py-6">
 
-            return (
-              <div key={product.id + (variantId ?? "")} className="flex gap-5 py-6">
-
-                {/* Image */}
-                <Link to={ROUTES.PRODUCT(shopSlug, product.id)} className="shrink-0">
-                  <div className="w-24 h-32 bg-stone-100 overflow-hidden">
-                    {product.main_image ? (
-                      <img
-                        src={product.main_image}
-                        alt={product.title}
-                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-                      />
-                    ) : null}
-                  </div>
-                </Link>
-
-                {/* Infos */}
-                <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                  <p className="text-[10px] tracking-[0.25em] uppercase text-stone-400">{shopSlug}</p>
-                  <Link
-                    to={ROUTES.PRODUCT(shopSlug, product.id)}
-                    className="text-sm font-medium text-stone-900 hover:underline underline-offset-2 truncate"
-                  >
-                    {product.title}
-                  </Link>
-                  {product.variant && (
-                    <p className="text-xs text-stone-400">
-                      {Object.entries(product.variant.attrs).map(([k, v]) => `${k} : ${v}`).join(" · ")}
-                    </p>
-                  )}
-                  <p className="text-sm font-medium text-stone-900 mt-auto">
-                    {formatPrice(product.price * quantity, product.currency ?? "CAD")}
-                  </p>
-                </div>
-
-                {/* Contrôles */}
-                <div className="flex flex-col items-end justify-between shrink-0">
-                  <button
-                    onClick={() => removeItem(product.id, variantId)}
-                    className="text-stone-300 hover:text-stone-700 transition-colors"
-                    aria-label="Supprimer"
-                  >
-                    <X size={14} strokeWidth={1.5} />
-                  </button>
-
-                  <div className="flex items-center border border-stone-200">
-                    <button
-                      onClick={() => updateQuantity(product.id, quantity - 1, variantId)}
-                      disabled={quantity <= 1}
-                      className="w-8 h-8 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors"
-                    >
-                      <Minus size={11} strokeWidth={1.5} />
-                    </button>
-                    <span className="w-8 text-center text-xs font-medium text-stone-900">{quantity}</span>
-                    <button
-                      onClick={() => updateQuantity(product.id, quantity + 1, variantId)}
-                      disabled={quantity >= stock}
-                      className="w-8 h-8 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors"
-                    >
-                      <Plus size={11} strokeWidth={1.5} />
-                    </button>
-                  </div>
-                </div>
-
+              {/* Image placeholder */}
+              <div className="w-24 h-32 bg-stone-100 shrink-0 flex items-center justify-center">
+                <Package size={20} strokeWidth={1} className="text-stone-300" />
               </div>
-            );
-          })}
+
+              {/* Infos */}
+              <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                <p className="text-sm font-medium text-stone-900 truncate">{item.title_snapshot}</p>
+                <p className="text-sm font-medium text-stone-900 mt-auto">
+                  {formatPrice(item.unit_price_snapshot * item.qty, item.currency ?? currency)}
+                </p>
+              </div>
+
+              {/* Contrôles */}
+              <div className="flex flex-col items-end justify-between shrink-0">
+                <button
+                  onClick={() => removeItem.mutate(item.id)}
+                  className="text-stone-300 hover:text-stone-700 transition-colors"
+                  aria-label="Supprimer"
+                >
+                  <X size={14} strokeWidth={1.5} />
+                </button>
+
+                <div className="flex items-center border border-stone-200">
+                  <button
+                    onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty - 1 })}
+                    disabled={item.qty <= 1}
+                    className="w-8 h-8 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors"
+                  >
+                    <Minus size={11} strokeWidth={1.5} />
+                  </button>
+                  <span className="w-8 text-center text-xs font-medium text-stone-900">{item.qty}</span>
+                  <button
+                    onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty + 1 })}
+                    className="w-8 h-8 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors"
+                  >
+                    <Plus size={11} strokeWidth={1.5} />
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          ))}
         </div>
 
         {/* ── Résumé latéral ───────────────────────────────────────────── */}
@@ -125,14 +112,14 @@ export default function CartPage() {
 
           {/* Ligne articles */}
           <div className="flex flex-col gap-3">
-            {items.map(({ product, quantity }) => (
-              <div key={product.id} className="flex justify-between items-start gap-4">
+            {allItems.map((item) => (
+              <div key={item.id} className="flex justify-between items-start gap-4">
                 <span className="text-xs text-stone-600 truncate flex-1">
-                  {product.title}
-                  <span className="text-stone-400 ml-1">×{quantity}</span>
+                  {item.title_snapshot}
+                  <span className="text-stone-400 ml-1">×{item.qty}</span>
                 </span>
                 <span className="text-xs font-medium text-stone-900 shrink-0">
-                  {formatPrice(product.price * quantity, product.currency ?? "CAD")}
+                  {formatPrice(item.subtotal, item.currency ?? currency)}
                 </span>
               </div>
             ))}

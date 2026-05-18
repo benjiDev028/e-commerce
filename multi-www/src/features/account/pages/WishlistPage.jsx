@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Heart, Package, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { useWishlistStore } from "../../../store/wishlistStore";
-import { useCartStore } from "../../../store/cartStore";
+import { useAddToCart } from "../../../hooks/useCart";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { toSlug } from "../../../utils/toSlug";
@@ -10,7 +10,7 @@ import WishlistButton from "../../../components/ui/WishlistButton";
 
 export default function WishlistPage() {
   const navigate = useNavigate();
-  const addItem = useCartStore((s) => s.addItem);
+  const addToCart = useAddToCart();
   const { items } = useWishlistStore();
 
   if (items.length === 0) {
@@ -51,9 +51,12 @@ export default function WishlistPage() {
             e.preventDefault();
             e.stopPropagation();
             if (hasVariants) { navigate(productUrl); return; }
-            addItem({ ...product }, shopSlug, 1);
-            toast.success(`${product.title} ajouté au panier`, {
-              action: { label: "Voir le panier", onClick: () => navigate(ROUTES.CART) },
+            addToCart.mutate({ product_id: product.id, qty: 1 }, {
+              onSuccess: () => {
+                toast.success(`${product.title} ajouté au panier`, {
+                  action: { label: "Voir le panier", onClick: () => navigate(ROUTES.CART) },
+                });
+              },
             });
           };
 

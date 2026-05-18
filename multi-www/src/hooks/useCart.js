@@ -1,0 +1,58 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { cartApi } from "../lib/api/cart.api";
+import { useCartStore } from "../store/cartStore";
+
+export function useCartQuery() {
+  return useQuery({
+    queryKey: ["cart"],
+    queryFn: cartApi.getActiveCart,
+    retry: false,
+  });
+}
+
+export function useAddToCart() {
+  const queryClient = useQueryClient();
+  const { setCartToken } = useCartStore();
+
+  return useMutation({
+    mutationFn: async ({ product_id, qty }) => {
+      const cart = await cartApi.createOrGetCart();
+      if (cart.cart_token) {
+        localStorage.setItem("cart_token", cart.cart_token);
+        setCartToken(cart.cart_token);
+      }
+      return cartApi.addItem({ product_id, qty });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
+    },
+  });
+}
+
+export function useRemoveCartItem() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (itemId) => cartApi.removeItem(itemId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
+    },
+  });
+}
+
+export function useUpdateCartItemQty() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ itemId, qty }) => cartApi.updateItemQty(itemId, qty),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
+    },
+  });
+}
+
+export function useCartCount() {
+  const { data } = useCartQuery();
+  if (!data?.tenants) return 0;
+  return data.tenants.flatMap((t) => t.items).reduce((acc, i) => acc + i.qty, 0);
+}
