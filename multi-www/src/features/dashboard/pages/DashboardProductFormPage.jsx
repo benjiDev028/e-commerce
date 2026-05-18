@@ -223,6 +223,7 @@ export default function DashboardProductFormPage() {
 
   // État variantes
   const [variantData, setVariantData] = useState({ attributes: [], variants: [] });
+  const [variantsDirty, setVariantsDirty] = useState(false);
 
   // Pré-remplir depuis la catégorie (mode création)
   useEffect(() => {
@@ -240,6 +241,7 @@ export default function DashboardProductFormPage() {
         attributes: product.attributes ?? [],
         variants:   product.variants   ?? [],
       });
+      setVariantsDirty(false);
     }
   }, [isEdit, product]);
 
@@ -329,8 +331,12 @@ export default function DashboardProductFormPage() {
         price:       data.price,
         stock:       totalStock,
         status:      data.status,
-        attributes:  variantData.attributes,
-        variants:    variantData.variants,
+        // N'envoyer attributes/variants que s'il y a des variantes
+        // (sinon le backend met stock=0 et force INACTIVE)
+        ...(hasVariants && {
+          attributes: variantData.attributes,
+          variants:   variantData.variants,
+        }),
       });
     } else {
       createProduct({
@@ -563,7 +569,7 @@ export default function DashboardProductFormPage() {
               <VariantBuilder
                 attributes={variantData.attributes}
                 variants={variantData.variants}
-                onChange={setVariantData}
+                onChange={(data) => { setVariantData(data); if (isEdit) setVariantsDirty(true); }}
                 locked={!isEdit}
               />
               {variantData.variants.length > 0 && (
@@ -614,7 +620,7 @@ export default function DashboardProductFormPage() {
         <div className="flex items-center gap-3 pt-2">
           <button
             type="submit"
-            disabled={isPending || (isEdit && !isDirty && pendingFiles.length === 0)}
+            disabled={isPending || (isEdit && !isDirty && !variantsDirty && pendingFiles.length === 0)}
             className="bg-stone-900 text-white px-6 py-2.5 text-xs font-medium tracking-[0.15em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 flex items-center gap-2"
           >
             {isPending && (

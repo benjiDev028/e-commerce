@@ -1,4 +1,5 @@
 from decimal import Decimal
+from typing import Optional
 from uuid import UUID
 
 import httpx
@@ -19,6 +20,7 @@ class CatalogProductSnapshot(BaseModel):
     currency: str
     stock: int
     status: str
+    main_image: Optional[str] = None
 
 
 class CatalogClient:

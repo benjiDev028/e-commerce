@@ -446,6 +446,7 @@ class ProductService:
                     currency=row["currency"],
                     stock=row["stock"],
                     main_image=row.get("main_image"),
+                    attributes=row.get("attributes") or [],
                 )
             )
 
