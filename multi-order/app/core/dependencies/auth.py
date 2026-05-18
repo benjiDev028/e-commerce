@@ -24,6 +24,7 @@ def get_optional_current_user(request: Request) -> dict[str, Any] | None:
         "user_id": user_id,
         "role": user.get("role"),
         "email": user.get("email"),
+        "tenant_id": user.get("tenant_id"),
     }
 
 
