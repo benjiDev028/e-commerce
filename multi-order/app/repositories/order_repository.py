@@ -33,6 +33,16 @@ class OrderRepository:
 
     async def count_by_user(self, user_id: str, status_filter: str | None = None) -> int:
         statement = select(func.count(Order.id)).where(Order.user_id == user_id)
+
+        if status_filter:
+            statement = statement.where(Order.status == status_filter)
+
+        result = await self.db.execute(statement)
+        return int(result.scalar_one())
+
+    async def count_by_tenant(self, tenant_id: int, status_filter: str | None = None) -> int:
+        statement = select(func.count(Order.id)).where(Order.tenant_id == tenant_id)
+
         if status_filter:
             statement = statement.where(Order.status == status_filter)
 
@@ -69,3 +79,27 @@ class OrderRepository:
 
         result = await self.db.execute(statement)
         return [(order, int(count)) for order, count in result.all()]
+
+    async def list_by_tenant(
+        self,
+        *,
+        tenant_id: int,
+        status_filter: str | None,
+        limit: int,
+        offset: int,
+        sort: str,
+    ) -> list[Order]:
+        order_by = Order.created_at.asc() if sort == "oldest" else Order.created_at.desc()
+        statement = (
+            select(Order)
+            .options(selectinload(Order.items))
+            .where(Order.tenant_id == tenant_id)
+            .order_by(order_by)
+            .limit(limit)
+            .offset(offset)
+        )
+        if status_filter:
+            statement = statement.where(Order.status == status_filter)
+
+        result = await self.db.execute(statement)
+        return list(result.scalars().all())
