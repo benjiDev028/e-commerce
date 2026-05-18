@@ -176,11 +176,13 @@ export default function DashboardProductFormPage() {
     staleTime: 10 * 60 * 1000,
   });
 
-  // Produit existant (edit)
+  // Produit existant (edit) — staleTime élevé pour éviter le refetch en arrière-plan
+  // qui réinitialiserait le formulaire pendant que l'utilisateur édite
   const { data: product, isLoading: loadingProduct } = useQuery({
     queryKey: ["product", id],
     queryFn: () => productApi.getById(id),
     enabled: isEdit,
+    staleTime: 5 * 60 * 1000,
   });
 
   const categories = Array.isArray(categoriesData) ? categoriesData : categoriesData?.data ?? [];
@@ -198,9 +200,10 @@ export default function DashboardProductFormPage() {
     defaultValues: { currency: "CAD", status: "ACTIVE" },
   });
 
-  // Pré-remplir en mode édition
+  // Pré-remplir en mode édition — ne pas reset si le form a déjà été modifié
+  // (protection contre le refetch arrière-plan qui écraserait les saisies)
   useEffect(() => {
-    if (isEdit && product) {
+    if (isEdit && product && !isDirty) {
       reset({
         description: product.description ?? "",
         price:       Number(product.price),
@@ -208,7 +211,7 @@ export default function DashboardProductFormPage() {
         status:      product.status,
       });
     }
-  }, [isEdit, product, reset]);
+  }, [isEdit, product]); // eslint-disable-line
 
   const descValue       = watch("description") ?? "";
   const selectedCatId   = watch("category_id");
@@ -223,6 +226,7 @@ export default function DashboardProductFormPage() {
 
   // État variantes
   const [variantData, setVariantData] = useState({ attributes: [], variants: [] });
+  const [variantsDirty, setVariantsDirty] = useState(false);
 
   // Pré-remplir depuis la catégorie (mode création)
   useEffect(() => {
@@ -240,6 +244,7 @@ export default function DashboardProductFormPage() {
         attributes: product.attributes ?? [],
         variants:   product.variants   ?? [],
       });
+      setVariantsDirty(false);
     }
   }, [isEdit, product]);
 
@@ -329,8 +334,12 @@ export default function DashboardProductFormPage() {
         price:       data.price,
         stock:       totalStock,
         status:      data.status,
-        attributes:  variantData.attributes,
-        variants:    variantData.variants,
+        // N'envoyer attributes/variants que s'il y a des variantes
+        // (sinon le backend met stock=0 et force INACTIVE)
+        ...(hasVariants && {
+          attributes: variantData.attributes,
+          variants:   variantData.variants,
+        }),
       });
     } else {
       createProduct({
@@ -563,7 +572,7 @@ export default function DashboardProductFormPage() {
               <VariantBuilder
                 attributes={variantData.attributes}
                 variants={variantData.variants}
-                onChange={setVariantData}
+                onChange={(data) => { setVariantData(data); if (isEdit) setVariantsDirty(true); }}
                 locked={!isEdit}
               />
               {variantData.variants.length > 0 && (
@@ -614,7 +623,7 @@ export default function DashboardProductFormPage() {
         <div className="flex items-center gap-3 pt-2">
           <button
             type="submit"
-            disabled={isPending || (isEdit && !isDirty && pendingFiles.length === 0)}
+            disabled={isPending || (isEdit && !isDirty && !variantsDirty && pendingFiles.length === 0)}
             className="bg-stone-900 text-white px-6 py-2.5 text-xs font-medium tracking-[0.15em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 flex items-center gap-2"
           >
             {isPending && (

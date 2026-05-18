@@ -204,6 +204,8 @@ class ProductRepository:
         if category_id is not None:
             conditions.append(Product.category_id == category_id)
 
+        pi = aliased(ProductImage)
+
         try:
             count_stmt = (
                 select(func.count())
@@ -224,8 +226,10 @@ class ProductRepository:
                     Product.status,
                     Product.created_at,
                     Category.name.label("category_name"),
+                    pi.url.label("main_image"),
                 )
                 .join(Category, Product.category_id == Category.id)
+                .outerjoin(pi, and_(pi.product_id == Product.id, pi.sort_order == 1))
                 .where(*conditions)
                 .order_by(desc(Product.created_at))
                 .limit(limit)
@@ -407,6 +411,7 @@ class ProductRepository:
                     Product.price,
                     Product.currency,
                     Product.stock,
+                    Product.attributes,
                     Product.created_at,
                     Category.name.label("category_name"),
                     pi.url.label("main_image"),

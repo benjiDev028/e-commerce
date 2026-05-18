@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MapPin, Package, CheckCircle, ShoppingBag } from "lucide-react";
 import Stepper from "../../../components/ui/Stepper";
-import { useCartStore } from "../../../store/cartStore";
+import { useCartQuery } from "../../../hooks/useCart";
 import { useAuthStore } from "../../../store/authStore";
 import { userApi } from "../../../lib/api/user.api";
 import { orderApi } from "../../../lib/api/order.api";
@@ -95,33 +95,26 @@ function AddressStep({ userId, selected, onSelect, onNext }) {
 
 // ─── Step 1 — Récap & confirmation ────────────────────────────────────────────
 
-function ConfirmStep({ address, items, onBack, onConfirm, isPending }) {
-  const total = items.reduce((acc, i) => acc + i.product.price * i.quantity, 0);
-  const currency = items[0]?.product?.currency ?? "CAD";
-
+function ConfirmStep({ address, flatItems, total, currency, onBack, onConfirm, isPending }) {
   return (
     <div className="space-y-6">
       {/* Articles */}
       <div>
         <h2 className="text-sm font-medium text-stone-900 mb-3">
-          Récapitulatif ({items.length} article{items.length > 1 ? "s" : ""})
+          Récapitulatif ({flatItems.length} article{flatItems.length > 1 ? "s" : ""})
         </h2>
         <div className="border border-stone-100 divide-y divide-stone-50">
-          {items.map(({ product, quantity }) => (
-            <div key={product.id} className="flex items-center gap-4 px-4 py-3">
+          {flatItems.map((item) => (
+            <div key={item.id} className="flex items-center gap-4 px-4 py-3">
               <div className="w-10 h-10 bg-stone-100 shrink-0 flex items-center justify-center">
-                {product.main_image ? (
-                  <img src={product.main_image} alt={product.title} className="w-full h-full object-cover" />
-                ) : (
-                  <Package size={14} strokeWidth={1} className="text-stone-300" />
-                )}
+                <Package size={14} strokeWidth={1} className="text-stone-300" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-stone-900 truncate">{product.title}</p>
-                <p className="text-xs text-stone-400">Qté : {quantity}</p>
+                <p className="text-xs font-medium text-stone-900 truncate">{item.title_snapshot}</p>
+                <p className="text-xs text-stone-400">Qté : {item.qty}</p>
               </div>
               <p className="text-xs font-medium text-stone-900 shrink-0">
-                {formatPrice(product.price * quantity, currency)}
+                {formatPrice(item.subtotal, item.currency ?? currency)}
               </p>
             </div>
           ))}
@@ -197,17 +190,22 @@ function SuccessStep({ orderId }) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function CheckoutPage() {
-  const { items, clearCart } = useCartStore();
+  const queryClient = useQueryClient();
+  const { data: cart, isLoading } = useCartQuery();
   const user = useAuthStore((s) => s.user);
   const [step, setStep] = useState(0);
   const [address, setAddress] = useState(null);
   const [orderId, setOrderId] = useState(null);
 
+  const flatItems = cart?.tenants?.flatMap((t) => t.items) ?? [];
+  const total = cart?.total ?? 0;
+  const currency = cart?.currency ?? "CAD";
+
   const { mutate: placeOrder, isPending } = useMutation({
     mutationFn: (data) => orderApi.create(data),
     onSuccess: (res) => {
       setOrderId(res?.id ?? res?.order_id ?? null);
-      clearCart();
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
       setStep(2);
     },
     onError: (err) => {
@@ -216,7 +214,7 @@ export default function CheckoutPage() {
   });
 
   // Panier vide → rediriger
-  if (items.length === 0 && step < 2) {
+  if (!isLoading && flatItems.length === 0 && step < 2) {
     return (
       <div className="min-h-screen bg-stone-50 flex flex-col items-center justify-center gap-4">
         <ShoppingBag size={40} strokeWidth={1} className="text-stone-300" />
@@ -231,7 +229,7 @@ export default function CheckoutPage() {
   const handleConfirm = () => {
     placeOrder({
       address_id: address.id,
-      items: items.map((i) => ({ product_id: i.product.id, quantity: i.quantity })),
+      items: flatItems.map((i) => ({ product_id: i.product_id, quantity: i.qty })),
     });
   };
 
@@ -266,7 +264,9 @@ export default function CheckoutPage() {
           {step === 1 && (
             <ConfirmStep
               address={address}
-              items={items}
+              flatItems={flatItems}
+              total={total}
+              currency={currency}
               onBack={() => setStep(0)}
               onConfirm={handleConfirm}
               isPending={isPending}

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { ROUTES } from "../constants/routes";
 import { productApi } from "../lib/api/product.api";
 import { categoryApi } from "../lib/api/category.api";
-import { useCartStore } from "../store/cartStore";
+import { useAddToCart } from "../hooks/useCart";
 import { formatPrice } from "../utils/formatPrice";
 import { toSlug } from "../utils/toSlug";
 import WishlistButton from "../components/ui/WishlistButton";
@@ -99,7 +99,7 @@ function CategorySkeleton() {
 
 function ProductCard({ product, isNew = false }) {
   const navigate = useNavigate();
-  const addItem = useCartStore((s) => s.addItem);
+  const addToCart = useAddToCart();
   const shopSlug = product.tenant_name ? toSlug(product.tenant_name) : "boutique";
   const productUrl = ROUTES.PRODUCT(shopSlug, product.id);
   const isLowStock = product.stock > 0 && product.stock <= 5;
@@ -109,9 +109,12 @@ function ProductCard({ product, isNew = false }) {
     e.preventDefault();
     e.stopPropagation();
     if (hasVariants) { navigate(productUrl); return; }
-    addItem({ ...product }, shopSlug, 1);
-    toast.success(`${product.title} ajouté au panier`, {
-      action: { label: "Voir le panier", onClick: () => navigate(ROUTES.CART) },
+    addToCart.mutate({ product_id: product.id, qty: 1 }, {
+      onSuccess: () => {
+        toast.success(`${product.title} ajouté au panier`, {
+          action: { label: "Voir le panier", onClick: () => navigate(ROUTES.CART) },
+        });
+      },
     });
   };
 
@@ -263,7 +266,7 @@ export default function HomePage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {catsLoading
             ? Array.from({ length: 8 }).map((_, i) => <CategorySkeleton key={i} />)
-            : categories.slice(0, 8).map((cat, i) => (
+            : categories.filter((c) => !c.parent_id).slice(0, 8).map((cat, i) => (
                 <CategoryCard key={cat.id} category={cat} index={i} />
               ))
           }

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Package, Minus, Plus, ShoppingBag, AlertTriangle } from "lucide-react";
 import { productApi } from "../../../lib/api/product.api";
-import { useCartStore } from "../../../store/cartStore";
+import { useAddToCart } from "../../../hooks/useCart";
 import { formatPrice } from "../../../utils/formatPrice";
 import { toSlug } from "../../../utils/toSlug";
 import { ROUTES } from "../../../constants/routes";
@@ -38,7 +38,7 @@ function ProductSkeleton() {
 export default function ProductPage() {
   const { shopSlug, productId } = useParams();
   const navigate = useNavigate();
-  const addItem = useCartStore((s) => s.addItem);
+  const addToCart = useAddToCart();
   const [qty, setQty] = useState(1);
   const [selectedAttrs, setSelectedAttrs] = useState({});
   const [selectedImage, setSelectedImage] = useState(null);
@@ -51,19 +51,14 @@ export default function ProductPage() {
 
   const handleAddToCart = () => {
     if (!product) return;
-    const _hasVariants = product.attributes?.length > 0 && product.variants?.length > 0;
-    const _variant = _hasVariants ? findVariant(product.variants, selectedAttrs) : null;
-    const basePrice = parseFloat(product.price);
-    const effectivePrice = _variant?.price ?? basePrice;
-    addItem(
-      { ...product, price: effectivePrice, variant: _variant ?? undefined },
-      shopSlug,
-      qty
-    );
-    toast.success(`${product.title} ajouté au panier`, {
-      action: {
-        label: "Voir le panier",
-        onClick: () => navigate(ROUTES.CART),
+    addToCart.mutate({ product_id: product.id, qty }, {
+      onSuccess: () => {
+        toast.success(`${product.title} ajouté au panier`, {
+          action: {
+            label: "Voir le panier",
+            onClick: () => navigate(ROUTES.CART),
+          },
+        });
       },
     });
   };
