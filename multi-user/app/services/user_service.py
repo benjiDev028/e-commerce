@@ -3,7 +3,7 @@
 from uuid import uuid4, UUID
 from datetime import datetime, timezone
 from fastapi import HTTPException, status
-from app.db.schemas.user import UserCreate, UserRead
+from app.db.schemas.user import UserCreate, UserRead, UserAdminUpdate
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.user import User, UserRole
@@ -121,6 +121,29 @@ class UserService:
 
         user.role = UserRole.owner
         logger.info(f"Auto-promotion owner user_id={user_id}")
+        return await self.repo.update(user)
+
+    async def update_user_info(self, user_id: UUID, data: UserAdminUpdate) -> User:
+        """
+        Mise à jour des infos d'un utilisateur (admin seulement)
+        """
+        user = await self.repo.get_by_id(user_id)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Utilisateur introuvable"
+            )
+        if data.first_name is not None:
+            user.first_name = data.first_name
+        if data.last_name is not None:
+            user.last_name = data.last_name
+        if data.phone_number is not None:
+            user.phone_number = data.phone_number
+        if data.is_active is not None:
+            user.is_active = data.is_active
+        if data.role is not None:
+            user.role = data.role
+        logger.info(f"Admin update user id={user_id}")
         return await self.repo.update(user)
 
     async def promote_to_owner(self, user_id: UUID) -> User:

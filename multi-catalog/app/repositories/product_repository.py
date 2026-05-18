@@ -269,6 +269,7 @@ class ProductRepository:
                 count_stmt = count_stmt.where(*conditions)
             total: int = (await self.db.execute(count_stmt)).scalar_one()
 
+            pi = aliased(ProductImage)
             stmt = (
                 select(
                     Product.id,
