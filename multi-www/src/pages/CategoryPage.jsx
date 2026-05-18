@@ -5,7 +5,7 @@ import { Package, ShoppingBag, X, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { categoryApi } from "../lib/api/category.api";
 import { productApi } from "../lib/api/product.api";
-import { useCartStore } from "../store/cartStore";
+import { useAddToCart } from "../hooks/useCart";
 import { ROUTES } from "../constants/routes";
 import { formatPrice } from "../utils/formatPrice";
 import { toSlug } from "../utils/toSlug";
@@ -20,7 +20,7 @@ const isHexColor = (v) => /^#[0-9A-Fa-f]{3,6}$/.test(v);
 
 function ProductCard({ product }) {
   const navigate = useNavigate();
-  const addItem = useCartStore((s) => s.addItem);
+  const addToCart = useAddToCart();
   const shopSlug = product.tenant_name ? toSlug(product.tenant_name) : "boutique";
   const productUrl = ROUTES.PRODUCT(shopSlug, product.id);
   const isLowStock = product.stock > 0 && product.stock <= 5;
@@ -33,9 +33,12 @@ function ProductCard({ product }) {
     e.preventDefault();
     e.stopPropagation();
     if (hasVariants) { navigate(productUrl); return; }
-    addItem({ ...product }, shopSlug, 1);
-    toast.success(`${product.title} ajouté au panier`, {
-      action: { label: "Voir le panier", onClick: () => navigate(ROUTES.CART) },
+    addToCart.mutate({ product_id: product.id, qty: 1 }, {
+      onSuccess: () => {
+        toast.success(`${product.title} ajouté au panier`, {
+          action: { label: "Voir le panier", onClick: () => navigate(ROUTES.CART) },
+        });
+      },
     });
   };
 

@@ -5,7 +5,7 @@ import { Menu, Search, ShoppingBag, User, X, ChevronDown, ArrowRight, LayoutDash
 import { cn } from "../../utils/cn";
 import { toSlug } from "../../utils/toSlug";
 import { useAuthStore } from "../../store/authStore";
-import { useCartStore } from "../../store/cartStore";
+import { useCartCount } from "../../hooks/useCart";
 import { ROUTES } from "../../constants/routes";
 import { authApi } from "../../lib/api/auth.api";
 import { categoryApi } from "../../lib/api/category.api";
@@ -37,9 +37,7 @@ export function Navbar({ variant = "default", className }) {
   const navigate   = useNavigate();
   const location   = useLocation();
   const { user, logout } = useAuthStore();
-  const cartCount  = useCartStore((s) =>
-    s.items.reduce((acc, i) => acc + i.quantity, 0)
-  );
+  const cartCount  = useCartCount();
 
   // États UI
   const [searchOpen,     setSearchOpen]     = useState(false);
