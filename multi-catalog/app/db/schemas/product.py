@@ -145,6 +145,7 @@ class ProductOwnerItem(BaseModel):
     currency: Currency
     stock: int
     status: ProductStatus
+    main_image: Optional[str] = None
     created_at: datetime
 
 
@@ -167,6 +168,7 @@ class ProductListItem(BaseModel):
     currency: Currency
     stock: int
     main_image: Optional[str] = None
+    attributes: list[Any] = []
 
 
 class ProductListResponse(BaseModel):

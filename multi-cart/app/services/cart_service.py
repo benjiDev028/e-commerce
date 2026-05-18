@@ -132,6 +132,7 @@ class CartService:
             qty=qty,
             unit_price_snapshot=Decimal(product.price),
             title_snapshot=product.title,
+            image_snapshot=product.main_image,
             currency=product.currency,
         )
         created = await self.item_repository.create(cart_item)
@@ -168,6 +169,7 @@ class CartService:
                         id=item.id,
                         product_id=item.product_id,
                         title_snapshot=item.title_snapshot,
+                        image_snapshot=item.image_snapshot,
                         unit_price_snapshot=_money_to_float(item.unit_price_snapshot),
                         qty=item.qty,
                         subtotal=_money_to_float(item_subtotal),
@@ -288,6 +290,7 @@ class CartService:
                         qty=guest_item.qty,
                         unit_price_snapshot=guest_item.unit_price_snapshot,
                         title_snapshot=guest_item.title_snapshot,
+                        image_snapshot=guest_item.image_snapshot,
                         currency=guest_item.currency,
                     )
                 )

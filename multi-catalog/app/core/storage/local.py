@@ -40,13 +40,13 @@ async def save_upload(file: UploadFile, product_id: str) -> str:
     (dir_path / filename).write_bytes(content)
     logger.info(f"Image sauvegardée : {dir_path / filename}")
 
-    return f"{settings.API_BASE_URL.rstrip('/')}/uploads/products/{product_id}/{filename}"
+    return f"{settings.REACT_APP_CATALOG_URL.rstrip('/')}/uploads/products/{product_id}/{filename}"
 
 
 def delete_file(url: str) -> None:
     """Supprime le fichier local correspondant à l'URL. Silencieux si absent."""
     try:
-        prefix = f"{settings.API_BASE_URL.rstrip('/')}/uploads/"
+        prefix = f"{settings.REACT_APP_CATALOG_URL.rstrip('/')}/uploads/"
         if url.startswith(prefix):
             rel = url[len(prefix):]
             path = Path(settings.UPLOAD_DIR) / rel
