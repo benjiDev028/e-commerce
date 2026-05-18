@@ -1,0 +1,305 @@
+{
+  "info": {
+    "_postman_id": "7c0ebf3a-1eb6-40db-a1b6-000000000008",
+    "name": "Order Service - ORD-005",
+    "description": "Tests Postman pour ORD-005: machine d'etat stricte des commandes.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "function base64url(input) {",
+          "  return CryptoJS.enc.Base64.stringify(input).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+          "}",
+          "function signJwt(payload, secret) {",
+          "  const header = { alg: 'HS256', typ: 'JWT' };",
+          "  const encodedHeader = base64url(CryptoJS.enc.Utf8.parse(JSON.stringify(header)));",
+          "  const encodedPayload = base64url(CryptoJS.enc.Utf8.parse(JSON.stringify(payload)));",
+          "  const data = encodedHeader + '.' + encodedPayload;",
+          "  const signature = base64url(CryptoJS.HmacSHA256(data, secret));",
+          "  return data + '.' + signature;",
+          "}",
+          "const now = Math.floor(Date.now() / 1000);",
+          "const jwtSecret = pm.environment.get('jwt_secret');",
+          "pm.environment.set('owner_jwt', signJwt({",
+          "  sub: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',",
+          "  role: 'owner',",
+          "  tenant_id: Number(pm.environment.get('tenant_id')),",
+          "  email: 'owner@example.test',",
+          "  type: 'access',",
+          "  iat: now,",
+          "  exp: now + 900,",
+          "  iss: pm.environment.get('jwt_issuer'),",
+          "  aud: pm.environment.get('jwt_audience')",
+          "}, jwtSecret));",
+          "pm.environment.set('other_owner_jwt', signJwt({",
+          "  sub: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',",
+          "  role: 'owner',",
+          "  tenant_id: Number(pm.environment.get('other_tenant_id')),",
+          "  email: 'other-owner@example.test',",
+          "  type: 'access',",
+          "  iat: now,",
+          "  exp: now + 900,",
+          "  iss: pm.environment.get('jwt_issuer'),",
+          "  aud: pm.environment.get('jwt_audience')",
+          "}, jwtSecret));",
+          "pm.environment.set('admin_jwt', signJwt({",
+          "  sub: 'cccccccc-cccc-cccc-cccc-cccccccccccc',",
+          "  role: 'admin',",
+          "  email: 'admin@example.test',",
+          "  type: 'access',",
+          "  iat: now,",
+          "  exp: now + 900,",
+          "  iss: pm.environment.get('jwt_issuer'),",
+          "  aud: pm.environment.get('jwt_audience')",
+          "}, jwtSecret));",
+          "pm.environment.set('customer_jwt', signJwt({",
+          "  sub: pm.environment.get('user_id'),",
+          "  role: 'customer',",
+          "  email: 'customer@example.test',",
+          "  type: 'access',",
+          "  iat: now,",
+          "  exp: now + 900,",
+          "  iss: pm.environment.get('jwt_issuer'),",
+          "  aud: pm.environment.get('jwt_audience')",
+          "}, jwtSecret));",
+          "pm.environment.set('service_jwt', signJwt({",
+          "  sub: 'cart-service',",
+          "  type: 'service',",
+          "  scopes: ['orders:create'],",
+          "  iat: now,",
+          "  exp: now + 300,",
+          "  iss: pm.environment.get('service_jwt_issuer'),",
+          "  aud: pm.environment.get('service_jwt_audience')",
+          "}, pm.environment.get('service_jwt_secret')));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup - Create Main Order",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{service_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": \"{{user_id}}\",\n  \"tenant_id\": {{tenant_id}},\n  \"tenant_name\": \"Boutique ORD-005\",\n  \"delivery_method\": \"HOME\",\n  \"address_snapshot\": {\n    \"street\": \"123 Rue Principale\",\n    \"city\": \"Montreal\",\n    \"postal_code\": \"H1A 1A1\",\n    \"country\": \"CA\"\n  },\n  \"pickup_snapshot\": null,\n  \"currency\": \"USD\",\n  \"delivery_fee\": 9.99,\n  \"items\": [\n    {\n      \"product_id\": \"55555555-5555-5555-5555-555555555555\",\n      \"title_snapshot\": \"iPhone 15 Pro\",\n      \"unit_price_snapshot\": 999.99,\n      \"qty\": 1\n    }\n  ]\n}"
+        },
+        "url": "{{order_url}}/orders"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('setup order created', function () { pm.response.to.have.status(201); });",
+              "pm.environment.set('order_id', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ORD-005 - Reject Direct Delivery",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{owner_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"DELIVERED\",\n  \"metadata\": {\n    \"note\": \"Transition directe interdite\"\n  }\n}"
+        },
+        "url": "{{order_url}}/orders/{{order_id}}/status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('direct transition rejected', function () { pm.response.to.have.status(400); });",
+              "pm.test('message names transition', function () {",
+              "  pm.expect(pm.response.json().detail).to.include('PENDING -> DELIVERED');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ORD-005 - Confirm",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{owner_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CONFIRMED\",\n  \"metadata\": {\n    \"note\": \"Paiement confirme\"\n  }\n}"
+        },
+        "url": "{{order_url}}/orders/{{order_id}}/status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('order confirmed', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('status and event returned', function () {",
+              "  pm.expect(body.status).to.eql('CONFIRMED');",
+              "  pm.expect(body.event.event_type).to.eql('CONFIRMED');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ORD-005 - Owner Cannot Cancel Confirmed",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{owner_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CANCELLED\",\n  \"metadata\": {\n    \"reason\": \"Owner cannot cancel confirmed\"\n  }\n}"
+        },
+        "url": "{{order_url}}/orders/{{order_id}}/status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('owner confirmed cancellation rejected', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ORD-005 - Ship",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{owner_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"SHIPPED\",\n  \"metadata\": {\n    \"tracking_number\": \"XYZ123\",\n    \"note\": \"Expedie via Purolator\"\n  }\n}"
+        },
+        "url": "{{order_url}}/orders/{{order_id}}/status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('order shipped', function () { pm.response.to.have.status(200); });",
+              "pm.test('event shipped', function () { pm.expect(pm.response.json().event.event_type).to.eql('SHIPPED'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ORD-005 - Deliver",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{admin_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"DELIVERED\",\n  \"metadata\": {\n    \"note\": \"Livre au customer\"\n  }\n}"
+        },
+        "url": "{{order_url}}/orders/{{order_id}}/status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('order delivered', function () { pm.response.to.have.status(200); });",
+              "pm.test('event delivered', function () { pm.expect(pm.response.json().event.event_type).to.eql('DELIVERED'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup - Create Pending Cancel Order",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{service_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": \"{{user_id}}\",\n  \"tenant_id\": {{tenant_id}},\n  \"tenant_name\": \"Boutique ORD-005\",\n  \"delivery_method\": \"HOME\",\n  \"address_snapshot\": {\n    \"street\": \"123 Rue Principale\",\n    \"city\": \"Montreal\",\n    \"postal_code\": \"H1A 1A1\",\n    \"country\": \"CA\"\n  },\n  \"currency\": \"USD\",\n  \"delivery_fee\": 0,\n  \"items\": [\n    {\n      \"product_id\": \"66666666-6666-6666-6666-666666666666\",\n      \"title_snapshot\": \"Cable USB-C\",\n      \"unit_price_snapshot\": 29.99,\n      \"qty\": 1\n    }\n  ]\n}"
+        },
+        "url": "{{order_url}}/orders"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('pending cancel order created', function () { pm.response.to.have.status(201); });",
+              "pm.environment.set('cancel_order_id', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ORD-005 - Customer Cancels Pending",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{customer_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CANCELLED\",\n  \"metadata\": {\n    \"reason\": \"Customer requested cancellation\"\n  }\n}"
+        },
+        "url": "{{order_url}}/orders/{{cancel_order_id}}/status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('pending order cancelled by customer', function () { pm.response.to.have.status(200); });",
+              "pm.test('event cancelled', function () { pm.expect(pm.response.json().event.event_type).to.eql('CANCELLED'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
