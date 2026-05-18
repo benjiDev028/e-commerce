@@ -387,6 +387,7 @@ class ProductService:
                 currency=row["currency"],
                 stock=row["stock"],
                 status=row["status"],
+                main_image=row.get("main_image"),
                 created_at=row["created_at"],
             )
             for row in rows
