@@ -58,6 +58,17 @@ class UserCreate(BaseModel):
 
 
 # -------------------------
+# ADMIN UPDATE MODEL
+# -------------------------
+class UserAdminUpdate(BaseModel):
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    phone_number: Optional[str] = Field(default=None, pattern=r"^\+?[0-9]{8,15}$")
+    is_active: Optional[bool] = None
+    role: Optional[UserRole] = None
+
+
+# -------------------------
 # LOGIN MODEL
 # -------------------------
 class UserLogin(BaseModel):
