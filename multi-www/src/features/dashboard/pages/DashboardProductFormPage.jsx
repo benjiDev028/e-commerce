@@ -176,11 +176,13 @@ export default function DashboardProductFormPage() {
     staleTime: 10 * 60 * 1000,
   });
 
-  // Produit existant (edit)
+  // Produit existant (edit) — staleTime élevé pour éviter le refetch en arrière-plan
+  // qui réinitialiserait le formulaire pendant que l'utilisateur édite
   const { data: product, isLoading: loadingProduct } = useQuery({
     queryKey: ["product", id],
     queryFn: () => productApi.getById(id),
     enabled: isEdit,
+    staleTime: 5 * 60 * 1000,
   });
 
   const categories = Array.isArray(categoriesData) ? categoriesData : categoriesData?.data ?? [];
@@ -198,9 +200,10 @@ export default function DashboardProductFormPage() {
     defaultValues: { currency: "CAD", status: "ACTIVE" },
   });
 
-  // Pré-remplir en mode édition
+  // Pré-remplir en mode édition — ne pas reset si le form a déjà été modifié
+  // (protection contre le refetch arrière-plan qui écraserait les saisies)
   useEffect(() => {
-    if (isEdit && product) {
+    if (isEdit && product && !isDirty) {
       reset({
         description: product.description ?? "",
         price:       Number(product.price),
@@ -208,7 +211,7 @@ export default function DashboardProductFormPage() {
         status:      product.status,
       });
     }
-  }, [isEdit, product, reset]);
+  }, [isEdit, product]); // eslint-disable-line
 
   const descValue       = watch("description") ?? "";
   const selectedCatId   = watch("category_id");
