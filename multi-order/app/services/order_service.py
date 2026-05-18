@@ -9,7 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models.order import Order
 from app.db.models.order_event import OrderEvent
 from app.db.models.order_item import OrderItem
-from app.db.schemas.order import OrderCancelRequest, OrderCreateRequest, OrderTransitionRequest, money
+from app.db.schemas.order import (
+    CustomerOrderListItem,
+    CustomerOrderListResponse,
+    OrderCancelRequest,
+    OrderCreateRequest,
+    OrderTransitionRequest,
+    money,
+)
 from app.enums.order_action import OrderAction
 from app.enums.order_event_type import OrderEventType
 from app.enums.order_status import OrderStatus
@@ -112,6 +119,50 @@ class OrderService:
                 detail="Order not found",
             )
         return full_order
+
+    async def list_customer_orders(
+        self,
+        *,
+        actor: dict[str, Any],
+        status_filter: OrderStatus | None,
+        page: int,
+        limit: int,
+    ) -> CustomerOrderListResponse:
+        self._validate_customer_list_actor(actor)
+
+        user_id = str(actor["user_id"])
+        status_value = status_filter.value if status_filter else None
+        offset = (page - 1) * limit
+
+        total = await self.repository.count_by_user(
+            user_id=user_id,
+            status_filter=status_value,
+        )
+        rows = await self.repository.list_by_user(
+            user_id=user_id,
+            status_filter=status_value,
+            limit=limit,
+            offset=offset,
+        )
+
+        return CustomerOrderListResponse(
+            data=[
+                CustomerOrderListItem(
+                    id=order.id,
+                    tenant_id=order.tenant_id,
+                    tenant_name=order.tenant_name_snapshot,
+                    status=OrderStatus(order.status),
+                    total=order.total,
+                    currency=order.currency,
+                    items_count=items_count,
+                    created_at=order.created_at,
+                )
+                for order, items_count in rows
+            ],
+            total=total,
+            page=page,
+            limit=limit,
+        )
 
     async def transition_order(
         self,
@@ -303,3 +354,15 @@ class OrderService:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Insufficient permissions",
         )
+
+    def _validate_customer_list_actor(self, actor: dict[str, Any]) -> None:
+        if actor.get("role") != UserRole.customer.value:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only customers can list their orders",
+            )
+        if not actor.get("user_id"):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid authentication context",
+            )
