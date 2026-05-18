@@ -23,6 +23,7 @@ class CartTenantItemRead(BaseModel):
     id: UUID
     product_id: UUID
     title_snapshot: str
+    image_snapshot: str | None = None
     unit_price_snapshot: float
     qty: int
     subtotal: float
