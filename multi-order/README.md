@@ -33,6 +33,7 @@ GET    /health
 GET    /v1/health
 POST   /orders
 GET    /orders/me
+GET    /orders/tenant
 GET    /orders/{order_id}
 POST   /orders/{order_id}/transition
 POST   /orders/{order_id}/confirm
@@ -89,6 +90,43 @@ encore l'annulation.
 
 Les roles sont lus depuis le JWT emis par Identity service.
 
+## ORD-003
+
+`GET /orders/me` liste les commandes du customer connecte, tous tenants
+confondus. Les resultats sont tries par date decroissante et pagines.
+
+Query supportee:
+
+```text
+status=PENDING|CONFIRMED|SHIPPED|DELIVERED|CANCELLED
+page=1
+limit=10
+```
+
+Postman:
+
+- `postman/order-service-ord-003.postman_environment.json`
+- `postman/order-service-ord-003.postman_collection.json`
+
+## ORD-004
+
+`GET /orders/tenant` liste les commandes recues par le tenant de l'owner
+connecte. Le `tenant_id` vient uniquement du JWT owner, jamais d'un query param.
+
+Query supportee:
+
+```text
+status=PENDING|CONFIRMED|SHIPPED|DELIVERED|CANCELLED
+page=1
+limit=20
+sort=newest|oldest
+```
+
+Postman:
+
+- `postman/order-service-ord-004.postman_environment.json`
+- `postman/order-service-ord-004.postman_collection.json`
+
 ## Postman
 
 Fichiers dedies:
@@ -98,11 +136,3 @@ Fichiers dedies:
 
 La collection genere automatiquement un JWT service-to-service HS256 a partir
 des variables d'environnement Postman.
-
-Fichiers ORD-003:
-
-- `postman/order-service-ord-003.postman_environment.json`
-- `postman/order-service-ord-003.postman_collection.json`
-
-La collection genere automatiquement un JWT customer et teste la page
-`GET /orders/me?page=1&limit=10`.
