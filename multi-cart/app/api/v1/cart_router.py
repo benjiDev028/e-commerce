@@ -7,7 +7,14 @@ from uuid import UUID
 from app.core.dependencies.auth import get_optional_current_user
 from app.db.database import get_db
 from app.db.models.cart_item import CartItem
-from app.db.schemas.cart import CartActiveRead, CartMergeRequest, CartMergeResponse, CartRead
+from app.db.schemas.cart import (
+    CartActiveRead,
+    CartCheckoutRequest,
+    CartCheckoutResponse,
+    CartMergeRequest,
+    CartMergeResponse,
+    CartRead,
+)
 from app.db.schemas.cart_item import (
     CartItemAddResponse,
     CartItemCreate,
@@ -105,6 +112,35 @@ async def merge_guest_cart(
     return await service.merge_guest_cart(
         user_id=current_user,
         cart_token=data.cart_token,
+    )
+
+
+@router.post(
+    "/checkout",
+    response_model=CartCheckoutResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def checkout_cart(
+    data: CartCheckoutRequest,
+    current_user: UUID | None = Depends(get_optional_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> CartCheckoutResponse:
+    """
+    Checkout the authenticated user's active cart.
+
+    A guest cart cannot be checked out. Orders are created per tenant through
+    Order-service and rolled back if one creation fails.
+    """
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+        )
+
+    service = CartService(db)
+    return await service.checkout(
+        user_id=current_user,
+        checkout_data=data,
     )
 
 
