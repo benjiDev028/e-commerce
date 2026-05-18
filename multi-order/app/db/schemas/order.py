@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
 from app.enums.delivery_method import DeliveryMethod
 from app.enums.order_action import OrderAction
@@ -256,6 +256,26 @@ class OrderStatusUpdateResponse(BaseModel):
     status: OrderStatus
     updated_at: datetime
     event: OrderStatusUpdateEventRead
+
+
+class OrderCancelDedicatedRequest(BaseModel):
+    reason: str = Field(min_length=1)
+
+    @field_validator("reason")
+    @classmethod
+    def reason_must_not_be_blank(cls, value: str) -> str:
+        reason = value.strip()
+        if not reason:
+            raise ValueError("reason is required")
+        return reason
+
+
+class OrderCancelDedicatedResponse(BaseModel):
+    id: UUID
+    status: OrderStatus
+    cancellation_reason: str
+    cancelled_by: UUID
+    updated_at: datetime
 
 
 class OrderTransitionRequest(BaseModel):

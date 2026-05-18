@@ -12,6 +12,8 @@ from app.db.models.order_item import OrderItem
 from app.db.schemas.order import (
     CustomerOrderListItem,
     CustomerOrderListResponse,
+    OrderCancelDedicatedRequest,
+    OrderCancelDedicatedResponse,
     OrderCancelRequest,
     OrderCreateRequest,
     OrderStatusUpdateEventRead,
@@ -278,6 +280,58 @@ class OrderService:
             ),
         )
 
+    async def cancel_order_dedicated(
+        self,
+        order_id: UUID,
+        data: OrderCancelDedicatedRequest,
+        actor: dict[str, Any],
+    ) -> OrderCancelDedicatedResponse:
+        order = await self.repository.get_by_id(str(order_id))
+        if order is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Order not found",
+            )
+
+        role = self._validate_dedicated_cancel_actor(order=order, actor=actor)
+        current_status = OrderStatus(order.status)
+        self._validate_dedicated_cancel_rule(current_status=current_status, role=role)
+
+        triggered_by = self._actor_user_id(actor)
+        self._apply_cancellation(
+            order=order,
+            cancellation_reason=data.reason,
+            cancelled_by=triggered_by,
+        )
+        order.status = OrderStatus.CANCELLED.value
+        order.events.append(
+            OrderEvent(
+                event_type=OrderEventType.CANCELLED.value,
+                triggered_by=str(triggered_by),
+                metadata_=self._dedicated_cancel_metadata(
+                    reason=data.reason,
+                    previous_status=current_status,
+                ),
+            )
+        )
+
+        try:
+            updated = await self.repository.save(order)
+        except SQLAlchemyError as exc:
+            await self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Order cancellation failed",
+            ) from exc
+
+        return OrderCancelDedicatedResponse(
+            id=updated.id,
+            status=OrderStatus(updated.status),
+            cancellation_reason=updated.cancellation_reason,
+            cancelled_by=UUID(updated.cancelled_by),
+            updated_at=updated.updated_at,
+        )
+
     async def transition_order(
         self,
         order_id: UUID,
@@ -472,6 +526,70 @@ class OrderService:
         metadata_reason = data.metadata.get("cancellation_reason") or data.metadata.get("reason")
         metadata_note = data.metadata.get("note")
         return data.cancellation_reason or metadata_reason or metadata_note or "Order cancelled"
+
+    def _validate_dedicated_cancel_actor(self, *, order: Order, actor: dict[str, Any]) -> str:
+        role = actor.get("role")
+        actor_id = self._actor_user_id(actor)
+
+        if role == UserRole.admin.value:
+            return role
+
+        if role == UserRole.owner.value:
+            self._validate_owner_order_scope(order=order, actor=actor)
+            return role
+
+        if role == UserRole.customer.value:
+            if str(actor_id) != order.user_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Customers can only cancel their own orders",
+                )
+            return role
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions",
+        )
+
+    def _validate_dedicated_cancel_rule(
+        self,
+        *,
+        current_status: OrderStatus,
+        role: str,
+    ) -> None:
+        if current_status == OrderStatus.CANCELLED:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Order is already cancelled",
+            )
+
+        allowed_statuses_by_role = {
+            UserRole.customer.value: {OrderStatus.PENDING},
+            UserRole.owner.value: {OrderStatus.PENDING, OrderStatus.CONFIRMED},
+            UserRole.admin.value: {
+                OrderStatus.PENDING,
+                OrderStatus.CONFIRMED,
+                OrderStatus.SHIPPED,
+            },
+        }
+        allowed_statuses = allowed_statuses_by_role.get(role, set())
+        if current_status not in allowed_statuses:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"{role} cannot cancel an order with status {current_status.value}",
+            )
+
+    def _dedicated_cancel_metadata(
+        self,
+        *,
+        reason: str,
+        previous_status: OrderStatus,
+    ) -> dict[str, Any]:
+        metadata: dict[str, Any] = {"reason": reason}
+        if previous_status in {OrderStatus.CONFIRMED, OrderStatus.SHIPPED}:
+            metadata["refund_required"] = True
+            metadata["refund_status"] = "pending_payment_service"
+        return metadata
 
     def _require_roles(self, role: str | None, allowed_roles: set[str]) -> None:
         if role not in allowed_roles:
