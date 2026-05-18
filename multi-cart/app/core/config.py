@@ -13,8 +13,9 @@ class Settings(BaseSettings):
     # JWT
     jwt_issuer: str = Field(default="identity-service", alias="JWT_ISSUER")
     jwt_audience: str = Field(default="identity-service-users", alias="JWT_AUDIENCE")
-    catalog_url: str = Field(default="http://multi_catalog:9002/v1", alias="REACT_APP_CATALOG_URL")
-    tenant_url: str = Field(default="http://multi_tenant:9001/v1", alias="REACT_APP_TENANT_URL")
+    catalog_url: str = Field(default="http://multi_catalog:9002/v1", alias="CATALOG_URL")
+    tenant_url: str = Field(default="http://multi_tenant:9001/v1", alias="TENANT_URL")
+    order_url: str = Field(default="http://multi_order:9004", alias="ORDER_URL")
 
     # Environment
     environment: str = "development"
