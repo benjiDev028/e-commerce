@@ -14,6 +14,7 @@ from app.db.schemas.order import (
     OrderCreateRequest,
     OrderRead,
     OrderTransitionRequest,
+    TenantOrderListResponse,
 )
 from app.enums.order_action import OrderAction
 from app.enums.order_status import OrderStatus
@@ -44,6 +45,24 @@ async def list_my_orders(
         status_filter=status_filter,
         page=page,
         limit=limit,
+    )
+
+
+@router.get("/tenant", response_model=TenantOrderListResponse)
+async def list_tenant_orders(
+    status_filter: OrderStatus | None = Query(default=None, alias="status"),
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=20, ge=1, le=100),
+    sort: str = Query(default="newest", pattern="^(newest|oldest)$"),
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> TenantOrderListResponse:
+    return await OrderService(db).list_tenant_orders(
+        actor=current_user,
+        status_filter=status_filter,
+        page=page,
+        limit=limit,
+        sort=sort,
     )
 
 

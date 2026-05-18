@@ -205,6 +205,41 @@ class CustomerOrderListResponse(BaseModel):
     limit: int
 
 
+class TenantOrderItemRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True, json_encoders={Decimal: float})
+
+    id: UUID
+    product_id: UUID
+    title_snapshot: str
+    unit_price_snapshot: Decimal
+    qty: int
+    line_total: Decimal
+
+
+class TenantOrderListItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True, json_encoders={Decimal: float})
+
+    id: UUID
+    user_id: UUID | None
+    status: OrderStatus
+    delivery_method: DeliveryMethod
+    address_snapshot: dict | None
+    pickup_snapshot: dict | None
+    subtotal: Decimal
+    delivery_fee: Decimal
+    total: Decimal
+    currency: str
+    items: list[TenantOrderItemRead] = Field(default_factory=list)
+    created_at: datetime
+
+
+class TenantOrderListResponse(BaseModel):
+    data: list[TenantOrderListItem]
+    total: int
+    page: int
+    limit: int
+
+
 class OrderTransitionRequest(BaseModel):
     action: OrderAction
     triggered_by: UUID | None = None

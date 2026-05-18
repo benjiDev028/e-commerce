@@ -15,6 +15,8 @@ from app.db.schemas.order import (
     OrderCancelRequest,
     OrderCreateRequest,
     OrderTransitionRequest,
+    TenantOrderListItem,
+    TenantOrderListResponse,
     money,
 )
 from app.enums.order_action import OrderAction
@@ -158,6 +160,54 @@ class OrderService:
                     created_at=order.created_at,
                 )
                 for order, items_count in rows
+            ],
+            total=total,
+            page=page,
+            limit=limit,
+        )
+
+    async def list_tenant_orders(
+        self,
+        *,
+        actor: dict[str, Any],
+        status_filter: OrderStatus | None,
+        page: int,
+        limit: int,
+        sort: str,
+    ) -> TenantOrderListResponse:
+        tenant_id = self._resolve_owner_tenant_id(actor)
+        status_value = status_filter.value if status_filter else None
+        offset = (page - 1) * limit
+
+        total = await self.repository.count_by_tenant(
+            tenant_id=tenant_id,
+            status_filter=status_value,
+        )
+        orders = await self.repository.list_by_tenant(
+            tenant_id=tenant_id,
+            status_filter=status_value,
+            limit=limit,
+            offset=offset,
+            sort=sort,
+        )
+
+        return TenantOrderListResponse(
+            data=[
+                TenantOrderListItem(
+                    id=order.id,
+                    user_id=order.user_id,
+                    status=OrderStatus(order.status),
+                    delivery_method=order.delivery_method,
+                    address_snapshot=order.address_snapshot,
+                    pickup_snapshot=order.pickup_snapshot,
+                    subtotal=order.subtotal,
+                    delivery_fee=order.delivery_fee,
+                    total=order.total,
+                    currency=order.currency,
+                    items=order.items,
+                    created_at=order.created_at,
+                )
+                for order in orders
             ],
             total=total,
             page=page,
@@ -365,4 +415,20 @@ class OrderService:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid authentication context",
+            )
+
+    def _resolve_owner_tenant_id(self, actor: dict[str, Any]) -> int:
+        if actor.get("role") != UserRole.owner.value:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only owners can list tenant orders",
+            )
+
+        tenant_id = actor.get("tenant_id")
+        try:
+            return int(tenant_id)
+        except (TypeError, ValueError):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Owner tenant_id is required",
             )
