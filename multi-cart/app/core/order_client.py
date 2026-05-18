@@ -1,8 +1,10 @@
 from decimal import Decimal
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 import httpx
 from fastapi import HTTPException, status
+from jose import jwt
 from pydantic import BaseModel, ConfigDict
 
 from app.core.config import settings
@@ -25,7 +27,11 @@ class OrderClient:
 
         try:
             async with httpx.AsyncClient(timeout=8.0) as client:
-                response = await client.post(url, json=_json_safe(payload))
+                response = await client.post(
+                    url,
+                    json=_json_safe(payload),
+                    headers={"Authorization": f"Bearer {_create_service_token()}"},
+                )
         except httpx.RequestError as exc:
             logger.error(f"Order create request failed: {exc}")
             raise HTTPException(
@@ -71,3 +77,21 @@ def _json_safe(value):
     if isinstance(value, dict):
         return {key: _json_safe(item) for key, item in value.items()}
     return value
+
+
+def _create_service_token() -> str:
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": "cart-service",
+        "type": "service",
+        "scopes": ["orders:create", "orders:rollback"],
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=5)).timestamp()),
+        "iss": settings.service_jwt_issuer,
+        "aud": settings.service_jwt_audience,
+    }
+    return jwt.encode(
+        payload,
+        settings.service_jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
