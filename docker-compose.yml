@@ -165,6 +165,7 @@ services:
       UVICORN_RELOAD: "1"
       API_PORT: "9002"
       RUN_MIGRATIONS: "1"
+      REACT_APP_CATALOG_URL: "http://localhost:9002"
     ports:
       - "9002:9002"
     volumes:

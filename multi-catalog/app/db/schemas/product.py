@@ -167,6 +167,7 @@ class ProductListItem(BaseModel):
     currency: Currency
     stock: int
     main_image: Optional[str] = None
+    attributes: list[Any] = []
 
 
 class ProductListResponse(BaseModel):

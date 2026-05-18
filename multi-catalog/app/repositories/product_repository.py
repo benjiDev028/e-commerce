@@ -407,6 +407,7 @@ class ProductRepository:
                     Product.price,
                     Product.currency,
                     Product.stock,
+                    Product.attributes,
                     Product.created_at,
                     Category.name.label("category_name"),
                     pi.url.label("main_image"),

@@ -61,9 +61,19 @@ export default function CartPage() {
           {allItems.map((item) => (
             <div key={item.id} className="flex gap-5 py-6">
 
-              {/* Image placeholder */}
-              <div className="w-24 h-32 bg-stone-100 shrink-0 flex items-center justify-center">
-                <Package size={20} strokeWidth={1} className="text-stone-300" />
+              {/* Image produit */}
+              <div className="w-24 h-32 bg-stone-100 shrink-0 overflow-hidden">
+                {item.image_snapshot ? (
+                  <img
+                    src={item.image_snapshot}
+                    alt={item.title_snapshot}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <Package size={20} strokeWidth={1} className="text-stone-300" />
+                  </div>
+                )}
               </div>
 
               {/* Infos */}

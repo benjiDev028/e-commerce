@@ -22,6 +22,7 @@ class CartItem(Base):
     qty = Column(Integer, nullable=False, default=1)
     unit_price_snapshot = Column(Numeric(10, 2), nullable=False)
     title_snapshot = Column(String(length=255), nullable=False)
+    image_snapshot = Column(String(length=512), nullable=True)
     currency = Column(String(length=8), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

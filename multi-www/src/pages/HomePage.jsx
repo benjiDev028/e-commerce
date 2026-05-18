@@ -266,7 +266,7 @@ export default function HomePage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {catsLoading
             ? Array.from({ length: 8 }).map((_, i) => <CategorySkeleton key={i} />)
-            : categories.slice(0, 8).map((cat, i) => (
+            : categories.filter((c) => !c.parent_id).slice(0, 8).map((cat, i) => (
                 <CategoryCard key={cat.id} category={cat} index={i} />
               ))
           }
