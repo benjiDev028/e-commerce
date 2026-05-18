@@ -145,6 +145,7 @@ class ProductOwnerItem(BaseModel):
     currency: Currency
     stock: int
     status: ProductStatus
+    main_image: Optional[str] = None
     created_at: datetime
 
 
