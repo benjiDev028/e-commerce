@@ -13,6 +13,8 @@ from app.db.schemas.order import (
     OrderCreateRead,
     OrderCreateRequest,
     OrderRead,
+    OrderStatusUpdateRequest,
+    OrderStatusUpdateResponse,
     OrderTransitionRequest,
     TenantOrderListResponse,
 )
@@ -73,6 +75,16 @@ async def get_order(
     db: AsyncSession = Depends(get_db),
 ) -> Order:
     return await OrderService(db).get_order_for_actor(order_id, current_user)
+
+
+@router.patch("/{order_id}/status", response_model=OrderStatusUpdateResponse)
+async def update_order_status(
+    order_id: UUID,
+    data: OrderStatusUpdateRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> OrderStatusUpdateResponse:
+    return await OrderService(db).update_order_status(order_id, data, actor=current_user)
 
 
 @router.post("/{order_id}/transition", response_model=OrderRead)

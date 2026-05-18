@@ -35,6 +35,7 @@ POST   /orders
 GET    /orders/me
 GET    /orders/tenant
 GET    /orders/{order_id}
+PATCH  /orders/{order_id}/status
 POST   /orders/{order_id}/transition
 POST   /orders/{order_id}/confirm
 POST   /orders/{order_id}/ship
@@ -126,6 +127,28 @@ Postman:
 
 - `postman/order-service-ord-004.postman_environment.json`
 - `postman/order-service-ord-004.postman_collection.json`
+
+## ORD-005
+
+`PATCH /orders/{order_id}/status` applique la machine d'etat stricte des
+commandes et journalise chaque transition dans `order_events`.
+
+Transitions autorisees:
+
+```text
+PENDING -> CONFIRMED      owner, admin
+CONFIRMED -> SHIPPED      owner, admin
+SHIPPED -> DELIVERED      owner, admin
+PENDING -> CANCELLED      owner, admin, customer proprietaire
+CONFIRMED -> CANCELLED    admin uniquement
+```
+
+Toute autre transition retourne `400 Bad Request`.
+
+Postman:
+
+- `postman/order-service-ord-005.postman_environment.json`
+- `postman/order-service-ord-005.postman_collection.json`
 
 ## Postman
 

@@ -14,6 +14,9 @@ from app.db.schemas.order import (
     CustomerOrderListResponse,
     OrderCancelRequest,
     OrderCreateRequest,
+    OrderStatusUpdateEventRead,
+    OrderStatusUpdateRequest,
+    OrderStatusUpdateResponse,
     OrderTransitionRequest,
     TenantOrderListItem,
     TenantOrderListResponse,
@@ -24,7 +27,7 @@ from app.enums.order_event_type import OrderEventType
 from app.enums.order_status import OrderStatus
 from app.enums.user_role import UserRole
 from app.repositories.order_repository import OrderRepository
-from app.services.order_state_machine import EVENT_BY_STATUS, next_status
+from app.services.order_state_machine import EVENT_BY_STATUS, is_valid_transition, next_status
 
 
 class OrderService:
@@ -214,6 +217,67 @@ class OrderService:
             limit=limit,
         )
 
+    async def update_order_status(
+        self,
+        order_id: UUID,
+        data: OrderStatusUpdateRequest,
+        actor: dict[str, Any],
+    ) -> OrderStatusUpdateResponse:
+        order = await self.repository.get_by_id(str(order_id))
+        if order is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Order not found",
+            )
+
+        current_status = OrderStatus(order.status)
+        target_status = data.status
+        role = self._validate_status_update_actor(order=order, actor=actor)
+
+        if not is_valid_transition(current_status, target_status, role):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Transition {current_status.value} -> "
+                    f"{target_status.value} non autorisee"
+                ),
+            )
+
+        triggered_by = self._actor_user_id(actor)
+        if target_status == OrderStatus.CANCELLED:
+            self._apply_cancellation(
+                order=order,
+                cancellation_reason=self._status_update_cancellation_reason(data),
+                cancelled_by=triggered_by,
+            )
+
+        event = OrderEvent(
+            event_type=EVENT_BY_STATUS[target_status].value,
+            triggered_by=str(triggered_by) if triggered_by else None,
+            metadata_=data.metadata,
+        )
+        order.status = target_status.value
+        order.events.append(event)
+
+        try:
+            updated = await self.repository.save(order)
+        except SQLAlchemyError as exc:
+            await self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Order status update failed",
+            ) from exc
+
+        return OrderStatusUpdateResponse(
+            id=updated.id,
+            status=OrderStatus(updated.status),
+            updated_at=updated.updated_at,
+            event=OrderStatusUpdateEventRead(
+                event_type=event.event_type,
+                created_at=event.created_at,
+            ),
+        )
+
     async def transition_order(
         self,
         order_id: UUID,
@@ -339,6 +403,8 @@ class OrderService:
 
         if action in {OrderAction.CONFIRM, OrderAction.SHIP, OrderAction.DELIVER}:
             self._require_roles(role, {UserRole.admin.value, UserRole.owner.value})
+            if role == UserRole.owner.value:
+                self._validate_owner_order_scope(order=order, actor=actor)
             return
 
         if action != OrderAction.CANCEL:
@@ -356,10 +422,56 @@ class OrderService:
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Customers can only cancel their own pending orders",
                 )
+            if role == UserRole.owner.value:
+                self._validate_owner_order_scope(order=order, actor=actor)
             return
 
         if current_status == OrderStatus.CONFIRMED:
-            self._require_roles(role, {UserRole.admin.value, UserRole.owner.value})
+            self._require_roles(role, {UserRole.admin.value})
+
+    def _validate_status_update_actor(self, *, order: Order, actor: dict[str, Any]) -> str:
+        role = actor.get("role")
+        actor_id = self._actor_user_id(actor)
+
+        if role == UserRole.admin.value:
+            return role
+
+        if role == UserRole.owner.value:
+            self._validate_owner_order_scope(order=order, actor=actor)
+            return role
+
+        if role == UserRole.customer.value:
+            if str(actor_id) != order.user_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Customers can only update their own orders",
+                )
+            return role
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions",
+        )
+
+    def _validate_owner_order_scope(self, *, order: Order, actor: dict[str, Any]) -> None:
+        tenant_id = actor.get("tenant_id")
+        try:
+            actor_tenant_id = int(tenant_id)
+        except (TypeError, ValueError):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Owner tenant_id is required",
+            )
+        if actor_tenant_id != order.tenant_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Owners can only update orders for their tenant",
+            )
+
+    def _status_update_cancellation_reason(self, data: OrderStatusUpdateRequest) -> str:
+        metadata_reason = data.metadata.get("cancellation_reason") or data.metadata.get("reason")
+        metadata_note = data.metadata.get("note")
+        return data.cancellation_reason or metadata_reason or metadata_note or "Order cancelled"
 
     def _require_roles(self, role: str | None, allowed_roles: set[str]) -> None:
         if role not in allowed_roles:
