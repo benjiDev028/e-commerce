@@ -1,0 +1,99 @@
+# Multi Order
+
+Service FastAPI async responsable de la creation des commandes, des snapshots
+metier, du lifecycle order et de l'audit trail.
+
+## Tables
+
+- `orders`: commande principale, snapshot tenant, livraison/pickup, montants, statut.
+- `order_items`: snapshot produits/prix, sans FK cross-service vers Catalog.
+- `order_events`: historique immutable des evenements metier.
+
+## State Machine
+
+Flow principal:
+
+```text
+PENDING -> CONFIRMED -> SHIPPED -> DELIVERED
+```
+
+Annulation:
+
+```text
+PENDING -> CANCELLED
+CONFIRMED -> CANCELLED
+```
+
+`DELIVERED` et `CANCELLED` sont des etats finaux.
+
+## Endpoints
+
+```text
+GET    /health
+GET    /v1/health
+POST   /orders
+GET    /orders/{order_id}
+POST   /orders/{order_id}/transition
+POST   /orders/{order_id}/confirm
+POST   /orders/{order_id}/ship
+POST   /orders/{order_id}/deliver
+POST   /orders/{order_id}/cancel
+DELETE /orders/{order_id}
+```
+
+`POST /orders` est l'endpoint ORD-001. Il est appele par `multi-cart` pendant
+`POST /cart/checkout`, avec un JWT service-to-service `type=service` et le scope
+`orders:create`.
+
+Le contrat principal utilise `items`:
+
+```json
+{
+  "user_id": "uuid-customer",
+  "tenant_id": 1,
+  "delivery_method": "HOME",
+  "address_snapshot": {
+    "street": "123 Rue Principale",
+    "city": "Montreal",
+    "postal_code": "H1A 1A1",
+    "country": "CA"
+  },
+  "pickup_snapshot": null,
+  "currency": "USD",
+  "delivery_fee": 9.99,
+  "items": [
+    {
+      "product_id": "uuid",
+      "title_snapshot": "iPhone 15 Pro",
+      "unit_price_snapshot": 999.99,
+      "qty": 1
+    }
+  ]
+}
+```
+
+Le service calcule `subtotal`, `line_total` et `total`. Par compatibilite CART-07,
+il accepte aussi l'ancien champ `items_snapshot`.
+
+`DELETE /orders/{order_id}` reste disponible pour le rollback inter-service de
+`multi-cart`. Il annule uniquement les commandes dont la state machine autorise
+encore l'annulation.
+
+## Roles
+
+- `customer`: peut annuler sa propre commande en `PENDING`.
+- `owner` / `admin`: peuvent confirmer, expedier, livrer et annuler une commande
+  en `PENDING` ou `CONFIRMED`.
+- `DELIVERED` ne peut plus etre annule.
+
+Les roles sont lus depuis le JWT emis par Identity service.
+
+## Postman
+
+Fichiers dedies:
+
+- `postman/order-service-ord-001.postman_environment.json`
+- `postman/order-service-ord-001.postman_collection.json`
+
+La collection genere automatiquement un JWT service-to-service HS256 a partir
+des variables d'environnement Postman.

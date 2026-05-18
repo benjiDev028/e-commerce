@@ -302,7 +302,19 @@ Checkout du panier authentifie:
 GET /health
 GET /v1/health
 POST /orders
+GET /orders/{order_id}
+POST /orders/{order_id}/confirm
+POST /orders/{order_id}/ship
+POST /orders/{order_id}/deliver
+POST /orders/{order_id}/cancel
 DELETE /orders/{order_id}
+```
+
+Tests Postman dedies ORD-001:
+
+```text
+postman/order-service-ord-001.postman_environment.json
+postman/order-service-ord-001.postman_collection.json
 ```
 
 ## Commandes Utiles
