@@ -1,8 +1,9 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db.models.order import Order
+from app.db.models.order_item import OrderItem
 
 
 class OrderRepository:
@@ -29,3 +30,42 @@ class OrderRepository:
     async def save(self, order: Order) -> Order:
         await self.db.commit()
         return await self.get_by_id(str(order.id))
+
+    async def count_by_user(self, user_id: str, status_filter: str | None = None) -> int:
+        statement = select(func.count(Order.id)).where(Order.user_id == user_id)
+        if status_filter:
+            statement = statement.where(Order.status == status_filter)
+
+        result = await self.db.execute(statement)
+        return int(result.scalar_one())
+
+    async def list_by_user(
+        self,
+        *,
+        user_id: str,
+        status_filter: str | None,
+        limit: int,
+        offset: int,
+    ) -> list[tuple[Order, int]]:
+        items_count = (
+            select(
+                OrderItem.order_id.label("order_id"),
+                func.count(OrderItem.id).label("items_count"),
+            )
+            .group_by(OrderItem.order_id)
+            .subquery()
+        )
+
+        statement = (
+            select(Order, func.coalesce(items_count.c.items_count, 0).label("items_count"))
+            .outerjoin(items_count, items_count.c.order_id == Order.id)
+            .where(Order.user_id == user_id)
+            .order_by(Order.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        if status_filter:
+            statement = statement.where(Order.status == status_filter)
+
+        result = await self.db.execute(statement)
+        return [(order, int(count)) for order, count in result.all()]
