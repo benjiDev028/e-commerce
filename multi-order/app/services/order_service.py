@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -13,6 +13,10 @@ from app.db.models.order_item import OrderItem
 from app.db.schemas.order import (
     AdminOrderListItem,
     AdminOrderListResponse,
+    AdminOrderStatsCounts,
+    AdminOrderStatsPeriod,
+    AdminOrderStatsResponse,
+    AdminOrderStatsRevenue,
     CustomerOrderListItem,
     CustomerOrderListResponse,
     OrderCancelDedicatedRequest,
@@ -281,6 +285,55 @@ class OrderService:
             total=total,
             page=page,
             limit=limit,
+        )
+
+    async def get_admin_order_stats(
+        self,
+        *,
+        actor: dict[str, Any],
+        from_date: date | None,
+        to_date: date | None,
+    ) -> AdminOrderStatsResponse:
+        self._validate_admin_actor(actor)
+
+        from_created_at = self._start_of_day(from_date) if from_date else None
+        to_created_at = self._end_of_day(to_date) if to_date else None
+        if from_created_at and to_created_at and from_created_at > to_created_at:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="from date must be before or equal to to date",
+            )
+
+        counts_by_status = await self.repository.count_by_status_for_admin_stats(
+            from_created_at=from_created_at,
+            to_created_at=to_created_at,
+        )
+        gross_revenue = await self.repository.delivered_revenue_for_admin_stats(
+            from_created_at=from_created_at,
+            to_created_at=to_created_at,
+        )
+        late_orders = await self.repository.count_late_confirmed_orders(
+            cutoff=datetime.now(timezone.utc) - timedelta(days=3),
+        )
+
+        pending = counts_by_status.get(OrderStatus.PENDING.value, 0)
+        confirmed = counts_by_status.get(OrderStatus.CONFIRMED.value, 0)
+        shipped = counts_by_status.get(OrderStatus.SHIPPED.value, 0)
+        delivered = counts_by_status.get(OrderStatus.DELIVERED.value, 0)
+        cancelled = counts_by_status.get(OrderStatus.CANCELLED.value, 0)
+
+        return AdminOrderStatsResponse(
+            period=AdminOrderStatsPeriod(from_date=from_date, to=to_date),
+            counts=AdminOrderStatsCounts(
+                total=pending + confirmed + shipped + delivered + cancelled,
+                pending=pending,
+                confirmed=confirmed,
+                shipped=shipped,
+                delivered=delivered,
+                cancelled=cancelled,
+            ),
+            revenue=AdminOrderStatsRevenue(gross=money(gross_revenue), currency="USD"),
+            late_orders=late_orders,
         )
 
     async def update_order_status(

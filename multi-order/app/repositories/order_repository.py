@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -153,6 +154,50 @@ class OrderRepository:
         result = await self.db.execute(statement)
         return list(result.scalars().all())
 
+    async def count_by_status_for_admin_stats(
+        self,
+        *,
+        from_created_at: datetime | None,
+        to_created_at: datetime | None,
+    ) -> dict[str, int]:
+        statement = select(Order.status, func.count(Order.id)).group_by(Order.status)
+        statement = self._apply_period_filter(
+            statement,
+            from_created_at=from_created_at,
+            to_created_at=to_created_at,
+        )
+
+        result = await self.db.execute(statement)
+        return {status: int(count) for status, count in result.all()}
+
+    async def delivered_revenue_for_admin_stats(
+        self,
+        *,
+        from_created_at: datetime | None,
+        to_created_at: datetime | None,
+    ) -> Decimal:
+        statement = select(func.coalesce(func.sum(Order.total), 0)).where(
+            Order.status == "DELIVERED"
+        )
+        statement = self._apply_period_filter(
+            statement,
+            from_created_at=from_created_at,
+            to_created_at=to_created_at,
+        )
+
+        result = await self.db.execute(statement)
+        return Decimal(result.scalar_one())
+
+    async def count_late_confirmed_orders(self, *, cutoff: datetime) -> int:
+        statement = (
+            select(func.count(Order.id))
+            .where(Order.status == "CONFIRMED")
+            .where(Order.created_at < cutoff)
+        )
+
+        result = await self.db.execute(statement)
+        return int(result.scalar_one())
+
     def _apply_admin_filters(
         self,
         statement,
@@ -169,6 +214,19 @@ class OrderRepository:
             statement = statement.where(Order.user_id == user_id)
         if status_filter:
             statement = statement.where(Order.status == status_filter)
+        if from_created_at is not None:
+            statement = statement.where(Order.created_at >= from_created_at)
+        if to_created_at is not None:
+            statement = statement.where(Order.created_at <= to_created_at)
+        return statement
+
+    def _apply_period_filter(
+        self,
+        statement,
+        *,
+        from_created_at: datetime | None,
+        to_created_at: datetime | None,
+    ):
         if from_created_at is not None:
             statement = statement.where(Order.created_at >= from_created_at)
         if to_created_at is not None:
