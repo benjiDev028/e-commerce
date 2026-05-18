@@ -1,3 +1,4 @@
+from datetime import date, datetime, time, timezone
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -10,6 +11,8 @@ from app.db.models.order import Order
 from app.db.models.order_event import OrderEvent
 from app.db.models.order_item import OrderItem
 from app.db.schemas.order import (
+    AdminOrderListItem,
+    AdminOrderListResponse,
     CustomerOrderListItem,
     CustomerOrderListResponse,
     OrderCancelDedicatedRequest,
@@ -210,6 +213,67 @@ class OrderService:
                     total=order.total,
                     currency=order.currency,
                     items=order.items,
+                    created_at=order.created_at,
+                )
+                for order in orders
+            ],
+            total=total,
+            page=page,
+            limit=limit,
+        )
+
+    async def list_admin_orders(
+        self,
+        *,
+        actor: dict[str, Any],
+        tenant_id: int | None,
+        user_id: UUID | None,
+        status_filter: OrderStatus | None,
+        from_date: date | None,
+        to_date: date | None,
+        page: int,
+        limit: int,
+    ) -> AdminOrderListResponse:
+        self._validate_admin_actor(actor)
+
+        from_created_at = self._start_of_day(from_date) if from_date else None
+        to_created_at = self._end_of_day(to_date) if to_date else None
+        if from_created_at and to_created_at and from_created_at > to_created_at:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="from date must be before or equal to to date",
+            )
+
+        status_value = status_filter.value if status_filter else None
+        user_id_value = str(user_id) if user_id else None
+        offset = (page - 1) * limit
+
+        total = await self.repository.count_for_admin(
+            tenant_id=tenant_id,
+            user_id=user_id_value,
+            status_filter=status_value,
+            from_created_at=from_created_at,
+            to_created_at=to_created_at,
+        )
+        orders = await self.repository.list_for_admin(
+            tenant_id=tenant_id,
+            user_id=user_id_value,
+            status_filter=status_value,
+            from_created_at=from_created_at,
+            to_created_at=to_created_at,
+            limit=limit,
+            offset=offset,
+        )
+
+        return AdminOrderListResponse(
+            data=[
+                AdminOrderListItem(
+                    id=order.id,
+                    user_id=order.user_id,
+                    tenant_id=order.tenant_id,
+                    status=OrderStatus(order.status),
+                    total=order.total,
+                    currency=order.currency,
                     created_at=order.created_at,
                 )
                 for order in orders
@@ -662,3 +726,16 @@ class OrderService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Owner tenant_id is required",
             )
+
+    def _validate_admin_actor(self, actor: dict[str, Any]) -> None:
+        if actor.get("role") != UserRole.admin.value:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only admins can list all platform orders",
+            )
+
+    def _start_of_day(self, value: date) -> datetime:
+        return datetime.combine(value, time.min, tzinfo=timezone.utc)
+
+    def _end_of_day(self, value: date) -> datetime:
+        return datetime.combine(value, time.max, tzinfo=timezone.utc)
