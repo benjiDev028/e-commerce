@@ -278,6 +278,25 @@ class OrderCancelDedicatedResponse(BaseModel):
     updated_at: datetime
 
 
+class AdminOrderListItem(BaseModel):
+    model_config = ConfigDict(json_encoders={Decimal: float})
+
+    id: UUID
+    user_id: UUID | None
+    tenant_id: int
+    status: OrderStatus
+    total: Decimal
+    currency: str
+    created_at: datetime
+
+
+class AdminOrderListResponse(BaseModel):
+    data: list[AdminOrderListItem]
+    total: int
+    page: int
+    limit: int
+
+
 class OrderTransitionRequest(BaseModel):
     action: OrderAction
     triggered_by: UUID | None = None
