@@ -32,6 +32,7 @@ CONFIRMED -> CANCELLED
 GET    /health
 GET    /v1/health
 POST   /orders
+GET    /orders/me
 GET    /orders/{order_id}
 POST   /orders/{order_id}/transition
 POST   /orders/{order_id}/confirm
@@ -97,3 +98,11 @@ Fichiers dedies:
 
 La collection genere automatiquement un JWT service-to-service HS256 a partir
 des variables d'environnement Postman.
+
+Fichiers ORD-003:
+
+- `postman/order-service-ord-003.postman_environment.json`
+- `postman/order-service-ord-003.postman_collection.json`
+
+La collection genere automatiquement un JWT customer et teste la page
+`GET /orders/me?page=1&limit=10`.

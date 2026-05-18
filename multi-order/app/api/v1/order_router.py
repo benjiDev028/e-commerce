@@ -1,12 +1,13 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, Response, status
+from fastapi import APIRouter, Body, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies.auth import get_current_user, get_order_create_actor
 from app.db.database import get_db
 from app.db.models.order import Order
 from app.db.schemas.order import (
+    CustomerOrderListResponse,
     OrderActionContext,
     OrderCancelRequest,
     OrderCreateRead,
@@ -15,6 +16,7 @@ from app.db.schemas.order import (
     OrderTransitionRequest,
 )
 from app.enums.order_action import OrderAction
+from app.enums.order_status import OrderStatus
 from app.services.order_service import OrderService
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -27,6 +29,22 @@ async def create_order(
     db: AsyncSession = Depends(get_db),
 ) -> Order:
     return await OrderService(db).create_order(data, actor=actor)
+
+
+@router.get("/me", response_model=CustomerOrderListResponse)
+async def list_my_orders(
+    status_filter: OrderStatus | None = Query(default=None, alias="status"),
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=10, ge=1, le=100),
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> CustomerOrderListResponse:
+    return await OrderService(db).list_customer_orders(
+        actor=current_user,
+        status_filter=status_filter,
+        page=page,
+        limit=limit,
+    )
 
 
 @router.get("/{order_id}", response_model=OrderRead)
