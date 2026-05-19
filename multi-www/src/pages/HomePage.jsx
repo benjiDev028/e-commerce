@@ -12,8 +12,6 @@ import ProductCard from "../components/ui/ProductCard";
 
 // Images éditoriales (sections fixes de la page)
 import imgDiag1      from "../assets/images/diagonales/diagonale_1.png";
-import imgModeEdit   from "../assets/images/mode/mode_mw.png";
-import imgSportEdit  from "../assets/images/sport/femme_sport.png";
 import imgMaisonEdit from "../assets/images/maison/maison.png";
 import imgElectEdit  from "../assets/images/electronique/elec.png";
 
