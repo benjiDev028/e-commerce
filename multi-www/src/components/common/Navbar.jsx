@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, Search, ShoppingBag, User, X, ChevronDown, ArrowRight, LayoutDashboard } from "lucide-react";
+import { Menu, Search, ShoppingBag, User, X, ChevronDown, ArrowRight, LayoutDashboard, Sparkles } from "lucide-react";
+
+const ANNOUNCEMENTS = [
+  "Livraison gratuite dès 75\u00a0$",
+  "Retours gratuits sous 30\u00a0jours",
+  "Boutiques indépendantes soigneusement sélectionnées",
+];
 import { cn } from "../../utils/cn";
 import { toSlug } from "../../utils/toSlug";
 import { useAuthStore } from "../../store/authStore";
@@ -18,6 +24,35 @@ function navClass(variant) {
   if (variant === "transparent")
     return `${base} bg-transparent border-transparent`;
   return `${base} bg-white border-b border-stone-100`;
+}
+
+function AnnouncementBar() {
+  const [msgIdx, setMsgIdx] = useState(0);
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setVisible(false);
+      setTimeout(() => {
+        setMsgIdx((i) => (i + 1) % ANNOUNCEMENTS.length);
+        setVisible(true);
+      }, 300);
+    }, 4000);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <div className="bg-stone-900 text-white h-8 flex items-center justify-center px-4">
+      <p
+        className="text-[10px] tracking-[0.22em] uppercase flex items-center gap-2 transition-opacity duration-300"
+        style={{ opacity: visible ? 1 : 0 }}
+      >
+        <Sparkles size={9} strokeWidth={1.5} className="text-accent-400 shrink-0" />
+        {ANNOUNCEMENTS[msgIdx]}
+        <Sparkles size={9} strokeWidth={1.5} className="text-accent-400 shrink-0" />
+      </p>
+    </div>
+  );
 }
 
 function textClass(variant, muted = false) {
@@ -140,6 +175,9 @@ export function Navbar({ variant = "default", className }) {
     <>
       {/* ════════════════════════ NAVBAR PRINCIPALE ════════════════════════ */}
       <header className={cn(navClass(variant), className)}>
+        {/* Bandeau d'annonce tournant */}
+        <AnnouncementBar />
+
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-6">
 
           {/* ── Gauche : hamburger (mobile) + Logo ─────────────────────────── */}

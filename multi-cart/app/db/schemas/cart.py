@@ -64,6 +64,8 @@ class DeliveryMethod(str, Enum):
 class CartCheckoutRequest(BaseModel):
     delivery_method: DeliveryMethod
     address_id: UUID | None = None
+    address_snapshot: dict | None = None
+    customer_snapshot: dict | None = None
     pickup_info: dict | None = None
 
     @model_validator(mode="after")

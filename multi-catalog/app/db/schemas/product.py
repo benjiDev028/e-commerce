@@ -125,6 +125,7 @@ class ProductAdminItem(BaseModel):
     stock: int
     status: ProductStatus
     created_at: datetime
+    main_image: Optional[str] = None
 
 
 class ProductAdminListResponse(BaseModel):

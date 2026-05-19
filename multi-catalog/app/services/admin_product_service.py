@@ -59,6 +59,7 @@ class AdminProductService:
                 stock=row["stock"],
                 status=row["status"],
                 created_at=row["created_at"],
+                main_image=row.get("main_image"),
             )
             for row in rows
         ]

@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.catalog_client import restore_stock
 from app.db.models.order import Order
 from app.db.models.order_event import OrderEvent
 from app.db.models.order_item import OrderItem
@@ -50,6 +51,7 @@ class OrderService:
 
         order = Order(
             user_id=str(data.user_id) if data.user_id else None,
+            customer_snapshot=data.customer_snapshot,
             tenant_id=data.tenant_id,
             tenant_name_snapshot=data.tenant_name_snapshot,
             status=OrderStatus.PENDING.value,
@@ -67,6 +69,7 @@ class OrderService:
                 OrderItem(
                     product_id=str(item.product_id),
                     title_snapshot=item.title_snapshot,
+                    image_snapshot=item.image_snapshot,
                     unit_price_snapshot=money(item.unit_price_snapshot),
                     qty=item.qty,
                     line_total=money(item.line_total),
@@ -388,6 +391,12 @@ class OrderService:
                 detail="Order cancellation failed",
             ) from exc
 
+        # Réincrémente le stock (best-effort)
+        await restore_stock([
+            {"product_id": item.product_id, "qty": item.qty}
+            for item in order.items
+        ])
+
         return OrderCancelDedicatedResponse(
             id=updated.id,
             status=OrderStatus(updated.status),
@@ -422,7 +431,16 @@ class OrderService:
                 metadata_=data.metadata,
             )
         )
-        return await self.repository.save(order)
+        saved = await self.repository.save(order)
+
+        # Réincrémente le stock si annulation (best-effort)
+        if target_status == OrderStatus.CANCELLED:
+            await restore_stock([
+                {"product_id": item.product_id, "qty": item.qty}
+                for item in order.items
+            ])
+
+        return saved
 
     async def cancel_order(
         self,
@@ -700,10 +718,10 @@ class OrderService:
         )
 
     def _validate_customer_list_actor(self, actor: dict[str, Any]) -> None:
-        if actor.get("role") != UserRole.customer.value:
+        if actor.get("role") not in {UserRole.customer.value, UserRole.owner.value}:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only customers can list their orders",
+                detail="Only customers and owners can list their orders",
             )
         if not actor.get("user_id"):
             raise HTTPException(

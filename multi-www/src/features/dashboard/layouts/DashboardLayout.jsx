@@ -238,6 +238,13 @@ export default function DashboardLayout() {
     staleTime: 5 * 60 * 1000,
   });
 
+  // Persiste tenantId en mémoire/localStorage dès qu'on le reçoit
+  useEffect(() => {
+    if (tenant?.id) {
+      useAuthStore.getState().setTenantId(tenant.id);
+    }
+  }, [tenant?.id]);
+
   const handleLogout = () => {
     logout();
     navigate(ROUTES.LOGIN);

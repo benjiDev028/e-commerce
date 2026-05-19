@@ -67,6 +67,7 @@ class Order(Base):
     delivery_fee = Column(Numeric(12, 2), nullable=False, default=0)
     total = Column(Numeric(12, 2), nullable=False)
     currency = Column(String(length=3), nullable=False)
+    customer_snapshot = Column(JSONB(none_as_null=True), nullable=True)
     cancellation_reason = Column(Text, nullable=True)
     cancelled_by = Column(String(length=36), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)

@@ -44,7 +44,7 @@ function initials(u) { return `${u.first_name?.[0] ?? u.email?.[0] ?? "?"}${u.la
 function getUserFromCache(qc, id) {
   const pages = qc.getQueriesData({ queryKey: ["admin-users"] });
   for (const [, data] of pages) {
-    const list = Array.isArray(data) ? data : data?.items ?? [];
+    const list = Array.isArray(data) ? data : data?.data ?? [];
     const found = list.find((u) => u.id === id);
     if (found) return found;
   }

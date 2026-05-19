@@ -25,6 +25,7 @@ class OrderItem(Base):
     order_id = Column(String(length=36), ForeignKey("orders.id", ondelete="CASCADE"), nullable=False)
     product_id = Column(String(length=36), nullable=False)
     title_snapshot = Column(String(length=200), nullable=False)
+    image_snapshot = Column(String(length=512), nullable=True)
     unit_price_snapshot = Column(Numeric(12, 2), nullable=False)
     qty = Column(Integer, nullable=False)
     line_total = Column(Numeric(12, 2), nullable=False)

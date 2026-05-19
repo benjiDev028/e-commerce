@@ -344,10 +344,12 @@ class CartService:
                 payload = {
                     "cart_id": cart.id,
                     "user_id": user_id,
+                    "customer_snapshot": checkout_data.customer_snapshot,
                     "tenant_id": tenant_id,
                     "tenant_name": tenant.name,
                     "delivery_method": checkout_data.delivery_method.value,
                     "address_id": checkout_data.address_id,
+                    "address_snapshot": checkout_data.address_snapshot,
                     "pickup_info": checkout_data.pickup_info,
                     "currency": tenant_items[0].currency,
                     "subtotal": subtotal,
@@ -356,6 +358,7 @@ class CartService:
                             "cart_item_id": item.id,
                             "product_id": item.product_id,
                             "title_snapshot": item.title_snapshot,
+                            "image_snapshot": item.image_snapshot,
                             "unit_price_snapshot": item.unit_price_snapshot,
                             "qty": item.qty,
                             "subtotal": Decimal(item.unit_price_snapshot) * item.qty,
@@ -383,6 +386,13 @@ class CartService:
             ) from exc
 
         await self.repository.update_status(cart, CartStatus.CHECKED_OUT.value)
+
+        # Décrémente le stock pour chaque produit commandé (best-effort)
+        all_items = [
+            {"product_id": item.product_id, "qty": item.qty}
+            for item in items
+        ]
+        await self.catalog_client.decrement_stock_batch(all_items)
 
         return CartCheckoutResponse(
             cart_id=cart.id,
