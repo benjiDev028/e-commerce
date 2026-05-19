@@ -1,0 +1,850 @@
+{
+  "info": {
+    "_postman_id": "56d938ad-6d1b-4ef4-b22f-ecommerce-local",
+    "name": "E-commerce Local Docker",
+    "description": "Collection locale pour tester les microservices e-commerce lancés avec Docker Compose.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Frontend",
+          "request": { "method": "GET", "url": "{{www_url}}" }
+        },
+        {
+          "name": "User Health",
+          "request": { "method": "GET", "url": "{{user_url}}/v1/health" }
+        },
+        {
+          "name": "Tenant Health",
+          "request": { "method": "GET", "url": "{{tenant_url}}/v1/health" }
+        },
+        {
+          "name": "Catalog Health",
+          "request": { "method": "GET", "url": "{{catalog_url}}/v1/health" }
+        },
+        {
+          "name": "Cart Health",
+          "request": { "method": "GET", "url": "{{cart_url}}/health" }
+        },
+        {
+          "name": "Cart V1 Health",
+          "request": { "method": "GET", "url": "{{cart_url}}/v1/health" }
+        },
+        {
+          "name": "Order Health",
+          "request": { "method": "GET", "url": "{{order_url}}/health" }
+        }
+      ]
+    },
+    {
+      "name": "Auth & Users",
+      "item": [
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('admin login ok', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('admin_access_token', json.access_token || '');",
+                  "pm.environment.set('admin_refresh_token', json.refresh_token || '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "username", "value": "{{admin_email}}", "type": "text" },
+                { "key": "password", "value": "{{admin_password}}", "type": "text" }
+              ]
+            },
+            "url": "{{user_url}}/v1/auth/login"
+          }
+        },
+        {
+          "name": "Signup Customer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('customer signup created or already exists handled by API', function () { pm.expect([200, 201, 400, 409]).to.include(pm.response.code); });",
+                  "if (pm.response.code < 300) { pm.environment.set('customer_user_id', pm.response.json().id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customer_email}}\",\n  \"password\": \"{{customer_password}}\",\n  \"first_name\": \"Postman\",\n  \"last_name\": \"Customer\",\n  \"phone_number\": \"+15145550101\"\n}"
+            },
+            "url": "{{user_url}}/v1/users/signup"
+          }
+        },
+        {
+          "name": "Login Customer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('customer login ok', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('customer_access_token', json.access_token || '');",
+                  "pm.environment.set('customer_refresh_token', json.refresh_token || '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "username", "value": "{{customer_email}}", "type": "text" },
+                { "key": "password", "value": "{{customer_password}}", "type": "text" }
+              ]
+            },
+            "url": "{{user_url}}/v1/auth/login"
+          }
+        },
+        {
+          "name": "Me Customer",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "url": "{{user_url}}/v1/users/me"
+          }
+        },
+        {
+          "name": "Signup Owner Candidate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('owner signup created or already exists handled by API', function () { pm.expect([200, 201, 400, 409]).to.include(pm.response.code); });",
+                  "if (pm.response.code < 300) { pm.environment.set('owner_user_id', pm.response.json().id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{owner_email}}\",\n  \"password\": \"{{owner_password}}\",\n  \"first_name\": \"Postman\",\n  \"last_name\": \"Owner\",\n  \"phone_number\": \"+15145550102\"\n}"
+            },
+            "url": "{{user_url}}/v1/users/signup"
+          }
+        },
+        {
+          "name": "Login Owner Candidate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('owner login ok', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('owner_access_token', json.access_token || '');",
+                  "pm.environment.set('owner_refresh_token', json.refresh_token || '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "username", "value": "{{owner_email}}", "type": "text" },
+                { "key": "password", "value": "{{owner_password}}", "type": "text" }
+              ]
+            },
+            "url": "{{user_url}}/v1/auth/login"
+          }
+        },
+        {
+          "name": "Become Owner",
+          "request": {
+            "method": "PATCH",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{owner_access_token}}", "type": "string" }] },
+            "url": "{{user_url}}/v1/users/me/become-owner"
+          }
+        },
+        {
+          "name": "Refresh Customer Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.environment.set('customer_access_token', json.access_token || '');",
+                  "  pm.environment.set('customer_refresh_token', json.refresh_token || '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"refresh_token\": \"{{customer_refresh_token}}\"\n}" },
+            "url": "{{user_url}}/v1/auth/refresh"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tenant",
+      "item": [
+        {
+          "name": "Create Tenant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('tenant created/read', function () { pm.expect([200, 201, 400, 409]).to.include(pm.response.code); });",
+                  "if (pm.response.code < 300) { pm.environment.set('tenant_id', pm.response.json().id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{owner_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Boutique Postman\",\n  \"description\": \"Boutique creee depuis Postman\"\n}" },
+            "url": "{{tenant_url}}/v1/tenants/create"
+          }
+        },
+        {
+          "name": "My Tenant",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{owner_access_token}}", "type": "string" }] },
+            "url": "{{tenant_url}}/v1/tenants/me"
+          }
+        },
+        {
+          "name": "Public Tenant",
+          "request": { "method": "GET", "url": "{{tenant_url}}/v1/tenants/{{tenant_id}}/public" }
+        },
+        {
+          "name": "Admin List Tenants",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{admin_access_token}}", "type": "string" }] },
+            "url": "{{tenant_url}}/v1/admin/tenants?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Admin Tenant Stats",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{admin_access_token}}", "type": "string" }] },
+            "url": "{{tenant_url}}/v1/admin/tenants/stats"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Catalog",
+      "item": [
+        {
+          "name": "List Categories",
+          "request": { "method": "GET", "url": "{{catalog_url}}/v1/categories?tree=false" }
+        },
+        {
+          "name": "Admin Create Category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('category created', function () { pm.expect([200, 201]).to.include(pm.response.code); });",
+                  "if (pm.response.code < 300) { pm.environment.set('category_id', pm.response.json().id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{admin_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Postman Category\",\n  \"parent_id\": null,\n  \"is_active\": true\n}" },
+            "url": "{{catalog_url}}/v1/admin/categories/create"
+          }
+        },
+        {
+          "name": "Admin Create Category Attribute",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{admin_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Color\",\n  \"type\": \"color\",\n  \"values\": [\"black\", \"white\"],\n  \"position\": 0\n}" },
+            "url": "{{catalog_url}}/v1/admin/categories/{{category_id}}/attributes"
+          }
+        },
+        {
+          "name": "List Products",
+          "request": { "method": "GET", "url": "{{catalog_url}}/v1/products?page=1&limit=20&sort=newest" }
+        },
+        {
+          "name": "Owner Create Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('product created', function () { pm.expect([200, 201]).to.include(pm.response.code); });",
+                  "if (pm.response.code < 300) { pm.environment.set('product_id', pm.response.json().id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{owner_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": \"{{category_id}}\",\n  \"title\": \"Produit Postman\",\n  \"description\": \"Produit de test cree depuis Postman\",\n  \"price\": \"49.99\",\n  \"currency\": \"CAD\",\n  \"stock\": 10,\n  \"status\": \"ACTIVE\",\n  \"attributes\": [\n    { \"name\": \"Color\", \"type\": \"color\", \"values\": [\"black\", \"white\"] }\n  ],\n  \"variants\": [\n    { \"attrs\": { \"Color\": \"black\" }, \"stock\": 5, \"price\": \"49.99\" }\n  ]\n}"
+            },
+            "url": "{{catalog_url}}/v1/products"
+          }
+        },
+        {
+          "name": "Get Product Detail",
+          "request": { "method": "GET", "url": "{{catalog_url}}/v1/products/{{product_id}}" }
+        },
+        {
+          "name": "Owner My Products",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{owner_access_token}}", "type": "string" }] },
+            "url": "{{catalog_url}}/v1/products/me?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Owner Add Product Image URL",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{owner_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"images\": [\n    { \"url\": \"https://example.com/product-image.jpg\", \"sort_order\": 1 }\n  ]\n}"
+            },
+            "url": "{{catalog_url}}/v1/products/{{product_id}}/images"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cart",
+      "item": [
+        {
+          "name": "Cart Health",
+          "request": { "method": "GET", "url": "{{cart_url}}/health" }
+        },
+        {
+          "name": "Create Guest Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('guest cart created', function () { pm.expect([200, 201]).to.include(pm.response.code); });",
+                  "if (pm.response.code < 300) {",
+                  "  const json = pm.response.json();",
+                  "  pm.environment.set('cart_id', json.id || '');",
+                  "  pm.environment.set('cart_token', json.cart_token || '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{cart_url}}/cart"
+          }
+        },
+        {
+          "name": "Reuse Guest Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('guest cart reused', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('same guest cart id', function () { pm.expect(json.id).to.eql(pm.environment.get('cart_id')); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Cart-Token", "value": "{{cart_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{cart_url}}/cart"
+          }
+        },
+        {
+          "name": "Add Product To Guest Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('item added to guest cart', function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  pm.environment.set('cart_item_id', json.id || '');",
+                  "  pm.test('snapshot fields returned', function () {",
+                  "    pm.expect(json.product_id).to.eql(pm.environment.get('product_id'));",
+                  "    pm.expect(json.tenant_id).to.exist;",
+                  "    pm.expect(json.title_snapshot).to.be.a('string');",
+                  "    pm.expect(json.unit_price_snapshot).to.be.a('number');",
+                  "    pm.expect(json.currency).to.be.a('string');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Cart-Token", "value": "{{cart_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": \"{{product_id}}\",\n  \"qty\": 2\n}"
+            },
+            "url": "{{cart_url}}/cart/items"
+          }
+        },
+        {
+          "name": "Increment Product In Guest Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('existing item incremented', function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201 && pm.environment.get('cart_item_id')) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('same item id reused', function () { pm.expect(json.id).to.eql(pm.environment.get('cart_item_id')); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Cart-Token", "value": "{{cart_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": \"{{product_id}}\",\n  \"qty\": 1\n}"
+            },
+            "url": "{{cart_url}}/cart/items"
+          }
+        },
+        {
+          "name": "Update Guest Cart Item Quantity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('guest item quantity updated', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.environment.set('cart_item_id', json.id || '');",
+                  "  pm.test('quantity is updated', function () { pm.expect(json.qty).to.eql(4); });",
+                  "  pm.test('subtotal is returned', function () { pm.expect(json.subtotal).to.be.a('number'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Cart-Token", "value": "{{cart_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qty\": 4\n}"
+            },
+            "url": "{{cart_url}}/cart/items/{{cart_item_id}}"
+          }
+        },
+        {
+          "name": "Get Active Guest Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('active guest cart returned', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('cart is grouped by tenants', function () {",
+                  "    pm.expect(json.id).to.eql(pm.environment.get('cart_id'));",
+                  "    pm.expect(json.status).to.eql('ACTIVE');",
+                  "    pm.expect(json.tenants).to.be.an('array');",
+                  "    pm.expect(json.total).to.be.a('number');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Cart-Token", "value": "{{cart_token}}" }
+            ],
+            "url": "{{cart_url}}/cart"
+          }
+        },
+        {
+          "name": "Merge Guest Cart Into Auth Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('guest cart merged', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.environment.set('cart_id', json.id || '');",
+                  "  pm.test('merge counters returned', function () {",
+                  "    pm.expect(json.status).to.eql('ACTIVE');",
+                  "    pm.expect(json.items_merged).to.be.a('number');",
+                  "    pm.expect(json.items_skipped).to.be.a('number');",
+                  "    pm.expect(json.total).to.be.a('number');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cart_token\": \"{{cart_token}}\"\n}"
+            },
+            "url": "{{cart_url}}/cart/merge"
+          }
+        },
+        {
+          "name": "Delete Guest Cart Item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('guest item deleted', function () { pm.response.to.have.status(204); });",
+                  "if (pm.response.code === 204) { pm.environment.set('cart_item_id', ''); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Cart-Token", "value": "{{cart_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qty\": 0\n}"
+            },
+            "url": "{{cart_url}}/cart/items/{{cart_item_id}}"
+          }
+        },
+        {
+          "name": "Remove Guest Cart Item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('guest item removed', function () { pm.response.to.have.status(204); });",
+                  "if (pm.response.code === 204) { pm.environment.set('cart_item_id', ''); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "X-Cart-Token", "value": "{{cart_token}}" }
+            ],
+            "url": "{{cart_url}}/cart/items/{{cart_item_id}}"
+          }
+        },
+        {
+          "name": "Create Auth Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('auth cart created/read', function () { pm.expect([200, 201]).to.include(pm.response.code); });",
+                  "if (pm.response.code < 300) { pm.environment.set('cart_id', pm.response.json().id || ''); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{cart_url}}/cart"
+          }
+        },
+        {
+          "name": "Add Product To Auth Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('item added to auth cart', function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  pm.environment.set('cart_item_id', json.id || '');",
+                  "  pm.test('snapshot fields returned', function () {",
+                  "    pm.expect(json.product_id).to.eql(pm.environment.get('product_id'));",
+                  "    pm.expect(json.tenant_id).to.exist;",
+                  "    pm.expect(json.title_snapshot).to.be.a('string');",
+                  "    pm.expect(json.unit_price_snapshot).to.be.a('number');",
+                  "    pm.expect(json.currency).to.be.a('string');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": \"{{product_id}}\",\n  \"qty\": 1\n}"
+            },
+            "url": "{{cart_url}}/cart/items"
+          }
+        },
+        {
+          "name": "Update Auth Cart Item Quantity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('auth item quantity updated', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.environment.set('cart_item_id', json.id || '');",
+                  "  pm.test('quantity is updated', function () { pm.expect(json.qty).to.eql(2); });",
+                  "  pm.test('subtotal is returned', function () { pm.expect(json.subtotal).to.be.a('number'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qty\": 2\n}"
+            },
+            "url": "{{cart_url}}/cart/items/{{cart_item_id}}"
+          }
+        },
+        {
+          "name": "Get Active Auth Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('active auth cart returned', function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('cart is grouped by tenants', function () {",
+                  "    pm.expect(json.status).to.eql('ACTIVE');",
+                  "    pm.expect(json.tenants).to.be.an('array');",
+                  "    pm.expect(json.total).to.be.a('number');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "url": "{{cart_url}}/cart"
+          }
+        },
+        {
+          "name": "Checkout Auth Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('cart checked out', function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  pm.test('orders created by tenant', function () {",
+                  "    pm.expect(json.cart_id).to.exist;",
+                  "    pm.expect(json.orders).to.be.an('array').that.is.not.empty;",
+                  "    pm.expect(json.total).to.be.a('number');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"delivery_method\": \"PICKUP\",\n  \"address_id\": null,\n  \"pickup_info\": {\n    \"note\": \"Pickup at store\"\n  }\n}"
+            },
+            "url": "{{cart_url}}/cart/checkout"
+          }
+        },
+        {
+          "name": "Delete Auth Cart Item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('auth item deleted', function () { pm.response.to.have.status(204); });",
+                  "if (pm.response.code === 204) { pm.environment.set('cart_item_id', ''); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qty\": 0\n}"
+            },
+            "url": "{{cart_url}}/cart/items/{{cart_item_id}}"
+          }
+        },
+        {
+          "name": "Remove Auth Cart Item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('auth item removed', function () { pm.response.to.have.status(204); });",
+                  "if (pm.response.code === 204) { pm.environment.set('cart_item_id', ''); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_access_token}}", "type": "string" }] },
+            "url": "{{cart_url}}/cart/items/{{cart_item_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Order",
+      "item": [
+        {
+          "name": "Order Health",
+          "request": { "method": "GET", "url": "{{order_url}}/health" }
+        },
+        {
+          "name": "Order V1 Health",
+          "request": { "method": "GET", "url": "{{order_url}}/v1/health" }
+        }
+      ]
+    }
+  ]
+}

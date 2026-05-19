@@ -40,11 +40,11 @@ function OrderRowSkeleton() {
 export default function OrdersPage() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ["my-orders"],
-    queryFn: orderApi.getAll,
+    queryFn: () => orderApi.getMyOrders(),
     retry: 1,
   });
 
-  const orders = Array.isArray(data) ? data : data?.data ?? [];
+  const orders = data?.data ?? [];
 
   return (
     <div className="space-y-6">
@@ -86,7 +86,7 @@ export default function OrdersPage() {
               ) : (
                 orders.map((order) => {
                   const s = STATUS[order.status] ?? { label: order.status, cls: "bg-stone-100 text-stone-500" };
-                  const total = order.items?.reduce((acc, i) => acc + i.unit_price * i.qty, 0) ?? order.total ?? 0;
+                  const total = order.total ?? 0;
                   return (
                     <tr key={order.id} className="border-b border-stone-50 last:border-0 hover:bg-stone-50/50 transition-colors">
                       <td className="px-5 py-4">

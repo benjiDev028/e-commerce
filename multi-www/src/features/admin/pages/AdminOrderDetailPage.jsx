@@ -1,114 +1,14 @@
 import { useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, Copy, Check, Package, MapPin, User, Store, Clock, CreditCard } from "lucide-react";
+import { ArrowLeft, Copy, Check, Package, MapPin, User, Store, Clock } from "lucide-react";
+import { adminOrderApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
 import StatusBadge from "../../../components/ui/StatusBadge";
-
-// ─── Mock data ────────────────────────────────────────────────────────────────
-
-const MOCK_ORDERS = {
-  "ord-7f3a91bc": {
-    id: "ord-7f3a91bc",
-    date: "2026-04-18T09:14:00Z",
-    status: "PENDING",
-    status_updated_at: "2026-04-18T09:14:00Z",
-    currency: "CAD",
-    tenant_id: 4,
-    tenant_name: "UrbanWear MTL",
-    customer_id: "user-001",
-    customer_email: "alexandre.tremblay@gmail.com",
-    customer_name: "Alexandre Tremblay",
-    payment_id: "pay_abc123",
-    payment_status: "CAPTURED",
-    payment_date: "2026-04-18T09:15:00Z",
-    settlement_id: null,
-    settlement_net: null,
-    settlement_commission_rate: null,
-    refund_id: null,
-    status_history: [
-      { status: "PENDING", date: "2026-04-18T09:14:00Z" },
-    ],
-    items: [
-      { id: "1", title: "Veste en laine mérinos", qty: 2, unit_price: 65.00, image: null },
-      { id: "2", title: "Écharpe tissée main",    qty: 1, unit_price: 57.50, image: null },
-    ],
-    shipping: {
-      first_name: "Alexandre", last_name: "Tremblay",
-      address: "42 rue des Lilas", city: "Montréal", postal_code: "H2X 1Y3", country: "Canada",
-      email: "alexandre.tremblay@gmail.com",
-    },
-  },
-  "ord-2c8e04df": {
-    id: "ord-2c8e04df",
-    date: "2026-04-17T14:32:00Z",
-    status: "CONFIRMED",
-    status_updated_at: "2026-04-17T15:00:00Z",
-    currency: "CAD",
-    tenant_id: 5,
-    tenant_name: "Épicerie Sauvage",
-    customer_id: "user-002",
-    customer_email: "marie.fortin@hotmail.com",
-    customer_name: "Marie Fortin",
-    payment_id: "pay_def456",
-    payment_status: "CAPTURED",
-    payment_date: "2026-04-17T14:33:00Z",
-    settlement_id: null,
-    settlement_net: null,
-    settlement_commission_rate: null,
-    refund_id: null,
-    status_history: [
-      { status: "PENDING",   date: "2026-04-17T14:32:00Z" },
-      { status: "CONFIRMED", date: "2026-04-17T15:00:00Z" },
-    ],
-    items: [
-      { id: "3", title: "Panier de légumes bio (hebdo)", qty: 1, unit_price: 64.00, image: null },
-    ],
-    shipping: {
-      first_name: "Marie", last_name: "Fortin",
-      address: "8 avenue du Parc", city: "Québec", postal_code: "G1R 2K4", country: "Canada",
-      email: "marie.fortin@hotmail.com",
-    },
-  },
-  "ord-9a0e38c1": {
-    id: "ord-9a0e38c1",
-    date: "2026-04-15T08:50:00Z",
-    status: "DELIVERED",
-    status_updated_at: "2026-04-17T10:00:00Z",
-    currency: "CAD",
-    tenant_id: 5,
-    tenant_name: "Épicerie Sauvage",
-    customer_id: "user-003",
-    customer_email: "sophie.gagnon@outlook.com",
-    customer_name: "Sophie Gagnon",
-    payment_id: "pay_ghi789",
-    payment_status: "CAPTURED",
-    payment_date: "2026-04-15T08:51:00Z",
-    settlement_id: "set_001",
-    settlement_net: 317.40,
-    settlement_commission_rate: 8,
-    refund_id: null,
-    status_history: [
-      { status: "PENDING",   date: "2026-04-15T08:50:00Z" },
-      { status: "CONFIRMED", date: "2026-04-15T10:00:00Z" },
-      { status: "SHIPPED",   date: "2026-04-16T09:00:00Z" },
-      { status: "DELIVERED", date: "2026-04-17T10:00:00Z" },
-    ],
-    items: [
-      { id: "7", title: "Panier garni — Spécial fête",  qty: 1, unit_price: 185.00, image: null },
-      { id: "8", title: "Confiture artisanale x6",       qty: 2, unit_price: 45.00,  image: null },
-      { id: "9", title: "Miel de forêt 500g",            qty: 1, unit_price: 25.00,  image: null },
-    ],
-    shipping: {
-      first_name: "Sophie", last_name: "Gagnon",
-      address: "3 chemin des Érables", city: "Ottawa", postal_code: "K1A 0A9", country: "Canada",
-      email: "sophie.gagnon@outlook.com",
-    },
-  },
-};
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -130,9 +30,25 @@ function formatFullDate(iso) {
   });
 }
 
+function AddressBlock({ snapshot }) {
+  if (!snapshot) return <p className="text-xs text-stone-400 italic">Non disponible</p>;
+  const addr = snapshot;
+  if (addr.number || addr.street) {
+    return (
+      <span className="text-sm text-stone-900">
+        {addr.number} {addr.street}, {addr.postal_code} {addr.city}{addr.province ? `, ${addr.province}` : ""}
+      </span>
+    );
+  }
+  if (addr.address_id) {
+    return <span className="text-xs text-stone-500 font-mono">Réf : {addr.address_id}</span>;
+  }
+  return null;
+}
+
 // ─── Modale force statut ──────────────────────────────────────────────────────
 
-function ForceStatusModal({ currentStatus, onConfirm, onCancel }) {
+function ForceStatusModal({ currentStatus, onConfirm, onCancel, isPending }) {
   const [selected, setSelected] = useState(currentStatus);
   const [reason, setReason]     = useState("");
 
@@ -169,10 +85,10 @@ function ForceStatusModal({ currentStatus, onConfirm, onCancel }) {
         <div className="flex items-center gap-3 mt-5">
           <button
             onClick={() => onConfirm(selected, reason)}
-            disabled={!reason.trim()}
+            disabled={!reason.trim() || isPending}
             className="bg-stone-900 text-white text-xs px-4 py-2 hover:bg-stone-800 transition-colors disabled:opacity-40"
           >
-            Confirmer
+            {isPending ? "En cours…" : "Confirmer"}
           </button>
           <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
             Annuler
@@ -185,7 +101,8 @@ function ForceStatusModal({ currentStatus, onConfirm, onCancel }) {
 
 // ─── Modale annulation ────────────────────────────────────────────────────────
 
-function CancelModal({ onConfirm, onCancel }) {
+function CancelModal({ onConfirm, onCancel, isPending }) {
+  const [reason, setReason] = useState("");
   return (
     <Modal title="Annuler la commande" onClose={onCancel} size="sm">
       <div className="p-6">
@@ -193,9 +110,25 @@ function CancelModal({ onConfirm, onCancel }) {
         <p className="text-xs text-stone-500 mt-2 leading-relaxed">
           Cette action est irréversible. Le customer sera notifié.
         </p>
+        <div className="mt-4">
+          <label className="text-xs font-medium text-stone-600 mb-1.5 block">
+            Motif <span className="text-stone-400 font-normal">(requis)</span>
+          </label>
+          <input
+            type="text"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Motif d'annulation…"
+            className="w-full border border-stone-200 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-400"
+          />
+        </div>
         <div className="flex items-center gap-3 mt-5">
-          <button onClick={onConfirm} className="bg-red-600 text-white text-xs px-4 py-2 hover:bg-red-700 transition-colors">
-            Confirmer l'annulation
+          <button
+            onClick={() => onConfirm(reason)}
+            disabled={!reason.trim() || isPending}
+            className="bg-red-600 text-white text-xs px-4 py-2 hover:bg-red-700 transition-colors disabled:opacity-40"
+          >
+            {isPending ? "En cours…" : "Confirmer l'annulation"}
           </button>
           <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
             Retour
@@ -211,12 +144,65 @@ function CancelModal({ onConfirm, onCancel }) {
 export default function AdminOrderDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [copied, setCopied]         = useState(false);
-  const [order, setOrder]           = useState(MOCK_ORDERS[id]);
   const [showForce, setShowForce]   = useState(false);
   const [showCancel, setShowCancel] = useState(false);
 
-  if (!order) {
+  const { data: order, isLoading, isError } = useQuery({
+    queryKey: ["admin-order", id],
+    queryFn: () => adminOrderApi.getById(id),
+    retry: 1,
+  });
+
+  const { mutate: forceStatus, isPending: isForcingStatus } = useMutation({
+    mutationFn: ({ status, reason }) =>
+      adminOrderApi.updateStatus(id, { status, metadata: { reason } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-order", id] });
+      queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
+      toast.success("Statut mis à jour");
+      setShowForce(false);
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.detail ?? "Erreur lors de la mise à jour");
+    },
+  });
+
+  const { mutate: cancelOrder, isPending: isCancelling } = useMutation({
+    mutationFn: (reason) => adminOrderApi.cancel(id, { reason }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-order", id] });
+      queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
+      toast.success("Commande annulée");
+      setShowCancel(false);
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.detail ?? "Erreur lors de l'annulation");
+    },
+  });
+
+  const handleCopy = () => {
+    if (!order) return;
+    navigator.clipboard.writeText(order.id);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-col gap-6 max-w-3xl animate-pulse">
+        <div className="h-6 bg-stone-100 rounded w-48" />
+        <div className="bg-white border border-stone-100 p-6 space-y-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-4 bg-stone-100 rounded" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (isError || !order) {
     return (
       <div className="flex flex-col items-center justify-center h-64 text-center">
         <p className="text-sm font-medium text-stone-900 mb-1">Commande introuvable</p>
@@ -230,38 +216,8 @@ export default function AdminOrderDetailPage() {
     );
   }
 
-  const total = order.items.reduce((sum, i) => sum + i.unit_price * i.qty, 0);
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(order.id);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleForceStatus = (newStatus, reason) => {
-    // Mock — câbler sur PATCH /admin/orders/:id/status quand prêt
-    setOrder((prev) => ({
-      ...prev,
-      status: newStatus,
-      status_updated_at: new Date().toISOString(),
-      status_history: [...prev.status_history, { status: newStatus, date: new Date().toISOString() }],
-    }));
-    toast.success(`Statut forcé : ${newStatus}`);
-    setShowForce(false);
-  };
-
-  const handleCancel = () => {
-    // Mock — câbler sur PATCH /admin/orders/:id/status quand prêt
-    setOrder((prev) => ({
-      ...prev,
-      status: "CANCELLED",
-      status_updated_at: new Date().toISOString(),
-      status_history: [...prev.status_history, { status: "CANCELLED", date: new Date().toISOString() }],
-    }));
-    toast.success("Commande annulée");
-    setShowCancel(false);
-  };
-
+  const items = order.items ?? [];
+  const events = order.events ?? [];
   const canCancel = ["PENDING", "CONFIRMED", "SHIPPED"].includes(order.status);
 
   return (
@@ -270,12 +226,17 @@ export default function AdminOrderDetailPage() {
       {showForce && (
         <ForceStatusModal
           currentStatus={order.status}
-          onConfirm={handleForceStatus}
+          onConfirm={(status, reason) => forceStatus({ status, reason })}
           onCancel={() => setShowForce(false)}
+          isPending={isForcingStatus}
         />
       )}
       {showCancel && (
-        <CancelModal onConfirm={handleCancel} onCancel={() => setShowCancel(false)} />
+        <CancelModal
+          onConfirm={(reason) => cancelOrder(reason)}
+          onCancel={() => setShowCancel(false)}
+          isPending={isCancelling}
+        />
       )}
 
       {/* Header */}
@@ -299,9 +260,9 @@ export default function AdminOrderDetailPage() {
             <StatusBadge type="order" status={order.status} />
           </div>
           <p className="text-xs text-stone-400 mt-1.5">
-            Passée le {formatFullDate(order.date)}
-            {order.status_updated_at !== order.date && (
-              <> · Mise à jour le {formatFullDate(order.status_updated_at)}</>
+            Passée le {formatFullDate(order.created_at)}
+            {order.updated_at !== order.created_at && (
+              <> · Mise à jour le {formatFullDate(order.updated_at)}</>
             )}
           </p>
         </div>
@@ -314,7 +275,7 @@ export default function AdminOrderDetailPage() {
             <Store size={11} strokeWidth={1.5} /> Boutique
           </div>
           <Link to={ROUTES.ADMIN_TENANT_DETAIL(order.tenant_id)} className="text-sm font-medium text-stone-900 hover:underline">
-            {order.tenant_name}
+            {order.tenant_name_snapshot ?? `#${order.tenant_id}`}
           </Link>
           <span className="text-xs text-stone-400">ID : {order.tenant_id}</span>
         </div>
@@ -322,10 +283,16 @@ export default function AdminOrderDetailPage() {
           <div className="flex items-center gap-1.5 text-[10px] text-stone-400 uppercase tracking-wide mb-1">
             <User size={11} strokeWidth={1.5} /> Customer
           </div>
-          <Link to={ROUTES.ADMIN_USER_DETAIL(order.customer_id)} className="text-sm font-medium text-stone-900 hover:underline">
-            {order.customer_name}
-          </Link>
-          <span className="text-xs text-stone-500">{order.customer_email}</span>
+          {order.user_id ? (
+            <>
+              <Link to={ROUTES.ADMIN_USER_DETAIL(order.user_id)} className="text-sm font-medium text-stone-900 hover:underline font-mono">
+                {order.user_id.slice(-8).toUpperCase()}
+              </Link>
+              <span className="text-xs text-stone-400">ID : {order.user_id}</span>
+            </>
+          ) : (
+            <span className="text-xs text-stone-400 italic">Utilisateur invité</span>
+          )}
         </div>
       </div>
 
@@ -345,7 +312,7 @@ export default function AdminOrderDetailPage() {
             </tr>
           </thead>
           <tbody>
-            {order.items.map((item) => (
+            {items.map((item) => (
               <tr key={item.id} className="border-b border-stone-50 last:border-0">
                 <td className="px-6 py-3.5">
                   <div className="w-10 h-10 bg-stone-100 flex items-center justify-center">
@@ -353,12 +320,12 @@ export default function AdminOrderDetailPage() {
                   </div>
                 </td>
                 <td className="px-6 py-3.5 text-sm text-stone-900 font-medium">
-                  <span className="line-clamp-2">{item.title}</span>
+                  <span className="line-clamp-2">{item.title_snapshot}</span>
                 </td>
                 <td className="px-6 py-3.5 text-sm text-stone-600">{item.qty}</td>
-                <td className="px-6 py-3.5 text-sm text-stone-600">{formatPrice(item.unit_price, order.currency)}</td>
+                <td className="px-6 py-3.5 text-sm text-stone-600">{formatPrice(item.unit_price_snapshot, order.currency)}</td>
                 <td className="px-6 py-3.5 text-sm font-medium text-stone-900">
-                  {formatPrice(item.unit_price * item.qty, order.currency)}
+                  {formatPrice(item.line_total, order.currency)}
                 </td>
               </tr>
             ))}
@@ -367,7 +334,7 @@ export default function AdminOrderDetailPage() {
             <tr className="border-t border-stone-100 bg-stone-50/50">
               <td colSpan={4} className="px-6 py-4 text-sm font-medium text-stone-900 text-right">Total</td>
               <td className="px-6 py-4 text-sm font-semibold text-stone-900">
-                {formatPrice(total, order.currency)}
+                {formatPrice(order.total, order.currency)}
               </td>
             </tr>
           </tfoot>
@@ -380,83 +347,29 @@ export default function AdminOrderDetailPage() {
           <MapPin size={14} strokeWidth={1.5} className="text-stone-400" />
           <h2 className="text-sm font-medium text-stone-900">Adresse de livraison</h2>
         </div>
-        <div className="px-6 py-5 grid grid-cols-2 gap-x-8 gap-y-3">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">Nom</span>
-            <span className="text-sm text-stone-900">{order.shipping.first_name} {order.shipping.last_name}</span>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">Email</span>
-            {/* Admin voit l'email complet */}
-            <span className="text-sm text-stone-900">{order.shipping.email}</span>
-          </div>
-          <div className="flex flex-col gap-0.5 col-span-2">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">Adresse</span>
-            <span className="text-sm text-stone-900">
-              {order.shipping.address}, {order.shipping.city} {order.shipping.postal_code}, {order.shipping.country}
-            </span>
-          </div>
+        <div className="px-6 py-5 flex flex-col gap-0.5">
+          <AddressBlock snapshot={order.address_snapshot} />
         </div>
       </div>
 
-      {/* Paiement + Settlement */}
-      <div className="bg-white border border-stone-100">
-        <div className="px-6 py-4 border-b border-stone-100 flex items-center gap-2">
-          <CreditCard size={14} strokeWidth={1.5} className="text-stone-400" />
-          <h2 className="text-sm font-medium text-stone-900">Paiement</h2>
-        </div>
-        <div className="px-6 py-5 grid grid-cols-2 gap-x-8 gap-y-3">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">ID Paiement</span>
-            <span className="text-xs font-mono text-stone-700">{order.payment_id}</span>
+      {/* Historique des événements */}
+      {events.length > 0 && (
+        <div className="bg-white border border-stone-100">
+          <div className="px-6 py-4 border-b border-stone-100 flex items-center gap-2">
+            <Clock size={14} strokeWidth={1.5} className="text-stone-400" />
+            <h2 className="text-sm font-medium text-stone-900">Historique</h2>
           </div>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">Statut paiement</span>
-            <span className="text-sm text-stone-900">{order.payment_status}</span>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">Date paiement</span>
-            <span className="text-sm text-stone-600">{formatFullDate(order.payment_date)}</span>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">Montant</span>
-            <span className="text-sm font-medium text-stone-900">{formatPrice(total, order.currency)}</span>
-          </div>
-          {order.settlement_id && (
-            <>
-              <div className="flex flex-col gap-0.5 col-span-2 pt-2 border-t border-stone-50">
-                <span className="text-[10px] text-stone-400 uppercase tracking-wide">Settlement</span>
-                <span className="text-xs font-mono text-stone-700">{order.settlement_id}</span>
+          <div className="px-6 py-5 flex flex-col gap-3">
+            {[...events].reverse().map((ev) => (
+              <div key={ev.id} className="flex items-center gap-3">
+                <div className="w-2 h-2 rounded-full shrink-0 bg-stone-400" />
+                <StatusBadge type="order" status={ev.event_type} />
+                <span className="text-xs text-stone-400">{formatFullDate(ev.created_at)}</span>
               </div>
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] text-stone-400 uppercase tracking-wide">Taux commission</span>
-                <span className="text-sm text-stone-900">{order.settlement_commission_rate}%</span>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] text-stone-400 uppercase tracking-wide">Montant net (owner)</span>
-                <span className="text-sm font-medium text-green-700">{formatPrice(order.settlement_net, order.currency)}</span>
-              </div>
-            </>
-          )}
+            ))}
+          </div>
         </div>
-      </div>
-
-      {/* Historique des statuts */}
-      <div className="bg-white border border-stone-100">
-        <div className="px-6 py-4 border-b border-stone-100 flex items-center gap-2">
-          <Clock size={14} strokeWidth={1.5} className="text-stone-400" />
-          <h2 className="text-sm font-medium text-stone-900">Historique des statuts</h2>
-        </div>
-        <div className="px-6 py-5 flex flex-col gap-3">
-          {[...order.status_history].reverse().map((h, i) => (
-            <div key={i} className="flex items-center gap-3">
-              <div className="w-2 h-2 rounded-full shrink-0 bg-stone-400" />
-              <StatusBadge type="order" status={h.status} />
-              <span className="text-xs text-stone-400">{formatFullDate(h.date)}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
 
       {/* Actions admin */}
       <div className="bg-white border border-stone-100">
@@ -482,14 +395,6 @@ export default function AdminOrderDetailPage() {
             >
               Annuler la commande
             </button>
-          )}
-          {order.refund_id && (
-            <Link
-              to={ROUTES.ADMIN_REFUND_DETAIL(order.refund_id)}
-              className="text-xs text-blue-600 hover:underline"
-            >
-              Voir le remboursement →
-            </Link>
           )}
         </div>
       </div>

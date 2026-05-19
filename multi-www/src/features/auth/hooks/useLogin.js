@@ -1,14 +1,18 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useLocation } from "react-router-dom";
 import { authApi } from "../../../lib/api/auth.api";
 import { tenantApi } from "../../../lib/api/tenant.api";
+import { cartApi } from "../../../lib/api/cart.api";
 import { useAuthStore } from "../../../store/authStore";
+
+import { useCartStore } from "../../../store/cartStore";
 import { ROUTES } from "../../../constants/routes";
 
 export function useLogin() {
-  const { setTokens, setUser } = useAuthStore();
+  const { setTokens, setUser, setTenantId } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: authApi.login,
@@ -20,15 +24,26 @@ export function useLogin() {
       const user = await authApi.me();
       setUser(user);
 
-      // 3. Page d'origine (si redirigé depuis une route protégée)
+      // 3. Fusionner le panier guest si présent
+      const cartToken = localStorage.getItem("cart_token");
+      if (cartToken) {
+        try {
+          await cartApi.mergeGuestCart(cartToken);
+          useCartStore.getState().clearCartToken();
+        } catch { /* silent */ }
+        queryClient.invalidateQueries({ queryKey: ["cart"] });
+      }
+
+      // 4. Page d'origine (si redirigé depuis une route protégée)
       const from = location.state?.from?.pathname ?? null;
 
-      // 4. Redirection selon le rôle
+      // 5. Redirection selon le rôle
       if (user.role === "admin") {
         navigate(ROUTES.ADMIN, { replace: true });
       } else if (user.role === "owner") {
         try {
-          await tenantApi.getMyTenant();
+          const tenant = await tenantApi.getMyTenant();
+          setTenantId(tenant?.id ?? null);
           navigate(ROUTES.DASHBOARD, { replace: true });
         } catch {
           navigate(ROUTES.ONBOARDING, { replace: true });
