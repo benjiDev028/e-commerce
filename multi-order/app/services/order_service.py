@@ -13,6 +13,8 @@ from app.db.models.order_item import OrderItem
 from app.db.schemas.order import (
     CustomerOrderListItem,
     CustomerOrderListResponse,
+    OrderCancelDedicatedRequest,
+    OrderCancelDedicatedResponse,
     OrderCancelRequest,
     OrderCreateRequest,
     OrderStatusUpdateEventRead,
