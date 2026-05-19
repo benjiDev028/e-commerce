@@ -7,6 +7,8 @@ import { authApi } from "../lib/api/auth.api";
 import { useAuthStore } from "../store/authStore";
 import SessionExpiredModal from "../components/ui/SessionExpiredModal";
 import { useInactivityTimer } from "../hooks/useInactivityTimer";
+import CartDrawer from "../features/cart/components/CartDrawer";
+import QuickViewModal from "../components/ui/QuickViewModal";
 
 const REASSURANCE = [
   { Icon: Truck,        label: "Livraison au Québec" },
@@ -59,9 +61,13 @@ export default function AppLayout() {
       )}
 
       <main className="flex-1">
-        <Outlet />
+        <div key={location.pathname} className="animate-fade-in">
+          <Outlet />
+        </div>
       </main>
       <Footer />
+      <CartDrawer />
+      <QuickViewModal />
     </div>
   );
 }

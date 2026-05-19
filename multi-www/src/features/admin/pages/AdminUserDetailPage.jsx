@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ArrowLeft, UserCheck, Store, ChevronRight, Mail, Phone, Calendar,
-  Shield, ShieldAlert, RefreshCw, Trash2, Ban,
+  Shield, ShieldAlert, RefreshCw, Trash2, Ban, Edit2, X, Check,
 } from "lucide-react";
 import { adminUserApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
@@ -40,7 +40,6 @@ function fmt(n)    { return new Intl.NumberFormat("fr-CA", { style: "currency", 
 function fmtDate(iso) { return new Date(iso).toLocaleDateString("fr-CA", { day: "2-digit", month: "long", year: "numeric" }); }
 function initials(u) { return `${u.first_name?.[0] ?? u.email?.[0] ?? "?"}${u.last_name?.[0] ?? ""}`.toUpperCase(); }
 
-// Trouve l'user dans le cache de la liste (évite un appel réseau si getById pas dispo)
 function getUserFromCache(qc, id) {
   const pages = qc.getQueriesData({ queryKey: ["admin-users"] });
   for (const [, data] of pages) {
@@ -59,6 +58,7 @@ function ConfirmModal({ action, user, onConfirm, onCancel, isPending }) {
     delete:          { title: "Supprimer l'utilisateur",   body: `Supprimer définitivement ${name} ? Action irréversible.`, btn: "Supprimer",  cls: "bg-red-600 hover:bg-red-700" },
     ban:             { title: "Bannir l'utilisateur",      body: `Bannir ${name} ? Le compte sera désactivé.`,              btn: "Bannir",     cls: "bg-red-600 hover:bg-red-700" },
     suspend:         { title: "Suspendre l'utilisateur",   body: `Suspendre temporairement ${name} ?`,                     btn: "Suspendre",  cls: "bg-amber-600 hover:bg-amber-700" },
+    reactivate:      { title: "Réactiver l'utilisateur",   body: `Réactiver le compte de ${name} ?`,                       btn: "Réactiver",  cls: "bg-green-600 hover:bg-green-700" },
     "promote-admin": { title: "Promouvoir administrateur", body: `Donner les droits admin à ${name} ? Accès complet à la plateforme.`, btn: "Promouvoir", cls: "bg-stone-900 hover:bg-stone-700" },
   };
   const c = cfg[action]; if (!c) return null;
@@ -78,49 +78,149 @@ function ConfirmModal({ action, user, onConfirm, onCancel, isPending }) {
   );
 }
 
+// ─── Edit form ────────────────────────────────────────────────────────────────
+
+function EditForm({ user, onSave, onCancel, isSaving }) {
+  const [form, setForm] = useState({
+    first_name:   user.first_name  ?? "",
+    last_name:    user.last_name   ?? "",
+    phone_number: user.phone_number ?? "",
+  });
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onSave({
+      first_name:   form.first_name   || null,
+      last_name:    form.last_name    || null,
+      phone_number: form.phone_number || null,
+    });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="bg-white border border-stone-100 p-6 space-y-4">
+      <div className="flex items-center justify-between mb-1">
+        <p className="text-sm font-medium text-stone-900">Modifier les informations</p>
+        <button type="button" onClick={onCancel} className="text-stone-400 hover:text-stone-700 transition-colors">
+          <X size={14} strokeWidth={1.5} />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-xs font-medium text-stone-600 mb-1">Prénom</label>
+          <input
+            type="text"
+            value={form.first_name}
+            onChange={set("first_name")}
+            className="w-full border border-stone-200 text-sm px-3 py-2 outline-none focus:border-stone-900 bg-white"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-stone-600 mb-1">Nom</label>
+          <input
+            type="text"
+            value={form.last_name}
+            onChange={set("last_name")}
+            className="w-full border border-stone-200 text-sm px-3 py-2 outline-none focus:border-stone-900 bg-white"
+          />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-medium text-stone-600 mb-1">Téléphone</label>
+          <input
+            type="text"
+            value={form.phone_number}
+            onChange={set("phone_number")}
+            placeholder="+1 514-555-0000"
+            className="w-full border border-stone-200 text-sm px-3 py-2 outline-none focus:border-stone-900 bg-white"
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3 pt-1">
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="flex items-center gap-1.5 bg-stone-900 text-white text-xs px-4 py-2 hover:bg-stone-700 transition-colors disabled:opacity-50"
+        >
+          <Check size={12} strokeWidth={2} />
+          {isSaving ? "Enregistrement…" : "Enregistrer"}
+        </button>
+        <button type="button" onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
+          Annuler
+        </button>
+      </div>
+    </form>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AdminUserDetailPage() {
   const { id } = useParams();
   const qc = useQueryClient();
   const [modal, setModal] = useState(null);
+  const [editing, setEditing] = useState(false);
 
-  // Essaie d'abord le cache de la liste, puis l'API, puis le mock
   const cachedUser = getUserFromCache(qc, id);
 
   const { data: user, isLoading } = useQuery({
     queryKey: ["admin-user", id],
     queryFn: () => adminUserApi.getById(id),
     placeholderData: cachedUser ?? MOCK_BY_ID[id] ?? null,
-    enabled: !cachedUser, // skip si déjà en cache
     retry: false,
   });
 
-  const resolvedUser = cachedUser ?? user ?? MOCK_BY_ID[id];
+  const resolvedUser = user ?? cachedUser ?? MOCK_BY_ID[id];
   const tenant = MOCK_TENANT[id] ?? null;
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["admin-users"] });
-    qc.removeQueries({ queryKey: ["admin-user", id] });
+    qc.invalidateQueries({ queryKey: ["admin-user", id] });
   };
 
   const notImpl = () => toast.error("Non disponible — backend en cours de développement");
 
+  // Mutation promotion owner
   const promoteMutation = useMutation({
     mutationFn: (role) => role === "owner" ? adminUserApi.promoteToOwner(id) : adminUserApi.promoteToAdmin(id),
     onSuccess: (_, role) => {
       toast.success(role === "owner" ? "Promu vendeur" : "Promu administrateur");
       invalidate(); setModal(null);
     },
-    onError: (err) => { if (err.message === "not_implemented") notImpl(); else toast.error("Échec de la promotion"); },
+    onError: () => toast.error("Échec de la promotion"),
+  });
+
+  // Mutation statut (activer/désactiver)
+  const statusMutation = useMutation({
+    mutationFn: (isActive) => adminUserApi.updateStatus(id, isActive),
+    onSuccess: (_, isActive) => {
+      toast.success(isActive ? "Compte réactivé" : "Compte suspendu");
+      invalidate(); setModal(null);
+    },
+    onError: () => toast.error("Échec de la mise à jour"),
+  });
+
+  // Mutation mise à jour infos
+  const updateMutation = useMutation({
+    mutationFn: (data) => adminUserApi.update(id, data),
+    onSuccess: () => {
+      toast.success("Informations mises à jour");
+      invalidate(); setEditing(false);
+    },
+    onError: () => toast.error("Échec de la mise à jour"),
   });
 
   const handleConfirm = () => {
     if (modal === "delete")        { notImpl(); setModal(null); }
-    if (modal === "ban")           { notImpl(); setModal(null); }
-    if (modal === "suspend")       { notImpl(); setModal(null); }
-    if (modal === "promote-admin") promoteMutation.mutate("admin");
+    if (modal === "ban")           { statusMutation.mutate(false); }
+    if (modal === "suspend")       { statusMutation.mutate(false); }
+    if (modal === "reactivate")    { statusMutation.mutate(true); }
+    if (modal === "promote-admin") { promoteMutation.mutate("admin"); }
   };
+
+  const isActionPending = promoteMutation.isPending || statusMutation.isPending;
 
   if (isLoading && !resolvedUser) return <div className="flex items-center justify-center h-64 text-sm text-stone-400">Chargement…</div>;
   if (!resolvedUser) return <div className="flex items-center justify-center h-64 text-sm text-stone-400">Utilisateur introuvable</div>;
@@ -130,9 +230,9 @@ export default function AdminUserDetailPage() {
   return (
     <div className="space-y-6">
 
-      {["delete", "ban", "suspend", "promote-admin"].includes(modal) && (
+      {["delete", "ban", "suspend", "reactivate", "promote-admin"].includes(modal) && (
         <ConfirmModal action={modal} user={u} onConfirm={handleConfirm}
-          onCancel={() => setModal(null)} isPending={promoteMutation.isPending} />
+          onCancel={() => setModal(null)} isPending={isActionPending} />
       )}
 
       <Link to={ROUTES.ADMIN_USERS} className="inline-flex items-center gap-1.5 text-xs text-stone-400 hover:text-stone-900 transition-colors">
@@ -168,6 +268,18 @@ export default function AdminUserDetailPage() {
 
           {/* Actions */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              onClick={() => setEditing((v) => !v)}
+              className={cn(
+                "flex items-center gap-1.5 border text-xs px-3 py-2 transition-colors",
+                editing
+                  ? "border-stone-900 bg-stone-900 text-white"
+                  : "border-stone-200 text-stone-600 hover:bg-stone-50"
+              )}
+            >
+              <Edit2 size={12} strokeWidth={1.5} />
+              {editing ? "Annuler" : "Modifier"}
+            </button>
             {u.role === "customer" && (
               <button onClick={() => promoteMutation.mutate("owner")} disabled={promoteMutation.isPending}
                 className="flex items-center gap-1.5 border border-indigo-200 text-indigo-700 text-xs px-3 py-2 hover:bg-indigo-50 transition-colors disabled:opacity-50">
@@ -187,7 +299,7 @@ export default function AdminUserDetailPage() {
                 <ShieldAlert size={12} strokeWidth={1.5} /> Suspendre
               </button>
             ) : (
-              <button onClick={notImpl}
+              <button onClick={() => setModal("reactivate")}
                 className="flex items-center gap-1.5 border border-green-200 text-green-700 text-xs px-3 py-2 hover:bg-green-50 transition-colors">
                 <RefreshCw size={12} strokeWidth={1.5} /> Réactiver
               </button>
@@ -203,6 +315,16 @@ export default function AdminUserDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Edit form */}
+      {editing && (
+        <EditForm
+          user={u}
+          onSave={(data) => updateMutation.mutate(data)}
+          onCancel={() => setEditing(false)}
+          isSaving={updateMutation.isPending}
+        />
+      )}
 
       {/* Body */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

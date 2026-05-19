@@ -278,8 +278,12 @@ export default function AdminProductsPage() {
               <tr key={p.id} className={cn("hover:bg-stone-50 transition-colors", p.status === "DELETED" && "opacity-40")}>
                 <td className="px-5 py-3.5">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 bg-stone-100 flex items-center justify-center shrink-0">
-                      <Package size={12} strokeWidth={1.5} className="text-stone-400" />
+                    <div className="w-8 h-8 bg-stone-100 flex items-center justify-center shrink-0 overflow-hidden">
+                      {p.main_image ? (
+                        <img src={p.main_image} alt={p.title} className="w-full h-full object-cover" />
+                      ) : (
+                        <Package size={12} strokeWidth={1.5} className="text-stone-400" />
+                      )}
                     </div>
                     <span className="text-xs font-medium text-stone-900 max-w-[160px] truncate">{p.title}</span>
                   </div>

@@ -3,9 +3,13 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Dict, Any
 from uuid import UUID
+<<<<<<< HEAD
+from fastapi import APIRouter, Depends, HTTPException, Query
+=======
 from fastapi import APIRouter, Depends, Query, HTTPException, status
+>>>>>>> 2724f4ec (order cart)
 from app.db.database import get_db
-from app.db.schemas.user import UserRead
+from app.db.schemas.user import UserRead, UserAdminUpdate
 from app.services.user_service import UserService
 from app.core.dependencies.auth import require_roles
 from app.core.logging import get_logger
@@ -43,11 +47,33 @@ async def get_user_by_id(
     service = UserService(db)
     user = await service.get_by_id(user_id)
     if not user:
+<<<<<<< HEAD
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+=======
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
+>>>>>>> 2724f4ec (order cart)
     return user
 
 
 # -------------------------
+<<<<<<< HEAD
+# PATCH mettre à jour infos
+# -------------------------
+@router.patch("/users/{user_id}/update", response_model=UserRead)
+async def update_user(
+    user_id: UUID,
+    data: UserAdminUpdate,
+    payload: Dict[str, Any] = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_db)
+):
+    """Met à jour les infos d'un utilisateur — admin seulement."""
+    service = UserService(db)
+    return await service.update_user_info(user_id, data)
+
+
+# -------------------------
+=======
+>>>>>>> 2724f4ec (order cart)
 # PATCH promouvoir en owner
 # -------------------------
 @router.patch("/users/{user_id}", response_model=UserRead)

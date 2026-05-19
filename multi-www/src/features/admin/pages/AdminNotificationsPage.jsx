@@ -1,3 +1,109 @@
+<<<<<<< HEAD
+import { Bell, CheckCheck, Store, RefreshCw, ShieldAlert, AlertTriangle, Info } from "lucide-react";
+import { useAdminNotificationStore } from "../../../store/adminNotificationStore";
+import { useNavigate } from "react-router-dom";
+import { cn } from "../../../utils/cn";
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function fmtDate(iso) {
+  return new Date(iso).toLocaleDateString("fr-CA", {
+    day: "2-digit", month: "long", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
+  });
+}
+
+const TYPE_ICON = {
+  tenant_pending: Store,
+  refund_pending: RefreshCw,
+  owner_promoted: ShieldAlert,
+  payment_failed: AlertTriangle,
+};
+
+const TYPE_COLOR = {
+  tenant_pending: "text-amber-500 bg-amber-50",
+  refund_pending: "text-blue-500 bg-blue-50",
+  owner_promoted: "text-indigo-500 bg-indigo-50",
+  payment_failed: "text-red-500 bg-red-50",
+};
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
+
+export default function AdminNotificationsPage() {
+  const navigate = useNavigate();
+  const { notifications, unreadCount, markAsRead, markAllAsRead } =
+    useAdminNotificationStore();
+
+  const count = unreadCount();
+  const unread = notifications.filter((n) => !n.read);
+  const read   = notifications.filter((n) => n.read);
+
+  const handleClick = (n) => {
+    markAsRead(n.id);
+    if (n.link) navigate(n.link);
+  };
+
+  return (
+    <div className="space-y-6">
+
+      {/* Header */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-lg font-semibold text-stone-900">Notifications</h1>
+          <p className="text-xs text-stone-400 mt-0.5">
+            {count > 0 ? `${count} non lue${count > 1 ? "s" : ""}` : "Tout est à jour"}
+          </p>
+        </div>
+        {count > 0 && (
+          <button
+            onClick={markAllAsRead}
+            className="flex items-center gap-1.5 border border-stone-200 text-stone-600 text-xs px-4 py-2 hover:bg-stone-50 transition-colors"
+          >
+            <CheckCheck size={13} strokeWidth={1.5} />
+            Tout marquer comme lu
+          </button>
+        )}
+      </div>
+
+      {notifications.length === 0 && (
+        <div className="bg-white border border-stone-100 flex flex-col items-center justify-center py-20 gap-3">
+          <Bell size={32} strokeWidth={1} className="text-stone-200" />
+          <p className="text-sm text-stone-400">Aucune notification</p>
+        </div>
+      )}
+
+      {/* Non lues */}
+      {unread.length > 0 && (
+        <div className="bg-white border border-stone-100">
+          <div className="px-5 py-3 border-b border-stone-100 flex items-center gap-2">
+            <span className="text-xs font-medium text-stone-900">Non lues</span>
+            <span className="min-w-[18px] h-[18px] bg-red-500 text-white text-[9px] font-bold flex items-center justify-center rounded-full px-1">
+              {count > 99 ? "99+" : count}
+            </span>
+          </div>
+          <div className="divide-y divide-stone-50">
+            {unread.map((n) => (
+              <NotifRow key={n.id} n={n} onClick={() => handleClick(n)} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Lues */}
+      {read.length > 0 && (
+        <div className="bg-white border border-stone-100">
+          <div className="px-5 py-3 border-b border-stone-100">
+            <span className="text-xs font-medium text-stone-500">Lues</span>
+          </div>
+          <div className="divide-y divide-stone-50 opacity-70">
+            {read.map((n) => (
+              <NotifRow key={n.id} n={n} onClick={() => handleClick(n)} />
+            ))}
+          </div>
+        </div>
+      )}
+
+=======
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ShoppingBag, Users, Store, Clock, CheckCircle, AlertCircle } from "lucide-react";
@@ -243,6 +349,44 @@ export default function AdminNotificationsPage() {
           </div>
         )}
       </Section>
+>>>>>>> 2724f4ec (order cart)
     </div>
+  );
+}
+
+// ─── Row ──────────────────────────────────────────────────────────────────────
+
+function NotifRow({ n, onClick }) {
+  const Icon = TYPE_ICON[n.type] ?? Info;
+  const colorCls = TYPE_COLOR[n.type] ?? "text-stone-500 bg-stone-100";
+
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "flex items-start gap-4 w-full px-5 py-4 text-left hover:bg-stone-50 transition-colors",
+        !n.read && "bg-red-50/10"
+      )}
+    >
+      <div className={cn("w-8 h-8 flex items-center justify-center shrink-0", colorCls)}>
+        <Icon size={14} strokeWidth={1.5} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-start justify-between gap-3">
+          <p className={cn("text-xs font-medium", n.read ? "text-stone-500" : "text-stone-900")}>
+            {n.title}
+          </p>
+          <span className="text-[10px] text-stone-400 shrink-0 mt-0.5">
+            {fmtDate(n.date)}
+          </span>
+        </div>
+        <p className={cn("text-[11px] mt-0.5 leading-relaxed", n.read ? "text-stone-400" : "text-stone-600")}>
+          {n.desc}
+        </p>
+      </div>
+      {!n.read && (
+        <span className="w-2 h-2 rounded-full bg-red-500 shrink-0 mt-1.5" />
+      )}
+    </button>
   );
 }

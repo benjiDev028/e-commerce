@@ -2,19 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Menu, Search, ShoppingBag, User, X, ChevronDown, ArrowRight, LayoutDashboard, Sparkles } from "lucide-react";
+import { cn } from "../../utils/cn";
+import { toSlug } from "../../utils/toSlug";
+import { useAuthStore } from "../../store/authStore";
+import { useCartCount } from "../../hooks/useCart";
+import { useCartDrawerStore } from "../../store/cartDrawerStore";
+import { ROUTES } from "../../constants/routes";
+import { authApi } from "../../lib/api/auth.api";
+import { categoryApi } from "../../lib/api/category.api";
 
 const ANNOUNCEMENTS = [
   "Livraison gratuite dès 75\u00a0$",
   "Retours gratuits sous 30\u00a0jours",
   "Boutiques indépendantes soigneusement sélectionnées",
 ];
-import { cn } from "../../utils/cn";
-import { toSlug } from "../../utils/toSlug";
-import { useAuthStore } from "../../store/authStore";
-import { useCartCount } from "../../hooks/useCart";
-import { ROUTES } from "../../constants/routes";
-import { authApi } from "../../lib/api/auth.api";
-import { categoryApi } from "../../lib/api/category.api";
 
 // ─── Variantes CVA ────────────────────────────────────────────────────────────
 
@@ -73,6 +74,7 @@ export function Navbar({ variant = "default", className }) {
   const location   = useLocation();
   const { user, logout } = useAuthStore();
   const cartCount  = useCartCount();
+  const openCart   = useCartDrawerStore((s) => s.open);
 
   // États UI
   const [searchOpen,     setSearchOpen]     = useState(false);
@@ -155,7 +157,7 @@ export function Navbar({ variant = "default", className }) {
     if (!q) return;
     setSearchOpen(false);
     setSearchQuery("");
-    navigate(`${ROUTES.SHOPS}?q=${encodeURIComponent(q)}`);
+    navigate(`${ROUTES.SEARCH}?q=${encodeURIComponent(q)}`);
   };
 
   const handleLogout = async () => {
@@ -395,20 +397,18 @@ export function Navbar({ variant = "default", className }) {
             )}
 
             {/* Panier */}
-            <Link
-              to={ROUTES.CART}
+            <button
+              onClick={openCart}
               className={cn("relative p-1 transition-colors", iconClass(variant))}
               aria-label="Panier"
             >
               <ShoppingBag size={20} strokeWidth={1.5} />
               {cartCount > 0 && (
-                <span
-                  className="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] px-0.5 rounded-full text-[9px] font-bold flex items-center justify-center bg-accent-500 text-white"
-                >
+                <span className="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] px-0.5 rounded-full text-[9px] font-bold flex items-center justify-center bg-accent-500 text-white">
                   {cartCount}
                 </span>
               )}
-            </Link>
+            </button>
           </div>
         </div>
 
