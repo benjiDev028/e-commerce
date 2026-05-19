@@ -154,7 +154,7 @@ export default function AdminProductsPage() {
     queryFn: adminCategoryApi.getAll,
     staleTime: 5 * 60 * 1000,
   });
-  const categories = Array.isArray(catData) ? catData : catData.data ?? [];
+  const categories = Array.isArray(catData) ? catData : Array.isArray(catData?.data) ? catData.data : [];
 
   // ✅ Produits
   const { data: rawData, isLoading } = useQuery({
