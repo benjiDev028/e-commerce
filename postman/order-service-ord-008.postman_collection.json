@@ -1,0 +1,264 @@
+{
+  "info": {
+    "_postman_id": "7c0ebf3a-1eb6-40db-a1b6-000000000014",
+    "name": "Order Service - ORD-008",
+    "description": "Tests Postman pour ORD-008: statistiques commandes du dashboard admin.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "function base64url(input) {",
+          "  return CryptoJS.enc.Base64.stringify(input).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+          "}",
+          "function signJwt(payload, secret) {",
+          "  const header = { alg: 'HS256', typ: 'JWT' };",
+          "  const encodedHeader = base64url(CryptoJS.enc.Utf8.parse(JSON.stringify(header)));",
+          "  const encodedPayload = base64url(CryptoJS.enc.Utf8.parse(JSON.stringify(payload)));",
+          "  const data = encodedHeader + '.' + encodedPayload;",
+          "  const signature = base64url(CryptoJS.HmacSHA256(data, secret));",
+          "  return data + '.' + signature;",
+          "}",
+          "const now = Math.floor(Date.now() / 1000);",
+          "const jwtSecret = pm.environment.get('jwt_secret');",
+          "const today = new Date().toISOString().slice(0, 10);",
+          "pm.environment.set('today', today);",
+          "pm.environment.set('admin_jwt', signJwt({",
+          "  sub: 'cccccccc-cccc-cccc-cccc-cccccccccccc',",
+          "  role: 'admin',",
+          "  email: 'admin@example.test',",
+          "  type: 'access',",
+          "  iat: now,",
+          "  exp: now + 900,",
+          "  iss: pm.environment.get('jwt_issuer'),",
+          "  aud: pm.environment.get('jwt_audience')",
+          "}, jwtSecret));",
+          "pm.environment.set('owner_jwt', signJwt({",
+          "  sub: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',",
+          "  role: 'owner',",
+          "  tenant_id: Number(pm.environment.get('tenant_id')),",
+          "  email: 'owner@example.test',",
+          "  type: 'access',",
+          "  iat: now,",
+          "  exp: now + 900,",
+          "  iss: pm.environment.get('jwt_issuer'),",
+          "  aud: pm.environment.get('jwt_audience')",
+          "}, jwtSecret));",
+          "pm.environment.set('service_jwt', signJwt({",
+          "  sub: 'cart-service',",
+          "  type: 'service',",
+          "  scopes: ['orders:create'],",
+          "  iat: now,",
+          "  exp: now + 300,",
+          "  iss: pm.environment.get('service_jwt_issuer'),",
+          "  aud: pm.environment.get('service_jwt_audience')",
+          "}, pm.environment.get('service_jwt_secret')));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup - Create Delivered Order",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{service_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": \"{{user_id}}\",\n  \"tenant_id\": {{tenant_id}},\n  \"tenant_name\": \"Boutique Stats\",\n  \"delivery_method\": \"HOME\",\n  \"address_snapshot\": {\n    \"street\": \"123 Rue Principale\",\n    \"city\": \"Montreal\",\n    \"postal_code\": \"H1A 1A1\",\n    \"country\": \"CA\"\n  },\n  \"currency\": \"USD\",\n  \"delivery_fee\": 5,\n  \"items\": [\n    {\n      \"product_id\": \"abababab-abab-abab-abab-abababababab\",\n      \"title_snapshot\": \"Stats Delivered Item\",\n      \"unit_price_snapshot\": 100,\n      \"qty\": 1\n    }\n  ]\n}"
+        },
+        "url": "{{order_url}}/orders"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('delivered setup order created', function () { pm.response.to.have.status(201); });",
+              "pm.environment.set('delivered_order_id', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup - Confirm Delivered Order",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{owner_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"CONFIRMED\",\n  \"metadata\": {}\n}" },
+        "url": "{{order_url}}/orders/{{delivered_order_id}}/status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('confirmed delivered setup order', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup - Ship Delivered Order",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{owner_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"SHIPPED\",\n  \"metadata\": {\n    \"tracking_number\": \"STATS123\"\n  }\n}" },
+        "url": "{{order_url}}/orders/{{delivered_order_id}}/status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('shipped delivered setup order', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup - Deliver Order",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{admin_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"DELIVERED\",\n  \"metadata\": {}\n}" },
+        "url": "{{order_url}}/orders/{{delivered_order_id}}/status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('delivered setup order', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup - Create Confirmed Order",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{service_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": \"{{user_id}}\",\n  \"tenant_id\": {{tenant_id}},\n  \"tenant_name\": \"Boutique Stats\",\n  \"delivery_method\": \"HOME\",\n  \"address_snapshot\": {\n    \"street\": \"123 Rue Principale\",\n    \"city\": \"Montreal\",\n    \"postal_code\": \"H1A 1A1\",\n    \"country\": \"CA\"\n  },\n  \"currency\": \"USD\",\n  \"delivery_fee\": 0,\n  \"items\": [\n    {\n      \"product_id\": \"bcbcbcbc-bcbc-bcbc-bcbc-bcbcbcbcbcbc\",\n      \"title_snapshot\": \"Stats Confirmed Item\",\n      \"unit_price_snapshot\": 50,\n      \"qty\": 1\n    }\n  ]\n}"
+        },
+        "url": "{{order_url}}/orders"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('confirmed setup order created', function () { pm.response.to.have.status(201); });",
+              "pm.environment.set('confirmed_order_id', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup - Confirm Confirmed Order",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{owner_jwt}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"CONFIRMED\",\n  \"metadata\": {}\n}" },
+        "url": "{{order_url}}/orders/{{confirmed_order_id}}/status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('confirmed setup order', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ORD-008 - Admin Stats",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{admin_jwt}}", "type": "text" }
+        ],
+        "url": "{{order_url}}/admin/orders/stats?from={{today}}&to={{today}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('admin stats returned', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('stats shape', function () {",
+              "  pm.expect(body.period.from).to.eql(pm.environment.get('today'));",
+              "  pm.expect(body.period.to).to.eql(pm.environment.get('today'));",
+              "  pm.expect(body.counts.total).to.be.at.least(2);",
+              "  pm.expect(body.counts.confirmed).to.be.at.least(1);",
+              "  pm.expect(body.counts.delivered).to.be.at.least(1);",
+              "  pm.expect(body.revenue.currency).to.eql('USD');",
+              "  pm.expect(body.revenue.gross).to.be.at.least(105);",
+              "  pm.expect(body.late_orders).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ORD-008 - Owner Forbidden",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{owner_jwt}}", "type": "text" }
+        ],
+        "url": "{{order_url}}/admin/orders/stats?from={{today}}&to={{today}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('owner forbidden', function () { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
