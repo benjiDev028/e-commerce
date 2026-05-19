@@ -56,7 +56,7 @@ services:
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-    entrypoint: ["/app/entrypoint.sh"]
+    entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9000:9000"
     depends_on:
@@ -119,7 +119,7 @@ services:
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-    entrypoint: ["/app/entrypoint.sh"]
+    entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9002:9002"
     depends_on:
@@ -170,7 +170,7 @@ services:
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-    entrypoint: ["/app/entrypoint.sh"]
+    entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9001:9001"
     depends_on:
@@ -219,7 +219,7 @@ services:
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-    entrypoint: ["/app/entrypoint.sh"]
+    entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9003:9003"
     depends_on:
@@ -270,7 +270,7 @@ services:
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-    entrypoint: ["/app/entrypoint.sh"]
+    entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9004:9004"
     depends_on:
