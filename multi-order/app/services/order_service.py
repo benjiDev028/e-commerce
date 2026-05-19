@@ -1,4 +1,3 @@
-from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -12,16 +11,8 @@ from app.db.models.order import Order
 from app.db.models.order_event import OrderEvent
 from app.db.models.order_item import OrderItem
 from app.db.schemas.order import (
-    AdminOrderListItem,
-    AdminOrderListResponse,
-    AdminOrderStatsCounts,
-    AdminOrderStatsPeriod,
-    AdminOrderStatsResponse,
-    AdminOrderStatsRevenue,
     CustomerOrderListItem,
     CustomerOrderListResponse,
-    OrderCancelDedicatedRequest,
-    OrderCancelDedicatedResponse,
     OrderCancelRequest,
     OrderCreateRequest,
     OrderStatusUpdateEventRead,
@@ -229,116 +220,6 @@ class OrderService:
             limit=limit,
         )
 
-    async def list_admin_orders(
-        self,
-        *,
-        actor: dict[str, Any],
-        tenant_id: int | None,
-        user_id: UUID | None,
-        status_filter: OrderStatus | None,
-        from_date: date | None,
-        to_date: date | None,
-        page: int,
-        limit: int,
-    ) -> AdminOrderListResponse:
-        self._validate_admin_actor(actor)
-
-        from_created_at = self._start_of_day(from_date) if from_date else None
-        to_created_at = self._end_of_day(to_date) if to_date else None
-        if from_created_at and to_created_at and from_created_at > to_created_at:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="from date must be before or equal to to date",
-            )
-
-        status_value = status_filter.value if status_filter else None
-        user_id_value = str(user_id) if user_id else None
-        offset = (page - 1) * limit
-
-        total = await self.repository.count_for_admin(
-            tenant_id=tenant_id,
-            user_id=user_id_value,
-            status_filter=status_value,
-            from_created_at=from_created_at,
-            to_created_at=to_created_at,
-        )
-        orders = await self.repository.list_for_admin(
-            tenant_id=tenant_id,
-            user_id=user_id_value,
-            status_filter=status_value,
-            from_created_at=from_created_at,
-            to_created_at=to_created_at,
-            limit=limit,
-            offset=offset,
-        )
-
-        return AdminOrderListResponse(
-            data=[
-                AdminOrderListItem(
-                    id=order.id,
-                    user_id=order.user_id,
-                    tenant_id=order.tenant_id,
-                    status=OrderStatus(order.status),
-                    total=order.total,
-                    currency=order.currency,
-                    created_at=order.created_at,
-                )
-                for order in orders
-            ],
-            total=total,
-            page=page,
-            limit=limit,
-        )
-
-    async def get_admin_order_stats(
-        self,
-        *,
-        actor: dict[str, Any],
-        from_date: date | None,
-        to_date: date | None,
-    ) -> AdminOrderStatsResponse:
-        self._validate_admin_actor(actor)
-
-        from_created_at = self._start_of_day(from_date) if from_date else None
-        to_created_at = self._end_of_day(to_date) if to_date else None
-        if from_created_at and to_created_at and from_created_at > to_created_at:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="from date must be before or equal to to date",
-            )
-
-        counts_by_status = await self.repository.count_by_status_for_admin_stats(
-            from_created_at=from_created_at,
-            to_created_at=to_created_at,
-        )
-        gross_revenue = await self.repository.delivered_revenue_for_admin_stats(
-            from_created_at=from_created_at,
-            to_created_at=to_created_at,
-        )
-        late_orders = await self.repository.count_late_confirmed_orders(
-            cutoff=datetime.now(timezone.utc) - timedelta(days=3),
-        )
-
-        pending = counts_by_status.get(OrderStatus.PENDING.value, 0)
-        confirmed = counts_by_status.get(OrderStatus.CONFIRMED.value, 0)
-        shipped = counts_by_status.get(OrderStatus.SHIPPED.value, 0)
-        delivered = counts_by_status.get(OrderStatus.DELIVERED.value, 0)
-        cancelled = counts_by_status.get(OrderStatus.CANCELLED.value, 0)
-
-        return AdminOrderStatsResponse(
-            period=AdminOrderStatsPeriod(from_date=from_date, to=to_date),
-            counts=AdminOrderStatsCounts(
-                total=pending + confirmed + shipped + delivered + cancelled,
-                pending=pending,
-                confirmed=confirmed,
-                shipped=shipped,
-                delivered=delivered,
-                cancelled=cancelled,
-            ),
-            revenue=AdminOrderStatsRevenue(gross=money(gross_revenue), currency="USD"),
-            late_orders=late_orders,
-        )
-
     async def update_order_status(
         self,
         order_id: UUID,
@@ -400,6 +281,8 @@ class OrderService:
             ),
         )
 
+<<<<<<< HEAD
+=======
     async def cancel_order_dedicated(
         self,
         order_id: UUID,
@@ -458,6 +341,7 @@ class OrderService:
             updated_at=updated.updated_at,
         )
 
+>>>>>>> 2724f4ec (order cart)
     async def transition_order(
         self,
         order_id: UUID,
@@ -662,70 +546,6 @@ class OrderService:
         metadata_note = data.metadata.get("note")
         return data.cancellation_reason or metadata_reason or metadata_note or "Order cancelled"
 
-    def _validate_dedicated_cancel_actor(self, *, order: Order, actor: dict[str, Any]) -> str:
-        role = actor.get("role")
-        actor_id = self._actor_user_id(actor)
-
-        if role == UserRole.admin.value:
-            return role
-
-        if role == UserRole.owner.value:
-            self._validate_owner_order_scope(order=order, actor=actor)
-            return role
-
-        if role == UserRole.customer.value:
-            if str(actor_id) != order.user_id:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Customers can only cancel their own orders",
-                )
-            return role
-
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions",
-        )
-
-    def _validate_dedicated_cancel_rule(
-        self,
-        *,
-        current_status: OrderStatus,
-        role: str,
-    ) -> None:
-        if current_status == OrderStatus.CANCELLED:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Order is already cancelled",
-            )
-
-        allowed_statuses_by_role = {
-            UserRole.customer.value: {OrderStatus.PENDING},
-            UserRole.owner.value: {OrderStatus.PENDING, OrderStatus.CONFIRMED},
-            UserRole.admin.value: {
-                OrderStatus.PENDING,
-                OrderStatus.CONFIRMED,
-                OrderStatus.SHIPPED,
-            },
-        }
-        allowed_statuses = allowed_statuses_by_role.get(role, set())
-        if current_status not in allowed_statuses:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"{role} cannot cancel an order with status {current_status.value}",
-            )
-
-    def _dedicated_cancel_metadata(
-        self,
-        *,
-        reason: str,
-        previous_status: OrderStatus,
-    ) -> dict[str, Any]:
-        metadata: dict[str, Any] = {"reason": reason}
-        if previous_status in {OrderStatus.CONFIRMED, OrderStatus.SHIPPED}:
-            metadata["refund_required"] = True
-            metadata["refund_status"] = "pending_payment_service"
-        return metadata
-
     def _require_roles(self, role: str | None, allowed_roles: set[str]) -> None:
         if role not in allowed_roles:
             raise HTTPException(
@@ -797,16 +617,3 @@ class OrderService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Owner tenant_id is required",
             )
-
-    def _validate_admin_actor(self, actor: dict[str, Any]) -> None:
-        if actor.get("role") != UserRole.admin.value:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only admins can list all platform orders",
-            )
-
-    def _start_of_day(self, value: date) -> datetime:
-        return datetime.combine(value, time.min, tzinfo=timezone.utc)
-
-    def _end_of_day(self, value: date) -> datetime:
-        return datetime.combine(value, time.max, tzinfo=timezone.utc)
