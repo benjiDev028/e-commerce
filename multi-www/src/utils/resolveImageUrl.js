@@ -1,11 +1,13 @@
 const BUILD_CATALOG_URL = (process.env.REACT_APP_CATALOG_URL || "").replace(/\/$/, "");
 
 /**
- * Retourne l'URL de base du catalog en tenant compte du contexte runtime.
- * Si le build a été compilé avec "localhost" mais qu'on tourne sur un vrai serveur,
- * on dérive l'URL catalog depuis window.location (même host, port 9002).
+ * Retourne le préfixe catalog à utiliser pour résoudre les images.
+ * - Si REACT_APP_CATALOG_URL est vide (prod via nginx proxy) → ""
+ * - Si build avec "localhost" mais qu'on tourne sur un vrai serveur → dérive depuis window.location
+ * - Sinon → utilise la valeur build-time
  */
 function getCatalogBase() {
+  if (!BUILD_CATALOG_URL) return "";
   if (
     typeof window !== "undefined" &&
     BUILD_CATALOG_URL.includes("localhost") &&
@@ -18,7 +20,7 @@ function getCatalogBase() {
 
 /**
  * Résout une URL d'image produit :
- * - Chemin relatif (/uploads/...) → préfixe avec l'URL du catalog
+ * - Chemin relatif (/uploads/...) → préfixe avec l'URL catalog (vide si proxy nginx)
  * - Ancienne URL absolue localhost → remplace le host par l'URL catalog réelle
  * - URL absolue externe → retourne telle quelle
  */
@@ -27,7 +29,7 @@ export function resolveImageUrl(url) {
   const base = getCatalogBase();
   if (url.startsWith("/")) return `${base}${url}`;
   if (/https?:\/\/localhost(:\d+)?/.test(url)) {
-    return url.replace(/https?:\/\/localhost:\d+/, base);
+    return url.replace(/https?:\/\/localhost(:\d+)?/, base);
   }
   return url;
 }
