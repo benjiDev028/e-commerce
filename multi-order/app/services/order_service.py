@@ -281,8 +281,6 @@ class OrderService:
             ),
         )
 
-<<<<<<< HEAD
-=======
     async def cancel_order_dedicated(
         self,
         order_id: UUID,
@@ -341,7 +339,7 @@ class OrderService:
             updated_at=updated.updated_at,
         )
 
->>>>>>> 2724f4ec (order cart)
+
     async def transition_order(
         self,
         order_id: UUID,
