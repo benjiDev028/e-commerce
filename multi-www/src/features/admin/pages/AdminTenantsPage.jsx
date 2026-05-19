@@ -165,7 +165,7 @@ export default function AdminTenantsPage() {
     staleTime: 2 * 60 * 1000,
   });
 
-  const tenants = isError ? MOCK_TENANTS : (rawData?.data ?? MOCK_TENANTS);
+  const tenants = isError ? MOCK_TENANTS : (Array.isArray(rawData?.data) ? rawData.data : Array.isArray(rawData) ? rawData : MOCK_TENANTS);
   const total   = rawData?.total ?? tenants.length;
   const usingMock = isError;
 
