@@ -6,6 +6,7 @@ import { cn } from "../../utils/cn";
 import { toSlug } from "../../utils/toSlug";
 import { ROUTES } from "../../constants/routes";
 import { formatPrice } from "../../utils/formatPrice";
+import { resolveImageUrl } from "../../utils/resolveImageUrl";
 import { useInView } from "../../hooks/useInView";
 import { useAddToCart } from "../../hooks/useCart";
 import { useQuickViewStore } from "../../store/quickViewStore";
@@ -26,8 +27,9 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
 
   // Second image for hover cross-fade
   const images = product.images ?? [];
+  const mainImage = resolveImageUrl(product.main_image);
   const hoverImage = images.length > 0
-    ? (images[0]?.url !== product.main_image ? images[0]?.url : images[1]?.url ?? null)
+    ? resolveImageUrl(images[0]?.url !== product.main_image ? images[0]?.url : images[1]?.url ?? null)
     : null;
 
   const handleQuickAdd = (e) => {
@@ -63,11 +65,11 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
       {/* ── Image ── */}
       <div className="relative aspect-[3/4] bg-stone-50 overflow-hidden mb-4">
         <Link to={productUrl} className="block w-full h-full">
-          {product.main_image ? (
+          {mainImage ? (
             <>
               {/* Main image */}
               <img
-                src={product.main_image}
+                src={mainImage}
                 alt={product.title}
                 className={cn(
                   "absolute inset-0 w-full h-full object-cover transition-all duration-700 ease-out group-hover:scale-[1.04]",
