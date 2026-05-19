@@ -506,7 +506,7 @@ export default function AdminCategoriesPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const flat = Array.isArray(categories) ? categories : categories.data ?? [];
+  const flat = Array.isArray(categories) ? categories : Array.isArray(categories?.data) ? categories.data : [];
   const tree = buildTree(flat);
 
   // ── Mutations ──────────────────────────────────────────────────────────────
