@@ -40,6 +40,8 @@ jobs:
           REACT_APP_API_URL: ${{ secrets.REACT_APP_API_URL }}
           REACT_APP_CATALOG_URL: ${{ secrets.REACT_APP_CATALOG_URL }}
           REACT_APP_TENANT_URL: ${{ secrets.REACT_APP_TENANT_URL }}
+          REACT_APP_CART_URL: ${{ secrets.REACT_APP_CART_URL }}
+          REACT_APP_ORDER_URL: ${{ secrets.REACT_APP_ORDER_URL }}
 
   build_and_push:
     if: github.ref == 'refs/heads/master'
@@ -71,6 +73,8 @@ jobs:
             REACT_APP_API_URL=${{ secrets.REACT_APP_API_URL }}
             REACT_APP_CATALOG_URL=${{ secrets.REACT_APP_CATALOG_URL }}
             REACT_APP_TENANT_URL=${{ secrets.REACT_APP_TENANT_URL }}
+            REACT_APP_CART_URL=${{ secrets.REACT_APP_CART_URL }}
+            REACT_APP_ORDER_URL=${{ secrets.REACT_APP_ORDER_URL }}
 
   deploy:
     if: github.ref == 'refs/heads/master'
