@@ -11,7 +11,7 @@ import CartDrawer from "../features/cart/components/CartDrawer";
 import QuickViewModal from "../components/ui/QuickViewModal";
 
 const REASSURANCE = [
-  { Icon: Truck,        label: "Livraison au Québec" },
+  { Icon: Truck,        label: "Livraison a Kinshasa" },
   { Icon: RefreshCw,   label: "Retours 30 jours" },
   { Icon: ShieldCheck, label: "Paiement sécurisé SSL" },
 ];
