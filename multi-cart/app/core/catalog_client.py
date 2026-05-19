@@ -64,3 +64,17 @@ class CatalogClient:
             )
 
         return product
+
+    async def decrement_stock_batch(self, items: list[dict]) -> None:
+        """items: [{"product_id": str, "qty": int}] — non-blocking, échec silencieux."""
+        url = f"{self.base_url}/internal/products/stock/decrement"
+        payload = [{"product_id": str(i["product_id"]), "qty": i["qty"]} for i in items]
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                response = await client.post(url, json=payload)
+            if response.status_code >= 400:
+                logger.warning(
+                    f"Stock decrement failed status={response.status_code}: {response.text}"
+                )
+        except httpx.RequestError as exc:
+            logger.warning(f"Stock decrement request failed: {exc}")

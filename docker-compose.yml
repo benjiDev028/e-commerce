@@ -81,6 +81,8 @@ services:
         REACT_APP_CATALOG_URL: "http://localhost:9002"
         REACT_APP_TENANT_URL: "http://localhost:9001"
         REACT_APP_CART_URL: "http://localhost:9003"
+        REACT_APP_ORDER_URL: "http://localhost:9004"
+
     container_name: www_app
     ports:
       - "3000:80"

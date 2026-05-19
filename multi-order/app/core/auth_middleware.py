@@ -32,7 +32,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
                         "user_id": user_id,
                         "role": payload.get("role"),
                         "email": payload.get("email"),
-                        "tenant_id": payload.get("tenant_id"),
+                        "tenant_id": payload.get("tenant_id") or request.headers.get("X-Tenant-Id"),
                     }
                 request.state.token = token
 

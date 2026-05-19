@@ -4,11 +4,12 @@ import { authApi } from "../../../lib/api/auth.api";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { cartApi } from "../../../lib/api/cart.api";
 import { useAuthStore } from "../../../store/authStore";
+
 import { useCartStore } from "../../../store/cartStore";
 import { ROUTES } from "../../../constants/routes";
 
 export function useLogin() {
-  const { setTokens, setUser } = useAuthStore();
+  const { setTokens, setUser, setTenantId } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -41,7 +42,8 @@ export function useLogin() {
         navigate(ROUTES.ADMIN, { replace: true });
       } else if (user.role === "owner") {
         try {
-          await tenantApi.getMyTenant();
+          const tenant = await tenantApi.getMyTenant();
+          setTenantId(tenant?.id ?? null);
           navigate(ROUTES.DASHBOARD, { replace: true });
         } catch {
           navigate(ROUTES.ONBOARDING, { replace: true });

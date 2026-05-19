@@ -41,6 +41,31 @@ module.exports = {
         serif: ["Cormorant Garamond", "Georgia", "serif"],
         sans:  ["Inter", "system-ui", "sans-serif"],
       },
+      keyframes: {
+        fadeInUp: {
+          "0%":   { opacity: "0", transform: "translateY(28px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+        fadeIn: {
+          "0%":   { opacity: "0" },
+          "100%": { opacity: "1" },
+        },
+        marquee: {
+          "0%":   { transform: "translateX(0)" },
+          "100%": { transform: "translateX(-50%)" },
+        },
+        scaleIn: {
+          "0%":   { opacity: "0", transform: "scale(0.96)" },
+          "100%": { opacity: "1", transform: "scale(1)" },
+        },
+      },
+      animation: {
+        "fade-in-up":   "fadeInUp 0.65s ease-out forwards",
+        "fade-in":      "fadeIn 0.5s ease-out forwards",
+        "marquee":      "marquee 30s linear infinite",
+        "marquee-slow": "marquee 55s linear infinite",
+        "scale-in":     "scaleIn 0.5s ease-out forwards",
+      },
     },
   },
   plugins: [],

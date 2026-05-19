@@ -14,6 +14,7 @@ from app.core.cache import close_redis
 from app.api.admin_category_router import router as admin_category_router
 from app.api.admin_product_router import router as admin_product_router
 from app.api.category_router import router as category_router
+from app.api.internal_router import router as internal_router
 from app.api.product_router import router as product_router
 
 setup_logging()
@@ -49,6 +50,7 @@ app.add_middleware(
 app.include_router(category_router, prefix="/v1")
 app.include_router(admin_category_router, prefix="/v1")
 app.include_router(admin_product_router, prefix="/v1")
+app.include_router(internal_router, prefix="/v1")
 app.include_router(product_router, prefix="/v1")
 
 # Fichiers statiques — uploads locaux (remplacé par CDN/S3 en prod)

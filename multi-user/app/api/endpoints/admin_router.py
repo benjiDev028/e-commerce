@@ -3,7 +3,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Dict, Any
 from uuid import UUID
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException, status
 from app.db.database import get_db
 from app.db.schemas.user import UserRead
 from app.services.user_service import UserService
@@ -28,6 +28,23 @@ async def get_all_users(
     """Récupère la liste paginée de tous les utilisateurs — admin seulement."""
     service = UserService(db)
     return await service.get_all_users(limit=limit, offset=offset)
+
+
+# -------------------------
+# GET utilisateur par ID
+# -------------------------
+@router.get("/users/{user_id}", response_model=UserRead)
+async def get_user_by_id(
+    user_id: UUID,
+    payload: Dict[str, Any] = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_db)
+):
+    """Récupère un utilisateur par son ID — admin seulement."""
+    service = UserService(db)
+    user = await service.get_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
+    return user
 
 
 # -------------------------

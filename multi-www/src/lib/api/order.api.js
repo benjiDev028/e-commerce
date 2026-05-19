@@ -1,12 +1,24 @@
-import client from "./client";
+import orderClient from "./orderClient";
 
 export const orderApi = {
   create: (data) =>
-    client.post("/api/orders", data).then((r) => r.data),
+    orderClient.post("/orders", data).then((r) => r.data),
 
-  getAll: () =>
-    client.get("/api/orders").then((r) => r.data),
+  getMyOrders: (params) =>
+    orderClient.get("/orders/me", { params }).then((r) => r.data),
 
   getById: (id) =>
-    client.get(`/api/orders/${id}`).then((r) => r.data),
+    orderClient.get(`/orders/${id}`).then((r) => r.data),
+
+  getTenantOrders: (params) =>
+    orderClient.get("/orders/tenant", { params }).then((r) => r.data),
+
+  transition: (id, data) =>
+    orderClient.post(`/orders/${id}/transition`, data).then((r) => r.data),
+
+  cancel: (id, data) =>
+    orderClient.patch(`/orders/${id}/cancel`, data).then((r) => r.data),
+
+  updateStatus: (id, data) =>
+    orderClient.patch(`/orders/${id}/status`, data).then((r) => r.data),
 };
