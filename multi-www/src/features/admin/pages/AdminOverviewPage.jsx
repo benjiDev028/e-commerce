@@ -179,8 +179,8 @@ export default function AdminOverviewPage() {
   const activeShops      = tenantStats?.active     ?? s.tenants.active;
   const suspendedShops   = tenantStats?.suspended  ?? s.tenants.suspended;
   const totalShops       = tenantStats?.total      ?? s.tenants.total;
-  const pendingTenants   = pendingTenantsData?.data ?? pendingTenantsData ?? MOCK_PENDING_TENANTS;
-  const recentOrders     = recentOrdersData?.data  ?? recentOrdersData  ?? MOCK_RECENT_ORDERS;
+  const pendingTenants   = Array.isArray(pendingTenantsData?.data) ? pendingTenantsData.data : Array.isArray(pendingTenantsData) ? pendingTenantsData : MOCK_PENDING_TENANTS;
+  const recentOrders     = Array.isArray(recentOrdersData?.data)  ? recentOrdersData.data  : Array.isArray(recentOrdersData)  ? recentOrdersData  : MOCK_RECENT_ORDERS;
 
   const growth = s.revenue_prev > 0
     ? +((s.revenue_month - s.revenue_prev) / s.revenue_prev * 100).toFixed(1)
