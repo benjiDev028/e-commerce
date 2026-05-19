@@ -292,9 +292,7 @@ services:
 
   # Frontend
   multi_www:
-    build:
-      context: ./multi-www
-      dockerfile: dockerfile
+    image: ghcr.io/benjidev028/multi-www:latest
     container_name: multi_www
     ports:
       - "9005:80"
