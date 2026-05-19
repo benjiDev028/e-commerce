@@ -95,9 +95,9 @@ export default function AdminNotificationsPage() {
     staleTime: 30_000,
   });
 
-  const pendingOrdersList = pendingOrders?.data ?? pendingOrders ?? [];
-  const recentUsers       = usersData?.data ?? usersData ?? [];
-  const pendingTenants    = (tenantsData?.data ?? tenantsData ?? []).filter(
+  const pendingOrdersList = Array.isArray(pendingOrders?.data) ? pendingOrders.data : Array.isArray(pendingOrders) ? pendingOrders : [];
+  const recentUsers       = Array.isArray(usersData?.data)    ? usersData.data    : Array.isArray(usersData)    ? usersData    : [];
+  const pendingTenants    = (Array.isArray(tenantsData?.data) ? tenantsData.data  : Array.isArray(tenantsData)  ? tenantsData  : []).filter(
     (t) => t.status === "pending"
   );
 
