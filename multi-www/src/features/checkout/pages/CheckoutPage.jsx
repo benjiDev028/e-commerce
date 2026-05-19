@@ -588,17 +588,17 @@ export default function CheckoutPage() {
 
   const { mutate: placeOrder, isPending } = useMutation({
 <<<<<<< HEAD
+    mutationFn: (data) => cartApi.checkout(data),
+    onSuccess: (res) => {
+      setOrderId(res?.orders?.[0]?.order_id ?? res?.cart_id ?? null);
+=======
     mutationFn: ({ addressId, addressSnapshot, customerSnapshot, paymentMethod }) =>
       cartApi.checkout(addressId, addressSnapshot, customerSnapshot, paymentMethod),
     onSuccess: (res) => {
       setOrderId(res?.orders?.[0]?.order_id ?? null);
       // Vide immédiatement le cache panier sans attendre le refetch
       queryClient.setQueryData(["cart"], { tenants: [], total: 0, currency: "CAD" });
-=======
-    mutationFn: (data) => cartApi.checkout(data),
-    onSuccess: (res) => {
-      setOrderId(res?.orders?.[0]?.order_id ?? res?.cart_id ?? null);
->>>>>>> 7b9f726c (www 2)
+>>>>>>> 2724f4ec (order cart)
       queryClient.invalidateQueries({ queryKey: ["cart"] });
       setStep(3);
     },
@@ -621,6 +621,11 @@ export default function CheckoutPage() {
 
   const handleConfirm = () => {
 <<<<<<< HEAD
+    placeOrder({
+      delivery_method: "HOME",
+      address_id: address.id,
+    });
+=======
     const customerSnapshot = user
       ? { first_name: user.first_name, last_name: user.last_name, email: user.email }
       : null;
@@ -628,12 +633,7 @@ export default function CheckoutPage() {
       ? { method: "mobile_money", operator: payment.operator, phone: `${payment.countryCode}${payment.phone}` }
       : { method: "card", card_type: payment.cardType };
     placeOrder({ addressId: address.id, addressSnapshot: address, customerSnapshot, paymentMethod });
-=======
-    placeOrder({
-      delivery_method: "HOME",
-      address_id: address.id,
-    });
->>>>>>> 7b9f726c (www 2)
+>>>>>>> 2724f4ec (order cart)
   };
 
   return (

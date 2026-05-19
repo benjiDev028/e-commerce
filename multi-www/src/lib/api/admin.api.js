@@ -25,14 +25,6 @@ export const adminUserApi = {
 
   // ✅ Réel — GET /v1/admin/users/{user_id}
 <<<<<<< HEAD
-  getById: (userId) => client.get(`/v1/admin/users/${userId}`).then((r) => r.data),
-
-  // ⏳ Pas encore disponible côté backend
-  update:        (userId, data) => Promise.reject(new Error("not_implemented")),
-  delete:        (userId) => Promise.reject(new Error("not_implemented")),
-  updateStatus:  (userId, status) => Promise.reject(new Error("not_implemented")),
-  promoteToAdmin:(userId) => Promise.reject(new Error("not_implemented")),
-=======
   getById: (userId) =>
     client.get(`/v1/admin/users/${userId}`).then((r) => r.data),
 
@@ -50,7 +42,15 @@ export const adminUserApi = {
 
   // ⏳ Pas encore disponible côté backend — mock
   delete: (userId) => Promise.reject(new Error("not_implemented")),
->>>>>>> 7b9f726c (www 2)
+=======
+  getById: (userId) => client.get(`/v1/admin/users/${userId}`).then((r) => r.data),
+
+  // ⏳ Pas encore disponible côté backend
+  update:        (userId, data) => Promise.reject(new Error("not_implemented")),
+  delete:        (userId) => Promise.reject(new Error("not_implemented")),
+  updateStatus:  (userId, status) => Promise.reject(new Error("not_implemented")),
+  promoteToAdmin:(userId) => Promise.reject(new Error("not_implemented")),
+>>>>>>> 2724f4ec (order cart)
 };
 
 // ─── Tenants ──────────────────────────────────────────────────────────────────

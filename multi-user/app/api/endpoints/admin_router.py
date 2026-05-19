@@ -4,10 +4,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Dict, Any
 from uuid import UUID
 <<<<<<< HEAD
-from fastapi import APIRouter, Depends, Query, HTTPException, status
-=======
 from fastapi import APIRouter, Depends, HTTPException, Query
->>>>>>> 7b9f726c (www 2)
+=======
+from fastapi import APIRouter, Depends, Query, HTTPException, status
+>>>>>>> 2724f4ec (order cart)
 from app.db.database import get_db
 from app.db.schemas.user import UserRead, UserAdminUpdate
 from app.services.user_service import UserService
@@ -48,16 +48,15 @@ async def get_user_by_id(
     user = await service.get_by_id(user_id)
     if not user:
 <<<<<<< HEAD
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
-=======
         raise HTTPException(status_code=404, detail="Utilisateur introuvable")
->>>>>>> 7b9f726c (www 2)
+=======
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
+>>>>>>> 2724f4ec (order cart)
     return user
 
 
 # -------------------------
 <<<<<<< HEAD
-=======
 # PATCH mettre à jour infos
 # -------------------------
 @router.patch("/users/{user_id}/update", response_model=UserRead)
@@ -73,7 +72,8 @@ async def update_user(
 
 
 # -------------------------
->>>>>>> 7b9f726c (www 2)
+=======
+>>>>>>> 2724f4ec (order cart)
 # PATCH promouvoir en owner
 # -------------------------
 @router.patch("/users/{user_id}", response_model=UserRead)
