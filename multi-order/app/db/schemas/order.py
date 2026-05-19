@@ -18,6 +18,7 @@ class OrderItemSnapshot(BaseModel):
 
     product_id: UUID
     title_snapshot: str = Field(min_length=1, max_length=200)
+    image_snapshot: str | None = None
     unit_price_snapshot: Decimal = Field(ge=0)
     qty: int = Field(gt=0)
     line_total: Decimal | None = Field(default=None, ge=0)
@@ -38,6 +39,7 @@ class OrderCreateRequest(BaseModel):
 
     cart_id: UUID | None = None
     user_id: UUID | None = None
+    customer_snapshot: dict | None = None
     tenant_id: int
     tenant_name_snapshot: str | None = None
     tenant_name: str | None = None
@@ -106,6 +108,7 @@ class OrderItemRead(BaseModel):
     order_id: UUID
     product_id: UUID
     title_snapshot: str
+    image_snapshot: str | None = None
     unit_price_snapshot: Decimal
     qty: int
     line_total: Decimal
@@ -139,6 +142,7 @@ class OrderRead(BaseModel):
 
     id: UUID
     user_id: UUID | None
+    customer_snapshot: dict | None = None
     tenant_id: int
     tenant_name_snapshot: str
     status: OrderStatus

@@ -1,31 +1,15 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { useSearchParamState } from "../../../hooks/useSearchParamState";
 import { useDebounce } from "../../../hooks/useDebounce";
 import { Search, ShoppingBag, ChevronRight } from "lucide-react";
+import { adminOrderApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import { TableSkeleton } from "../../../components/ui/Skeleton";
-
-// ─── Mock data ────────────────────────────────────────────────────────────────
-
-const MOCK_ORDERS = [
-  { id: "ord-7f3a91bc", tenant_id: 4, tenant_name: "UrbanWear MTL",    customer_email: "alexandre.tremblay@gmail.com", amount: 187.50, currency: "CAD", status: "PENDING",   date: "2026-04-18T09:14:00Z" },
-  { id: "ord-2c8e04df", tenant_id: 5, tenant_name: "Épicerie Sauvage", customer_email: "marie.fortin@hotmail.com",      amount: 64.00,  currency: "CAD", status: "CONFIRMED", date: "2026-04-17T14:32:00Z" },
-  { id: "ord-5b1d72aa", tenant_id: 4, tenant_name: "UrbanWear MTL",    customer_email: "jean.leclerc@gmail.com",        amount: 210.75, currency: "CAD", status: "SHIPPED",   date: "2026-04-16T11:05:00Z" },
-  { id: "ord-9a0e38c1", tenant_id: 5, tenant_name: "Épicerie Sauvage", customer_email: "sophie.gagnon@outlook.com",    amount: 345.00, currency: "CAD", status: "DELIVERED", date: "2026-04-15T08:50:00Z" },
-  { id: "ord-3d6f11e8", tenant_id: 4, tenant_name: "UrbanWear MTL",    customer_email: "pierre.bouchard@gmail.com",    amount: 45.00,  currency: "CAD", status: "CANCELLED", date: "2026-04-14T16:20:00Z" },
-  { id: "ord-c4a7b290", tenant_id: 5, tenant_name: "Épicerie Sauvage", customer_email: "marie.fortin@hotmail.com",     amount: 128.00, currency: "CAD", status: "DELIVERED", date: "2026-04-13T10:00:00Z" },
-  { id: "ord-e1f9d53b", tenant_id: 4, tenant_name: "UrbanWear MTL",    customer_email: "lucas.roy@gmail.com",          amount: 89.00,  currency: "CAD", status: "SHIPPED",   date: "2026-04-12T13:45:00Z" },
-  { id: "ord-a8b2c3d4", tenant_id: 5, tenant_name: "Épicerie Sauvage", customer_email: "claire.leblanc@gmail.com",    amount: 520.00, currency: "CAD", status: "CONFIRMED", date: "2026-04-11T09:30:00Z" },
-];
-
-const MOCK_TENANTS = [
-  { id: 4, name: "UrbanWear MTL" },
-  { id: 5, name: "Épicerie Sauvage" },
-];
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -39,19 +23,7 @@ const STATUS_LABELS = {
 
 const STATUSES = ["ALL", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
 
-const PERIODS = [
-  { label: "Aujourd'hui", value: "today" },
-  { label: "7j",          value: "7d"    },
-  { label: "30j",         value: "30d"   },
-  { label: "Tous",        value: "all"   },
-];
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function maskEmail(email) {
-  const [local, domain] = email.split("@");
-  return `${local[0]}***@${domain}`;
-}
 
 function relativeDate(iso) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -61,34 +33,34 @@ function relativeDate(iso) {
   return `Il y a ${Math.floor(h / 24)}j`;
 }
 
-function isInPeriod(iso, period) {
-  const h = (Date.now() - new Date(iso).getTime()) / 3_600_000;
-  if (period === "today") return h < 24;
-  if (period === "7d")    return h < 24 * 7;
-  if (period === "30d")   return h < 24 * 30;
-  return true;
-}
-
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AdminOrdersPage() {
   const [statusFilter, setStatusFilter] = useSearchParamState("status", "ALL");
-  const [tenantFilter, setTenantFilter] = useSearchParamState("tenant", "all");
-  const [period, setPeriod]             = useSearchParamState("period", "all");
+  const [tenantInput, setTenantInput]   = useSearchParamState("tenant", "");
+  const [page, setPage]                 = useSearchParamState("page", "1");
   const [search, setSearch]             = useSearchParamState("q", "");
   const [searchInput, setSearchInput]   = useState(search);
   const debouncedSearch = useDebounce(searchInput);
   useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
 
-  // Mock — remplacer par useQuery(adminOrderApi.getAll) quand l'endpoint sera prêt
-  const isLoading = false;
-  const filtered = MOCK_ORDERS.filter((o) => {
-    const matchStatus = statusFilter === "ALL" || o.status === statusFilter;
-    const matchTenant = tenantFilter === "all" || String(o.tenant_id) === tenantFilter;
-    const matchPeriod = isInPeriod(o.date, period);
-    const matchSearch = !searchInput || o.id.toLowerCase().includes(searchInput.toLowerCase());
-    return matchStatus && matchTenant && matchPeriod && matchSearch;
+  const params = {
+    status: statusFilter !== "ALL" ? statusFilter : undefined,
+    tenant_id: tenantInput ? parseInt(tenantInput, 10) : undefined,
+    page: parseInt(page, 10) || 1,
+    limit: 20,
+  };
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["admin-orders", params],
+    queryFn: () => adminOrderApi.getAll(params),
+    keepPreviousData: true,
   });
+
+  const orders = data?.data ?? [];
+  const total  = data?.total ?? 0;
+  const currentPage = data?.page ?? 1;
+  const totalPages = data ? Math.ceil(data.total / data.limit) : 1;
 
   return (
     <div className="space-y-6">
@@ -97,8 +69,7 @@ export default function AdminOrdersPage() {
       <div>
         <h1 className="text-lg font-semibold text-stone-900">Commandes</h1>
         <p className="text-xs text-stone-400 mt-0.5">
-          {filtered.length} commande{filtered.length !== 1 ? "s" : ""} · toutes boutiques
-          <span className="ml-2 text-amber-500">· données de démonstration</span>
+          {isLoading ? "Chargement…" : `${total} commande${total !== 1 ? "s" : ""} · toutes boutiques`}
         </p>
       </div>
 
@@ -107,7 +78,7 @@ export default function AdminOrdersPage() {
         {STATUSES.map((s) => (
           <button
             key={s}
-            onClick={() => setStatusFilter(s)}
+            onClick={() => { setStatusFilter(s); setPage("1"); }}
             className={cn(
               "text-xs px-3.5 py-1.5 border transition-colors",
               statusFilter === s
@@ -120,7 +91,7 @@ export default function AdminOrdersPage() {
         ))}
       </div>
 
-      {/* Barre recherche + tenant + période */}
+      {/* Barre recherche + tenant */}
       <div className="flex items-center gap-3 flex-wrap">
         <div className="relative">
           <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" strokeWidth={1.5} />
@@ -133,38 +104,20 @@ export default function AdminOrdersPage() {
           />
         </div>
 
-        <select
-          value={tenantFilter}
-          onChange={(e) => setTenantFilter(e.target.value)}
-          className="border border-stone-200 px-3 py-2 text-sm text-stone-600 bg-white focus:outline-none focus:border-stone-400"
-        >
-          <option value="all">Toutes les boutiques</option>
-          {MOCK_TENANTS.map((t) => (
-            <option key={t.id} value={String(t.id)}>{t.name}</option>
-          ))}
-        </select>
-
-        <div className="flex items-center gap-1 bg-white border border-stone-200 p-0.5">
-          {PERIODS.map((p) => (
-            <button
-              key={p.value}
-              onClick={() => setPeriod(p.value)}
-              className={cn(
-                "px-3 py-1.5 text-xs font-medium transition-colors",
-                period === p.value ? "bg-stone-900 text-white" : "text-stone-500 hover:text-stone-900"
-              )}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
+        <input
+          type="number"
+          placeholder="Tenant ID…"
+          value={tenantInput}
+          onChange={(e) => { setTenantInput(e.target.value); setPage("1"); }}
+          className="border border-stone-200 px-3 py-2 text-sm text-stone-600 bg-white focus:outline-none focus:border-stone-400 w-32"
+        />
       </div>
 
       {/* Table */}
       <div className="bg-white border border-stone-100 overflow-x-auto">
         {isLoading ? (
-          <table className="w-full"><tbody><TableSkeleton rows={6} cols={7} /></tbody></table>
-        ) : filtered.length === 0 ? (
+          <table className="w-full"><tbody><TableSkeleton rows={6} cols={6} /></tbody></table>
+        ) : orders.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <ShoppingBag size={36} strokeWidth={1} className="text-stone-200 mb-4" />
             <p className="text-sm font-medium text-stone-900 mb-1">Aucune commande</p>
@@ -174,7 +127,7 @@ export default function AdminOrdersPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-stone-100 bg-stone-50">
-                {["ID", "Boutique", "Customer", "Montant", "Statut", "Date", ""].map((h) => (
+                {["ID", "Boutique", "Utilisateur", "Montant", "Statut", "Date", ""].map((h) => (
                   <th key={h} className="text-left text-xs font-medium text-stone-500 px-5 py-3">
                     {h}
                   </th>
@@ -182,7 +135,9 @@ export default function AdminOrdersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-50">
-              {filtered.map((o) => (
+              {orders.filter((o) =>
+                !search || o.id.toLowerCase().includes(search.toLowerCase())
+              ).map((o) => (
                 <tr key={o.id} className="hover:bg-stone-50 transition-colors">
                   <td className="px-5 py-3.5">
                     <span className="text-xs font-mono font-medium text-stone-900">
@@ -194,23 +149,23 @@ export default function AdminOrdersPage() {
                       to={ROUTES.ADMIN_TENANT_DETAIL(o.tenant_id)}
                       className="text-xs text-stone-600 hover:text-stone-900 hover:underline transition-colors"
                     >
-                      {o.tenant_name}
+                      #{o.tenant_id}
                     </Link>
                   </td>
-                  <td className="px-5 py-3.5 text-xs text-stone-500">
-                    {maskEmail(o.customer_email)}
+                  <td className="px-5 py-3.5 text-xs text-stone-500 font-mono">
+                    {o.user_id ? o.user_id.slice(-8).toUpperCase() : "—"}
                   </td>
                   <td className="px-5 py-3.5 text-xs font-medium text-stone-900">
-                    {formatPrice(o.amount, o.currency)}
+                    {formatPrice(o.total, o.currency)}
                   </td>
                   <td className="px-5 py-3.5">
                     <StatusBadge type="order" status={o.status} />
                   </td>
                   <td
                     className="px-5 py-3.5 text-xs text-stone-400"
-                    title={new Date(o.date).toLocaleString("fr-FR")}
+                    title={new Date(o.created_at).toLocaleString("fr-FR")}
                   >
-                    {relativeDate(o.date)}
+                    {relativeDate(o.created_at)}
                   </td>
                   <td className="px-5 py-3.5">
                     <Link
@@ -226,6 +181,29 @@ export default function AdminOrdersPage() {
           </table>
         )}
       </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between text-xs text-stone-500">
+          <span>Page {currentPage} / {totalPages}</span>
+          <div className="flex gap-2">
+            <button
+              disabled={currentPage <= 1}
+              onClick={() => setPage(String(currentPage - 1))}
+              className="border border-stone-200 px-3 py-1.5 hover:bg-stone-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              ← Précédent
+            </button>
+            <button
+              disabled={currentPage >= totalPages}
+              onClick={() => setPage(String(currentPage + 1))}
+              className="border border-stone-200 px-3 py-1.5 hover:bg-stone-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              Suivant →
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -89,7 +89,7 @@ export default function ShopsPage() {
     <div className="min-h-screen bg-white">
 
       {/* ── En-tête éditorial ────────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-6 pt-16 pb-12 border-b border-stone-100">
+      <div className="max-w-7xl mx-auto px-6 pt-12 pb-12 border-b border-stone-100">
         <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-3">
           Marketplace
         </p>
