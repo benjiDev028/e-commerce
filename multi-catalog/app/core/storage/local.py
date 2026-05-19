@@ -40,18 +40,23 @@ async def save_upload(file: UploadFile, product_id: str) -> str:
     (dir_path / filename).write_bytes(content)
     logger.info(f"Image sauvegardée : {dir_path / filename}")
 
-    return f"{settings.REACT_APP_CATALOG_URL.rstrip('/')}/uploads/products/{product_id}/{filename}"
+    return f"/uploads/products/{product_id}/{filename}"
 
 
 def delete_file(url: str) -> None:
     """Supprime le fichier local correspondant à l'URL. Silencieux si absent."""
     try:
-        prefix = f"{settings.REACT_APP_CATALOG_URL.rstrip('/')}/uploads/"
-        if url.startswith(prefix):
+        # Supporte les chemins relatifs (/uploads/...) et les anciennes URLs absolues
+        if url.startswith("/uploads/"):
+            rel = url[len("/uploads/"):]
+        else:
+            prefix = f"{settings.REACT_APP_CATALOG_URL.rstrip('/')}/uploads/"
+            if not url.startswith(prefix):
+                return
             rel = url[len(prefix):]
-            path = Path(settings.UPLOAD_DIR) / rel
-            if path.exists():
-                path.unlink()
-                logger.info(f"Image supprimée : {path}")
+        path = Path(settings.UPLOAD_DIR) / rel
+        if path.exists():
+            path.unlink()
+            logger.info(f"Image supprimée : {path}")
     except Exception as e:
         logger.warning(f"Impossible de supprimer le fichier url={url}: {e}")
