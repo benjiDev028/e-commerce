@@ -9,7 +9,6 @@ import { useQuickViewStore } from "../../store/quickViewStore";
 import { formatPrice } from "../../utils/formatPrice";
 import { toSlug } from "../../utils/toSlug";
 import { ROUTES } from "../../constants/routes";
-import { cn } from "../../utils/cn";
 
 export default function QuickViewModal() {
   const { productId, close } = useQuickViewStore();
