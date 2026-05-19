@@ -46,19 +46,19 @@ const STATS = [
 const TESTIMONIALS = [
   {
     name: "Isabelle M.",
-    city: "Montréal",
+    city: "kinshasa",
     initials: "IM",
     text: "Une expérience d'achat vraiment agréable. Les boutiques sont soigneusement sélectionnées et la qualité est au rendez-vous.",
   },
   {
     name: "Thomas K.",
-    city: "Québec",
+    city: "Kinshasa",
     initials: "TK",
     text: "J'ai trouvé des articles uniques introuvables ailleurs. Livraison rapide, emballage soigné — je recommande sans hésiter.",
   },
   {
     name: "Amara D.",
-    city: "Laval",
+    city: "kinshasa",
     initials: "AD",
     text: "Le service client est exceptionnel. Un petit souci sur ma commande a été réglé en moins d'une heure. Bravo à toute l'équipe !",
   },
