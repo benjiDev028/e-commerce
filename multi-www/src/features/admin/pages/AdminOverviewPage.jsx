@@ -8,7 +8,7 @@ import {
   Users, Store, Package, ShoppingBag, Wallet,
   TrendingUp, TrendingDown, CheckCircle, AlertCircle, ChevronRight,
 } from "lucide-react";
-import { adminTenantApi } from "../../../lib/api/admin.api";
+import { adminTenantApi, adminOrderApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 
@@ -154,12 +154,33 @@ function BarTooltip({ active, payload, label }) {
 export default function AdminOverviewPage() {
   const s = MOCK_STATS;
 
+  // ── API réelle : stats boutiques ──────────────────────────────────────────
   const { data: tenantStats } = useQuery({
     queryKey: ["admin-tenant-stats"],
-    queryFn: adminTenantApi.getStats,
+    queryFn:  adminTenantApi.getStats,
     staleTime: 2 * 60 * 1000,
   });
-  const pending = tenantStats?.pending ?? s.tenants.pending;
+
+  // ── API réelle : boutiques en attente ─────────────────────────────────────
+  const { data: pendingTenantsData } = useQuery({
+    queryKey: ["admin-tenants-pending"],
+    queryFn:  () => adminTenantApi.getAll({ status: "pending", limit: 5 }),
+    staleTime: 60 * 1000,
+  });
+
+  // ── API réelle : dernières commandes ──────────────────────────────────────
+  const { data: recentOrdersData } = useQuery({
+    queryKey: ["admin-orders-recent"],
+    queryFn:  () => adminOrderApi.getAll({ limit: 5, sort: "newest" }),
+    staleTime: 60 * 1000,
+  });
+
+  const pending          = tenantStats?.pending    ?? s.tenants.pending;
+  const activeShops      = tenantStats?.active     ?? s.tenants.active;
+  const suspendedShops   = tenantStats?.suspended  ?? s.tenants.suspended;
+  const totalShops       = tenantStats?.total      ?? s.tenants.total;
+  const pendingTenants   = pendingTenantsData?.data ?? pendingTenantsData ?? MOCK_PENDING_TENANTS;
+  const recentOrders     = recentOrdersData?.data  ?? recentOrdersData  ?? MOCK_RECENT_ORDERS;
 
   const growth = s.revenue_prev > 0
     ? +((s.revenue_month - s.revenue_prev) / s.revenue_prev * 100).toFixed(1)
@@ -176,17 +197,17 @@ export default function AdminOverviewPage() {
 
       {/* ── KPIs ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard icon={Users}      label="Utilisateurs inscrits"  value={s.users.total.toLocaleString("fr-CA")}    sub={`+${s.users.new_this_week} cette semaine`} trend={s.users.growth} />
-        <KpiCard icon={Store}      label="Boutiques actives"       value={s.tenants.active}                          sub={`${pending} en attente`} trend={null}      accent={pending > 0 ? "amber" : "green"} />
-        <KpiCard icon={ShoppingBag} label="Commandes aujourd'hui" value={s.orders.today}                            sub={`${s.orders.pending} en attente`} trend={null} accent="blue" />
-        <KpiCard icon={Wallet}     label="Revenus du mois"         value={fmt(s.revenue_month)}                     sub="vs mois précédent" trend={growth}     accent="green" />
+        <KpiCard icon={Users}       label="Utilisateurs inscrits"  value={s.users.total.toLocaleString("fr-CA")}    sub={`+${s.users.new_this_week} cette semaine`} trend={s.users.growth} />
+        <KpiCard icon={Store}       label="Boutiques actives"       value={activeShops}                               sub={`${pending} en attente`} trend={null} accent={pending > 0 ? "amber" : "green"} />
+        <KpiCard icon={ShoppingBag} label="Commandes aujourd'hui"  value={s.orders.today}                            sub={`${s.orders.pending} en attente`} trend={null} accent="blue" />
+        <KpiCard icon={Wallet}      label="Revenus du mois"         value={fmt(s.revenue_month)}                     sub="vs mois précédent" trend={growth} accent="green" />
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard icon={Package}     label="Produits actifs"       value={s.products.active.toLocaleString("fr-CA")} sub={`${s.products.inactive} inactifs`} />
-        <KpiCard icon={AlertCircle} label="Boutiques suspendues"  value={s.tenants.suspended}  accent={s.tenants.suspended > 0 ? "red" : "stone"} />
-        <KpiCard icon={CheckCircle} label="Commandes totales"     value={s.orders.total.toLocaleString("fr-CA")} />
-        <KpiCard icon={TrendingUp}  label="Mois précédent"        value={fmt(s.revenue_prev)} />
+        <KpiCard icon={Package}     label="Produits actifs"        value={s.products.active.toLocaleString("fr-CA")} sub={`${s.products.inactive} inactifs`} />
+        <KpiCard icon={AlertCircle} label="Boutiques suspendues"   value={suspendedShops} accent={suspendedShops > 0 ? "red" : "stone"} />
+        <KpiCard icon={CheckCircle} label="Commandes totales"      value={s.orders.total.toLocaleString("fr-CA")} />
+        <KpiCard icon={TrendingUp}  label="Total boutiques"        value={totalShops} />
       </div>
 
       {/* ── Charts row 1 ── */}
@@ -297,14 +318,14 @@ export default function AdminOverviewPage() {
             </Link>
           </div>
           <div className="divide-y divide-stone-50">
-            {MOCK_RECENT_ORDERS.map((o) => (
+            {recentOrders.map((o) => (
               <Link key={o.id} to={ROUTES.ADMIN_ORDER_DETAIL(o.id)}
                 className="flex items-center gap-3 px-5 py-3.5 hover:bg-stone-50 transition-colors">
                 <span className="text-xs font-mono text-stone-400 shrink-0">#{o.id}</span>
-                <span className="flex-1 text-xs text-stone-700 truncate">{o.tenant}</span>
-                <span className="text-xs font-medium text-stone-900 shrink-0">{fmtFull(o.amount)}</span>
-                <span className={cn("text-[10px] font-medium px-2 py-0.5 shrink-0", STATUS_STYLE[o.status])}>{STATUS_LABEL[o.status]}</span>
-                <span className="text-[10px] text-stone-400 shrink-0">{relDate(o.date)}</span>
+                <span className="flex-1 text-xs text-stone-700 truncate">{o.tenant ?? o.tenant_name ?? "—"}</span>
+                <span className="text-xs font-medium text-stone-900 shrink-0">{fmtFull(o.amount ?? o.total ?? 0)}</span>
+                <span className={cn("text-[10px] font-medium px-2 py-0.5 shrink-0", STATUS_STYLE[o.status])}>{STATUS_LABEL[o.status] ?? o.status}</span>
+                <span className="text-[10px] text-stone-400 shrink-0">{relDate(o.date ?? o.created_at)}</span>
               </Link>
             ))}
           </div>
@@ -325,13 +346,13 @@ export default function AdminOverviewPage() {
               Voir tout <ChevronRight size={12} />
             </Link>
           </div>
-          {MOCK_PENDING_TENANTS.length === 0 ? (
+          {pendingTenants.length === 0 ? (
             <div className="flex items-center justify-center h-32 text-sm text-stone-400">
               Aucune boutique en attente
             </div>
           ) : (
             <div className="divide-y divide-stone-50">
-              {MOCK_PENDING_TENANTS.map((t) => (
+              {pendingTenants.map((t) => (
                 <Link key={t.id} to={ROUTES.ADMIN_TENANT_DETAIL(t.id)}
                   className="flex items-center gap-4 px-5 py-3.5 hover:bg-stone-50 transition-colors">
                   <div className="w-7 h-7 bg-amber-100 flex items-center justify-center shrink-0">
@@ -339,7 +360,7 @@ export default function AdminOverviewPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-medium text-stone-900 truncate">{t.name}</p>
-                    <p className="text-[10px] text-stone-400 truncate">{t.owner}</p>
+                    <p className="text-[10px] text-stone-400 truncate">{t.owner ?? t.owner_name ?? "—"}</p>
                   </div>
                   <div className="text-right shrink-0">
                     <span className="text-[10px] bg-amber-50 text-amber-700 px-2 py-0.5 font-medium">En attente</span>
