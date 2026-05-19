@@ -2,9 +2,9 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Package, Minus, Plus, ShoppingBag, AlertTriangle } from "lucide-react";
+import { Package, Minus, Plus, ShoppingBag, AlertTriangle, Truck, RefreshCw, ShieldCheck, ChevronRight } from "lucide-react";
 import { productApi } from "../../../lib/api/product.api";
-import { useCartStore } from "../../../store/cartStore";
+import { useAddToCart } from "../../../hooks/useCart";
 import { formatPrice } from "../../../utils/formatPrice";
 import { toSlug } from "../../../utils/toSlug";
 import { ROUTES } from "../../../constants/routes";
@@ -38,7 +38,7 @@ function ProductSkeleton() {
 export default function ProductPage() {
   const { shopSlug, productId } = useParams();
   const navigate = useNavigate();
-  const addItem = useCartStore((s) => s.addItem);
+  const addToCart = useAddToCart();
   const [qty, setQty] = useState(1);
   const [selectedAttrs, setSelectedAttrs] = useState({});
   const [selectedImage, setSelectedImage] = useState(null);
@@ -51,19 +51,14 @@ export default function ProductPage() {
 
   const handleAddToCart = () => {
     if (!product) return;
-    const _hasVariants = product.attributes?.length > 0 && product.variants?.length > 0;
-    const _variant = _hasVariants ? findVariant(product.variants, selectedAttrs) : null;
-    const basePrice = parseFloat(product.price);
-    const effectivePrice = _variant?.price ?? basePrice;
-    addItem(
-      { ...product, price: effectivePrice, variant: _variant ?? undefined },
-      shopSlug,
-      qty
-    );
-    toast.success(`${product.title} ajouté au panier`, {
-      action: {
-        label: "Voir le panier",
-        onClick: () => navigate(ROUTES.CART),
+    addToCart.mutate({ product_id: product.id, qty }, {
+      onSuccess: () => {
+        toast.success(`${product.title} ajouté au panier`, {
+          action: {
+            label: "Voir le panier",
+            onClick: () => navigate(ROUTES.CART),
+          },
+        });
       },
     });
   };
@@ -107,36 +102,44 @@ export default function ProductPage() {
   const maxQty = Math.min(displayStock, 10);
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-12">
+    <div className="max-w-5xl mx-auto px-6 py-10">
       {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-xs text-stone-400 mb-10">
+      <nav className="flex items-center gap-1 text-[11px] text-stone-400 mb-10 flex-wrap">
         <Link to={ROUTES.HOME} className="hover:text-stone-900 transition-colors">Accueil</Link>
-        <span>/</span>
+        <ChevronRight size={10} strokeWidth={2} />
         {product.category?.name && (
           <>
             <Link to={ROUTES.CATEGORY(toSlug(product.category.name))} className="hover:text-stone-900 transition-colors">
               {product.category.name}
             </Link>
-            <span>/</span>
+            <ChevronRight size={10} strokeWidth={2} />
           </>
         )}
         <span className="text-stone-600 truncate max-w-[200px]">{product.title}</span>
       </nav>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-        {/* Galerie images */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-12 lg:gap-16">
+        {/* ── Galerie images ── */}
         <div className="flex flex-col gap-3">
           {/* Image principale */}
-          <div className="relative aspect-[3/4] bg-stone-100 overflow-hidden">
+          <div className="relative aspect-[3/4] bg-stone-50 overflow-hidden group">
             {displayImage ? (
               <img
                 src={displayImage}
                 alt={product.title}
-                className="w-full h-full object-cover transition-opacity duration-200"
+                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
                 <Package size={48} strokeWidth={1} className="text-stone-300" />
+              </div>
+            )}
+            {/* Badge rupture */}
+            {!inStock && allAttrsSelected && (
+              <div className="absolute inset-0 bg-white/60 flex items-center justify-center">
+                <span className="bg-stone-900 text-white text-[10px] tracking-[0.2em] uppercase px-3 py-1.5 font-semibold">
+                  Rupture de stock
+                </span>
               </div>
             )}
             <div className="absolute top-3 right-3">
@@ -146,7 +149,7 @@ export default function ProductPage() {
 
           {/* Thumbnails */}
           {allImages.length > 1 && (
-            <div className="flex gap-2 flex-wrap">
+            <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
               {allImages.map((img) => (
                 <button
                   key={img.id ?? img.url}
@@ -165,7 +168,7 @@ export default function ProductPage() {
           )}
         </div>
 
-        {/* Infos */}
+        {/* ── Infos produit ── */}
         <div className="flex flex-col py-2">
           {/* Boutique */}
           {product.tenant_name && (
@@ -182,30 +185,35 @@ export default function ProductPage() {
             {product.title}
           </h1>
 
-          {/* Prix */}
-          <p className="text-xl font-medium text-stone-900 mb-2">
-            {formatPrice(effectivePrice, product.currency ?? "CAD")}
+          {/* Prix + Stock */}
+          <div className="flex items-center gap-3 mb-5">
+            <span className="text-2xl font-medium text-stone-900">
+              {formatPrice(effectivePrice, product.currency ?? "CAD")}
+            </span>
             {selectedVariant?.price && selectedVariant.price !== basePrice && (
-              <span className="ml-2 text-sm text-stone-400 line-through font-normal">
+              <span className="text-sm text-stone-400 line-through font-normal">
                 {formatPrice(basePrice, product.currency ?? "CAD")}
               </span>
             )}
-          </p>
-
-          {/* Stock */}
-          <div className="mb-4">
-            {allAttrsSelected ? (
+            {allAttrsSelected && (
               inStock ? (
-                <p className={cn("text-xs", displayStock <= 5 ? "text-amber-600" : "text-green-600")}>
-                  {displayStock <= 5 ? `Plus que ${displayStock} en stock` : "En stock"}
-                </p>
+                <span className={cn(
+                  "text-[10px] font-semibold px-2 py-0.5 tracking-wide",
+                  displayStock <= 5
+                    ? "bg-amber-50 text-amber-700"
+                    : "bg-green-50 text-green-700"
+                )}>
+                  {displayStock <= 5 ? `Plus que ${displayStock}` : "En stock"}
+                </span>
               ) : (
-                <p className="text-xs text-red-500 flex items-center gap-1">
-                  <AlertTriangle size={11} strokeWidth={1.5} /> Rupture de stock
-                </p>
+                <span className="text-[10px] font-semibold px-2 py-0.5 bg-red-50 text-red-600 tracking-wide flex items-center gap-1">
+                  <AlertTriangle size={9} strokeWidth={2} /> Indisponible
+                </span>
               )
-            ) : null}
+            )}
           </div>
+
+          <div className="w-12 h-px bg-stone-200 mb-5" />
 
           {/* Sélecteur de variantes */}
           {hasVariants && (
@@ -234,27 +242,27 @@ export default function ProductPage() {
                   <button
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
                     disabled={qty <= 1}
-                    className="w-9 h-9 flex items-center justify-center text-stone-500 hover:text-stone-900 disabled:opacity-30 transition-colors"
+                    className="w-10 h-10 flex items-center justify-center text-stone-500 hover:text-stone-900 disabled:opacity-30 transition-colors"
                   >
                     <Minus size={13} strokeWidth={1.5} />
                   </button>
-                  <span className="w-8 text-center text-sm font-medium text-stone-900">{qty}</span>
+                  <span className="w-10 text-center text-sm font-medium text-stone-900">{qty}</span>
                   <button
                     onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
                     disabled={qty >= maxQty}
-                    className="w-9 h-9 flex items-center justify-center text-stone-500 hover:text-stone-900 disabled:opacity-30 transition-colors"
+                    className="w-10 h-10 flex items-center justify-center text-stone-500 hover:text-stone-900 disabled:opacity-30 transition-colors"
                   >
                     <Plus size={13} strokeWidth={1.5} />
                   </button>
                 </div>
-                <span className="text-xs text-stone-400">Max {maxQty}</span>
+                <span className="text-xs text-stone-400">Quantité max : {maxQty}</span>
               </div>
             )}
 
             <button
               onClick={handleAddToCart}
               disabled={!inStock || (hasVariants && !allAttrsSelected)}
-              className="w-full flex items-center justify-center gap-2 bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.15em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 bg-stone-900 text-white py-4 text-xs font-medium tracking-[0.18em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <ShoppingBag size={14} strokeWidth={1.5} />
               {!inStock
@@ -263,6 +271,23 @@ export default function ProductPage() {
                 ? "Sélectionnez vos options"
                 : "Ajouter au panier"}
             </button>
+
+            {/* Réassurance */}
+            <div className="border border-stone-100 divide-y divide-stone-50 mt-2">
+              {[
+                { Icon: Truck,        label: "Livraison au Québec", sub: "Délai estimé 3–5 jours ouvrés" },
+                { Icon: RefreshCw,   label: "Retours gratuits",    sub: "Sous 30 jours, sans question" },
+                { Icon: ShieldCheck, label: "Paiement sécurisé",   sub: "Vos données sont protégées SSL" },
+              ].map(({ Icon, label, sub }) => (
+                <div key={label} className="flex items-center gap-3 px-4 py-3">
+                  <Icon size={14} strokeWidth={1.5} className="text-accent-500 shrink-0" />
+                  <div>
+                    <p className="text-xs font-medium text-stone-800">{label}</p>
+                    <p className="text-[10px] text-stone-400">{sub}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>

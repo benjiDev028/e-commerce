@@ -2,7 +2,7 @@ import uuid
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import select, delete, func, and_, asc, desc, or_
+from sqlalchemy import select, delete, func, and_, asc, desc, or_, update
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -204,6 +204,8 @@ class ProductRepository:
         if category_id is not None:
             conditions.append(Product.category_id == category_id)
 
+        pi = aliased(ProductImage)
+
         try:
             count_stmt = (
                 select(func.count())
@@ -224,8 +226,10 @@ class ProductRepository:
                     Product.status,
                     Product.created_at,
                     Category.name.label("category_name"),
+                    pi.url.label("main_image"),
                 )
                 .join(Category, Product.category_id == Category.id)
+                .outerjoin(pi, and_(pi.product_id == Product.id, pi.sort_order == 1))
                 .where(*conditions)
                 .order_by(desc(Product.created_at))
                 .limit(limit)
@@ -257,6 +261,8 @@ class ProductRepository:
         if category_id is not None:
             conditions.append(Product.category_id == category_id)
 
+        pi = aliased(ProductImage)
+
         try:
             count_stmt = select(func.count()).select_from(Product)
             if conditions:
@@ -275,8 +281,10 @@ class ProductRepository:
                     Product.status,
                     Product.created_at,
                     Category.name.label("category_name"),
+                    pi.url.label("main_image"),
                 )
                 .join(Category, Product.category_id == Category.id)
+                .outerjoin(pi, and_(pi.product_id == Product.id, pi.sort_order == 1))
                 .order_by(desc(Product.created_at))
                 .limit(limit)
                 .offset((page - 1) * limit)
@@ -290,6 +298,55 @@ class ProductRepository:
         except SQLAlchemyError as e:
             logger.error(f"Erreur get_admin_listing: {e}")
             raise RuntimeError("Database error while fetching admin products") from e
+
+    async def decrement_stock_batch(self, items: list[dict]) -> None:
+        """Décrémente le stock de plusieurs produits de façon atomique.
+        items: list of {product_id: UUID, qty: int}
+        Lève ValueError si le stock est insuffisant pour l'un des produits.
+        """
+        try:
+            async with self.db.begin_nested():
+                for item in items:
+                    stmt = (
+                        update(Product)
+                        .where(Product.id == item["product_id"])
+                        .where(Product.stock >= item["qty"])
+                        .values(stock=Product.stock - item["qty"])
+                        .execution_options(synchronize_session="fetch")
+                    )
+                    result = await self.db.execute(stmt)
+                    if result.rowcount == 0:
+                        raise ValueError(
+                            f"Stock insuffisant pour le produit {item['product_id']}"
+                        )
+            await self.db.commit()
+        except ValueError:
+            await self.db.rollback()
+            raise
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur decrement_stock_batch: {e}")
+            raise RuntimeError("Database error during stock decrement") from e
+
+    async def restore_stock_batch(self, items: list[dict]) -> None:
+        """Réincrémente le stock après annulation de commande.
+        items: list of {product_id: UUID, qty: int}
+        """
+        try:
+            async with self.db.begin_nested():
+                for item in items:
+                    stmt = (
+                        update(Product)
+                        .where(Product.id == item["product_id"])
+                        .values(stock=Product.stock + item["qty"])
+                        .execution_options(synchronize_session="fetch")
+                    )
+                    await self.db.execute(stmt)
+            await self.db.commit()
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur restore_stock_batch: {e}")
+            raise RuntimeError("Database error during stock restore") from e
 
     async def get_category_attributes(self, category_id: uuid.UUID) -> list[CategoryAttribute]:
         """Retourne les attributs de la catégorie, avec héritage depuis le parent si vide."""
@@ -407,6 +464,7 @@ class ProductRepository:
                     Product.price,
                     Product.currency,
                     Product.stock,
+                    Product.attributes,
                     Product.created_at,
                     Category.name.label("category_name"),
                     pi.url.label("main_image"),

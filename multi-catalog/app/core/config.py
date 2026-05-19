@@ -37,11 +37,15 @@ class Settings(BaseSettings):
     TENANT_SERVICE_URL: str = "http://tenant_api:9001"
 
     # ----------------------
+    # URL publique du service catalog (pour construire les URLs d'images locales)
+    # En local : http://localhost:9002 | En prod : l'adresse du serveur via variable d'env
+    # ----------------------
+    REACT_APP_CATALOG_URL: str = "http://localhost:9002"
+
+    # ----------------------
     # Stockage local (dev) → S3 en prod
     # ----------------------
     UPLOAD_DIR: str = "/app/uploads"
-    
-    API_BASE_URL = process.env.REACT_APP_TENANT_URL
 
     # ----------------------
     # AWS S3
