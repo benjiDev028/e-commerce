@@ -12,9 +12,6 @@ import ProductCard from "../components/ui/ProductCard";
 
 // Images éditoriales (sections fixes de la page)
 import imgDiag1      from "../assets/images/diagonales/diagonale_1.png";
-import imgDiag2      from "../assets/images/diagonales/diagonale_2.png";
-import imgDiag3      from "../assets/images/diagonales/diagonale_3.png";
-import imgDiag4      from "../assets/images/diagonales/diagonale_4.png";
 import imgModeEdit   from "../assets/images/mode/mode_mw.png";
 import imgSportEdit  from "../assets/images/sport/femme_sport.png";
 import imgMaisonEdit from "../assets/images/maison/maison.png";
@@ -40,24 +37,6 @@ const CATEGORY_IMAGES = {
   jouets:       imgJouet,
 };
 
-const EDITORIALS = [
-  {
-    image: imgModeEdit,
-    label: "Mode",
-    title: "La collection printemps",
-    description: "Des pièces intemporelles pensées pour le quotidien.",
-    cta: "Explorer",
-    slug: "mode",
-  },
-  {
-    image: imgSportEdit,
-    label: "Sport & Lifestyle",
-    title: "Bougez autrement",
-    description: "Confort et style pour toutes vos activités.",
-    cta: "Découvrir",
-    slug: "sport",
-  },
-];
 
 const STATS = [
   { value: "500+", label: "Produits disponibles" },
