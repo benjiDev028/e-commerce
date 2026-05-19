@@ -26,7 +26,6 @@ export default function AppLayout() {
     }
   }, []);
 
-  // Déconnexion après 20 min d'inactivité (seulement si connecté)
   useInactivityTimer(20);
 
   useEffect(() => {

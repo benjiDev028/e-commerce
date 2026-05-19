@@ -1,0 +1,12 @@
+"""
+Database migrations for multi-cart service using Alembic.
+
+To create a new migration:
+    alembic revision --autogenerate -m "description"
+
+To upgrade:
+    alembic upgrade head
+
+To downgrade:
+    alembic downgrade -1
+"""

@@ -1,6 +1,7 @@
 import client from "./client";           // multi-user  port 9000
 import tenantClient from "./tenantClient"; // multi-tenant port 9001
 import catalogClient from "./catalogClient"; // multi-catalog port 9002
+import orderClient from "./orderClient";  // multi-order  port 9004
 
 // ─── Users ────────────────────────────────────────────────────────────────────
 export const adminUserApi = {
@@ -22,8 +23,10 @@ export const adminUserApi = {
   promoteToOwner: (userId) =>
     client.patch(`/v1/admin/users/${userId}`).then((r) => r.data),
 
-  // ⏳ Pas encore disponible côté backend — mock
-  getById:       (userId) => Promise.reject(new Error("not_implemented")),
+  // ✅ Réel — GET /v1/admin/users/{user_id}
+  getById: (userId) => client.get(`/v1/admin/users/${userId}`).then((r) => r.data),
+
+  // ⏳ Pas encore disponible côté backend
   update:        (userId, data) => Promise.reject(new Error("not_implemented")),
   delete:        (userId) => Promise.reject(new Error("not_implemented")),
   updateStatus:  (userId, status) => Promise.reject(new Error("not_implemented")),
@@ -86,4 +89,19 @@ export const adminProductApi = {
     catalogClient
       .patch(`/v1/admin/products/${id}/status`, { status, reason })
       .then((r) => r.data),
+};
+
+// ─── Orders ───────────────────────────────────────────────────────────────────
+export const adminOrderApi = {
+  getAll: (params) =>
+    orderClient.get("/admin/orders", { params }).then((r) => r.data),
+
+  getById: (id) =>
+    orderClient.get(`/orders/${id}`).then((r) => r.data),
+
+  updateStatus: (id, data) =>
+    orderClient.patch(`/orders/${id}/status`, data).then((r) => r.data),
+
+  cancel: (id, data) =>
+    orderClient.patch(`/orders/${id}/cancel`, data).then((r) => r.data),
 };
