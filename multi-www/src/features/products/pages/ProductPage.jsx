@@ -6,6 +6,7 @@ import { Package, Minus, Plus, ShoppingBag, AlertTriangle, Truck, RefreshCw, Shi
 import { productApi } from "../../../lib/api/product.api";
 import { useAddToCart } from "../../../hooks/useCart";
 import { formatPrice } from "../../../utils/formatPrice";
+import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { toSlug } from "../../../utils/toSlug";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
@@ -120,7 +121,7 @@ export default function ProductPage() {
 
   const basePrice = parseFloat(product.price);
   const allImages = product.images ?? [];
-  const displayImage = selectedImage ?? product.main_image;
+  const displayImage = resolveImageUrl(selectedImage ?? product.main_image);
   const hasVariants = product.attributes?.length > 0 && product.variants?.length > 0;
   const selectedVariant = hasVariants ? findVariant(product.variants, selectedAttrs) : null;
   const allAttrsSelected = hasVariants ? product.attributes.every((a) => selectedAttrs[a.name]) : true;
@@ -187,12 +188,12 @@ export default function ProductPage() {
                   onClick={() => setSelectedImage(img.url)}
                   className={cn(
                     "w-16 h-16 bg-stone-100 overflow-hidden border-2 transition-colors shrink-0",
-                    displayImage === img.url
+                    displayImage === resolveImageUrl(img.url)
                       ? "border-accent-500"
                       : "border-transparent hover:border-stone-300"
                   )}
                 >
-                  <img src={img.url} alt="" className="w-full h-full object-cover" />
+                  <img src={resolveImageUrl(img.url)} alt="" className="w-full h-full object-cover" />
                 </button>
               ))}
             </div>
@@ -307,7 +308,7 @@ export default function ProductPage() {
             {/* Réassurance */}
             <div className="border border-stone-100 divide-y divide-stone-50 mt-2">
               {[
-                { Icon: Truck,        label: "Livraison au Québec", sub: "Délai estimé 3–5 jours ouvrés" },
+                { Icon: Truck,        label: "Livraison a Kinshasa", sub: "Délai estimé 3–5 jours ouvrés" },
                 { Icon: RefreshCw,   label: "Retours gratuits",    sub: "Sous 30 jours, sans question" },
                 { Icon: ShieldCheck, label: "Paiement sécurisé",   sub: "Vos données sont protégées SSL" },
               ].map(({ Icon, label, sub }) => (
@@ -336,7 +337,7 @@ export default function ProductPage() {
         <div className="max-w-5xl mx-auto px-6 py-3 flex items-center gap-4">
           {product.main_image && (
             <img
-              src={product.main_image}
+              src={resolveImageUrl(product.main_image)}
               alt={product.title}
               className="w-10 h-10 object-cover shrink-0 hidden sm:block"
             />
