@@ -13,6 +13,7 @@ import LoginPage from "../features/auth/pages/LoginPage";
 import RegisterPage from "../features/auth/pages/RegisterPage";
 import WelcomePage from "../pages/WelcomePage";
 import HomePage from "../pages/HomePage";
+import SearchPage from "../pages/SearchPage";
 import CategoryPage from "../pages/CategoryPage";
 import AllCategoriesPage from "../pages/AllCategoriesPage";
 import ShopsPage from "../features/shops/pages/ShopsPage";
@@ -189,6 +190,7 @@ export const router = createBrowserRouter([
           </ProtectedRoute>
         ),
       },
+      { path: "/search", element: <SearchPage /> },
       { path: "/shops", element: <ShopsPage /> },
       { path: "/categories", element: <AllCategoriesPage /> },
       { path: "/categories/:slug", element: <CategoryPage /> },

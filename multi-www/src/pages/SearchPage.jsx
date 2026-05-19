@@ -1,0 +1,101 @@
+import { Link, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Search, ArrowRight } from "lucide-react";
+import { productApi } from "../lib/api/product.api";
+import ProductCard from "../components/ui/ProductCard";
+import { ROUTES } from "../constants/routes";
+
+function ProductSkeleton() {
+  return (
+    <div className="animate-pulse">
+      <div className="aspect-[3/4] bg-stone-100 mb-3" />
+      <div className="h-2.5 bg-stone-100 rounded w-1/4 mb-2" />
+      <div className="h-4 bg-stone-100 rounded w-3/4 mb-1.5" />
+      <div className="h-3 bg-stone-100 rounded w-1/3" />
+    </div>
+  );
+}
+
+export default function SearchPage() {
+  const [searchParams] = useSearchParams();
+  const q = searchParams.get("q")?.trim() ?? "";
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["search", q],
+    queryFn:  () => productApi.getAll({ search: q, limit: 24 }),
+    enabled:  q.length > 0,
+    staleTime: 1000 * 60 * 2,
+  });
+
+  const products = data?.data ?? [];
+
+  return (
+    <div className="min-h-screen bg-white">
+      <div className="max-w-7xl mx-auto px-6 pt-14 pb-6 border-b border-stone-100">
+        <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">
+          Recherche
+        </p>
+        <h1 className="text-4xl font-serif font-light text-stone-900">
+          {q ? (
+            <>
+              Résultats pour{" "}
+              <span className="italic">&laquo;{q}&raquo;</span>
+            </>
+          ) : (
+            "Rechercher"
+          )}
+        </h1>
+        {!isLoading && q && (
+          <p className="text-sm text-stone-400 mt-2">
+            {products.length > 0
+              ? `${products.length} résultat${products.length > 1 ? "s" : ""}`
+              : "Aucun résultat"}
+          </p>
+        )}
+      </div>
+
+      <div className="max-w-7xl mx-auto px-6 py-12">
+        {!q ? (
+          <div className="flex flex-col items-center justify-center py-24 text-center">
+            <Search size={44} strokeWidth={1} className="text-stone-200 mb-6" />
+            <p className="text-sm text-stone-400 mb-4">
+              Utilisez la barre de recherche en haut pour trouver des produits.
+            </p>
+            <Link
+              to={ROUTES.SHOPS}
+              className="inline-flex items-center gap-2 text-xs text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
+            >
+              Parcourir les boutiques <ArrowRight size={12} strokeWidth={1.5} />
+            </Link>
+          </div>
+        ) : isLoading ? (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-12">
+            {Array.from({ length: 8 }).map((_, i) => <ProductSkeleton key={i} />)}
+          </div>
+        ) : products.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-24 text-center">
+            <Search size={44} strokeWidth={1} className="text-stone-200 mb-6" />
+            <p className="text-sm font-medium text-stone-900 mb-2">
+              Aucun résultat pour &laquo;{q}&raquo;
+            </p>
+            <p className="text-sm text-stone-400 mb-8 max-w-xs leading-relaxed">
+              Essayez avec d'autres mots-clés ou explorez nos catégories.
+            </p>
+            <Link
+              to={ROUTES.SHOPS}
+              className="inline-flex items-center gap-2 text-xs text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
+            >
+              Explorer les boutiques <ArrowRight size={12} strokeWidth={1.5} />
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-12">
+            {products.map((p, i) => (
+              <ProductCard key={p.id} product={p} index={i} animate={false} />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

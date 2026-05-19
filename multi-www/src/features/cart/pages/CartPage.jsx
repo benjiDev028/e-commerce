@@ -118,6 +118,41 @@ export default function CartPage() {
 
         {/* ── Résumé latéral ───────────────────────────────────────────── */}
         <div className="lg:sticky lg:top-24 border border-stone-100 bg-stone-50 p-6 flex flex-col gap-5">
+
+          {/* Barre livraison gratuite */}
+          {(() => {
+            const FREE = 75;
+            const remaining = Math.max(0, FREE - total);
+            const progress  = Math.min(100, (total / FREE) * 100);
+            return (
+              <div className="border border-stone-200 bg-white p-4">
+                {remaining > 0 ? (
+                  <p className="text-[11px] text-stone-600 mb-2">
+                    Plus que{" "}
+                    <span className="font-semibold text-stone-900">
+                      {formatPrice(remaining, currency)}
+                    </span>{" "}
+                    pour la livraison gratuite
+                  </p>
+                ) : (
+                  <p className="text-[11px] font-medium text-green-700 mb-2">
+                    ✓ Livraison gratuite débloquée !
+                  </p>
+                )}
+                <div className="h-1.5 bg-stone-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-stone-900 rounded-full transition-all duration-700"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+                <div className="flex justify-between mt-1.5">
+                  <span className="text-[10px] text-stone-400">0 $</span>
+                  <span className="text-[10px] text-stone-400">75 $ — Livraison offerte</span>
+                </div>
+              </div>
+            );
+          })()}
+
           <p className="text-[11px] tracking-[0.3em] uppercase text-stone-400">Récapitulatif</p>
 
           {/* Ligne articles */}
