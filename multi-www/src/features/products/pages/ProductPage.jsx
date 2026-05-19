@@ -66,7 +66,7 @@ export default function ProductPage() {
       category:    product.category,
       stock:       product.stock,
     });
-  }, [product?.id]);
+  }, [product, addToRecentlyViewed]);
 
   // Sticky CTA observer
   useEffect(() => {
