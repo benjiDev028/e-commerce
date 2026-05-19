@@ -6,7 +6,7 @@ import {
   ArrowLeft, Store, CheckCircle, PauseCircle, RefreshCw, Trash2,
   XCircle, User, Calendar, FileText, Package,
 } from "lucide-react";
-import { adminTenantApi } from "../../../lib/api/admin.api";
+import { adminTenantApi, adminUserApi, adminProductApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
@@ -20,13 +20,6 @@ const MOCK_TENANTS = {
   6: { id: 6, name: "Librairie Boréale", description: "Livres et culture québécoise.",  status: "suspended", user_id: "u5", created_at: "2026-01-15T11:00:00Z", updated_at: "2026-03-01T09:00:00Z" },
 };
 
-// Mock products for this tenant
-const MOCK_PRODUCTS = [
-  { id: "p1", title: "Panier tressé",     price: 45.00, status: "ACTIVE",   created_at: "2026-03-15T09:00:00Z" },
-  { id: "p2", title: "Bol en céramique",  price: 32.50, status: "ACTIVE",   created_at: "2026-03-18T10:00:00Z" },
-  { id: "p3", title: "Écharpe en laine",  price: 68.00, status: "INACTIVE", created_at: "2026-03-20T11:00:00Z" },
-];
-
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const STATUS_STYLE = {
@@ -38,7 +31,7 @@ const STATUS_STYLE = {
 const STATUS_LABEL = { active: "Active", pending: "En attente", suspended: "Suspendue", deleted: "Supprimée" };
 
 function fmtDate(iso) { return new Date(iso).toLocaleDateString("fr-CA", { day: "2-digit", month: "long", year: "numeric" }); }
-function fmt(n) { return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" }).format(n); }
+function fmt(n) { return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" }).format(parseFloat(n)); }
 
 // ─── Confirm modal ────────────────────────────────────────────────────────────
 
@@ -72,7 +65,7 @@ export default function AdminTenantDetailPage() {
   const qc = useQueryClient();
   const [modal, setModal] = useState(null);
 
-  // ✅ Vraie API
+  // ✅ Vraie API — tenant
   const { data: tenant, isLoading } = useQuery({
     queryKey: ["admin-tenant", id],
     queryFn: () => adminTenantApi.getById(id),
@@ -82,13 +75,35 @@ export default function AdminTenantDetailPage() {
 
   const t = tenant ?? MOCK_TENANTS[Number(id)];
 
+  // ✅ Vraie API — owner (prénom + nom)
+  const { data: owner } = useQuery({
+    queryKey: ["admin-user", t?.user_id],
+    queryFn: () => adminUserApi.getById(t.user_id),
+    enabled: !!t?.user_id,
+    retry: false,
+  });
+
+  const ownerName = owner
+    ? [owner.first_name, owner.last_name].filter(Boolean).join(" ") || owner.email
+    : t?.user_id ?? "—";
+
+  // ✅ Vraie API — produits de la boutique
+  const { data: productsData } = useQuery({
+    queryKey: ["admin-products-tenant", id],
+    queryFn: () => adminProductApi.getAll({ tenant_id: Number(id), limit: 10, page: 1 }),
+    enabled: !!t?.id,
+    retry: false,
+  });
+  const products = productsData?.data ?? [];
+  const productsTotal = productsData?.total ?? 0;
+
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["admin-tenants"] });
     qc.invalidateQueries({ queryKey: ["admin-tenant", id] });
     qc.invalidateQueries({ queryKey: ["admin-tenant-stats"] });
   };
 
-  // ✅ Mutation statut — utilise user_id (UUID du propriétaire)
+  // ✅ Mutation statut
   const statusMutation = useMutation({
     mutationFn: (status) => adminTenantApi.updateStatus(t.user_id, status),
     onSuccess: (_, status) => {
@@ -134,8 +149,10 @@ export default function AdminTenantDetailPage() {
             </div>
             {t.description && <p className="text-xs text-stone-500 mt-1">{t.description}</p>}
             <div className="mt-2 flex flex-wrap gap-4">
-              <span className="flex items-center gap-1.5 text-xs text-stone-400">
-                <User size={12} strokeWidth={1.5} />ID propriétaire : <span className="font-mono text-stone-500">{t.user_id}</span>
+              <span className="flex items-center gap-1.5 text-xs text-stone-500">
+                <User size={12} strokeWidth={1.5} className="text-stone-400" />
+                Propriétaire :&nbsp;
+                <span className="font-medium text-stone-700">{ownerName}</span>
               </span>
               <span className="flex items-center gap-1.5 text-xs text-stone-400">
                 <Calendar size={12} strokeWidth={1.5} /> Créée le {fmtDate(t.created_at)}
@@ -211,29 +228,54 @@ export default function AdminTenantDetailPage() {
           </div>
         </div>
 
-        {/* Produits (mock) */}
+        {/* Produits */}
         <div className="lg:col-span-2 bg-white border border-stone-100">
           <div className="px-5 py-4 border-b border-stone-100 flex items-center gap-2">
             <Package size={14} strokeWidth={1.5} className="text-stone-500" />
             <span className="text-sm font-medium text-stone-900">Produits</span>
-            <span className="ml-auto text-[10px] text-stone-400">{MOCK_PRODUCTS.length} produits · données mock</span>
+            <span className="ml-auto text-[10px] text-stone-400">{productsTotal} produit{productsTotal > 1 ? "s" : ""}</span>
           </div>
-          <div className="divide-y divide-stone-50">
-            {MOCK_PRODUCTS.map((p) => (
-              <div key={p.id} className="flex items-center gap-4 px-5 py-3.5">
-                <div className="w-7 h-7 bg-stone-100 flex items-center justify-center shrink-0">
-                  <Package size={12} strokeWidth={1.5} className="text-stone-400" />
+
+          {products.length === 0 ? (
+            <div className="px-5 py-10 text-center text-xs text-stone-400">
+              <Package size={20} strokeWidth={1} className="text-stone-200 mx-auto mb-2" />
+              Aucun produit
+            </div>
+          ) : (
+            <div className="divide-y divide-stone-50">
+              {products.map((p) => (
+                <div key={p.id} className="flex items-center gap-4 px-5 py-3.5">
+                  <div className="w-8 h-8 bg-stone-100 flex items-center justify-center shrink-0 overflow-hidden">
+                    {p.main_image ? (
+                      <img src={p.main_image} alt={p.title} className="w-full h-full object-cover" />
+                    ) : (
+                      <Package size={12} strokeWidth={1.5} className="text-stone-400" />
+                    )}
+                  </div>
+                  <span className="flex-1 text-xs text-stone-700 truncate">{p.title}</span>
+                  <span className="text-xs font-medium text-stone-900">{fmt(p.price)}</span>
+                  <span className={cn("text-[10px] font-medium px-2 py-0.5",
+                    p.status === "ACTIVE" || p.status === "active"
+                      ? "bg-green-50 text-green-700"
+                      : "bg-stone-100 text-stone-500")}>
+                    {p.status === "ACTIVE" || p.status === "active" ? "Actif" : "Inactif"}
+                  </span>
+                  <span className="text-[10px] text-stone-400">{new Date(p.created_at).toLocaleDateString("fr-CA")}</span>
                 </div>
-                <span className="flex-1 text-xs text-stone-700">{p.title}</span>
-                <span className="text-xs font-medium text-stone-900">{fmt(p.price)}</span>
-                <span className={cn("text-[10px] font-medium px-2 py-0.5",
-                  p.status === "ACTIVE" ? "bg-green-50 text-green-700" : "bg-stone-100 text-stone-500")}>
-                  {p.status === "ACTIVE" ? "Actif" : "Inactif"}
-                </span>
-                <span className="text-[10px] text-stone-400">{new Date(p.created_at).toLocaleDateString("fr-CA")}</span>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
+
+          {productsTotal > 10 && (
+            <div className="px-5 py-3 border-t border-stone-50">
+              <Link
+                to={`${ROUTES.ADMIN_PRODUCTS}?tenant_id=${t.id}`}
+                className="text-xs text-stone-400 hover:text-stone-900 transition-colors"
+              >
+                Voir tous les produits ({productsTotal}) →
+              </Link>
+            </div>
+          )}
         </div>
 
       </div>
