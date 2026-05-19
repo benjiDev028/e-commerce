@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 
@@ -299,6 +299,36 @@ class AdminOrderListResponse(BaseModel):
     total: int
     page: int
     limit: int
+
+
+class AdminOrderStatsPeriod(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_date: date | None = Field(default=None, serialization_alias="from")
+    to: date | None = None
+
+
+class AdminOrderStatsCounts(BaseModel):
+    total: int
+    pending: int
+    confirmed: int
+    shipped: int
+    delivered: int
+    cancelled: int
+
+
+class AdminOrderStatsRevenue(BaseModel):
+    model_config = ConfigDict(json_encoders={Decimal: float})
+
+    gross: Decimal
+    currency: str = "USD"
+
+
+class AdminOrderStatsResponse(BaseModel):
+    period: AdminOrderStatsPeriod
+    counts: AdminOrderStatsCounts
+    revenue: AdminOrderStatsRevenue
+    late_orders: int
 
 
 class OrderTransitionRequest(BaseModel):
