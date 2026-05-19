@@ -297,7 +297,7 @@ services:
       dockerfile: dockerfile
     container_name: multi_www
     ports:
-      - "3000:80"
+      - "9005:80"
     depends_on:
       - user_api
       - catalog_api
