@@ -10,6 +10,9 @@ export const ROUTES = {
   CATEGORIES: "/categories",
   CATEGORY:   (slug) => `/categories/${slug}`,
 
+  // Recherche
+  SEARCH: "/search",
+
   // Boutiques & produits
   SHOPS: "/shops",
   SHOP: (slug) => `/shops/${slug}`,

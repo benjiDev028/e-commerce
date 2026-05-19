@@ -124,6 +124,7 @@ class ProductAdminItem(BaseModel):
     currency: Currency
     stock: int
     status: ProductStatus
+    main_image: Optional[str] = None
     created_at: datetime
     main_image: Optional[str] = None
 
