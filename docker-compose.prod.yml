@@ -292,10 +292,12 @@ services:
 
   # Frontend
   multi_www:
-    image: ghcr.io/benjidev028/multi-www:master
+    build:
+      context: ./multi-www
+      dockerfile: dockerfile
     container_name: multi_www
     ports:
-      - "3000:3000"
+      - "3000:80"
     depends_on:
       - user_api
       - catalog_api
