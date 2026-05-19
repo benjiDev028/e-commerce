@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import WishlistButton from "../../../components/ui/WishlistButton";
 import VariantSelector, { findVariant } from "../components/VariantSelector";
+import { useRecentlyViewedStore } from "../../../store/recentlyViewedStore";
 
 // ─── Skeleton ──────────────────────────────────────────────────────────────────
 
@@ -42,12 +43,42 @@ export default function ProductPage() {
   const [qty, setQty] = useState(1);
   const [selectedAttrs, setSelectedAttrs] = useState({});
   const [selectedImage, setSelectedImage] = useState(null);
+  const [stickyVisible, setStickyVisible] = useState(false);
+  const ctaRef = useRef(null);
+  const addToRecentlyViewed = useRecentlyViewedStore((s) => s.addItem);
 
   const { data: product, isLoading, isError } = useQuery({
     queryKey: ["product", productId],
     queryFn: () => productApi.getById(productId),
     retry: 1,
   });
+
+  // Track recently viewed
+  useEffect(() => {
+    if (!product) return;
+    addToRecentlyViewed({
+      id:          product.id,
+      title:       product.title,
+      price:       product.price,
+      currency:    product.currency,
+      main_image:  product.main_image,
+      tenant_name: product.tenant_name,
+      category:    product.category,
+      stock:       product.stock,
+    });
+  }, [product?.id]);
+
+  // Sticky CTA observer
+  useEffect(() => {
+    const el = ctaRef.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      ([entry]) => setStickyVisible(!entry.isIntersecting),
+      { threshold: 0 }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [product]);
 
   const handleAddToCart = () => {
     if (!product) return;
@@ -260,6 +291,7 @@ export default function ProductPage() {
             )}
 
             <button
+              ref={ctaRef}
               onClick={handleAddToCart}
               disabled={!inStock || (hasVariants && !allAttrsSelected)}
               className="w-full flex items-center justify-center gap-2 bg-stone-900 text-white py-4 text-xs font-medium tracking-[0.18em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
@@ -289,6 +321,40 @@ export default function ProductPage() {
               ))}
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* ── Sticky CTA bar ── */}
+      <div
+        className={cn(
+          "fixed bottom-0 inset-x-0 z-30 bg-white border-t border-stone-100 shadow-lg transition-all duration-300",
+          stickyVisible
+            ? "translate-y-0 opacity-100"
+            : "translate-y-full opacity-0 pointer-events-none"
+        )}
+      >
+        <div className="max-w-5xl mx-auto px-6 py-3 flex items-center gap-4">
+          {product.main_image && (
+            <img
+              src={product.main_image}
+              alt={product.title}
+              className="w-10 h-10 object-cover shrink-0 hidden sm:block"
+            />
+          )}
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-stone-900 truncate">{product.title}</p>
+            <p className="text-xs text-stone-500">
+              {formatPrice(effectivePrice, product.currency ?? "CAD")}
+            </p>
+          </div>
+          <button
+            onClick={handleAddToCart}
+            disabled={!inStock || (hasVariants && !allAttrsSelected)}
+            className="shrink-0 flex items-center gap-2 bg-stone-900 text-white px-6 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <ShoppingBag size={13} strokeWidth={1.5} />
+            {!inStock ? "Indisponible" : "Ajouter au panier"}
+          </button>
         </div>
       </div>
     </div>

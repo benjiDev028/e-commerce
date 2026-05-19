@@ -1,0 +1,191 @@
+import { X, ShoppingBag, Minus, Plus, Package, ArrowRight } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { useCartDrawerStore } from "../../../store/cartDrawerStore";
+import { useCartQuery, useRemoveCartItem, useUpdateCartItemQty } from "../../../hooks/useCart";
+import { formatPrice } from "../../../utils/formatPrice";
+import { ROUTES } from "../../../constants/routes";
+import { cn } from "../../../utils/cn";
+
+const FREE_SHIPPING = 75;
+
+export default function CartDrawer() {
+  const { isOpen, close } = useCartDrawerStore();
+  const navigate  = useNavigate();
+  const { data, isLoading } = useCartQuery();
+  const removeItem = useRemoveCartItem();
+  const updateQty  = useUpdateCartItemQty();
+
+  const allItems = data?.tenants?.flatMap((t) => t.items) ?? [];
+  const total    = data?.total ?? 0;
+  const currency = data?.currency ?? "CAD";
+  const remaining = Math.max(0, FREE_SHIPPING - total);
+  const progress  = Math.min(100, (total / FREE_SHIPPING) * 100);
+
+  return (
+    <>
+      {/* Overlay */}
+      <div
+        onClick={close}
+        className={cn(
+          "fixed inset-0 z-40 bg-black/40 transition-opacity duration-300",
+          isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        )}
+      />
+
+      {/* Panel */}
+      <div
+        className={cn(
+          "fixed right-0 top-0 bottom-0 z-50 w-full max-w-[400px] bg-white flex flex-col shadow-2xl transition-transform duration-300",
+          isOpen ? "translate-x-0" : "translate-x-full"
+        )}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 h-16 border-b border-stone-100">
+          <div className="flex items-center gap-2">
+            <ShoppingBag size={15} strokeWidth={1.5} className="text-stone-700" />
+            <p className="text-xs font-semibold tracking-[0.2em] uppercase text-stone-900">
+              Mon panier{allItems.length > 0 && ` (${allItems.length})`}
+            </p>
+          </div>
+          <button
+            onClick={close}
+            className="text-stone-400 hover:text-stone-900 transition-colors p-1"
+            aria-label="Fermer le panier"
+          >
+            <X size={18} strokeWidth={1.5} />
+          </button>
+        </div>
+
+        {/* Free shipping bar */}
+        {total > 0 && (
+          <div className="px-5 py-3 bg-stone-50 border-b border-stone-100">
+            {remaining > 0 ? (
+              <p className="text-[11px] text-stone-600 mb-1.5">
+                Plus que{" "}
+                <span className="font-semibold text-stone-900">
+                  {formatPrice(remaining, currency)}
+                </span>{" "}
+                pour la livraison gratuite
+              </p>
+            ) : (
+              <p className="text-[11px] font-medium text-green-700 mb-1.5">
+                ✓ Livraison gratuite débloquée !
+              </p>
+            )}
+            <div className="h-1 bg-stone-200 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-stone-900 rounded-full transition-all duration-500"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Items */}
+        <div className="flex-1 overflow-y-auto">
+          {isLoading ? (
+            <div className="flex items-center justify-center h-32">
+              <div className="w-5 h-5 border-2 border-stone-200 border-t-stone-600 rounded-full animate-spin" />
+            </div>
+          ) : allItems.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full py-16 px-6 text-center">
+              <ShoppingBag size={36} strokeWidth={1} className="text-stone-200 mb-4" />
+              <p className="text-sm text-stone-900 font-medium mb-1">Votre panier est vide</p>
+              <p className="text-xs text-stone-400 mb-6 leading-relaxed">
+                Ajoutez des articles pour commencer.
+              </p>
+              <button
+                onClick={() => { close(); navigate(ROUTES.SHOPS); }}
+                className="text-xs tracking-[0.2em] uppercase text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
+              >
+                Découvrir les boutiques
+              </button>
+            </div>
+          ) : (
+            <div className="divide-y divide-stone-50 px-5">
+              {allItems.map((item) => (
+                <div key={item.id} className="flex gap-4 py-4">
+                  <div className="w-16 h-20 bg-stone-100 shrink-0 overflow-hidden">
+                    {item.image_snapshot ? (
+                      <img
+                        src={item.image_snapshot}
+                        alt={item.title_snapshot}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <Package size={16} strokeWidth={1} className="text-stone-300" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex-1 min-w-0 flex flex-col gap-1">
+                    <p className="text-xs font-medium text-stone-900 leading-snug line-clamp-2">
+                      {item.title_snapshot}
+                    </p>
+                    <p className="text-xs font-semibold text-stone-900">
+                      {formatPrice(item.unit_price_snapshot * item.qty, currency)}
+                    </p>
+
+                    <div className="flex items-center justify-between mt-auto">
+                      <div className="flex items-center border border-stone-200">
+                        <button
+                          onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty - 1 })}
+                          disabled={item.qty <= 1}
+                          className="w-7 h-7 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors"
+                        >
+                          <Minus size={10} strokeWidth={1.5} />
+                        </button>
+                        <span className="w-7 text-center text-xs font-medium text-stone-900">
+                          {item.qty}
+                        </span>
+                        <button
+                          onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty + 1 })}
+                          className="w-7 h-7 flex items-center justify-center text-stone-400 hover:text-stone-900 transition-colors"
+                        >
+                          <Plus size={10} strokeWidth={1.5} />
+                        </button>
+                      </div>
+                      <button
+                        onClick={() => removeItem.mutate(item.id)}
+                        className="text-stone-300 hover:text-red-400 transition-colors p-1"
+                        aria-label="Supprimer"
+                      >
+                        <X size={12} strokeWidth={1.5} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        {allItems.length > 0 && (
+          <div className="border-t border-stone-100 px-5 py-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-stone-600">Total estimé</span>
+              <span className="text-lg font-semibold text-stone-900">
+                {formatPrice(total, currency)}
+              </span>
+            </div>
+            <button
+              onClick={() => { close(); navigate(ROUTES.CHECKOUT); }}
+              className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors flex items-center justify-center gap-2"
+            >
+              Commander <ArrowRight size={12} strokeWidth={1.5} />
+            </button>
+            <Link
+              to={ROUTES.CART}
+              onClick={close}
+              className="text-center text-xs text-stone-400 hover:text-stone-900 transition-colors"
+            >
+              Voir le panier complet
+            </Link>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

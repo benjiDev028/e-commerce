@@ -1,16 +1,14 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ShoppingBag, Quote } from "lucide-react";
-import { toast } from "sonner";
+import { ArrowRight, Quote } from "lucide-react";
 import { ROUTES } from "../constants/routes";
 import { productApi } from "../lib/api/product.api";
 import { categoryApi } from "../lib/api/category.api";
-import { useAddToCart } from "../hooks/useCart";
-import { formatPrice } from "../utils/formatPrice";
 import { toSlug } from "../utils/toSlug";
 import { cn } from "../utils/cn";
 import { useInView } from "../hooks/useInView";
-import WishlistButton from "../components/ui/WishlistButton";
+import { useRecentlyViewedStore } from "../store/recentlyViewedStore";
+import ProductCard from "../components/ui/ProductCard";
 
 // Images éditoriales (sections fixes de la page)
 import imgDiag1      from "../assets/images/diagonales/diagonale_1.png";
@@ -150,123 +148,6 @@ function CategorySkeleton() {
   return <div className="aspect-[3/4] bg-stone-100 animate-pulse" />;
 }
 
-// ─── ProductCard ────────────────────────────────────────────────────────────────
-
-function ProductCard({ product, isNew = false, index = 0 }) {
-  const [ref, inView] = useInView();
-  const navigate    = useNavigate();
-  const addToCart   = useAddToCart();
-  const shopSlug    = product.tenant_name ? toSlug(product.tenant_name) : "boutique";
-  const productUrl  = ROUTES.PRODUCT(shopSlug, product.id);
-  const isLowStock  = product.stock > 0 && product.stock <= 5;
-  const isOutOfStock = product.stock === 0;
-  const hasVariants = product.attributes?.length > 0;
-
-  const handleQuickAdd = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (hasVariants) { navigate(productUrl); return; }
-    addToCart.mutate({ product_id: product.id, qty: 1 }, {
-      onSuccess: () => {
-        toast.success(`${product.title} ajouté au panier`, {
-          action: { label: "Voir le panier", onClick: () => navigate(ROUTES.CART) },
-        });
-      },
-    });
-  };
-
-  return (
-    <div
-      ref={ref}
-      className={cn("group", inView ? "animate-fade-in-up" : "opacity-0")}
-      style={{ animationDelay: `${Math.min(index, 7) * 80}ms` }}
-    >
-      {/* ── Image ── */}
-      <div className="relative aspect-[3/4] bg-stone-50 overflow-hidden mb-4">
-        <Link to={productUrl} className="block w-full h-full">
-          {product.main_image ? (
-            <img
-              src={product.main_image}
-              alt={product.title}
-              className="w-full h-full object-cover transition-all duration-700 ease-out group-hover:scale-[1.04]"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center bg-stone-50">
-              <ShoppingBag size={22} strokeWidth={1} className="text-stone-200" />
-            </div>
-          )}
-        </Link>
-
-        {/* Gradient subtil pour lisibilité CTA */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-
-        {/* Badges */}
-        <div className="absolute top-3 left-3 flex flex-col gap-1.5 pointer-events-none">
-          {isNew && !isOutOfStock && (
-            <span className="bg-accent-500 text-white text-[9px] tracking-[0.2em] uppercase px-2.5 py-1 font-semibold">
-              Nouveau
-            </span>
-          )}
-          {isLowStock && (
-            <span className="bg-stone-900 text-white text-[9px] tracking-[0.15em] uppercase px-2.5 py-1 font-semibold">
-              Dernières pièces
-            </span>
-          )}
-          {isOutOfStock && (
-            <span className="bg-stone-400 text-white text-[9px] tracking-[0.15em] uppercase px-2.5 py-1 font-semibold">
-              Épuisé
-            </span>
-          )}
-        </div>
-
-        {/* Wishlist */}
-        <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-          <WishlistButton product={product} />
-        </div>
-
-        {/* Quick-add */}
-        {!isOutOfStock && (
-          <div className="absolute inset-x-0 bottom-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out">
-            <button
-              onClick={handleQuickAdd}
-              className="w-full flex items-center justify-center gap-2 bg-white py-3.5 text-[10px] tracking-[0.25em] uppercase font-semibold text-stone-900 hover:bg-stone-900 hover:text-white transition-colors duration-200"
-            >
-              <ShoppingBag size={12} strokeWidth={1.5} />
-              {hasVariants ? "Choisir les options" : "Ajouter au panier"}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* ── Caption ── */}
-      <div className="space-y-0.5">
-        {/* Boutique */}
-        {product.tenant_name && (
-          <p className="text-[10px] text-accent-500 uppercase tracking-[0.22em] font-medium truncate">
-            {product.tenant_name}
-          </p>
-        )}
-        {/* Titre */}
-        <Link to={productUrl} className="block">
-          <p className="text-sm font-medium text-stone-900 leading-snug line-clamp-2 hover:text-accent-600 transition-colors duration-150">
-            {product.title}
-          </p>
-        </Link>
-        {/* Catégorie */}
-        {product.category?.name && (
-          <p className="text-[10px] text-stone-400 uppercase tracking-wider">
-            {product.category.name}
-          </p>
-        )}
-        {/* Prix */}
-        <p className="text-sm font-semibold text-stone-900 pt-1.5 tracking-wide">
-          {formatPrice(product.price, product.currency)}
-        </p>
-      </div>
-    </div>
-  );
-}
-
 function ProductSkeleton() {
   return (
     <div className="animate-pulse">
@@ -296,6 +177,7 @@ export default function HomePage() {
   });
 
   const products = productsData?.data ?? [];
+  const recentlyViewed = useRecentlyViewedStore((s) => s.items);
 
   return (
     <div className="min-h-screen bg-white">
@@ -541,6 +423,31 @@ export default function HomePage() {
       </section>
 
       <div className="h-px bg-stone-100" />
+
+      {/* ── RÉCEMMENT CONSULTÉS ──────────────────────────────────────────────── */}
+      {recentlyViewed.length > 0 && (
+        <section className="py-20">
+          <div className="max-w-7xl mx-auto px-6">
+            <FadeIn className="flex items-end justify-between mb-10">
+              <div>
+                <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">
+                  Vos dernières visites
+                </p>
+                <h2 className="text-4xl font-serif font-light text-stone-900">
+                  Récemment consultés
+                </h2>
+              </div>
+            </FadeIn>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-12">
+              {recentlyViewed.slice(0, 4).map((p, i) => (
+                <ProductCard key={p.id} product={p} index={i} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {recentlyViewed.length > 0 && <div className="h-px bg-stone-100" />}
 
       {/* ── NEWSLETTER ──────────────────────────────────────────────────────── */}
       <section className="bg-stone-900 py-24 px-6">
