@@ -631,7 +631,7 @@ export default function CheckoutPage() {
   return (
     <div className="min-h-screen bg-stone-50">
       {/* Header */}
-      <header className="bg-white border-b border-stone-100 px-6 h-16 flex items-center justify-between">
+      <header className="bg-white border-b border-stone-100 px-4 sm:px-6 h-16 flex items-center justify-between">
         <Link to={ROUTES.HOME} className="text-sm font-semibold tracking-[0.12em] uppercase text-stone-900">
           Multi
         </Link>
@@ -642,15 +642,15 @@ export default function CheckoutPage() {
       </header>
 
       {/* Stepper */}
-      <div className="bg-white border-b border-stone-100 px-6 py-5 flex justify-center">
+      <div className="bg-white border-b border-stone-100 px-4 sm:px-6 py-5 flex justify-center">
         <div className="w-full max-w-lg">
           <Stepper steps={STEPS} current={step} />
         </div>
       </div>
 
       {/* Contenu */}
-      <div className="max-w-lg mx-auto px-6 py-12">
-        <div className="bg-white border border-stone-100 p-8">
+      <div className="max-w-lg mx-auto px-4 sm:px-6 py-6 sm:py-12">
+        <div className="bg-white border border-stone-100 p-4 sm:p-8">
           {step === 0 && (
             <AddressStep
               userId={user?.id}
