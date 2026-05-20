@@ -210,14 +210,15 @@ export default function AddressesPage() {
   return (
     <div>
       {/* En-tête */}
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-semibold text-gray-900">Mes adresses</h2>
+      <div className="flex items-center justify-between mb-6 gap-3">
+        <h2 className="text-lg font-light text-stone-900 tracking-wide">Mes adresses</h2>
         <button
           onClick={() => setModal({ mode: "create" })}
-          className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors"
+          className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-gray-900 text-white hover:bg-gray-700 transition-colors shrink-0"
         >
-          <Plus size={15} />
-          Ajouter une adresse
+          <Plus size={13} />
+          <span className="hidden sm:inline">Ajouter une adresse</span>
+          <span className="sm:hidden">Ajouter</span>
         </button>
       </div>
 
