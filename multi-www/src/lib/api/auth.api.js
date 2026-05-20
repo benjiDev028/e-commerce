@@ -2,7 +2,6 @@ import client from "./client";
 
 export const authApi = {
   login: (credentials) => {
-    console.log("API login called with:", credentials);
     const form = new URLSearchParams();
     form.append("username", credentials.username);
     form.append("password", credentials.password);

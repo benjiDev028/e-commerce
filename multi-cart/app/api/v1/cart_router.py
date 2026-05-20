@@ -79,7 +79,7 @@ async def create_or_get_cart(
             logger.info("Guest cart token not found, creating a new guest cart")
 
         cart_token = str(uuid.uuid4())
-        logger.info(f"Guest cart token generated: {cart_token}")
+        logger.info(f"Guest cart token generated: {cart_token[:8]}…")
     else:
         logger.info(f"Authenticated user: {user_id}")
 

@@ -176,7 +176,7 @@ export default function HomePage() {
             Nouvelle Collection
           </p>
           <h1
-            className="font-serif text-6xl md:text-8xl lg:text-9xl font-light italic tracking-tight mb-5 leading-[1.0] opacity-0 animate-fade-in-up"
+            className="font-serif text-5xl md:text-8xl lg:text-9xl font-light italic tracking-tight mb-5 leading-[1.0] opacity-0 animate-fade-in-up"
             style={{ animationDelay: "500ms" }}
           >
             Vivre autrement
@@ -238,7 +238,7 @@ export default function HomePage() {
       </section>
 
       {/* ── CATÉGORIES ───────────────────────────────────────────────────────── */}
-      <section className="max-w-7xl mx-auto px-6 py-24">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
         <FadeIn className="flex items-end justify-between mb-12">
           <div>
             <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">Explorer</p>
@@ -265,8 +265,8 @@ export default function HomePage() {
       <div className="h-px bg-stone-100" />
 
       {/* ── NOUVEAUTÉS ───────────────────────────────────────────────────────── */}
-      <section className="bg-stone-50 py-24">
-        <div className="max-w-7xl mx-auto px-6">
+      <section className="bg-stone-50 py-16 sm:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <FadeIn className="flex items-end justify-between mb-12">
             <div>
               <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">
@@ -316,8 +316,8 @@ export default function HomePage() {
      <div className="h-px bg-stone-100" />
 
       {/* ── UNIVERS — Maison & Électronique ─────────────────────────────────── */}
-      <section className="bg-stone-50 py-24">
-        <div className="max-w-7xl mx-auto px-6">
+      <section className="bg-stone-50 py-16 sm:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <FadeIn className="mb-12">
             <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">
               À découvrir
@@ -367,8 +367,8 @@ export default function HomePage() {
       <div className="h-px bg-stone-100" />
 
       {/* ── TÉMOIGNAGES ──────────────────────────────────────────────────────── */}
-      <section className="py-24">
-        <div className="max-w-7xl mx-auto px-6">
+      <section className="py-16 sm:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <FadeIn className="text-center mb-14">
             <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-3">
               Avis clients
@@ -403,8 +403,8 @@ export default function HomePage() {
 
       {/* ── RÉCEMMENT CONSULTÉS ──────────────────────────────────────────────── */}
       {recentlyViewed.length > 0 && (
-        <section className="py-20">
-          <div className="max-w-7xl mx-auto px-6">
+        <section className="py-14 sm:py-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
             <FadeIn className="flex items-end justify-between mb-10">
               <div>
                 <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">
@@ -427,7 +427,7 @@ export default function HomePage() {
       {recentlyViewed.length > 0 && <div className="h-px bg-stone-100" />}
 
       {/* ── NEWSLETTER ──────────────────────────────────────────────────────── */}
-      <section className="bg-stone-900 py-24 px-6">
+      <section className="bg-stone-900 py-16 sm:py-24 px-4 sm:px-6">
         <FadeIn className="max-w-xl mx-auto text-center">
           <p className="text-[11px] tracking-[0.4em] uppercase text-accent-400 mb-4">
             Rejoignez-nous
