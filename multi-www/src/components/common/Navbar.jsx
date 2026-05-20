@@ -109,8 +109,10 @@ export function Navbar({ variant = "default", className }) {
 
   // ── Bloquer le scroll quand le drawer mobile est ouvert ─────────────────────
   useEffect(() => {
-    document.body.style.overflow = mobileOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
+    if (!mobileOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
   }, [mobileOpen]);
 
   // ── Fermer au clavier (Escape) ───────────────────────────────────────────────

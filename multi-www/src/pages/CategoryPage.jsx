@@ -197,7 +197,7 @@ export default function CategoryPage() {
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-black/10" />
 
         {/* Breadcrumb + titre en overlay */}
-        <div className="absolute inset-0 flex flex-col justify-end px-6 pb-7 max-w-7xl mx-auto w-full">
+        <div className="absolute inset-0 flex flex-col justify-end px-4 sm:px-6 pb-7 max-w-7xl mx-auto w-full">
           <nav className="flex items-center gap-1.5 text-[10px] text-white/60 mb-3 tracking-wide">
             <Link to={ROUTES.HOME} className="hover:text-white transition-colors">Accueil</Link>
             <ChevronRight size={9} strokeWidth={2} />
@@ -234,7 +234,7 @@ export default function CategoryPage() {
       {/* ── Onglets sous-catégories (filtre client-side) ─────────────────── */}
       {showTabs && (
         <div className="sticky top-24 z-40 bg-white/95 backdrop-blur-sm border-b border-stone-100">
-          <div className="max-w-7xl mx-auto px-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
             <div
               className="flex items-center gap-1 overflow-x-auto"
               style={{ scrollbarWidth: "none" }}
@@ -270,10 +270,10 @@ export default function CategoryPage() {
       )}
 
       {/* ── Contenu ─────────────────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-6 py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
 
         {/* Grille produits */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-5 gap-y-10">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-3 sm:gap-x-5 gap-y-8 sm:gap-y-10">
           {isLoading
             ? Array.from({ length: 12 }).map((_, i) => <ProductSkeleton key={i} />)
             : tabProducts.length === 0

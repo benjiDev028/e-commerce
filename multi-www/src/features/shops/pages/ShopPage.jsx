@@ -150,8 +150,8 @@ export default function ShopPage() {
       </div>
 
       {/* ── Identité boutique ────────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="border-b border-stone-100 py-8 flex items-end gap-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="border-b border-stone-100 py-6 sm:py-8 flex items-end gap-4 sm:gap-6">
           {/* Avatar */}
           <div className="w-14 h-14 bg-white border border-stone-200 flex items-center justify-center shrink-0 -mt-7 shadow-sm">
             {shopLoading ? (
@@ -190,8 +190,8 @@ export default function ShopPage() {
       </div>
 
       {/* ── Grille produits ──────────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-6 py-12">
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-5 gap-y-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-3 sm:gap-x-5 gap-y-8 sm:gap-y-10">
           {productsLoading
             ? Array.from({ length: 8 }).map((_, i) => <ProductSkeleton key={i} />)
             : products.length === 0

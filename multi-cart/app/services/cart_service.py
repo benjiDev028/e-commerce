@@ -58,7 +58,7 @@ class CartService:
             logger.info(f"Looking for existing cart for user: {user_id}")
         elif cart_token:
             existing = await self.repository.get_active_by_token(cart_token)
-            logger.info(f"Looking for existing cart with token: {cart_token}")
+            logger.info(f"Looking for existing cart with token: {cart_token[:8]}…")
         else:
             existing = None
 
