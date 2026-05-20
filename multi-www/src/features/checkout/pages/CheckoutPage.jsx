@@ -594,6 +594,11 @@ export default function CheckoutPage() {
       // Vide immédiatement le cache panier sans attendre le refetch
       queryClient.setQueryData(["cart"], { tenants: [], total: 0, currency: "CAD" });
       queryClient.invalidateQueries({ queryKey: ["cart"] });
+      // Invalide le cache produits pour refléter le stock mis à jour
+      queryClient.invalidateQueries({ queryKey: ["product"] });
+      queryClient.invalidateQueries({ queryKey: ["featured-products"] });
+      queryClient.invalidateQueries({ queryKey: ["shop-products"] });
+      queryClient.invalidateQueries({ queryKey: ["category-products"] });
       setStep(3);
     },
     onError: (err) => {
