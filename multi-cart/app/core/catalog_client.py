@@ -66,15 +66,39 @@ class CatalogClient:
         return product
 
     async def decrement_stock_batch(self, items: list[dict]) -> None:
-        """items: [{"product_id": str, "qty": int}] — non-blocking, échec silencieux."""
+        """items: [{"product_id": str, "qty": int}] — bloquant, lève une exception en cas d'échec."""
         url = f"{self.base_url}/internal/products/stock/decrement"
         payload = [{"product_id": str(i["product_id"]), "qty": i["qty"]} for i in items]
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
                 response = await client.post(url, json=payload)
-            if response.status_code >= 400:
-                logger.warning(
-                    f"Stock decrement failed status={response.status_code}: {response.text}"
-                )
         except httpx.RequestError as exc:
-            logger.warning(f"Stock decrement request failed: {exc}")
+            logger.error(f"Stock decrement request failed: {exc}")
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Catalog service unavailable — stock not decremented",
+            ) from exc
+
+        if response.status_code == status.HTTP_409_CONFLICT:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=response.json().get("detail", "Insufficient stock"),
+            )
+        if response.status_code >= 400:
+            logger.error(f"Stock decrement failed status={response.status_code}: {response.text}")
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Stock update failed",
+            )
+
+    async def restore_stock_batch(self, items: list[dict]) -> None:
+        """Restaure le stock (rollback) — best-effort, ne bloque pas en cas d'échec."""
+        url = f"{self.base_url}/internal/products/stock/restore"
+        payload = [{"product_id": str(i["product_id"]), "qty": i["qty"]} for i in items]
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                response = await client.post(url, json=payload)
+            if response.status_code >= 400:
+                logger.error(f"Stock restore failed status={response.status_code}: {response.text}")
+        except httpx.RequestError as exc:
+            logger.error(f"Stock restore request failed: {exc}")
