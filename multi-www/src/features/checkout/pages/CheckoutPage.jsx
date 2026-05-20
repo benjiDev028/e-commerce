@@ -599,6 +599,7 @@ export default function CheckoutPage() {
       queryClient.invalidateQueries({ queryKey: ["featured-products"] });
       queryClient.invalidateQueries({ queryKey: ["shop-products"] });
       queryClient.invalidateQueries({ queryKey: ["category-products"] });
+      queryClient.invalidateQueries({ queryKey: ["search"] });
       setStep(3);
     },
     onError: (err) => {
