@@ -49,8 +49,8 @@ export function useLogin() {
           navigate(ROUTES.ONBOARDING, { replace: true });
         }
       } else {
-        // Customer : reprendre là où il s'était arrêté
-        navigate(from ?? ROUTES.HOME, { replace: true });
+        // Customer : reprendre là où il s'était arrêté, sinon vers le panier
+        navigate(from ?? ROUTES.CART, { replace: true });
       }
     },
   });

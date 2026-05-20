@@ -162,9 +162,20 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
             {product.category.name}
           </p>
         )}
-        <p className="text-sm font-semibold text-stone-900 pt-1.5 tracking-wide">
-          {formatPrice(product.price, product.currency)}
-        </p>
+        {product.min_variant_price ? (
+          <div className="flex items-baseline gap-2 pt-1.5">
+            <p className="text-sm font-semibold text-stone-900 tracking-wide">
+              {formatPrice(product.min_variant_price, product.currency)}
+            </p>
+            <p className="text-xs text-stone-400 line-through">
+              {formatPrice(product.price, product.currency)}
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm font-semibold text-stone-900 pt-1.5 tracking-wide">
+            {formatPrice(product.price, product.currency)}
+          </p>
+        )}
       </div>
     </div>
   );

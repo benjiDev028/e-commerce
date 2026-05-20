@@ -31,8 +31,10 @@ export default function QuickViewModal() {
   }, [close]);
 
   useEffect(() => {
-    document.body.style.overflow = productId ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
+    if (!productId) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
   }, [productId]);
 
   if (!productId) return null;
@@ -102,9 +104,20 @@ export default function QuickViewModal() {
               <h2 className="text-xl font-serif font-light text-stone-900 leading-snug mb-3">
                 {product.title}
               </h2>
-              <p className="text-lg font-semibold text-stone-900 mb-4">
-                {formatPrice(product.price, product.currency ?? "CAD")}
-              </p>
+              {product.min_variant_price ? (
+                <div className="flex items-baseline gap-2 mb-4">
+                  <p className="text-lg font-semibold text-stone-900">
+                    {formatPrice(product.min_variant_price, product.currency ?? "CAD")}
+                  </p>
+                  <p className="text-sm text-stone-400 line-through">
+                    {formatPrice(product.price, product.currency ?? "CAD")}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-lg font-semibold text-stone-900 mb-4">
+                  {formatPrice(product.price, product.currency ?? "CAD")}
+                </p>
+              )}
               {product.description && (
                 <p className="text-sm text-stone-500 leading-relaxed mb-6 line-clamp-4">
                   {product.description}
