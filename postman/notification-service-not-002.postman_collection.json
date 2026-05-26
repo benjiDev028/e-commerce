@@ -1,0 +1,174 @@
+{
+  "info": {
+    "_postman_id": "not-002-notification-service",
+    "name": "Notification Service NOT-002",
+    "description": "Tests locaux du micro-service multi-notification: health, enqueue, status, worker RabbitMQ.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Notification Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{notification_url}}/v1/health",
+              "host": ["{{notification_url}}"],
+              "path": ["v1", "health"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('health is ok', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().status).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "Create SMS + Email Notification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"not-002-postman-{{$timestamp}}\",\n  \"event_type\": \"order.created\",\n  \"template_key\": \"order_created\",\n  \"locale\": \"fr\",\n  \"channels\": [\"sms\", \"email\"],\n  \"recipients\": {\n    \"sms\": [\"+243000000000\"],\n    \"email\": [\"client@example.com\"]\n  },\n  \"variables\": {\n    \"customer_name\": \"Daniel\",\n    \"order_id\": \"ORD-123\",\n    \"total\": \"50.00\",\n    \"currency\": \"USD\"\n  },\n  \"metadata\": {\n    \"source\": \"postman\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{notification_url}}/v1/notifications",
+              "host": ["{{notification_url}}"],
+              "path": ["v1", "notifications"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('notification accepted', function () {",
+                  "  pm.response.to.have.status(202);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.status).to.eql('accepted');",
+                  "  pm.environment.set('notification_event_id', json.event_id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get SMS + Email Notification Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{notification_url}}/v1/notifications/{{notification_event_id}}",
+              "host": ["{{notification_url}}"],
+              "path": ["v1", "notifications", "{{notification_event_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is terminal or processing', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const status = pm.response.json().status;",
+                  "  pm.expect(['PENDING', 'PROCESSING', 'SENT', 'PARTIAL', 'FAILED']).to.include(status);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create SMS Only Welcome Notification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"not-002-sms-postman-{{$timestamp}}\",\n  \"event_type\": \"user.welcome\",\n  \"template_key\": \"welcome\",\n  \"channel\": \"sms\",\n  \"recipient\": \"+243000000000\",\n  \"variables\": {\n    \"first_name\": \"Daniel\"\n  },\n  \"metadata\": {\n    \"source\": \"postman\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{notification_url}}/v1/notifications",
+              "host": ["{{notification_url}}"],
+              "path": ["v1", "notifications"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('sms notification accepted', function () {",
+                  "  pm.response.to.have.status(202);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.status).to.eql('accepted');",
+                  "  pm.environment.set('notification_sms_event_id', json.event_id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get SMS Only Notification Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{notification_url}}/v1/notifications/{{notification_sms_event_id}}",
+              "host": ["{{notification_url}}"],
+              "path": ["v1", "notifications", "{{notification_sms_event_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('sms status is terminal or processing', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const status = pm.response.json().status;",
+                  "  pm.expect(['PENDING', 'PROCESSING', 'SENT', 'PARTIAL', 'FAILED']).to.include(status);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
