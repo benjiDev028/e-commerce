@@ -1,0 +1,36 @@
+import smtplib
+from email.message import EmailMessage
+
+import anyio
+
+from app.core.config import settings
+from app.enums.notification import NotificationChannel
+from app.providers.base import DeliveryMessage, DeliveryResult
+
+
+class SmtpEmailProvider:
+    name = "smtp"
+    channel = NotificationChannel.EMAIL
+
+    async def send(self, message: DeliveryMessage) -> DeliveryResult:
+        await anyio.to_thread.run_sync(self._send_sync, message)
+        return DeliveryResult(provider=self.name)
+
+    def _send_sync(self, message: DeliveryMessage) -> None:
+        if not settings.smtp_host:
+            raise RuntimeError("SMTP_HOST is required when EMAIL_PROVIDER=smtp")
+
+        email = EmailMessage()
+        email["From"] = f"{settings.smtp_from_name} <{settings.smtp_from_email}>"
+        email["To"] = message.recipient
+        email["Subject"] = message.subject or ""
+        email.set_content(message.text)
+        if message.html:
+            email.add_alternative(message.html, subtype="html")
+
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=settings.smtp_timeout_seconds) as client:
+            if settings.smtp_use_tls:
+                client.starttls()
+            if settings.smtp_username and settings.smtp_password:
+                client.login(settings.smtp_username, settings.smtp_password)
+            client.send_message(email)
