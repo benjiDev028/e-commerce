@@ -82,6 +82,7 @@ services:
         REACT_APP_TENANT_URL: "http://localhost:9001"
         REACT_APP_CART_URL: "http://localhost:9003"
         REACT_APP_ORDER_URL: "http://localhost:9004"
+        REACT_APP_NOTIFICATION_URL: "http://localhost:9005"
 
     container_name: www_app
     ports:
@@ -271,12 +272,78 @@ services:
     networks:
       - multi_network
 
+  postgres_notification:
+    image: postgres:16-alpine
+    container_name: postgres_notification
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi_password
+      POSTGRES_DB: multi_notification
+    ports:
+      - "5438:5432"
+    volumes:
+      - pg_notification_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_notification"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  multi_notification:
+    build:
+      context: ./multi-notification
+      dockerfile: dockerfile
+    container_name: notification_api
+    env_file:
+      - ${NOTIFICATION_ENV_FILE:-.env.notification.ci.example}
+    environment:
+      SERVICE_MODE: "api"
+      UVICORN_RELOAD: "1"
+      API_PORT: "9005"
+      RUN_MIGRATIONS: "1"
+    ports:
+      - "9005:9005"
+    volumes:
+      - ./multi-notification:/app
+    depends_on:
+      postgres_notification:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  multi_notification_worker:
+    build:
+      context: ./multi-notification
+      dockerfile: dockerfile
+    env_file:
+      - ${NOTIFICATION_ENV_FILE:-.env.notification.ci.example}
+    environment:
+      SERVICE_MODE: "worker"
+      RUN_MIGRATIONS: "0"
+    volumes:
+      - ./multi-notification:/app
+    depends_on:
+      multi_notification:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - multi_network
+
 volumes:
   pg_user_data:
   pg_tenant_data:
   pg_catalog_data:
   pg_cart_data:
   pg_order_data:
+  pg_notification_data:
   logs_multi_user:
   logs_multi_tenant:
 
