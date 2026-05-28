@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from app.core.logging import get_logger
 from app.core.security import verify_password, create_access_token
 from app.core.config import settings
+from app.core.notification_client import NotificationClient, notification_event_id
 
 from app.db.models.refresh_token import RefreshToken
 from app.db.models.email_verification import EmailVerification
@@ -49,6 +50,7 @@ class AuthService:
         self.users = UserRepository(db)
         self.tokens = RefreshTokenRepository(db)
         self.verifications = EmailVerificationRepository(db)
+        self.notifications = NotificationClient()
 
     # =========================================================
     # 🔑 LOGIN
@@ -187,12 +189,19 @@ class AuthService:
             expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
         )
 
-        await self.verifications.create(verification)
+        created_verification = await self.verifications.create(verification)
 
-        # 👉 futur microservice notification
-        # notification.send(email, code)
+        try:
+            await self.notifications.send_verification_code(
+                user=user,
+                code=code,
+                verification_id=created_verification.id,
+            )
+        except Exception as exc:
+            logger.error(f"verification_notification_failed user_id={user.id} error={exc}")
+            raise EmailVerificationError("Verification notification could not be sent") from exc
 
-        logger.info(f"AUDIT verification_code_sent user_id={user.id} and code={code}")
+        logger.info(f"AUDIT verification_code_sent user_id={user.id}")
 
         return {"message": "verification code sent"}
 
@@ -230,6 +239,14 @@ class AuthService:
         await self.db.commit()
 
         logger.info(f"AUDIT email_verified user_id={user.id}")
+
+        await self.notifications.send_email(
+            event_id=notification_event_id("user-email-verified", user.id),
+            event_type="user.email_verified",
+            user=user,
+            template_key="user_email_verified",
+            variables={},
+        )
 
         return {"message": "email verified"}
 

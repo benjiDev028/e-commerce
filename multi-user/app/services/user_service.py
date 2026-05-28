@@ -11,6 +11,7 @@ from app.repositories.user_repository import UserRepository
 from app.db.schemas.user import UserCreate
 from app.core.security import hash_password
 from app.core.logging import get_logger
+from app.core.notification_client import NotificationClient, notification_event_id
 
 logger = get_logger("user_service")
 
@@ -18,6 +19,7 @@ logger = get_logger("user_service")
 class UserService:
     def __init__(self, db: AsyncSession):
         self.repo = UserRepository(db)
+        self.notifications = NotificationClient()
 
     async def create_user(self, user_data: UserCreate) -> User:
         """
@@ -75,6 +77,14 @@ class UserService:
 
         logger.info(f"Utilisateur créé id={created.id}")
 
+        await self.notifications.send_email(
+            event_id=notification_event_id("user-welcome", created.id),
+            event_type="user.created",
+            user=created,
+            template_key="user_welcome",
+            variables={},
+        )
+
         return created
 
     async def get_by_id(self, user_id: UUID) -> User | None:
@@ -121,7 +131,17 @@ class UserService:
 
         user.role = UserRole.owner
         logger.info(f"Auto-promotion owner user_id={user_id}")
-        return await self.repo.update(user)
+        updated = await self.repo.update(user)
+
+        await self.notifications.send_email(
+            event_id=notification_event_id("user-owner-enabled", updated.id, "self"),
+            event_type="user.owner_enabled",
+            user=updated,
+            template_key="user_owner_enabled",
+            variables={"promotion_source": "self"},
+        )
+
+        return updated
 
     async def update_user_info(self, user_id: UUID, data: UserAdminUpdate) -> User:
         """
@@ -139,12 +159,41 @@ class UserService:
             user.last_name = data.last_name
         if data.phone_number is not None:
             user.phone_number = data.phone_number
+        previous_is_active = user.is_active
+        previous_role = _role_value(user.role)
+
         if data.is_active is not None:
             user.is_active = data.is_active
         if data.role is not None:
-            user.role = data.role
+            user.role = UserRole(data.role.value)
         logger.info(f"Admin update user id={user_id}")
-        return await self.repo.update(user)
+        updated = await self.repo.update(user)
+
+        if data.is_active is not None and previous_is_active != updated.is_active:
+            await self.notifications.send_email(
+                event_id=notification_event_id(
+                    "user-account-status",
+                    updated.id,
+                    "active" if updated.is_active else "inactive",
+                ),
+                event_type="user.account_status_changed",
+                user=updated,
+                template_key="user_account_status_changed",
+                variables={
+                    "status_label": "active" if updated.is_active else "inactive",
+                    "is_active": updated.is_active,
+                },
+            )
+
+        updated_role = _role_value(updated.role)
+        if data.role is not None and previous_role != updated_role:
+            await self.notifications.send_email(
+                event_id=notification_event_id("user-role-changed", updated.id, updated_role),
+                event_type="user.role_changed",
+                user=updated,
+                template_key="user_role_changed",
+                variables={"role": updated_role},
+            )
 
     async def promote_to_owner(self, user_id: UUID) -> User:
         """
@@ -165,4 +214,18 @@ class UserService:
             )
 
         user.role = UserRole.owner
-        return await self.repo.update(user)
+        updated = await self.repo.update(user)
+
+        await self.notifications.send_email(
+            event_id=notification_event_id("user-owner-enabled", updated.id, "admin"),
+            event_type="user.owner_enabled",
+            user=updated,
+            template_key="user_owner_enabled",
+            variables={"promotion_source": "admin"},
+        )
+
+        return updated
+
+
+def _role_value(role) -> str:
+    return role.value if hasattr(role, "value") else str(role)
