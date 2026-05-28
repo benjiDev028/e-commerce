@@ -33,6 +33,16 @@ class Settings(BaseSettings):
     RABBITMQ_URL: Optional[str] = None
 
     # ----------------------
+    # Notification service
+    # ----------------------
+    PROJECT_NAME: str = "multi-user"
+    NOTIFICATION_URL: str = "http://multi_notification:9005/v1"
+    NOTIFICATION_ENABLED: bool = True
+    NOTIFICATION_FAIL_OPEN: bool = True
+    NOTIFICATION_TIMEOUT_SECONDS: float = 5.0
+    NOTIFICATION_LOCALE: str = "fr"
+
+    # ----------------------
     # Environment
     # ----------------------
     ENVIRONMENT: str = "development"
