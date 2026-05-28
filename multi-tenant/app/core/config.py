@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     # Environment
     # ----------------------
     ENVIRONMENT: str = "development"
+    PROJECT_NAME: str = "multi-tenant"
+    NOTIFICATION_URL: str = "http://multi_notification:9005/v1"
+    NOTIFICATION_ENABLED: bool = True
+    NOTIFICATION_TIMEOUT_SECONDS: float = 5.0
+    NOTIFICATION_LOCALE: str = "fr"
 
     # ----------------------
     # Pydantic configuration

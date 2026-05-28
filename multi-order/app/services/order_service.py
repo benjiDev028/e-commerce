@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.catalog_client import restore_stock
+from app.core.notification_client import NotificationClient
 from app.db.models.order import Order
 from app.db.models.order_event import OrderEvent
 from app.db.models.order_item import OrderItem
@@ -37,6 +38,7 @@ class OrderService:
     def __init__(self, db: AsyncSession):
         self.db = db
         self.repository = OrderRepository(db)
+        self.notifications = NotificationClient()
 
     async def create_order(
         self,
@@ -101,6 +103,7 @@ class OrderService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Order creation failed",
             )
+        await self._notify_order_created(created)
         return created
 
     async def get_order(self, order_id: UUID) -> Order:
@@ -273,6 +276,8 @@ class OrderService:
                 detail="Order status update failed",
             ) from exc
 
+        await self._notify_order_status_changed(updated)
+
         return OrderStatusUpdateResponse(
             id=updated.id,
             status=OrderStatus(updated.status),
@@ -333,6 +338,8 @@ class OrderService:
             for item in order.items
         ])
 
+        await self._notify_order_cancelled(updated)
+
         return OrderCancelDedicatedResponse(
             id=updated.id,
             status=OrderStatus(updated.status),
@@ -376,6 +383,9 @@ class OrderService:
                 {"product_id": item.product_id, "qty": item.qty}
                 for item in order.items
             ])
+            await self._notify_order_cancelled(saved)
+        else:
+            await self._notify_order_status_changed(saved)
 
         return saved
 
@@ -421,6 +431,32 @@ class OrderService:
 
         order.cancellation_reason = cancellation_reason
         order.cancelled_by = str(cancelled_by)
+
+    async def _notify_order_created(self, order: Order) -> None:
+        await self.notifications.send_order_email(
+            order=order,
+            event_type="order.created",
+            template_key="order_created",
+        )
+
+    async def _notify_order_status_changed(self, order: Order) -> None:
+        if order.status == OrderStatus.CANCELLED.value:
+            await self._notify_order_cancelled(order)
+            return
+
+        await self.notifications.send_order_email(
+            order=order,
+            event_type=f"order.{order.status.lower()}",
+            template_key="order_status_updated",
+            event_suffix=order.status.lower(),
+        )
+
+    async def _notify_order_cancelled(self, order: Order) -> None:
+        await self.notifications.send_order_email(
+            order=order,
+            event_type="order.cancelled",
+            template_key="order_cancelled",
+        )
 
     def _check_forced_failure(self, data: OrderCreateRequest) -> None:
         pickup_info = data.pickup_snapshot or data.pickup_info or {}

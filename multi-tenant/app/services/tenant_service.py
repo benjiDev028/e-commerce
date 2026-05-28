@@ -8,6 +8,7 @@ from app.enums.account_status import AccountStatus
 from app.db.models.tenant import Tenant
 from app.repositories.tenant_repository import TenantRepository
 from app.core.logging import get_logger
+from app.core.notification_client import NotificationClient
 
 logger = get_logger("tenant_service")
 
@@ -15,20 +16,21 @@ logger = get_logger("tenant_service")
 class TenantService:
     def __init__(self, db: AsyncSession):
         self.repo = TenantRepository(db)
+        self.notifications = NotificationClient()
 
-    async def create_tenant(self, tenant_data: TenantCreate, current_user_id: UUID) -> TenantRead:
+    async def create_tenant(self, tenant_data: TenantCreate, current_user: dict) -> TenantRead:
         """
         Création d'un tenant
         """
         logger.info(
-            f"Création tenant: name={tenant_data.name} user_id={current_user_id}"
+            f"Création tenant: name={tenant_data.name} user_id={current_user['user_id']}"
         )
 
-        existing_tenant = await self.repo.get_active_by_user_id(current_user_id)
+        existing_tenant = await self.repo.get_active_by_user_id(current_user["user_id"])
 
         if existing_tenant:
             logger.warning(
-                f"User_id déjà associé à un tenant : user_id={current_user_id}"
+                f"User_id déjà associé à un tenant : user_id={current_user['user_id']}"
             )
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -36,7 +38,7 @@ class TenantService:
             )
 
         tenant = Tenant(
-            user_id=current_user_id,
+            user_id=current_user["user_id"],
             name=tenant_data.name,
             description=tenant_data.description,
             status=AccountStatus.pending,
@@ -50,6 +52,11 @@ class TenantService:
                 status_code=status.HTTP_409_CONFLICT,
                 detail=str(e)
             )
+
+        await self.notifications.send_tenant_created(
+            tenant=created,
+            owner_email=current_user.get("email"),
+        )
 
         return TenantRead.model_validate(created)
 
@@ -100,6 +107,4 @@ class TenantService:
 
         updated = await self.repo.update(tenant)
         return TenantRead.model_validate(updated)
-
-
 
