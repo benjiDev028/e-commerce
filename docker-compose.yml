@@ -135,6 +135,8 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+      multi_notification:
+        condition: service_started
     restart: unless-stopped
     networks:
       - multi_network
@@ -270,6 +272,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      multi_notification:
+        condition: service_started
     restart: unless-stopped
     networks:
       - multi_network
