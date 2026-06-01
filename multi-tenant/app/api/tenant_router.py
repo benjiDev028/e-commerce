@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
-from app.db.schemas.tenant import TenantCreate, TenantRead, TenantPublicRead, TenantUpdateOwner
+from app.db.schemas.tenant import TenantCreate, TenantNotificationContact, TenantRead, TenantPublicRead, TenantUpdateOwner
 from app.services.tenant_service import TenantService
 from app.core.dependencies.auth import require_roles
 from app.enums.user_role import UserRole
@@ -17,6 +17,15 @@ async def get_public_tenant(
 ):
     service = TenantService(db)
     return await service.get_public_tenant(tenant_id)
+
+
+@router.get("/{tenant_id}/notification-contact", response_model=TenantNotificationContact)
+async def get_notification_contact(
+    tenant_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    service = TenantService(db)
+    return await service.get_notification_contact(tenant_id)
 
 
 @router.post("/create", response_model=TenantRead)
