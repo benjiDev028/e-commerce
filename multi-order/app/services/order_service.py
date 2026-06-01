@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.catalog_client import restore_stock
 from app.core.notification_client import NotificationClient
+from app.core.tenant_client import TenantClient
+from app.core.user_client import UserClient
 from app.db.models.order import Order
 from app.db.models.order_event import OrderEvent
 from app.db.models.order_item import OrderItem
@@ -39,6 +41,8 @@ class OrderService:
         self.db = db
         self.repository = OrderRepository(db)
         self.notifications = NotificationClient()
+        self.tenants = TenantClient()
+        self.users = UserClient()
 
     async def create_order(
         self,
@@ -437,6 +441,23 @@ class OrderService:
             order=order,
             event_type="order.created",
             template_key="order_created",
+        )
+        await self._notify_tenant_order_received(order)
+
+    async def _notify_tenant_order_received(self, order: Order) -> None:
+        contact = await self.tenants.get_notification_contact(order.tenant_id)
+        if not contact:
+            return
+
+        owner = await self.users.get_user_contact(contact.owner_user_id)
+        if not owner:
+            return
+
+        owner_name = " ".join(part for part in [owner.first_name, owner.last_name] if part) or None
+        await self.notifications.send_tenant_order_received_email(
+            order=order,
+            recipient=str(owner.email),
+            owner_name=owner_name,
         )
 
     async def _notify_order_status_changed(self, order: Order) -> None:
