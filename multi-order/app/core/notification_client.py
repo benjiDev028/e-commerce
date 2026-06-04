@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from urllib.parse import urljoin
 
 import httpx
 
@@ -51,6 +52,33 @@ class NotificationClient:
             }
         )
 
+    async def send_tenant_order_received_email(self, *, order: Order, recipient: str, owner_name: str | None) -> None:
+        if not recipient:
+            logger.info("Skipping tenant order notification without recipient order_id=%s", order.id)
+            return
+
+        await self._send(
+            {
+                "event_id": f"tenant-order-received-{order.id}",
+                "event_type": "tenant.order_received",
+                "template_key": "tenant_order_received",
+                "locale": settings.notification_locale,
+                "channels": ["email"],
+                "recipients": {"email": [recipient]},
+                "variables": _order_variables(order)
+                | {
+                    "owner_name": owner_name or "vendeur",
+                    "customer_email": _customer_email(order) or "",
+                },
+                "metadata": {
+                    "source": settings.project_name,
+                    "order_id": str(order.id),
+                    "tenant_id": order.tenant_id,
+                    "recipient_type": "tenant_owner",
+                },
+            }
+        )
+
     async def _send(self, payload: dict) -> None:
         if not self.enabled:
             logger.info("notification skipped because notification_enabled=false")
@@ -78,17 +106,47 @@ def _customer_email(order: Order) -> str | None:
 def _order_variables(order: Order) -> dict:
     snapshot = order.customer_snapshot or {}
     first_name = snapshot.get("first_name") or "client"
+    items = [_order_item_variables(item) for item in order.items]
     return {
         "order_id": str(order.id),
+        "order_number": str(order.id).split("-")[0].upper(),
         "customer_name": first_name,
         "first_name": first_name,
+        "customer_email": snapshot.get("email") or "",
         "tenant_name": order.tenant_name_snapshot,
         "status": order.status,
         "status_label": _status_label(order.status),
         "total": _money(order.total),
+        "subtotal": _money(order.subtotal),
+        "delivery_fee": _money(order.delivery_fee),
         "currency": order.currency,
         "cancellation_reason": order.cancellation_reason or "",
+        "items": items,
+        "items_count": len(items),
+        "has_items": bool(items),
     }
+
+
+def _order_item_variables(item) -> dict:
+    image_url = _absolute_image_url(item.image_snapshot)
+    return {
+        "product_id": item.product_id,
+        "product_name": item.title_snapshot,
+        "image_url": image_url or "",
+        "has_image": bool(image_url),
+        "qty": item.qty,
+        "unit_price": _money(item.unit_price_snapshot),
+        "line_total": _money(item.line_total),
+    }
+
+
+def _absolute_image_url(value: str | None) -> str | None:
+    if not value:
+        return None
+    if value.startswith(("http://", "https://")):
+        return value
+    base = settings.catalog_public_url.rstrip("/") + "/"
+    return urljoin(base, value.lstrip("/"))
 
 
 def _money(value) -> str:

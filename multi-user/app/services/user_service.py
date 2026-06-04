@@ -180,7 +180,7 @@ class UserService:
                 user=updated,
                 template_key="user_account_status_changed",
                 variables={
-                    "status_label": "active" if updated.is_active else "inactive",
+                    "status_label": "active" if updated.is_active else "desactive",
                     "is_active": updated.is_active,
                 },
             )

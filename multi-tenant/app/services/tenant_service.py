@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.schemas.tenant import TenantCreate, TenantRead, TenantPublicRead, TenantUpdateOwner
+from app.db.schemas.tenant import TenantCreate, TenantNotificationContact, TenantRead, TenantPublicRead, TenantUpdateOwner
 from app.enums.account_status import AccountStatus
 from app.db.models.tenant import Tenant
 from app.repositories.tenant_repository import TenantRepository
@@ -89,6 +89,21 @@ class TenantService:
             )
         return TenantPublicRead.model_validate(tenant)
 
+    async def get_notification_contact(self, tenant_id: int) -> TenantNotificationContact:
+        logger.info(f"get_notification_contact tenant_id={tenant_id}")
+        tenant = await self.repo.get_by_id(tenant_id)
+        if not tenant or tenant.status == AccountStatus.deleted:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Tenant not found"
+            )
+        return TenantNotificationContact(
+            tenant_id=tenant.id,
+            tenant_name=tenant.name,
+            owner_user_id=tenant.user_id,
+            status=tenant.status,
+        )
+
     async def update_tenant_by_owner(self,user_id:UUID,tenant_data:TenantUpdateOwner) -> TenantRead:
         
         logger.info(f"Update tenant user_id={user_id}")
@@ -107,4 +122,3 @@ class TenantService:
 
         updated = await self.repo.update(tenant)
         return TenantRead.model_validate(updated)
-
