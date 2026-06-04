@@ -1,6 +1,13 @@
 Bonjour {{customer_name}},
 
-Votre commande {{order_id}} a bien ete recue.
+Votre commande #{{order_number}} a bien ete recue.
+
+Identifiant complet: {{order_id}}
+
+Articles:
+{{#items}}
+- {{product_name}} x{{qty}}: {{line_total}} {{currency}}
+{{/items}}
 
 Total: {{total}} {{currency}}.
 

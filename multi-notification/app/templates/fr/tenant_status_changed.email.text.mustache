@@ -1,0 +1,15 @@
+Bonjour {{owner_name}},
+
+Le statut de votre boutique {{tenant_name}} a ete mis a jour.
+
+Nouveau statut: {{status_label}}
+
+{{#is_active}}
+Votre boutique est activee. Vous pouvez vous reconnecter, ajouter vos produits et recevoir des commandes.
+{{/is_active}}
+{{#is_suspended}}
+Votre boutique est suspendue. Les ventes sont mises en pause jusqu'a regularisation.
+{{/is_suspended}}
+{{#is_deleted}}
+Votre boutique a ete retiree de la plateforme.
+{{/is_deleted}}

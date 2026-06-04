@@ -20,6 +20,13 @@ class TenantPublicRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class TenantNotificationContact(BaseModel):
+    tenant_id: int
+    tenant_name: str
+    owner_user_id: uuid.UUID
+    status: AccountStatus
+
+
 class TenantRead(BaseModel):
     id: int
     name: str
