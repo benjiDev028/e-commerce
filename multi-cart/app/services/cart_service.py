@@ -1,5 +1,8 @@
+import hashlib
+import json
 import uuid
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -103,17 +106,28 @@ class CartService:
         cart_token: str | None,
         product_id: UUID,
         qty: int,
+        selected_attributes: dict[str, str] | None = None,
+        variant_id: UUID | None = None,
     ) -> CartItem:
         cart = await self.resolve_active_cart(user_id=user_id, cart_token=cart_token)
         product = await self.catalog_client.get_active_product(product_id)
+        selection = _normalize_selected_attributes(selected_attributes)
+        variant = _resolve_variant(product, selection, variant_id)
+        if variant and not selection:
+            selection = _normalize_selected_attributes(variant.attrs)
+        option_signature = _option_signature(selection)
+        stock = variant.stock if variant else product.stock
+        unit_price = Decimal(variant.price) if variant and variant.price is not None else Decimal(product.price)
+        title_snapshot = _variant_title(product.title, selection, product.attributes)
 
         existing_item = await self.item_repository.get_by_cart_and_product(
             str(cart.id),
             str(product_id),
+            option_signature,
         )
         target_qty = qty + (existing_item.qty if existing_item else 0)
 
-        if product.stock < target_qty:
+        if stock < target_qty:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Insufficient stock",
@@ -129,9 +143,12 @@ class CartService:
             cart_id=str(cart.id),
             tenant_id=product.tenant_id,
             product_id=str(product.id),
+            variant_id=str(variant.id) if variant else (str(variant_id) if variant_id else None),
+            selected_attributes=selection or None,
+            option_signature=option_signature,
             qty=qty,
-            unit_price_snapshot=Decimal(product.price),
-            title_snapshot=product.title,
+            unit_price_snapshot=unit_price,
+            title_snapshot=title_snapshot,
             image_snapshot=product.main_image,
             currency=product.currency,
         )
@@ -168,6 +185,8 @@ class CartService:
                     CartTenantItemRead(
                         id=item.id,
                         product_id=item.product_id,
+                        variant_id=item.variant_id,
+                        selected_attributes=item.selected_attributes,
                         title_snapshot=item.title_snapshot,
                         image_snapshot=item.image_snapshot,
                         unit_price_snapshot=_money_to_float(item.unit_price_snapshot),
@@ -218,7 +237,8 @@ class CartService:
 
         if qty > item.qty:
             product = await self.catalog_client.get_active_product(UUID(item.product_id))
-            if product.stock < qty:
+            stock = _stock_for_item(product, item)
+            if stock < qty:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Insufficient stock",
@@ -266,15 +286,17 @@ class CartService:
 
         for guest_item in guest_items:
             product = await self.catalog_client.get_active_product(UUID(guest_item.product_id))
+            stock = _stock_for_item(product, guest_item)
             existing_item = await self.item_repository.get_by_cart_and_product(
                 str(user_cart.id),
                 guest_item.product_id,
+                guest_item.option_signature or "",
             )
             target_qty = guest_item.qty + (existing_item.qty if existing_item else 0)
 
-            if product.stock < target_qty:
+            if stock < target_qty:
                 logger.info(
-                    f"Skipping merge item id={guest_item.id} product_id={guest_item.product_id} target_qty={target_qty} stock={product.stock}"
+                    f"Skipping merge item id={guest_item.id} product_id={guest_item.product_id} target_qty={target_qty} stock={stock}"
                 )
                 items_skipped += 1
                 continue
@@ -287,6 +309,9 @@ class CartService:
                         cart_id=str(user_cart.id),
                         tenant_id=guest_item.tenant_id,
                         product_id=guest_item.product_id,
+                        variant_id=guest_item.variant_id,
+                        selected_attributes=guest_item.selected_attributes,
+                        option_signature=guest_item.option_signature or "",
                         qty=guest_item.qty,
                         unit_price_snapshot=guest_item.unit_price_snapshot,
                         title_snapshot=guest_item.title_snapshot,
@@ -357,6 +382,8 @@ class CartService:
                         {
                             "cart_item_id": item.id,
                             "product_id": item.product_id,
+                            "variant_id": item.variant_id,
+                            "selected_attributes": item.selected_attributes,
                             "title_snapshot": item.title_snapshot,
                             "image_snapshot": item.image_snapshot,
                             "unit_price_snapshot": item.unit_price_snapshot,
@@ -407,3 +434,95 @@ class CartService:
 
 def _money_to_float(value: Decimal) -> float:
     return float(value.quantize(Decimal("0.01")))
+
+
+def _normalize_selected_attributes(selected_attributes: dict[str, str] | None) -> dict[str, str]:
+    if not selected_attributes:
+        return {}
+    return {
+        str(key).strip(): str(value).strip()
+        for key, value in selected_attributes.items()
+        if str(key).strip() and str(value).strip()
+    }
+
+
+def _resolve_variant(product, selected_attributes: dict[str, str], variant_id: UUID | None):
+    if not product.variants:
+        return None
+
+    if not selected_attributes:
+        if variant_id is not None:
+            for variant in product.variants:
+                if str(variant.id) == str(variant_id):
+                    return variant
+        available_variants = [variant for variant in product.variants if variant.stock > 0]
+        if len(available_variants) == 1:
+            return available_variants[0]
+
+    expected_names = [
+        str(attribute.get("name")).strip()
+        for attribute in (product.attributes or [])
+        if attribute.get("name")
+    ]
+    missing = [name for name in expected_names if name not in selected_attributes]
+    if missing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Missing product options: {', '.join(missing)}",
+        )
+
+    for variant in product.variants:
+        variant_attrs = {str(key): str(value) for key, value in (variant.attrs or {}).items()}
+        attrs_match = all(variant_attrs.get(key) == value for key, value in selected_attributes.items())
+        id_match = variant_id is None or str(variant.id) == str(variant_id)
+        if attrs_match and id_match:
+            return variant
+
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Invalid product options",
+    )
+
+
+def _stock_for_item(product, item: Any) -> int:
+    if not item.selected_attributes:
+        return product.stock
+    variant = _resolve_variant(product, item.selected_attributes, UUID(item.variant_id) if item.variant_id else None)
+    return variant.stock if variant else product.stock
+
+
+def _option_signature(selected_attributes: dict[str, str]) -> str:
+    if not selected_attributes:
+        return ""
+    payload = json.dumps(selected_attributes, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _variant_title(base_title: str, selected_attributes: dict[str, str], attributes: list[dict]) -> str:
+    values = _ordered_attribute_values(selected_attributes, attributes)
+    if not values:
+        return base_title
+    title = f"{base_title} - {' / '.join(values)}"
+    return title[:255]
+
+
+def _ordered_attribute_values(selected_attributes: dict[str, str], attributes: list[dict]) -> list[str]:
+    ordered_names = [
+        str(attribute.get("name")).strip()
+        for attribute in (attributes or [])
+        if attribute.get("name")
+    ]
+    values: list[str] = []
+    seen: set[str] = set()
+
+    for name in ordered_names:
+        value = selected_attributes.get(name)
+        if value:
+            values.append(value)
+            seen.add(name)
+
+    for name, value in selected_attributes.items():
+        if name not in seen:
+            values.append(value)
+
+    return values

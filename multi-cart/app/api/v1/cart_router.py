@@ -164,6 +164,8 @@ async def add_cart_item(
         cart_token=cart_token,
         product_id=data.product_id,
         qty=data.qty,
+        selected_attributes=data.selected_attributes,
+        variant_id=data.variant_id,
     )
     return _cart_item_response(item)
 
@@ -233,6 +235,8 @@ def _cart_item_response(item: CartItem) -> CartItemAddResponse:
         id=item.id,
         cart_id=item.cart_id,
         product_id=item.product_id,
+        variant_id=item.variant_id,
+        selected_attributes=item.selected_attributes,
         tenant_id=item.tenant_id,
         title_snapshot=item.title_snapshot,
         unit_price_snapshot=unit_price,

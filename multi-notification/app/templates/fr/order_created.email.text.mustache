@@ -3,10 +3,18 @@ Bonjour {{customer_name}},
 Votre commande #{{order_number}} a bien ete recue.
 
 Identifiant complet: {{order_id}}
+Boutique: {{tenant_name}}
+{{#has_shop_contact}}
+Contact boutique: {{#has_shop_email}}{{shop_contact_email}}{{/has_shop_email}}{{#has_shop_email}}{{#has_shop_phone}} / {{/has_shop_phone}}{{/has_shop_email}}{{#has_shop_phone}}{{shop_contact_phone}}{{/has_shop_phone}}
+{{/has_shop_contact}}
+Livraison: {{delivery_method_label}}{{#has_delivery_summary}} - {{delivery_summary}}{{/has_delivery_summary}}
 
 Articles:
 {{#items}}
 - {{product_name}} x{{qty}}: {{line_total}} {{currency}}
+{{#has_variant_options}}
+  Options: {{#variant_options}}{{name}}: {{value}} {{/variant_options}}
+{{/has_variant_options}}
 {{/items}}
 
 Total: {{total}} {{currency}}.

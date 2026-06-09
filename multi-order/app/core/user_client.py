@@ -16,6 +16,7 @@ class UserContact(BaseModel):
     email: EmailStr
     first_name: str | None = None
     last_name: str | None = None
+    phone_number: str | None = None
 
 
 class UserClient:

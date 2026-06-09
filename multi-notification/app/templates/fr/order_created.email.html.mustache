@@ -27,6 +27,18 @@
                         <tr><td style="padding:6px 0;font-size:14px;color:#6b7280;">Commande</td><td align="right" style="padding:6px 0;font-size:14px;color:#111827;font-weight:700;">#{{order_number}}</td></tr>
                         <tr><td style="padding:6px 0;font-size:14px;color:#6b7280;">Identifiant complet</td><td align="right" style="padding:6px 0;font-size:12px;color:#4b5563;">{{order_id}}</td></tr>
                         <tr><td style="padding:6px 0;font-size:14px;color:#6b7280;">Boutique</td><td align="right" style="padding:6px 0;font-size:14px;color:#111827;">{{tenant_name}}</td></tr>
+                        {{#has_shop_contact}}
+                        <tr>
+                          <td style="padding:6px 0;font-size:14px;color:#6b7280;">Contact boutique</td>
+                          <td align="right" style="padding:6px 0;font-size:13px;color:#111827;">
+                            {{#has_shop_email}}{{shop_contact_email}}{{/has_shop_email}}{{#has_shop_email}}{{#has_shop_phone}}<br>{{/has_shop_phone}}{{/has_shop_email}}{{#has_shop_phone}}{{shop_contact_phone}}{{/has_shop_phone}}
+                          </td>
+                        </tr>
+                        {{/has_shop_contact}}
+                        <tr><td style="padding:6px 0;font-size:14px;color:#6b7280;">Mode de livraison</td><td align="right" style="padding:6px 0;font-size:14px;color:#111827;">{{delivery_method_label}}</td></tr>
+                        {{#has_delivery_summary}}
+                        <tr><td style="padding:6px 0;font-size:14px;color:#6b7280;">Destination</td><td align="right" style="padding:6px 0;font-size:13px;color:#111827;">{{delivery_summary}}</td></tr>
+                        {{/has_delivery_summary}}
                         <tr><td style="padding:6px 0;font-size:14px;color:#6b7280;">Total</td><td align="right" style="padding:6px 0;font-size:18px;color:#111827;font-weight:700;">{{total}} {{currency}}</td></tr>
                       </table>
                     </td>
@@ -49,6 +61,11 @@
                           </td>
                           <td valign="top" style="padding-left:12px;">
                             <div style="font-size:15px;font-weight:700;color:#111827;line-height:1.35;">{{product_name}}</div>
+                            {{#has_variant_options}}
+                            <div style="font-size:12px;color:#6b7280;margin-top:4px;">
+                              {{#variant_options}}{{name}}: {{value}}&nbsp;&nbsp;{{/variant_options}}
+                            </div>
+                            {{/has_variant_options}}
                             <div style="font-size:13px;color:#6b7280;margin-top:4px;">Quantite: {{qty}} · Prix: {{unit_price}} {{currency}}</div>
                           </td>
                           <td align="right" valign="top" style="font-size:14px;font-weight:700;color:#111827;white-space:nowrap;">{{line_total}} {{currency}}</td>
