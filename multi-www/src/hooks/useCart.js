@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { cartApi } from "../lib/api/cart.api";
 import { useCartStore } from "../store/cartStore";
 
@@ -15,16 +16,19 @@ export function useAddToCart() {
   const { setCartToken } = useCartStore();
 
   return useMutation({
-    mutationFn: async ({ product_id, qty }) => {
+    mutationFn: async ({ product_id, qty, selected_attributes, variant_id }) => {
       const cart = await cartApi.createOrGetCart();
       if (cart.cart_token) {
         localStorage.setItem("cart_token", cart.cart_token);
         setCartToken(cart.cart_token);
       }
-      return cartApi.addItem({ product_id, qty });
+      return cartApi.addItem({ product_id, qty, selected_attributes, variant_id });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cart"] });
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.detail ?? "Impossible d'ajouter ce produit au panier");
     },
   });
 }

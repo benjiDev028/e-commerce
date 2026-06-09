@@ -36,12 +36,25 @@ def test_renders_order_created_with_items():
             "order_number": "ABC123",
             "order_id": "abc123-full-id",
             "tenant_name": "Boutique Test",
+            "has_shop_contact": True,
+            "has_shop_email": True,
+            "has_shop_phone": True,
+            "shop_contact_email": "vendeur@example.com",
+            "shop_contact_phone": "+1 514 555 0101",
+            "delivery_method_label": "Livraison a domicile",
+            "has_delivery_summary": True,
+            "delivery_summary": "123 Rue Test, Montreal",
             "total": "42.00",
             "currency": "CAD",
             "has_items": True,
             "items": [
                 {
-                    "product_name": "T-shirt noir",
+                    "product_name": "T-shirt - Noir / M",
+                    "has_variant_options": True,
+                    "variant_options": [
+                        {"name": "Couleur", "value": "Noir"},
+                        {"name": "Taille", "value": "M"},
+                    ],
                     "image_url": "http://localhost:9002/uploads/tshirt.jpg",
                     "has_image": True,
                     "qty": 2,
@@ -53,9 +66,14 @@ def test_renders_order_created_with_items():
     )
 
     assert "ABC123" in subject
-    assert "T-shirt noir" in text
+    assert "T-shirt - Noir / M" in text
+    assert "Couleur: Noir" in text
+    assert "vendeur@example.com" in text
+    assert "+1 514 555 0101" in text
     assert html is not None
-    assert "T-shirt noir" in html
+    assert "T-shirt - Noir / M" in html
+    assert "Couleur: Noir" in html
+    assert "vendeur@example.com" in html
     assert "http://localhost:9002/uploads/tshirt.jpg" in html
 
 
