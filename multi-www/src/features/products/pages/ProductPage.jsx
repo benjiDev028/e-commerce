@@ -83,9 +83,15 @@ export default function ProductPage() {
 
   const handleAddToCart = () => {
     if (!product) return;
-    addToCart.mutate({ product_id: product.id, qty }, {
+    addToCart.mutate({
+      product_id: product.id,
+      qty,
+      ...(hasVariants ? { selected_attributes: selectedAttrs } : {}),
+      ...(selectedVariant?.id ? { variant_id: selectedVariant.id } : {}),
+    }, {
       onSuccess: () => {
-        toast.success(`${product.title} ajouté au panier`, {
+        const optionLabel = hasVariants ? Object.values(selectedAttrs).filter(Boolean).join(" / ") : "";
+        toast.success(`${product.title}${optionLabel ? ` - ${optionLabel}` : ""} ajouté au panier`, {
           action: {
             label: "Voir le panier",
             onClick: () => navigate(ROUTES.CART),
