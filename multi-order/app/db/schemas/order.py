@@ -17,7 +17,9 @@ class OrderItemSnapshot(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     product_id: UUID
-    title_snapshot: str = Field(min_length=1, max_length=200)
+    variant_id: UUID | None = None
+    selected_attributes: dict[str, str] | None = None
+    title_snapshot: str = Field(min_length=1, max_length=255)
     image_snapshot: str | None = None
     unit_price_snapshot: Decimal = Field(ge=0)
     qty: int = Field(gt=0)
@@ -107,6 +109,8 @@ class OrderItemRead(BaseModel):
     id: UUID
     order_id: UUID
     product_id: UUID
+    variant_id: UUID | None = None
+    selected_attributes: dict[str, str] | None = None
     title_snapshot: str
     image_snapshot: str | None = None
     unit_price_snapshot: Decimal
@@ -120,6 +124,8 @@ class OrderCreateItemRead(BaseModel):
 
     id: UUID
     product_id: UUID
+    variant_id: UUID | None = None
+    selected_attributes: dict[str, str] | None = None
     title_snapshot: str
     unit_price_snapshot: Decimal
     qty: int
@@ -214,6 +220,8 @@ class TenantOrderItemRead(BaseModel):
 
     id: UUID
     product_id: UUID
+    variant_id: UUID | None = None
+    selected_attributes: dict[str, str] | None = None
     title_snapshot: str
     unit_price_snapshot: Decimal
     qty: int

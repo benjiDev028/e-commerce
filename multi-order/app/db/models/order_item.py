@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 import uuid
 
 from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, Numeric, String
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
@@ -24,7 +25,9 @@ class OrderItem(Base):
     id = Column(String(length=36), primary_key=True, default=lambda: str(uuid.uuid4()))
     order_id = Column(String(length=36), ForeignKey("orders.id", ondelete="CASCADE"), nullable=False)
     product_id = Column(String(length=36), nullable=False)
-    title_snapshot = Column(String(length=200), nullable=False)
+    variant_id = Column(String(length=36), nullable=True)
+    selected_attributes = Column(JSONB, nullable=True)
+    title_snapshot = Column(String(length=255), nullable=False)
     image_snapshot = Column(String(length=512), nullable=True)
     unit_price_snapshot = Column(Numeric(12, 2), nullable=False)
     qty = Column(Integer, nullable=False)

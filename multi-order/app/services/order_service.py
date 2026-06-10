@@ -71,6 +71,8 @@ class OrderService:
             order.items.append(
                 OrderItem(
                     product_id=str(item.product_id),
+                    variant_id=str(item.variant_id) if item.variant_id else None,
+                    selected_attributes=item.selected_attributes,
                     title_snapshot=item.title_snapshot,
                     image_snapshot=item.image_snapshot,
                     unit_price_snapshot=money(item.unit_price_snapshot),
@@ -437,19 +439,26 @@ class OrderService:
         order.cancelled_by = str(cancelled_by)
 
     async def _notify_order_created(self, order: Order) -> None:
+        contact, owner = await self._get_tenant_owner_contact(order)
         await self.notifications.send_order_email(
             order=order,
             event_type="order.created",
             template_key="order_created",
+            variables=_shop_contact_variables(owner),
         )
-        await self._notify_tenant_order_received(order)
+        await self._notify_tenant_order_received(order, contact=contact, owner=owner)
 
-    async def _notify_tenant_order_received(self, order: Order) -> None:
-        contact = await self.tenants.get_notification_contact(order.tenant_id)
+    async def _notify_tenant_order_received(
+        self,
+        order: Order,
+        *,
+        contact=None,
+        owner=None,
+    ) -> None:
+        if contact is None or owner is None:
+            contact, owner = await self._get_tenant_owner_contact(order)
         if not contact:
             return
-
-        owner = await self.users.get_user_contact(contact.owner_user_id)
         if not owner:
             return
 
@@ -459,6 +468,13 @@ class OrderService:
             recipient=str(owner.email),
             owner_name=owner_name,
         )
+
+    async def _get_tenant_owner_contact(self, order: Order):
+        contact = await self.tenants.get_notification_contact(order.tenant_id)
+        if not contact:
+            return None, None
+        owner = await self.users.get_user_contact(contact.owner_user_id)
+        return contact, owner
 
     async def _notify_order_status_changed(self, order: Order) -> None:
         if order.status == OrderStatus.CANCELLED.value:
@@ -674,3 +690,15 @@ class OrderService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Owner tenant_id is required",
             )
+
+
+def _shop_contact_variables(owner) -> dict[str, Any]:
+    email = str(owner.email) if owner and owner.email else ""
+    phone = owner.phone_number if owner and owner.phone_number else ""
+    return {
+        "has_shop_contact": bool(email or phone),
+        "has_shop_email": bool(email),
+        "has_shop_phone": bool(phone),
+        "shop_contact_email": email,
+        "shop_contact_phone": phone,
+    }

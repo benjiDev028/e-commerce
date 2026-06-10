@@ -22,6 +22,8 @@ class CartRead(BaseModel):
 class CartTenantItemRead(BaseModel):
     id: UUID
     product_id: UUID
+    variant_id: UUID | None = None
+    selected_attributes: dict[str, str] | None = None
     title_snapshot: str
     image_snapshot: str | None = None
     unit_price_snapshot: float
