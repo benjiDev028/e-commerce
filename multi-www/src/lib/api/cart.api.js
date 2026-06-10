@@ -3,8 +3,13 @@ import cartClient from "./cartClient";
 export const cartApi = {
   createOrGetCart: () => cartClient.post("/cart").then((r) => r.data),
   getActiveCart: () => cartClient.get("/cart").then((r) => r.data),
-  addItem: ({ product_id, qty }) =>
-    cartClient.post("/cart/items", { product_id, qty }).then((r) => r.data),
+  addItem: ({ product_id, qty, selected_attributes, variant_id }) =>
+    cartClient.post("/cart/items", {
+      product_id,
+      qty,
+      ...(selected_attributes ? { selected_attributes } : {}),
+      ...(variant_id ? { variant_id } : {}),
+    }).then((r) => r.data),
   removeItem: (itemId) =>
     cartClient.delete(`/cart/items/${itemId}`).then((r) => r.data),
   updateItemQty: (itemId, qty) =>
