@@ -107,6 +107,7 @@ def _order_variables(order: Order) -> dict:
     snapshot = order.customer_snapshot or {}
     first_name = snapshot.get("first_name") or "client"
     items = [_order_item_variables(item) for item in order.items]
+    delivery_summary = _delivery_summary(order)
     return {
         "order_id": str(order.id),
         "order_number": str(order.id).split("-")[0].upper(),
@@ -119,6 +120,10 @@ def _order_variables(order: Order) -> dict:
         "total": _money(order.total),
         "subtotal": _money(order.subtotal),
         "delivery_fee": _money(order.delivery_fee),
+        "delivery_method": order.delivery_method,
+        "delivery_method_label": _delivery_method_label(order.delivery_method),
+        "delivery_summary": delivery_summary,
+        "has_delivery_summary": bool(delivery_summary),
         "currency": order.currency,
         "cancellation_reason": order.cancellation_reason or "",
         "items": items,
@@ -129,9 +134,12 @@ def _order_variables(order: Order) -> dict:
 
 def _order_item_variables(item) -> dict:
     image_url = _absolute_image_url(item.image_snapshot)
+    variant_options = _variant_options(item.selected_attributes)
     return {
         "product_id": item.product_id,
         "product_name": item.title_snapshot,
+        "variant_options": variant_options,
+        "has_variant_options": bool(variant_options),
         "image_url": image_url or "",
         "has_image": bool(image_url),
         "qty": item.qty,
@@ -151,6 +159,45 @@ def _absolute_image_url(value: str | None) -> str | None:
 
 def _money(value) -> str:
     return f"{Decimal(value):.2f}"
+
+
+def _variant_options(selected_attributes: dict | None) -> list[dict[str, str]]:
+    if not selected_attributes:
+        return []
+    return [
+        {"name": str(name), "value": str(value)}
+        for name, value in selected_attributes.items()
+        if value is not None and str(value)
+    ]
+
+
+def _delivery_method_label(method: str) -> str:
+    labels = {
+        "HOME": "Livraison a domicile",
+        "PICKUP": "Retrait en boutique",
+    }
+    return labels.get(method, method)
+
+
+def _delivery_summary(order: Order) -> str:
+    snapshot = order.address_snapshot if order.delivery_method == "HOME" else order.pickup_snapshot
+    if not isinstance(snapshot, dict):
+        return ""
+
+    parts = [
+        snapshot.get("street") or snapshot.get("address") or snapshot.get("line1"),
+        snapshot.get("city"),
+        snapshot.get("province") or snapshot.get("state"),
+        snapshot.get("postal_code") or snapshot.get("zip"),
+    ]
+    summary = ", ".join(str(part) for part in parts if part)
+    if summary:
+        return summary
+    if snapshot.get("address_id"):
+        return f"Adresse enregistree #{snapshot['address_id']}"
+    if snapshot.get("name"):
+        return str(snapshot["name"])
+    return ""
 
 
 def _status_label(status: str) -> str:

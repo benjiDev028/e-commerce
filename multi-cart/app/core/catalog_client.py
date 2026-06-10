@@ -1,13 +1,22 @@
 from decimal import Decimal
-from typing import Optional
+from typing import Any, Optional
 from uuid import UUID
 
 import httpx
 from fastapi import HTTPException, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.config import settings
 from app.core.logging import logger
+
+
+class CatalogProductVariantSnapshot(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: UUID
+    attrs: dict[str, Any]
+    stock: int
+    price: Decimal | None = None
 
 
 class CatalogProductSnapshot(BaseModel):
@@ -21,6 +30,8 @@ class CatalogProductSnapshot(BaseModel):
     stock: int
     status: str
     main_image: Optional[str] = None
+    attributes: list[dict[str, Any]] = Field(default_factory=list)
+    variants: list[CatalogProductVariantSnapshot] = Field(default_factory=list)
 
 
 class CatalogClient:
