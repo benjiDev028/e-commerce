@@ -11,6 +11,7 @@ import { toSlug } from "../../../utils/toSlug";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import WishlistButton from "../../../components/ui/WishlistButton";
+import RatingStars from "../../../components/ui/RatingStars";
 import VariantSelector, { findVariant } from "../components/VariantSelector";
 import { useRecentlyViewedStore } from "../../../store/recentlyViewedStore";
 
@@ -137,6 +138,9 @@ export default function ProductPage() {
   const hasVariants = product.attributes?.length > 0 && product.variants?.length > 0;
   const selectedVariant = hasVariants ? findVariant(product.variants, selectedAttrs) : null;
   const allAttrsSelected = hasVariants ? product.attributes.every((a) => selectedAttrs[a.name]) : true;
+  const missingAttr = hasVariants && !allAttrsSelected
+    ? product.attributes.find((a) => !selectedAttrs[a.name])?.name
+    : null;
   const effectivePrice = selectedVariant?.price ?? basePrice;
   const variantStock = selectedVariant?.stock ?? null;
   const inStock = hasVariants
@@ -225,9 +229,14 @@ export default function ProductPage() {
           )}
 
           {/* Titre */}
-          <h1 className="text-3xl font-serif font-light text-stone-900 leading-snug mb-4">
+          <h1 className="text-3xl font-serif font-light text-stone-900 leading-snug mb-3">
             {product.title}
           </h1>
+
+          {/* Avis */}
+          <div className="mb-4">
+            <RatingStars rating={product.rating ?? 0} count={product.review_count ?? 0} />
+          </div>
 
           {/* Prix + Stock */}
           <div className="flex items-center gap-3 mb-5">
@@ -271,15 +280,8 @@ export default function ProductPage() {
             </div>
           )}
 
-          {/* Description */}
-          {product.description && (
-            <p className="text-sm text-stone-500 leading-relaxed mb-8">
-              {product.description}
-            </p>
-          )}
-
           {/* Quantité + Panier */}
-          <div className="mt-auto space-y-3">
+          <div className="space-y-3">
             {inStock && (
               <div className="flex items-center gap-3">
                 <div className="flex items-center border border-stone-200">
@@ -307,15 +309,20 @@ export default function ProductPage() {
               ref={ctaRef}
               onClick={handleAddToCart}
               disabled={!inStock || (hasVariants && !allAttrsSelected)}
-              className="w-full flex items-center justify-center gap-2 bg-stone-900 text-white py-4 text-xs font-medium tracking-[0.18em] uppercase hover:bg-stone-800 active:bg-stone-700 active:scale-[0.99] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 bg-accent-500 text-white py-4 text-xs font-medium tracking-[0.18em] uppercase hover:bg-accent-600 active:bg-accent-700 active:scale-[0.99] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <ShoppingBag size={14} strokeWidth={1.5} />
-              {!inStock
-                ? "Indisponible"
-                : hasVariants && !allAttrsSelected
-                ? "Sélectionnez vos options"
-                : "Ajouter au panier"}
+              {!inStock ? "Indisponible" : "Ajouter au panier"}
             </button>
+
+            {/* Hint si variante manquante */}
+            {hasVariants && !allAttrsSelected && inStock && (
+              <p className="text-[11px] text-amber-600 text-center -mt-1">
+                {missingAttr
+                  ? `Veuillez sélectionner : ${missingAttr}`
+                  : "Veuillez sélectionner toutes les options"}
+              </p>
+            )}
 
             {/* Réassurance */}
             <div className="border border-stone-100 divide-y divide-stone-50 mt-2">
@@ -334,6 +341,13 @@ export default function ProductPage() {
               ))}
             </div>
           </div>
+
+          {/* Description */}
+          {product.description && (
+            <p className="text-sm text-stone-500 leading-relaxed mt-6">
+              {product.description}
+            </p>
+          )}
         </div>
       </div>
 
@@ -364,7 +378,7 @@ export default function ProductPage() {
           <button
             onClick={handleAddToCart}
             disabled={!inStock || (hasVariants && !allAttrsSelected)}
-            className="shrink-0 flex items-center gap-2 bg-stone-900 text-white px-6 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase hover:bg-stone-800 active:bg-stone-700 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            className="shrink-0 flex items-center gap-2 bg-accent-500 text-white px-6 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase hover:bg-accent-600 active:bg-accent-700 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <ShoppingBag size={13} strokeWidth={1.5} />
             {!inStock ? "Indisponible" : "Ajouter au panier"}
