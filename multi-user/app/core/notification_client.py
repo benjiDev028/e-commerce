@@ -46,6 +46,28 @@ class NotificationClient:
             }
         )
 
+    async def send_password_reset(self, *, user: User, code: str, reset_id: UUID) -> None:
+        channels = [NotificationChannel.EMAIL.value]
+        recipients: dict[str, list[str]] = {NotificationChannel.EMAIL.value: [user.email]}
+
+        if user.phone_number:
+            channels.append(NotificationChannel.SMS.value)
+            recipients[NotificationChannel.SMS.value] = [user.phone_number]
+
+        await self._send(
+            {
+                "event_id": f"user-password-reset-{user.id}-{reset_id}",
+                "event_type": "user.password_reset_requested",
+                "template_key": "user_password_reset",
+                "locale": settings.NOTIFICATION_LOCALE,
+                "channels": channels,
+                "recipients": recipients,
+                "variables": _user_variables(user) | {"code": code, "expires_in_minutes": 15},
+                "metadata": {"source": settings.PROJECT_NAME, "user_id": str(user.id)},
+            },
+            critical=True,
+        )
+
     async def send_verification_code(self, *, user: User, code: str, verification_id: UUID) -> None:
         channels = [NotificationChannel.EMAIL.value]
         recipients: dict[str, list[str]] = {NotificationChannel.EMAIL.value: [user.email]}

@@ -38,3 +38,19 @@ class LogoutRequest(BaseModel):
 class EmailVerificationRequest(BaseModel):
     email: EmailStr
     code: Optional[str] = None
+
+
+# -------------------------
+# FORGOT PASSWORD REQUEST
+# -------------------------
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+# -------------------------
+# RESET PASSWORD REQUEST
+# -------------------------
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    code: str = Field(..., min_length=6, max_length=6)
+    new_password: str = Field(..., min_length=8)

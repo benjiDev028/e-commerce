@@ -7,6 +7,8 @@ from app.db.schemas.auth import (
     AuthResponse,
     LogoutRequest,
     EmailVerificationRequest,
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
 )
 from app.db.schemas.user import UserRead
 
@@ -16,6 +18,7 @@ from app.services.auth_service import (
     InvalidCredentials,
     TokenError,
     EmailVerificationError,
+    PasswordResetError,
 )
 
 from app.core.logging import get_logger
@@ -196,6 +199,70 @@ async def verify_email(
 
     except Exception as e:
         logger.error(f"AUTH verify_error {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error"
+        )
+
+
+# =========================================================
+# 🔑 FORGOT PASSWORD
+# =========================================================
+@router.post("/forgot-password")
+async def forgot_password(
+    data: ForgotPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    service = AuthService(db)
+
+    try:
+        logger.info(f"AUTH forgot_password_attempt email=***{data.email[-4:]}")
+        result = await service.send_password_reset(data.email)
+        return result
+
+    except PasswordResetError as e:
+        logger.warning(f"AUTH forgot_password_error {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+    except Exception as e:
+        logger.error(f"AUTH forgot_password_unexpected {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error"
+        )
+
+
+# =========================================================
+# 🔑 RESET PASSWORD
+# =========================================================
+@router.post("/reset-password")
+async def reset_password(
+    data: ResetPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    service = AuthService(db)
+
+    try:
+        logger.info(f"AUTH reset_password_attempt email=***{data.email[-4:]}")
+        result = await service.reset_password(
+            email=data.email,
+            code=data.code,
+            new_password=data.new_password,
+        )
+        return result
+
+    except PasswordResetError as e:
+        logger.warning(f"AUTH reset_password_failed {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+    except Exception as e:
+        logger.error(f"AUTH reset_password_unexpected {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error"
