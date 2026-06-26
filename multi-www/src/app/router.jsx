@@ -11,6 +11,8 @@ import DashboardLayout from "../features/dashboard/layouts/DashboardLayout";
 
 import LoginPage from "../features/auth/pages/LoginPage";
 import RegisterPage from "../features/auth/pages/RegisterPage";
+import ForgotPasswordPage from "../features/auth/pages/ForgotPasswordPage";
+import ResetPasswordPage from "../features/auth/pages/ResetPasswordPage";
 import WelcomePage from "../pages/WelcomePage";
 import HomePage from "../pages/HomePage";
 import SearchPage from "../pages/SearchPage";
@@ -41,6 +43,7 @@ import DashboardRefundsPage from "../features/dashboard/pages/DashboardRefundsPa
 import DashboardNotificationsPage from "../features/dashboard/pages/DashboardNotificationsPage";
 import DashboardProfilePage from "../features/dashboard/pages/DashboardProfilePage";
 
+import ErrorBoundary from "../components/ErrorBoundary";
 import AdminLayout from "../features/admin/layouts/AdminLayout";
 import AdminOverviewPage from "../features/admin/pages/AdminOverviewPage";
 import AdminUsersPage from "../features/admin/pages/AdminUsersPage";
@@ -101,13 +104,15 @@ export const router = createBrowserRouter([
     ],
   },
 
-  // Register — sans header
+  // Register + Auth flows — sans header
   {
     element: <AuthLayout />,
     errorElement: <ErrorPage />,
     children: [
       { path: "/register", element: <RegisterPage /> },
       { path: "/register/customer", element: <CustomerRegisterPage /> },
+      { path: "/auth/forgot-password", element: <ForgotPasswordPage /> },
+      { path: "/auth/reset-password", element: <ResetPasswordPage /> },
     ],
   },
 
@@ -201,7 +206,9 @@ export const router = createBrowserRouter([
         path: "/checkout",
         element: (
           <ProtectedRoute>
-            <CheckoutPage />
+            <ErrorBoundary>
+              <CheckoutPage />
+            </ErrorBoundary>
           </ProtectedRoute>
         ),
       },

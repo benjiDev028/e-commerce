@@ -66,6 +66,14 @@ module.exports = {
         "marquee-slow": "marquee 55s linear infinite",
         "scale-in":     "scaleIn 0.5s ease-out forwards",
       },
+      // ─── Système z-index centralisé ─────────────────────────────────────
+      zIndex: {
+        dropdown:      "100",
+        drawer:        "200",
+        modal:         "300",
+        toast:         "400",
+        "session-modal": "500",
+      },
     },
   },
   plugins: [],

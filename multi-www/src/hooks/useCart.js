@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { cartApi } from "../lib/api/cart.api";
 import { useCartStore } from "../store/cartStore";
+import { getErrorMessage } from "../lib/api/client";
 
 export function useCartQuery() {
   return useQuery({
@@ -28,7 +29,7 @@ export function useAddToCart() {
       queryClient.invalidateQueries({ queryKey: ["cart"] });
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.detail ?? "Impossible d'ajouter ce produit au panier");
+      toast.error(getErrorMessage(err));
     },
   });
 }

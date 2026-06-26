@@ -54,6 +54,12 @@ export default function ProductPage() {
     retry: 1,
   });
 
+  // Document title
+  useEffect(() => {
+    if (product?.title) document.title = `${product.title} — MultiShop`;
+    return () => { document.title = "MultiShop"; };
+  }, [product?.title]);
+
   // Track recently viewed
   useEffect(() => {
     if (!product) return;
@@ -301,7 +307,7 @@ export default function ProductPage() {
               ref={ctaRef}
               onClick={handleAddToCart}
               disabled={!inStock || (hasVariants && !allAttrsSelected)}
-              className="w-full flex items-center justify-center gap-2 bg-stone-900 text-white py-4 text-xs font-medium tracking-[0.18em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 bg-stone-900 text-white py-4 text-xs font-medium tracking-[0.18em] uppercase hover:bg-stone-800 active:bg-stone-700 active:scale-[0.99] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <ShoppingBag size={14} strokeWidth={1.5} />
               {!inStock
@@ -339,6 +345,7 @@ export default function ProductPage() {
             ? "translate-y-0 opacity-100"
             : "translate-y-full opacity-0 pointer-events-none"
         )}
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="max-w-5xl mx-auto px-6 py-3 flex items-center gap-4">
           {product.main_image && (
@@ -357,7 +364,7 @@ export default function ProductPage() {
           <button
             onClick={handleAddToCart}
             disabled={!inStock || (hasVariants && !allAttrsSelected)}
-            className="shrink-0 flex items-center gap-2 bg-stone-900 text-white px-6 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="shrink-0 flex items-center gap-2 bg-stone-900 text-white px-6 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase hover:bg-stone-800 active:bg-stone-700 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <ShoppingBag size={13} strokeWidth={1.5} />
             {!inStock ? "Indisponible" : "Ajouter au panier"}

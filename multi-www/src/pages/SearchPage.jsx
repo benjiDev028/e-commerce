@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Search, ArrowRight } from "lucide-react";
@@ -28,6 +29,11 @@ export default function SearchPage() {
   });
 
   const products = data?.data ?? [];
+
+  useEffect(() => {
+    document.title = q ? `Recherche "${q}" — MultiShop` : "Recherche — MultiShop";
+    return () => { document.title = "MultiShop"; };
+  }, [q]);
 
   return (
     <div className="min-h-screen bg-white">
@@ -69,7 +75,7 @@ export default function SearchPage() {
             </Link>
           </div>
         ) : isLoading ? (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-12">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-12">
             {Array.from({ length: 8 }).map((_, i) => <ProductSkeleton key={i} />)}
           </div>
         ) : products.length === 0 ? (
@@ -89,7 +95,7 @@ export default function SearchPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-12">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-12">
             {products.map((p, i) => (
               <ProductCard key={p.id} product={p} index={i} animate={false} />
             ))}
