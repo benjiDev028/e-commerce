@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { useRegister } from "../hooks/useRegister";
 import { ROUTES } from "../../../constants/routes";
@@ -42,6 +42,7 @@ function Field({ label, id, error, children }) {
 // ─── Main Form ────────────────────────────────────────────────────────────────
 export default function RegisterForm() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { mutate: registerUser, isPending, error } = useRegister();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm]   = useState(false);
@@ -58,18 +59,9 @@ export default function RegisterForm() {
   const onSubmit = (data) => {
     const { confirm_password, ...payload } = data;
     registerUser(payload, {
-      onSuccess: (response) => {
-        // Stocker l'utilisateur en session/store avant redirect
-        // ex: setUser(response.user)  ou  queryClient.setQueryData(...)
-        navigate(ROUTES.HOME, {
-          state: {
-            user: {
-              first_name: payload.first_name,
-              last_name: payload.last_name,
-              email: payload.email,
-            },
-          },
-        });
+      onSuccess: () => {
+        const from = location.state?.from?.pathname;
+        navigate(from ?? ROUTES.HOME, { replace: true });
       },
     });
   };

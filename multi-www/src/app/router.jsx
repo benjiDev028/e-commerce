@@ -44,6 +44,7 @@ import DashboardNotificationsPage from "../features/dashboard/pages/DashboardNot
 import DashboardProfilePage from "../features/dashboard/pages/DashboardProfilePage";
 
 import ErrorBoundary from "../components/ErrorBoundary";
+import CheckoutGate from "../features/checkout/components/CheckoutGate";
 import AdminLayout from "../features/admin/layouts/AdminLayout";
 import AdminOverviewPage from "../features/admin/pages/AdminOverviewPage";
 import AdminUsersPage from "../features/admin/pages/AdminUsersPage";
@@ -205,11 +206,11 @@ export const router = createBrowserRouter([
       {
         path: "/checkout",
         element: (
-          <ProtectedRoute>
+          <CheckoutGate>
             <ErrorBoundary>
               <CheckoutPage />
             </ErrorBoundary>
-          </ProtectedRoute>
+          </CheckoutGate>
         ),
       },
       {
