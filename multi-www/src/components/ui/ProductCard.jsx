@@ -140,7 +140,7 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
               </button>
               <button
                 onClick={handleQuickAdd}
-                className="flex-1 flex items-center justify-center gap-1.5 bg-white py-3 text-[10px] tracking-[0.22em] uppercase font-semibold text-stone-900 hover:bg-stone-900 hover:text-white active:bg-stone-900 active:text-white transition-colors duration-200"
+                className="flex-1 flex items-center justify-center gap-1.5 bg-accent-500 py-3 text-[10px] tracking-[0.22em] uppercase font-semibold text-white hover:bg-accent-600 active:bg-accent-700 transition-colors duration-200"
               >
                 <ShoppingBag size={11} strokeWidth={1.5} />
                 {hasVariants ? "Options" : "Ajouter"}
