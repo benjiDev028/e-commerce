@@ -20,7 +20,7 @@ export const cartApi = {
   checkout: (addressId, addressSnapshot, customerSnapshot, paymentMethod) =>
     cartClient.post("/cart/checkout", {
       delivery_method: "HOME",
-      address_id: addressId,
+      ...(addressId         ? { address_id:         addressId        } : {}),
       ...(addressSnapshot   ? { address_snapshot:  addressSnapshot  } : {}),
       ...(customerSnapshot  ? { customer_snapshot: customerSnapshot } : {}),
       ...(paymentMethod     ? { payment_method:    paymentMethod    } : {}),

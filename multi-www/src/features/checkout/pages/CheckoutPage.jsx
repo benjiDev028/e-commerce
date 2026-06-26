@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -107,9 +107,88 @@ function MastercardLogo({ size = "md" }) {
   );
 }
 
+// ─── Guest — Formulaire coordonnées ─────────────────────────────────────────────
+
+function GuestAddressForm({ info, onChange, onSubmit }) {
+  const isValid =
+    info.first_name.trim() &&
+    info.last_name.trim() &&
+    info.email.includes("@") &&
+    info.street.trim() &&
+    info.city.trim();
+
+  const field = (key, label, placeholder, type = "text") => (
+    <div>
+      <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
+        {label}
+      </label>
+      <input
+        type={type}
+        placeholder={placeholder}
+        value={info[key]}
+        onChange={(e) => onChange({ ...info, [key]: e.target.value })}
+        className="w-full border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300"
+      />
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-sm font-medium text-stone-900">Vos coordonnées</h2>
+      <div className="grid grid-cols-2 gap-3">
+        {field("first_name", "Prénom *", "Jean")}
+        {field("last_name", "Nom *", "Dupont")}
+      </div>
+      {field("email", "Email *", "jean@exemple.com", "email")}
+
+      <div className="border-t border-stone-100 pt-4 space-y-3">
+        <h2 className="text-sm font-medium text-stone-900">Adresse de livraison</h2>
+        {field("street", "Adresse *", "123 Avenue de la Paix")}
+        <div className="grid grid-cols-2 gap-3">
+          {field("city", "Ville *", "Kinshasa")}
+          {field("postal_code", "Code postal", "00243")}
+        </div>
+        {field("province", "Province", "Kinshasa")}
+      </div>
+
+      <div className="flex items-center gap-3 pt-2">
+        <button
+          onClick={onSubmit}
+          disabled={!isValid}
+          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          Continuer →
+        </button>
+        <Link to={ROUTES.CART} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
+          ← Retour au panier
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 // ─── Step 0 — Sélection d'adresse ──────────────────────────────────────────────
 
-function AddressStep({ userId, selected, onSelect, onNext }) {
+function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, onGuestInfoChange }) {
+  if (isGuest) {
+    return (
+      <GuestAddressForm
+        info={guestInfo}
+        onChange={onGuestInfoChange}
+        onSubmit={() => {
+          onSelect({
+            label: `${guestInfo.first_name} ${guestInfo.last_name}`,
+            street: guestInfo.street,
+            city: guestInfo.city,
+            postal_code: guestInfo.postal_code,
+            province: guestInfo.province || "",
+          });
+          onNext();
+        }}
+      />
+    );
+  }
+
   const { data: addresses = [], isLoading } = useQuery({
     queryKey: ["addresses", userId],
     queryFn: () => userApi.getAddresses(userId),
@@ -586,7 +665,7 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onC
 
 // ─── Step 3 — Succès ───────────────────────────────────────────────────────────
 
-function SuccessStep({ orderId, payment }) {
+function SuccessStep({ orderId, payment, isGuest }) {
   const op = OPERATORS.find((o) => o.id === payment?.operator);
 
   return (
@@ -619,12 +698,21 @@ function SuccessStep({ orderId, payment }) {
         </div>
       )}
       <div className="flex items-center justify-center gap-3">
-        <Link
-          to={ROUTES.ACCOUNT_ORDERS}
-          className="text-xs text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
-        >
-          Mes commandes
-        </Link>
+        {isGuest ? (
+          <Link
+            to={ROUTES.REGISTER}
+            className="text-xs text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
+          >
+            Créer un compte
+          </Link>
+        ) : (
+          <Link
+            to={ROUTES.ACCOUNT_ORDERS}
+            className="text-xs text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
+          >
+            Mes commandes
+          </Link>
+        )}
         <Link to={ROUTES.HOME} className="text-xs text-stone-500 hover:text-stone-900 transition-colors">
           Continuer mes achats
         </Link>
@@ -637,12 +725,23 @@ function SuccessStep({ orderId, payment }) {
 
 export default function CheckoutPage() {
   const queryClient = useQueryClient();
+  const location = useLocation();
   const { data: cart, isLoading } = useCartQuery();
   const user = useAuthStore((s) => s.user);
+  const isGuest = !user && location.state?.isGuest;
 
   const [step, setStep] = useState(0);
   const [address, setAddress] = useState(null);
   const [orderId, setOrderId] = useState(null);
+  const [guestInfo, setGuestInfo] = useState({
+    first_name: "",
+    last_name: "",
+    email: "",
+    street: "",
+    city: "",
+    postal_code: "",
+    province: "",
+  });
   const [payment, setPayment] = useState({
     type: "mobile_money",
     operator: null,
@@ -693,13 +792,27 @@ export default function CheckoutPage() {
   }
 
   const handleConfirm = () => {
-    const customerSnapshot = user
-      ? { first_name: user.first_name, last_name: user.last_name, email: user.email }
-      : null;
     const paymentMethod = payment.type === "mobile_money"
       ? { method: "mobile_money", operator: payment.operator, phone: `${payment.countryCode}${payment.phone}` }
       : { method: "card", card_type: payment.cardType };
-    placeOrder({ addressId: address.id, addressSnapshot: address, customerSnapshot, paymentMethod });
+
+    if (isGuest) {
+      placeOrder({
+        addressId: null,
+        addressSnapshot: address,
+        customerSnapshot: {
+          first_name: guestInfo.first_name,
+          last_name: guestInfo.last_name,
+          email: guestInfo.email,
+        },
+        paymentMethod,
+      });
+    } else {
+      const customerSnapshot = user
+        ? { first_name: user.first_name, last_name: user.last_name, email: user.email }
+        : null;
+      placeOrder({ addressId: address.id, addressSnapshot: address, customerSnapshot, paymentMethod });
+    }
   };
 
   return (
@@ -739,6 +852,9 @@ export default function CheckoutPage() {
               selected={address}
               onSelect={setAddress}
               onNext={() => setStep(1)}
+              isGuest={isGuest}
+              guestInfo={guestInfo}
+              onGuestInfoChange={setGuestInfo}
             />
           )}
           {step === 1 && (
@@ -761,7 +877,7 @@ export default function CheckoutPage() {
               isPending={isPending}
             />
           )}
-          {step === 3 && <SuccessStep orderId={orderId} payment={payment} />}
+          {step === 3 && <SuccessStep orderId={orderId} payment={payment} isGuest={isGuest} />}
         </div>
       </div>
     </div>

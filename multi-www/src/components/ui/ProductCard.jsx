@@ -11,6 +11,7 @@ import { useInView } from "../../hooks/useInView";
 import { useAddToCart } from "../../hooks/useCart";
 import { useQuickViewStore } from "../../store/quickViewStore";
 import WishlistButton from "./WishlistButton";
+import RatingStars from "./RatingStars";
 
 export default function ProductCard({ product, isNew = false, index = 0, animate = true }) {
   const [ref, inView] = useInView();
@@ -166,6 +167,9 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
           <p className="text-[10px] text-stone-400 uppercase tracking-wider">
             {product.category.name}
           </p>
+        )}
+        {product.review_count > 0 && (
+          <RatingStars rating={product.rating ?? 0} count={product.review_count} className="pt-0.5" />
         )}
         <p className="text-sm font-semibold text-stone-900 pt-1.5 tracking-wide">
           {formatPrice(product.price, product.currency)}

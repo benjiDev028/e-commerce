@@ -198,10 +198,12 @@ export default function ProductPage() {
           {/* Thumbnails */}
           {allImages.length > 1 && (
             <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
-              {allImages.map((img) => (
+              {allImages.map((img, i) => (
                 <button
                   key={img.id ?? img.url}
                   onClick={() => setSelectedImage(img.url)}
+                  aria-label={`Image ${i + 1}`}
+                  aria-pressed={displayImage === resolveImageUrl(img.url)}
                   className={cn(
                     "w-16 h-16 bg-stone-100 overflow-hidden border-2 transition-colors shrink-0",
                     displayImage === resolveImageUrl(img.url)
@@ -222,7 +224,7 @@ export default function ProductPage() {
           {product.tenant_name && (
             <Link
               to={ROUTES.SHOP(shopSlug)}
-              className="text-[11px] uppercase tracking-widest text-accent-500 hover:text-accent-600 transition-colors mb-3"
+              className="text-[11px] uppercase tracking-widest text-stone-400 hover:text-stone-700 transition-colors mb-3"
             >
               {product.tenant_name}
             </Link>
@@ -288,14 +290,16 @@ export default function ProductPage() {
                   <button
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
                     disabled={qty <= 1}
+                    aria-label="Diminuer la quantité"
                     className="w-10 h-10 flex items-center justify-center text-stone-500 hover:text-stone-900 disabled:opacity-30 transition-colors"
                   >
                     <Minus size={13} strokeWidth={1.5} />
                   </button>
-                  <span className="w-10 text-center text-sm font-medium text-stone-900">{qty}</span>
+                  <span className="w-10 text-center text-sm font-medium text-stone-900" aria-live="polite" aria-label={`Quantité : ${qty}`}>{qty}</span>
                   <button
                     onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
                     disabled={qty >= maxQty}
+                    aria-label="Augmenter la quantité"
                     className="w-10 h-10 flex items-center justify-center text-stone-500 hover:text-stone-900 disabled:opacity-30 transition-colors"
                   >
                     <Plus size={13} strokeWidth={1.5} />
@@ -309,7 +313,7 @@ export default function ProductPage() {
               ref={ctaRef}
               onClick={handleAddToCart}
               disabled={!inStock || (hasVariants && !allAttrsSelected)}
-              className="w-full flex items-center justify-center gap-2 bg-accent-500 text-white py-4 text-xs font-medium tracking-[0.18em] uppercase hover:bg-accent-600 active:bg-accent-700 active:scale-[0.99] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 bg-accent-500 text-white py-4 text-xs font-medium tracking-[0.18em] uppercase hover:bg-accent-600 active:bg-accent-700 active:scale-[0.99] transition-all disabled:bg-stone-200 disabled:text-stone-400 disabled:cursor-not-allowed"
             >
               <ShoppingBag size={14} strokeWidth={1.5} />
               {!inStock ? "Indisponible" : "Ajouter au panier"}
@@ -378,7 +382,7 @@ export default function ProductPage() {
           <button
             onClick={handleAddToCart}
             disabled={!inStock || (hasVariants && !allAttrsSelected)}
-            className="shrink-0 flex items-center gap-2 bg-accent-500 text-white px-6 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase hover:bg-accent-600 active:bg-accent-700 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            className="shrink-0 flex items-center gap-2 bg-accent-500 text-white px-6 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase hover:bg-accent-600 active:bg-accent-700 active:scale-95 transition-all disabled:bg-stone-200 disabled:text-stone-400 disabled:cursor-not-allowed"
           >
             <ShoppingBag size={13} strokeWidth={1.5} />
             {!inStock ? "Indisponible" : "Ajouter au panier"}
