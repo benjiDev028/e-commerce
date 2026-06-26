@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import {
   ShoppingBag, CreditCard, RefreshCw, Store, AlertOctagon, Bell,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useNotificationStore } from "../../../store/notificationStore";
 import { cn } from "../../../utils/cn";
 
@@ -61,7 +62,10 @@ export default function DashboardNotificationsPage() {
   const count = unreadCount();
 
   const handleClick = (notif) => {
-    markAsRead(notif.id);
+    if (!notif.read) {
+      markAsRead(notif.id);
+      toast.success("Notification marquée comme lue");
+    }
     if (notif.link) navigate(notif.link);
   };
 
@@ -80,8 +84,8 @@ export default function DashboardNotificationsPage() {
         </div>
         {count > 0 && (
           <button
-            onClick={markAllAsRead}
-            className="text-xs text-stone-500 border border-stone-200 px-4 py-2 hover:bg-stone-50 hover:text-stone-900 transition-colors"
+            onClick={() => { markAllAsRead(); toast.success("Toutes les notifications ont été lues"); }}
+            className="text-xs text-stone-500 border border-stone-200 px-4 py-2.5 hover:bg-stone-50 hover:text-stone-900 transition-colors"
           >
             Tout marquer comme lu
           </button>
@@ -97,7 +101,7 @@ export default function DashboardNotificationsPage() {
         </div>
       ) : (
         <div className="bg-white border border-stone-100 divide-y divide-stone-50">
-          {notifications.map((n) => {
+          {notifications.slice(0, 30).map((n) => {
             const cfg = TYPE_CONFIG[n.type] ?? {
               icon: Bell, color: "text-stone-500", bg: "bg-stone-100",
             };
