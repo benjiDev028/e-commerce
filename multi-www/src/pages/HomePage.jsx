@@ -64,12 +64,6 @@ const TESTIMONIALS = [
   },
 ];
 
-// 4 copies so the marquee always fills any screen width seamlessly
-const TICKER_ITEMS = [
-  "Mode", "Maison", "Électronique", "Sport",
-  "Beauté", "Alimentation", "Livres", "Jouets",
-];
-const TICKER_TRACK = [...TICKER_ITEMS, ...TICKER_ITEMS, ...TICKER_ITEMS, ...TICKER_ITEMS];
 
 // ─── FadeIn wrapper ─────────────────────────────────────────────────────────────
 
@@ -141,7 +135,7 @@ function ProductSkeleton() {
 export default function HomePage() {
   const { data: productsData, isLoading: productsLoading } = useQuery({
     queryKey: ["featured-products"],
-    queryFn:  () => productApi.getAll({ sort: "newest", limit: 8 }),
+    queryFn:  () => productApi.getAll({ sort: "newest", limit: 4 }),
     staleTime: 1000 * 60 * 5,
     retry: 1,
   });
@@ -207,20 +201,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ── MARQUEE TICKER ───────────────────────────────────────────────────── */}
-      <div className="bg-stone-900 py-3.5 overflow-hidden">
-        <div className="flex animate-marquee whitespace-nowrap">
-          {TICKER_TRACK.map((item, i) => (
-            <span key={i} className="inline-flex items-center shrink-0">
-              <span className="text-[10px] font-medium tracking-[0.35em] uppercase text-white/50">
-                {item}
-              </span>
-              <span className="mx-8 text-accent-500 text-[8px]">◆</span>
-            </span>
-          ))}
-        </div>
-      </div>
-
       {/* ── STATS STRIP ──────────────────────────────────────────────────────── */}
       <section className="bg-stone-50 border-b border-stone-100">
         <div className="max-w-7xl mx-auto px-6 py-10">
@@ -246,7 +226,7 @@ export default function HomePage() {
           </div>
           <Link
             to={ROUTES.SHOPS}
-            className="hidden md:inline-flex items-center gap-2 text-xs text-stone-400 hover:text-gray-900 transition-colors tracking-wider uppercase"
+            className="inline-flex items-center gap-2 text-xs text-stone-400 hover:text-gray-900 transition-colors tracking-wider uppercase"
           >
             Tout voir <ArrowRight size={12} strokeWidth={1.5} />
           </Link>
@@ -254,8 +234,8 @@ export default function HomePage() {
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {catsLoading
-            ? Array.from({ length: 8 }).map((_, i) => <CategorySkeleton key={i} />)
-            : categories.filter((c) => !c.parent_id).slice(0, 8).map((cat, i) => (
+            ? Array.from({ length: 4 }).map((_, i) => <CategorySkeleton key={i} />)
+            : categories.filter((c) => !c.parent_id).slice(0, 4).map((cat, i) => (
                 <CategoryCard key={cat.id} category={cat} index={i} />
               ))
           }
@@ -284,7 +264,7 @@ export default function HomePage() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-12">
             {productsLoading
-              ? Array.from({ length: 8 }).map((_, i) => <ProductSkeleton key={i} />)
+              ? Array.from({ length: 4 }).map((_, i) => <ProductSkeleton key={i} />)
               : products.length > 0
               ? products.map((p, i) => <ProductCard key={p.id} product={p} isNew index={i} />)
               : Array.from({ length: 4 }).map((_, i) => (
@@ -310,10 +290,6 @@ export default function HomePage() {
       </section>
 
       <div className="h-px bg-stone-100" />
-     <div className="h-px bg-stone-100" />
-
-
-     <div className="h-px bg-stone-100" />
 
       {/* ── UNIVERS — Maison & Électronique ─────────────────────────────────── */}
       <section className="bg-stone-50 py-24">

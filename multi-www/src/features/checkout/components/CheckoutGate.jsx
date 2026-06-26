@@ -1,4 +1,4 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ShoppingBag } from "lucide-react";
 import { useAuthStore } from "../../../store/authStore";
 import { ROUTES } from "../../../constants/routes";
@@ -6,8 +6,9 @@ import { ROUTES } from "../../../constants/routes";
 export default function CheckoutGate({ children }) {
   const token = useAuthStore((s) => s.token);
   const location = useLocation();
+  const navigate = useNavigate();
 
-  if (token) return children;
+  if (token || location.state?.isGuest) return children;
 
   return (
     <div className="max-w-sm mx-auto px-6 py-20 text-center">
@@ -19,7 +20,7 @@ export default function CheckoutGate({ children }) {
         Presque là !
       </h1>
       <p className="text-sm text-stone-500 leading-relaxed mb-8">
-        Connectez-vous ou créez votre compte pour finaliser votre commande.
+        Connectez-vous, créez un compte ou continuez sans inscription.
         <br />
         Votre panier est sauvegardé.
       </p>
@@ -39,6 +40,12 @@ export default function CheckoutGate({ children }) {
         >
           Créer un compte
         </Link>
+        <button
+          onClick={() => navigate(ROUTES.CHECKOUT, { state: { isGuest: true }, replace: true })}
+          className="w-full py-3 text-stone-400 text-xs font-medium tracking-[0.18em] uppercase hover:text-stone-700 transition-colors"
+        >
+          Continuer sans compte →
+        </button>
       </div>
 
       <p className="text-[11px] text-stone-400 mt-6">
