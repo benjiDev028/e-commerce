@@ -117,6 +117,8 @@ export default function RegisterForm() {
           id="number_phone"
           type="tel"
           placeholder="+5142342121"
+          autoComplete="tel"
+          inputMode="tel"
           className={`auth-field__input${errors.number_phone ? " auth-field__input--error" : ""}`}
           {...register("number_phone")}
         />
