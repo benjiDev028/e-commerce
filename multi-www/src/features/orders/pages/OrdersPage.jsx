@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Package, ChevronRight } from "lucide-react";
@@ -46,6 +47,11 @@ export default function OrdersPage() {
 
   const orders = data?.data ?? [];
 
+  useEffect(() => {
+    document.title = "Mes commandes — MultiShop";
+    return () => { document.title = "MultiShop"; };
+  }, []);
+
   return (
     <div className="space-y-6">
       <div>
@@ -55,70 +61,111 @@ export default function OrdersPage() {
         </p>
       </div>
 
-      <div className="bg-white border border-stone-100 overflow-x-auto">
-        {isError ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <Package size={32} strokeWidth={1} className="text-stone-200 mb-3" />
-            <p className="text-sm text-stone-500">Impossible de charger vos commandes.</p>
-          </div>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-stone-100 bg-stone-50">
-                {["Commande", "Date", "Statut", "Total", ""].map((h) => (
-                  <th key={h} className="text-left text-[10px] font-medium text-stone-400 uppercase tracking-wide px-5 py-3.5">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading ? (
-                Array.from({ length: 3 }).map((_, i) => <OrderRowSkeleton key={i} />)
-              ) : orders.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-5 py-16 text-center">
-                    <Package size={32} strokeWidth={1} className="text-stone-200 mx-auto mb-3" />
-                    <p className="text-sm font-medium text-stone-900 mb-1">Aucune commande pour l'instant</p>
-                    <p className="text-xs text-stone-400">Vos commandes apparaîtront ici.</p>
-                  </td>
-                </tr>
-              ) : (
-                orders.map((order) => {
+      {isError ? (
+        <div className="bg-white border border-stone-100 flex flex-col items-center justify-center py-16 text-center">
+          <Package size={32} strokeWidth={1} className="text-stone-200 mb-3" />
+          <p className="text-sm text-stone-500">Impossible de charger vos commandes.</p>
+        </div>
+      ) : orders.length === 0 && !isLoading ? (
+        <div className="bg-white border border-stone-100 flex flex-col items-center justify-center py-16 text-center">
+          <Package size={32} strokeWidth={1} className="text-stone-200 mx-auto mb-3" />
+          <p className="text-sm font-medium text-stone-900 mb-1">Aucune commande pour l'instant</p>
+          <p className="text-xs text-stone-400">Vos commandes apparaîtront ici.</p>
+        </div>
+      ) : (
+        <>
+          {/* ── Vue mobile : cartes empilées ── */}
+          <div className="md:hidden space-y-2">
+            {isLoading
+              ? Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="bg-white border border-stone-100 p-4 animate-pulse space-y-2">
+                    <div className="h-3 bg-stone-100 rounded w-1/3" />
+                    <div className="h-3 bg-stone-100 rounded w-1/2" />
+                    <div className="h-3 bg-stone-100 rounded w-1/4" />
+                  </div>
+                ))
+              : orders.map((order) => {
                   const s = STATUS[order.status] ?? { label: order.status, cls: "bg-stone-100 text-stone-500" };
                   const total = order.total ?? 0;
+                  const date  = order.created_at ? fmtDate(order.created_at) : order.date ? fmtDate(order.date) : "—";
                   return (
-                    <tr key={order.id} className="border-b border-stone-50 last:border-0 hover:bg-stone-50/50 transition-colors">
-                      <td className="px-5 py-4">
+                    <Link
+                      key={order.id}
+                      to={ROUTES.ACCOUNT_ORDER_DETAIL(order.id)}
+                      className="block bg-white border border-stone-100 p-4 hover:border-stone-300 transition-colors"
+                    >
+                      <div className="flex items-start justify-between mb-2">
                         <span className="text-xs font-mono text-stone-600">
                           #{typeof order.id === "string" ? order.id.slice(-8).toUpperCase() : order.id}
                         </span>
-                      </td>
-                      <td className="px-5 py-4 text-xs text-stone-500">
-                        {order.created_at ? fmtDate(order.created_at) : order.date ? fmtDate(order.date) : "—"}
-                      </td>
-                      <td className="px-5 py-4">
                         <span className={cn("text-xs px-2 py-0.5 font-medium", s.cls)}>{s.label}</span>
-                      </td>
-                      <td className="px-5 py-4 text-sm font-medium text-stone-900">
-                        {formatPrice(total, order.currency ?? "CAD")}
-                      </td>
-                      <td className="px-5 py-4 text-right">
-                        <Link
-                          to={ROUTES.ACCOUNT_ORDER_DETAIL(order.id)}
-                          className="inline-flex items-center gap-0.5 text-xs text-stone-400 hover:text-stone-900 transition-colors"
-                        >
-                          Détail <ChevronRight size={12} strokeWidth={1.5} />
-                        </Link>
-                      </td>
-                    </tr>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-stone-400">{date}</span>
+                        <span className="text-sm font-semibold text-stone-900">
+                          {formatPrice(total, order.currency ?? "CAD")}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-end mt-2">
+                        <span className="text-xs text-stone-400 flex items-center gap-0.5">
+                          Voir le détail <ChevronRight size={11} strokeWidth={1.5} />
+                        </span>
+                      </div>
+                    </Link>
                   );
-                })
-              )}
-            </tbody>
-          </table>
-        )}
-      </div>
+                })}
+          </div>
+
+          {/* ── Vue desktop : tableau ── */}
+          <div className="hidden md:block bg-white border border-stone-100">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-stone-100 bg-stone-50">
+                  {["Commande", "Date", "Statut", "Total", ""].map((h) => (
+                    <th key={h} className="text-left text-[10px] font-medium text-stone-400 uppercase tracking-wide px-5 py-3.5">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {isLoading
+                  ? Array.from({ length: 3 }).map((_, i) => <OrderRowSkeleton key={i} />)
+                  : orders.map((order) => {
+                      const s = STATUS[order.status] ?? { label: order.status, cls: "bg-stone-100 text-stone-500" };
+                      const total = order.total ?? 0;
+                      return (
+                        <tr key={order.id} className="border-b border-stone-50 last:border-0 hover:bg-stone-50/50 transition-colors">
+                          <td className="px-5 py-4">
+                            <span className="text-xs font-mono text-stone-600">
+                              #{typeof order.id === "string" ? order.id.slice(-8).toUpperCase() : order.id}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-xs text-stone-500">
+                            {order.created_at ? fmtDate(order.created_at) : order.date ? fmtDate(order.date) : "—"}
+                          </td>
+                          <td className="px-5 py-4">
+                            <span className={cn("text-xs px-2 py-0.5 font-medium", s.cls)}>{s.label}</span>
+                          </td>
+                          <td className="px-5 py-4 text-sm font-medium text-stone-900">
+                            {formatPrice(total, order.currency ?? "CAD")}
+                          </td>
+                          <td className="px-5 py-4 text-right">
+                            <Link
+                              to={ROUTES.ACCOUNT_ORDER_DETAIL(order.id)}
+                              className="inline-flex items-center gap-0.5 text-xs text-stone-400 hover:text-stone-900 transition-colors"
+                            >
+                              Détail <ChevronRight size={12} strokeWidth={1.5} />
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </div>
   );
 }

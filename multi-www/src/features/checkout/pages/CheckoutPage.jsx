@@ -17,6 +17,33 @@ import { cn } from "../../../utils/cn";
 
 const STEPS = ["Adresse", "Paiement", "Confirmation", "Succès"];
 
+// ─── Validateurs paiement ────────────────────────────────────────────────────────
+
+function isValidLuhn(number) {
+  const digits = number.replace(/\D/g, "");
+  if (digits.length < 13 || digits.length > 19) return false;
+  let sum = 0;
+  let isEven = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let d = parseInt(digits[i], 10);
+    if (isEven) { d *= 2; if (d > 9) d -= 9; }
+    sum += d;
+    isEven = !isEven;
+  }
+  return sum % 10 === 0;
+}
+
+function isValidExpiry(expiry) {
+  const match = expiry.match(/^(\d{2})\/(\d{2})$/);
+  if (!match) return false;
+  const month = parseInt(match[1], 10);
+  const year  = parseInt(match[2], 10) + 2000;
+  if (month < 1 || month > 12) return false;
+  const now = new Date();
+  const expiryDate = new Date(year, month - 1 + 1, 1); // 1er du mois suivant l'expiry
+  return expiryDate > now;
+}
+
 // ─── Données paiement ───────────────────────────────────────────────────────────
 
 const OPERATORS = [
@@ -163,9 +190,11 @@ function AddressStep({ userId, selected, onSelect, onNext }) {
 
 function PaymentStep({ payment, onChange, onNext, onBack }) {
   const [tab, setTab] = useState(payment.type ?? "mobile_money");
+  const [touched, setTouched] = useState({});
 
   const handleTabChange = (type) => {
     setTab(type);
+    setTouched({});
     onChange({ ...payment, type, operator: null, cardType: type === "card" ? "visa" : null });
   };
 
@@ -179,14 +208,28 @@ function PaymentStep({ payment, onChange, onNext, onBack }) {
 
   const selectedOp = OPERATORS.find((o) => o.id === payment.operator);
 
+  // Erreurs de validation carte
+  const cardErrors = {
+    cardNumber: payment.cardNumber && !isValidLuhn(payment.cardNumber)
+      ? "Numéro de carte invalide"
+      : null,
+    cardExpiry: payment.cardExpiry.length === 5 && !isValidExpiry(payment.cardExpiry)
+      ? "Date expirée ou invalide"
+      : null,
+    cardCvv: payment.cardCvv.length > 0 && payment.cardCvv.length < 3
+      ? "CVV invalide (3 chiffres minimum)"
+      : null,
+  };
+
+  const cardValid =
+    payment.cardHolder.trim().length > 0 &&
+    isValidLuhn(payment.cardNumber) &&
+    isValidExpiry(payment.cardExpiry) &&
+    payment.cardCvv.length >= 3;
+
   const canContinue = tab === "mobile_money"
     ? !!(payment.operator && payment.phone.length >= 8)
-    : !!(
-        payment.cardHolder.trim() &&
-        payment.cardNumber.replace(/\s/g, "").length === 16 &&
-        payment.cardExpiry.length === 5 &&
-        payment.cardCvv.length >= 3
-      );
+    : cardValid;
 
   return (
     <div className="space-y-6">
@@ -354,7 +397,14 @@ function PaymentStep({ payment, onChange, onNext, onBack }) {
                 onChange={(e) =>
                   onChange({ ...payment, cardNumber: formatCardNumber(e.target.value) })
                 }
-                className="w-full border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300 pr-16 tracking-widest"
+                onBlur={() => setTouched((t) => ({ ...t, cardNumber: true }))}
+                aria-invalid={!!(touched.cardNumber && cardErrors.cardNumber)}
+                className={cn(
+                  "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300 pr-16 tracking-widest",
+                  touched.cardNumber && cardErrors.cardNumber
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-stone-200 focus:border-stone-400"
+                )}
               />
               <div className="absolute right-3 top-1/2 -translate-y-1/2">
                 {payment.cardType === "visa"
@@ -362,6 +412,9 @@ function PaymentStep({ payment, onChange, onNext, onBack }) {
                   : <MastercardLogo size="sm" />}
               </div>
             </div>
+            {touched.cardNumber && cardErrors.cardNumber && (
+              <p className="text-[11px] text-red-500 mt-1">{cardErrors.cardNumber}</p>
+            )}
           </div>
 
           {/* Expiration + CVV */}
@@ -378,8 +431,18 @@ function PaymentStep({ payment, onChange, onNext, onBack }) {
                 onChange={(e) =>
                   onChange({ ...payment, cardExpiry: formatExpiry(e.target.value) })
                 }
-                className="w-full border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300 tracking-widest"
+                onBlur={() => setTouched((t) => ({ ...t, cardExpiry: true }))}
+                aria-invalid={!!(touched.cardExpiry && cardErrors.cardExpiry)}
+                className={cn(
+                  "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300 tracking-widest",
+                  touched.cardExpiry && cardErrors.cardExpiry
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-stone-200 focus:border-stone-400"
+                )}
               />
+              {touched.cardExpiry && cardErrors.cardExpiry && (
+                <p className="text-[11px] text-red-500 mt-1">{cardErrors.cardExpiry}</p>
+              )}
             </div>
             <div>
               <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
@@ -393,8 +456,18 @@ function PaymentStep({ payment, onChange, onNext, onBack }) {
                 onChange={(e) =>
                   onChange({ ...payment, cardCvv: e.target.value.replace(/\D/g, "").slice(0, 4) })
                 }
-                className="w-full border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300"
+                onBlur={() => setTouched((t) => ({ ...t, cardCvv: true }))}
+                aria-invalid={!!(touched.cardCvv && cardErrors.cardCvv)}
+                className={cn(
+                  "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
+                  touched.cardCvv && cardErrors.cardCvv
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-stone-200 focus:border-stone-400"
+                )}
               />
+              {touched.cardCvv && cardErrors.cardCvv && (
+                <p className="text-[11px] text-red-500 mt-1">{cardErrors.cardCvv}</p>
+              )}
             </div>
           </div>
         </div>
@@ -586,6 +659,12 @@ export default function CheckoutPage() {
   const total    = cart?.total ?? 0;
   const currency = cart?.currency ?? "CAD";
 
+  useEffect(() => {
+    const titles = ["Adresse de livraison", "Mode de paiement", "Confirmation", "Commande confirmée"];
+    document.title = `${titles[step] ?? "Commande"} — MultiShop`;
+    return () => { document.title = "MultiShop"; };
+  }, [step]);
+
   const { mutate: placeOrder, isPending } = useMutation({
     mutationFn: ({ addressId, addressSnapshot, customerSnapshot, paymentMethod }) =>
       cartApi.checkout(addressId, addressSnapshot, customerSnapshot, paymentMethod),
@@ -597,7 +676,7 @@ export default function CheckoutPage() {
       setStep(3);
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.detail ?? "Erreur lors de la commande");
+      toast.error(err?.response?.data?.detail ?? "Erreur lors de la commande", { duration: 6000 });
     },
   });
 
@@ -637,10 +716,18 @@ export default function CheckoutPage() {
       </header>
 
       {/* Stepper */}
-      <div className="bg-white border-b border-stone-100 px-6 py-5 flex justify-center">
+      <div className="bg-white border-b border-stone-100 px-6 py-5 flex flex-col items-center gap-2">
         <div className="w-full max-w-lg">
           <Stepper steps={STEPS} current={step} />
         </div>
+        {step < STEPS.length - 1 && (
+          <p className="text-[11px] text-stone-400" aria-live="polite">
+            Étape {step + 1} sur {STEPS.length - 1} —{" "}
+            {STEPS.length - 1 - step - 1 > 0
+              ? `encore ${STEPS.length - 1 - step - 1} étape${STEPS.length - 1 - step - 1 > 1 ? "s" : ""}`
+              : "dernière étape avant confirmation"}
+          </p>
+        )}
       </div>
 
       {/* Contenu */}

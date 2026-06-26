@@ -399,8 +399,10 @@ export function Navbar({ variant = "default", className }) {
             {/* Panier */}
             <button
               onClick={openCart}
+              data-cart-trigger
               className={cn("relative p-1 transition-colors", iconClass(variant))}
-              aria-label="Panier"
+              aria-label={`Panier${cartCount > 0 ? ` — ${cartCount} article${cartCount > 1 ? "s" : ""}` : ""}`}
+              aria-haspopup="dialog"
             >
               <ShoppingBag size={20} strokeWidth={1.5} />
               {cartCount > 0 && (

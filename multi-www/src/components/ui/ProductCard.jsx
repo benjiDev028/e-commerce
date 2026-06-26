@@ -71,6 +71,8 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
               <img
                 src={mainImage}
                 alt={product.title}
+                loading="lazy"
+                decoding="async"
                 className={cn(
                   "absolute inset-0 w-full h-full object-cover transition-all duration-700 ease-out group-hover:scale-[1.04]",
                   hoverImage ? "transition-opacity duration-500" : "",
@@ -81,7 +83,10 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
               {hoverImage && (
                 <img
                   src={hoverImage}
-                  alt={product.title}
+                  alt={`${product.title} — vue alternative`}
+                  loading="lazy"
+                  decoding="async"
+                  aria-hidden="true"
                   className={cn(
                     "absolute inset-0 w-full h-full object-cover transition-opacity duration-500 group-hover:scale-[1.04]",
                     hovered ? "opacity-100" : "opacity-0"
@@ -118,24 +123,24 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
           )}
         </div>
 
-        {/* Wishlist */}
-        <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+        {/* Wishlist — toujours visible sur mobile, hover sur desktop */}
+        <div className="absolute top-3 right-3 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
           <WishlistButton product={product} />
         </div>
 
-        {/* Bottom actions */}
+        {/* Bottom actions — toujours visible sur mobile, hover sur desktop */}
         {!isOutOfStock && (
-          <div className="absolute inset-x-0 bottom-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out">
+          <div className="absolute inset-x-0 bottom-0 sm:translate-y-full sm:group-hover:translate-y-0 transition-transform duration-300 ease-out">
             <div className="flex">
               <button
                 onClick={handleQuickView}
-                className="flex-1 flex items-center justify-center bg-white/95 py-3 text-[10px] tracking-[0.2em] uppercase font-semibold text-stone-700 hover:bg-stone-900 hover:text-white transition-colors duration-200 border-r border-stone-200"
+                className="flex-1 flex items-center justify-center bg-white/95 py-3 text-[10px] tracking-[0.2em] uppercase font-semibold text-stone-700 hover:bg-stone-900 hover:text-white active:bg-stone-900 active:text-white transition-colors duration-200 border-r border-stone-200"
               >
                 Aperçu
               </button>
               <button
                 onClick={handleQuickAdd}
-                className="flex-1 flex items-center justify-center gap-1.5 bg-white py-3 text-[10px] tracking-[0.22em] uppercase font-semibold text-stone-900 hover:bg-stone-900 hover:text-white transition-colors duration-200"
+                className="flex-1 flex items-center justify-center gap-1.5 bg-white py-3 text-[10px] tracking-[0.22em] uppercase font-semibold text-stone-900 hover:bg-stone-900 hover:text-white active:bg-stone-900 active:text-white transition-colors duration-200"
               >
                 <ShoppingBag size={11} strokeWidth={1.5} />
                 {hasVariants ? "Options" : "Ajouter"}
