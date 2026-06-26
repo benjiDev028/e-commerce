@@ -128,9 +128,14 @@ function BellDropdown() {
   const preview = notifications.slice(0, 5);
 
   useEffect(() => {
-    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    const onMouse = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onMouse);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onMouse);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   const handleClick = (notif) => {
@@ -143,7 +148,10 @@ function BellDropdown() {
     <div ref={ref} className="relative shrink-0">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="relative text-stone-400 hover:text-stone-900 transition-colors"
+        aria-label="Notifications"
+        aria-haspopup="true"
+        aria-expanded={open}
+        className="relative p-2 text-stone-400 hover:text-stone-900 transition-colors"
       >
         <Bell size={18} strokeWidth={1.5} />
         {count > 0 && (
@@ -161,7 +169,7 @@ function BellDropdown() {
             {count > 0 && (
               <button
                 onClick={() => { markAllAsRead(); }}
-                className="text-[10px] text-stone-400 hover:text-stone-900 transition-colors"
+                className="text-[10px] text-stone-400 hover:text-stone-900 transition-colors px-2 py-1.5"
               >
                 Tout marquer comme lu
               </button>
