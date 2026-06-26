@@ -2,15 +2,14 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { useResetPassword } from "../hooks/useResetPassword";
 import { ROUTES } from "../../../constants/routes";
 
 const schema = z
   .object({
-    email: z.string().email("Adresse email invalide"),
-    code: z.string().length(6, "Le code doit contenir 6 chiffres"),
+    code: z.string().length(6, "Le code doit contenir 6 chiffres").regex(/^\d+$/, "Chiffres uniquement"),
     new_password: z.string().min(8, "Minimum 8 caractères"),
     confirm_password: z.string(),
   })
@@ -20,6 +19,8 @@ const schema = z
   });
 
 export default function ResetPasswordForm() {
+  const location = useLocation();
+  const email = location.state?.email ?? "";
   const { mutate, isPending, error } = useResetPassword();
   const [showPassword, setShowPassword] = useState(false);
 
@@ -27,27 +28,33 @@ export default function ResetPasswordForm() {
     resolver: zodResolver(schema),
   });
 
-  const onSubmit = ({ email, code, new_password }) =>
+  const onSubmit = ({ code, new_password }) =>
     mutate({ email, code, new_password });
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="auth-form">
 
-      <div className="auth-field">
-        <label htmlFor="email" className="auth-field__label">Adresse e-mail</label>
-        <input
-          id="email"
-          type="email"
-          placeholder="exemple@domaine.com"
-          autoComplete="email"
-          className={`auth-field__input${errors.email ? " auth-field__input--error" : ""}`}
-          {...register("email")}
-        />
-        {errors.email && <p className="auth-field__error">{errors.email.message}</p>}
+      {/* Email — affiché en lecture seule */}
+      {email && (
+        <div className="auth-field">
+          <p className="auth-field__label">Code envoyé à</p>
+          <p className="text-sm text-stone-600 bg-stone-50 border border-stone-200 px-3 py-2.5 truncate">
+            {email}
+          </p>
+        </div>
+      )}
+
+      {/* Étape 1 sur 2 */}
+      <div className="flex items-center gap-2 mb-1">
+        <div className="flex gap-1">
+          <span className="h-1 w-6 bg-stone-300 rounded-full" />
+          <span className="h-1 w-6 bg-stone-900 rounded-full" />
+        </div>
+        <span className="text-[11px] text-stone-400">Étape 2 sur 2</span>
       </div>
 
       <div className="auth-field">
-        <label htmlFor="code" className="auth-field__label">Code reçu (6 chiffres)</label>
+        <label htmlFor="code" className="auth-field__label">Code reçu par e-mail (6 chiffres)</label>
         <input
           id="code"
           type="text"
@@ -67,7 +74,7 @@ export default function ResetPasswordForm() {
           <input
             id="new_password"
             type={showPassword ? "text" : "password"}
-            placeholder="••••••••"
+            placeholder="Minimum 8 caractères"
             autoComplete="new-password"
             className={`auth-field__input${errors.new_password ? " auth-field__input--error" : ""}`}
             {...register("new_password")}
@@ -110,7 +117,7 @@ export default function ResetPasswordForm() {
       </button>
 
       <p className="auth-footer">
-        Pas encore de code ?{" "}
+        Pas reçu le code ?{" "}
         <Link to={ROUTES.FORGOT_PASSWORD}>Renvoyer un code</Link>
       </p>
     </form>
