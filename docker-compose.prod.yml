@@ -122,6 +122,7 @@ services:
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
+      ALLOWED_ORIGINS: '["http://localhost:9005"]'
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9002:9002"
@@ -173,6 +174,7 @@ services:
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
+      ALLOWED_ORIGINS: '["http://localhost:9005"]'
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9001:9001"
@@ -222,6 +224,7 @@ services:
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
+      ALLOWED_ORIGINS: '["http://localhost:9005"]'
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9003:9003"
@@ -273,6 +276,7 @@ services:
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
+      ALLOWED_ORIGINS: '["http://localhost:9005"]'
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9004:9004"
