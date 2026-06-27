@@ -2,10 +2,17 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
 from contextlib import asynccontextmanager
+from app.core.config import settings
 from app.core.logging import setup_logging, get_logger
 from app.api.endpoints.admin_router import router as admin_router
 from app.core.auth_middleware import AuthLoggingMiddleware
+from app.core.rate_limit import limiter
+from app.core.redis_client import close_redis
 from app.api.endpoints.health import router as health_router
 from app.api.endpoints.user_router import router as user_router
 from app.api.endpoints.auth_router import router as auth_router
@@ -24,6 +31,7 @@ logger = get_logger("main")
 async def lifespan(app: FastAPI):
     logger.info("🚀 Identity Service starting...")
     yield
+    await close_redis()
     logger.info("🛑 Identity Service stopping...")
 
 # -------------------------
@@ -35,14 +43,28 @@ app = FastAPI(
     description="Microservice gérant l'authentification et les utilisateurs",
     lifespan=lifespan
 )
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        return response
 
 # -------------------------
 # Middlewares
 # -------------------------
+app.add_middleware(SlowAPIMiddleware)
 app.add_middleware(AuthLoggingMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

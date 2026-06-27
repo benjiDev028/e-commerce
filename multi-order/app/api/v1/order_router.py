@@ -171,7 +171,8 @@ async def cancel_order_with_body(
 async def cancel_order(
     order_id: UUID,
     data: OrderCancelRequest | None = Body(default=None),
+    current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    await OrderService(db).cancel_order(order_id, data)
+    await OrderService(db).cancel_order(order_id, data, actor=current_user)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

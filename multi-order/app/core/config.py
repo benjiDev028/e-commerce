@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     service_jwt_secret: str = Field(default="changeme-in-production", alias="SERVICE_JWT_SECRET")
     service_jwt_issuer: str = Field(default="cart-service", alias="SERVICE_JWT_ISSUER")
     service_jwt_audience: str = Field(default="multi-order-service", alias="SERVICE_JWT_AUDIENCE")
+    allowed_origins: list[str] = Field(default=["http://localhost:9005"], alias="ALLOWED_ORIGINS")
     log_level: str = "INFO"
     environment: str = "development"
     notification_url: str = "http://multi_notification:9005/v1"
