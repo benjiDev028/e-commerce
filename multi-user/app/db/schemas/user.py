@@ -58,6 +58,15 @@ class UserCreate(BaseModel):
 
 
 # -------------------------
+# SELF UPDATE MODEL (champs safe uniquement)
+# -------------------------
+class UserSelfUpdate(BaseModel):
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    phone_number: Optional[str] = Field(default=None, pattern=r"^\+?[0-9]{8,15}$")
+
+
+# -------------------------
 # ADMIN UPDATE MODEL
 # -------------------------
 class UserAdminUpdate(BaseModel):

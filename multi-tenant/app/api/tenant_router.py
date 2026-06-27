@@ -45,7 +45,7 @@ async def get_my_tenant(
     service = TenantService(db)
     return await service.get_tenant(current_user["user_id"])
 
-@router.patch("/update", response_model=TenantRead)
+@router.patch("/me", response_model=TenantRead)
 async def update_my_tenant(
     tenant_data: TenantUpdateOwner,
     db: AsyncSession = Depends(get_db),

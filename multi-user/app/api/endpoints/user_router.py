@@ -6,7 +6,7 @@ from typing import Dict, Any
 from app.core.rate_limit import limiter
 
 from app.db.database import get_db
-from app.db.schemas.user import UserCreate, UserListResponse, UserRead
+from app.db.schemas.user import UserCreate, UserListResponse, UserRead, UserSelfUpdate
 from app.services.user_service import UserService
 
 from app.core.dependencies.auth import get_current_user, admin_only
@@ -63,6 +63,20 @@ async def me(
         )
 
     return result
+
+
+# =========================
+# ✏️ UPDATE PROFILE (self)
+# =========================
+@router.put("/me", response_model=UserRead)
+async def update_me(
+    data: UserSelfUpdate,
+    user: Dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    user_id: UUID = user["user_id"]
+    logger.info(f"Profile update user_id={user_id}")
+    return await UserService(db).update_self(user_id, data)
 
 
 # =========================
