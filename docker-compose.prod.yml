@@ -56,6 +56,7 @@ services:
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
+      REDIS_URL: "redis://multi_redis:6379/0"
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9000:9000"
@@ -63,6 +64,8 @@ services:
       postgres_user:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9000/health"]

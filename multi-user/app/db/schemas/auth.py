@@ -9,7 +9,7 @@ from typing import Optional
 # -------------------------
 class LoginRequest(BaseModel):
     email: str
-    password: str = Field(..., min_length=8)
+    password: str = Field(..., min_length=8, max_length=128)
 
 
 # -------------------------
@@ -52,5 +52,5 @@ class ForgotPasswordRequest(BaseModel):
 # -------------------------
 class ResetPasswordRequest(BaseModel):
     email: EmailStr
-    code: str = Field(..., min_length=6, max_length=6)
-    new_password: str = Field(..., min_length=8)
+    code: str = Field(..., min_length=8, max_length=8)
+    new_password: str = Field(..., min_length=8, max_length=128)

@@ -1,10 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 from typing import Dict, Any
 
+from app.core.rate_limit import limiter
+
 from app.db.database import get_db
-from app.db.schemas.user import UserCreate, UserRead
+from app.db.schemas.user import UserCreate, UserListResponse, UserRead
 from app.services.user_service import UserService
 
 from app.core.dependencies.auth import get_current_user, admin_only
@@ -19,7 +21,9 @@ router = APIRouter(prefix="/users", tags=["users"])
 # 🆕 SIGNUP
 # =========================
 @router.post("/signup", response_model=UserRead)
+@limiter.limit("10/minute")
 async def signup(
+    request: Request,
     user_data: UserCreate,
     db: AsyncSession = Depends(get_db)
 ):
@@ -81,17 +85,20 @@ async def become_owner(
 # =========================
 # 👑 ADMIN ONLY
 # =========================
-@router.get("/admin", response_model=list[UserRead])
+@router.get("/admin", response_model=UserListResponse)
 async def admin_panel(
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=50, ge=1, le=100),
     user: Dict[str, Any] = Depends(admin_only),
     db: AsyncSession = Depends(get_db)
 ):
     logger.info(f"Admin access user_id={user['user_id']}")
 
     service = UserService(db)
+    offset = (page - 1) * limit
 
-    users = await service.list_users()
+    result = await service.get_all_users(limit=limit, offset=offset)
 
-    logger.debug(f"Admin fetched {len(users)} users")
+    logger.debug(f"Admin fetched {result['total']} users page={page}")
 
-    return users
+    return result

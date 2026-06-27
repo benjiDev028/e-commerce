@@ -2,15 +2,15 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, Navigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { useResetPassword } from "../hooks/useResetPassword";
 import { ROUTES } from "../../../constants/routes";
 
 const schema = z
   .object({
-    code: z.string().length(6, "Le code doit contenir 6 chiffres").regex(/^\d+$/, "Chiffres uniquement"),
-    new_password: z.string().min(8, "Minimum 8 caractères"),
+    code: z.string().length(8, "Le code doit contenir 8 caractères").regex(/^[A-Z0-9]+$/i, "Code invalide"),
+    new_password: z.string().min(8, "Minimum 8 caractères").max(128, "Maximum 128 caractères"),
     confirm_password: z.string(),
   })
   .refine((d) => d.new_password === d.confirm_password, {
@@ -27,6 +27,11 @@ export default function ResetPasswordForm() {
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
   });
+
+  // Guard : si pas d'email en state, renvoyer à l'étape 1
+  if (!email) {
+    return <Navigate to={ROUTES.FORGOT_PASSWORD} replace />;
+  }
 
   const onSubmit = ({ code, new_password }) =>
     mutate({ email, code, new_password });
@@ -54,15 +59,14 @@ export default function ResetPasswordForm() {
       </div>
 
       <div className="auth-field">
-        <label htmlFor="code" className="auth-field__label">Code reçu par e-mail (6 chiffres)</label>
+        <label htmlFor="code" className="auth-field__label">Code reçu par e-mail (8 caractères)</label>
         <input
           id="code"
           type="text"
-          inputMode="numeric"
-          maxLength={6}
-          placeholder="123456"
+          maxLength={8}
+          placeholder="AB12CD34"
           autoComplete="one-time-code"
-          className={`auth-field__input tracking-widest text-center${errors.code ? " auth-field__input--error" : ""}`}
+          className={`auth-field__input tracking-widest text-center uppercase${errors.code ? " auth-field__input--error" : ""}`}
           {...register("code")}
         />
         {errors.code && <p className="auth-field__error">{errors.code.message}</p>}
