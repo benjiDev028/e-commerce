@@ -3,7 +3,7 @@
 from uuid import uuid4, UUID
 from datetime import datetime, timezone
 from fastapi import HTTPException, status
-from app.db.schemas.user import UserCreate, UserRead, UserAdminUpdate
+from app.db.schemas.user import UserCreate, UserRead, UserAdminUpdate, UserSelfUpdate
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.user import User, UserRole
@@ -142,6 +142,20 @@ class UserService:
         )
 
         return updated
+
+    async def update_self(self, user_id: UUID, data: UserSelfUpdate) -> User:
+        """Mise à jour du profil par l'utilisateur lui-même (champs safe uniquement)."""
+        user = await self.repo.get_by_id(user_id)
+        if not user:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        if data.first_name is not None:
+            user.first_name = data.first_name
+        if data.last_name is not None:
+            user.last_name = data.last_name
+        if data.phone_number is not None:
+            user.phone_number = data.phone_number
+        logger.info(f"Self update user_id={user_id}")
+        return await self.repo.update(user)
 
     async def update_user_info(self, user_id: UUID, data: UserAdminUpdate) -> User:
         """
