@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     RABBITMQ_URL: Optional[str] = None
 
     # ----------------------
+    # CORS
+    # ----------------------
+    ALLOWED_ORIGINS: list[str] = ["http://localhost:9005"]
+
+    # ----------------------
     # Environment
     # ----------------------
     ENVIRONMENT: str = "development"

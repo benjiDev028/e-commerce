@@ -73,4 +73,16 @@ class UserAdminUpdate(BaseModel):
 # -------------------------
 class UserLogin(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=8)
+    password: str = Field(..., min_length=8, max_length=128)
+
+
+# -------------------------
+# ADMIN LIST RESPONSE
+# -------------------------
+class UserListResponse(BaseModel):
+    data: list[UserRead]
+    total: int
+    limit: int
+    offset: int
+    page: int
+    pages: int

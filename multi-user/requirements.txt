@@ -41,6 +41,8 @@ python-multipart
 PyYAML==6.0.3
 rsa==4.9.1
 six==1.17.0
+slowapi==0.1.9
+redis[asyncio]==5.2.1
 SQLAlchemy==2.0.48
 starlette==0.52.1
 tomli==2.4.0

@@ -58,6 +58,7 @@ services:
       UVICORN_RELOAD: "1"
       API_PORT: "9000"
       RUN_MIGRATIONS: "1"
+      REDIS_URL: "redis://multi_redis:6379/0"
     ports:
       - "9000:9000"
     volumes:
@@ -67,6 +68,8 @@ services:
       postgres_user:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       multi_notification:
         condition: service_started

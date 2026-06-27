@@ -14,7 +14,7 @@ const RESEND_DELAY = 60;
 
 export default function ForgotPasswordForm() {
   const navigate = useNavigate();
-  const { mutate, isPending, isSuccess, error } = useForgotPassword();
+  const { mutate, isPending, isSuccess, error, reset: resetMutation } = useForgotPassword();
   const [sentEmail, setSentEmail] = useState("");
   const [resendSeconds, setResendSeconds] = useState(0);
   const timerRef = useRef(null);
@@ -65,13 +65,18 @@ export default function ForgotPasswordForm() {
               Renvoyer un code dans {resendSeconds}s
             </span>
           ) : (
-            <Link
-              to={ROUTES.FORGOT_PASSWORD}
-              onClick={() => window.location.reload()}
-              className="underline"
+            <button
+              type="button"
+              className="underline text-stone-500 hover:text-stone-900 transition-colors"
+              onClick={() => {
+                clearInterval(timerRef.current);
+                setResendSeconds(0);
+                setSentEmail("");
+                resetMutation();
+              }}
             >
               Renvoyer un code
-            </Link>
+            </button>
           )}
         </p>
 
