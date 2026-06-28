@@ -13,6 +13,7 @@ import LoginPage from "../features/auth/pages/LoginPage";
 import RegisterPage from "../features/auth/pages/RegisterPage";
 import ForgotPasswordPage from "../features/auth/pages/ForgotPasswordPage";
 import ResetPasswordPage from "../features/auth/pages/ResetPasswordPage";
+import VerifyEmailPage from "../features/auth/pages/VerifyEmailPage";
 import WelcomePage from "../pages/WelcomePage";
 import HomePage from "../pages/HomePage";
 import SearchPage from "../pages/SearchPage";
@@ -114,6 +115,7 @@ export const router = createBrowserRouter([
       { path: "/register/customer", element: <CustomerRegisterPage /> },
       { path: "/auth/forgot-password", element: <ForgotPasswordPage /> },
       { path: "/auth/reset-password", element: <ResetPasswordPage /> },
+      { path: "/auth/verify-email", element: <VerifyEmailPage /> },
     ],
   },
 

@@ -24,10 +24,8 @@ function ShopSkeleton() {
 // ─── Shop Card ────────────────────────────────────────────────────────────────
 
 function ShopCard({ shop }) {
-  const slug = shop.slug ?? shop.tenant_slug ?? shop.id;
-
   return (
-    <Link to={ROUTES.SHOP(slug)} className="group block">
+    <Link to={ROUTES.SHOP(shop.id)} className="group block">
       {/* Image / placeholder éditorial */}
       <div className="aspect-[4/3] bg-stone-100 overflow-hidden mb-4 relative">
         {shop.banner_image || shop.cover_image ? (

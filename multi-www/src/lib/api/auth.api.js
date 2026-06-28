@@ -33,4 +33,10 @@ export const authApi = {
 
   resetPassword: ({ email, code, new_password }) =>
     client.post("/v1/auth/reset-password", { email, code, new_password }).then((r) => r.data),
+
+  sendVerification: (email) =>
+    client.post("/v1/auth/send-verification", { email }).then((r) => r.data),
+
+  verifyEmail: ({ email, code }) =>
+    client.post("/v1/auth/verify-email", { email, code }).then((r) => r.data),
 };
