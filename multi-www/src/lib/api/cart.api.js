@@ -17,12 +17,13 @@ export const cartApi = {
   mergeGuestCart: (cartToken) =>
     cartClient.post("/cart/merge", { cart_token: cartToken }).then((r) => r.data),
 
-  checkout: (addressId, addressSnapshot, customerSnapshot, paymentMethod) =>
+  checkout: (addressId, addressSnapshot, customerSnapshot, paymentMethod, paymentTiming) =>
     cartClient.post("/cart/checkout", {
       delivery_method: "HOME",
       ...(addressId         ? { address_id:         addressId        } : {}),
       ...(addressSnapshot   ? { address_snapshot:  addressSnapshot  } : {}),
       ...(customerSnapshot  ? { customer_snapshot: customerSnapshot } : {}),
       ...(paymentMethod     ? { payment_method:    paymentMethod    } : {}),
+      payment_timing: paymentTiming ?? "PAY_ON_DELIVERY",
     }).then((r) => r.data),
 };

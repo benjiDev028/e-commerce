@@ -378,6 +378,9 @@ class CartService:
                     "pickup_info": checkout_data.pickup_info,
                     "currency": tenant_items[0].currency,
                     "subtotal": subtotal,
+                    "payment_method": checkout_data.payment_method,
+                    "payment_timing": checkout_data.payment_timing,
+                    "payment_status": "UNPAID",
                     "items_snapshot": [
                         {
                             "cart_item_id": item.id,

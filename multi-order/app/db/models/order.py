@@ -48,6 +48,14 @@ class Order(Base):
             """,
             name="ck_orders_cancelled_requires_reason_and_actor",
         ),
+        CheckConstraint(
+            "payment_timing IN ('PAY_NOW','PAY_ON_DELIVERY')",
+            name="ck_orders_payment_timing",
+        ),
+        CheckConstraint(
+            "payment_status IN ('UNPAID','PENDING','PAID','FAILED','EXPIRED')",
+            name="ck_orders_payment_status",
+        ),
         CheckConstraint("subtotal >= 0", name="ck_orders_subtotal_non_negative"),
         CheckConstraint("delivery_fee >= 0", name="ck_orders_delivery_fee_non_negative"),
         CheckConstraint("total = subtotal + delivery_fee", name="ck_orders_total_matches_amounts"),
@@ -70,6 +78,9 @@ class Order(Base):
     customer_snapshot = Column(JSONB(none_as_null=True), nullable=True)
     cancellation_reason = Column(Text, nullable=True)
     cancelled_by = Column(String(length=36), nullable=True)
+    payment_method = Column(JSONB(none_as_null=True), nullable=True)
+    payment_timing = Column(String(length=20), nullable=False, server_default="PAY_ON_DELIVERY")
+    payment_status = Column(String(length=16), nullable=False, server_default="UNPAID")
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 

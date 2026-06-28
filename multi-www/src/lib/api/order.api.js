@@ -13,6 +13,9 @@ export const orderApi = {
   getTenantOrders: (params) =>
     orderClient.get("/orders/tenant", { params }).then((r) => r.data),
 
+  getMyStats: () =>
+    orderClient.get("/orders/tenant/stats").then((r) => r.data),
+
   transition: (id, data) =>
     orderClient.post(`/orders/${id}/transition`, data).then((r) => r.data),
 
