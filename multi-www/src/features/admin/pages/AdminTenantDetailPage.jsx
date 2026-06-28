@@ -11,15 +11,6 @@ import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
 
-// ─── Mock fallback ────────────────────────────────────────────────────────────
-
-const MOCK_TENANTS = {
-  1: { id: 1, name: "Atelier du Nord",   description: "Artisanat québécois fait main.", status: "active",    user_id: "u1", created_at: "2026-03-10T09:00:00Z", updated_at: "2026-04-15T10:00:00Z" },
-  2: { id: 2, name: "BioMarché Québec",  description: "Épicerie bio locale.",           status: "pending",   user_id: "u2", created_at: "2026-04-17T10:05:00Z", updated_at: "2026-04-17T10:05:00Z" },
-  3: { id: 3, name: "Tech Nomade",       description: null,                             status: "pending",   user_id: "u6", created_at: "2026-04-16T14:20:00Z", updated_at: "2026-04-16T14:20:00Z" },
-  6: { id: 6, name: "Librairie Boréale", description: "Livres et culture québécoise.",  status: "suspended", user_id: "u5", created_at: "2026-01-15T11:00:00Z", updated_at: "2026-03-01T09:00:00Z" },
-};
-
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const STATUS_STYLE = {
@@ -69,11 +60,11 @@ export default function AdminTenantDetailPage() {
   const { data: tenant, isLoading } = useQuery({
     queryKey: ["admin-tenant", id],
     queryFn: () => adminTenantApi.getById(id),
-    placeholderData: MOCK_TENANTS[Number(id)] ?? null,
+    placeholderData: null,
     retry: false,
   });
 
-  const t = tenant ?? MOCK_TENANTS[Number(id)];
+  const t = tenant;
 
   // ✅ Vraie API — owner (prénom + nom)
   const { data: owner } = useQuery({
