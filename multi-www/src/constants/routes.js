@@ -7,6 +7,7 @@ export const ROUTES = {
   CUSTOMER_REGISTER: "/register/customer",
   FORGOT_PASSWORD: "/auth/forgot-password",
   RESET_PASSWORD: "/auth/reset-password",
+  VERIFY_EMAIL: "/auth/verify-email",
 
   // Catégories
   CATEGORIES: "/categories",

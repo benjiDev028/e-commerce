@@ -73,3 +73,19 @@ class TenantStatsResponse(BaseModel):
     pending: int
     suspended: int
     deleted: int
+
+
+class TenantPublicListItem(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class TenantPublicListResponse(BaseModel):
+    data: list[TenantPublicListItem]
+    total: int
+    page: int
+    limit: int

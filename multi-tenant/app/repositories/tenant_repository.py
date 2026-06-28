@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -71,6 +71,30 @@ class TenantRepository:
             raise
 
 
+
+    async def get_all_active(self, limit: int, offset: int) -> tuple[list[Tenant], int]:
+        try:
+            count_stmt = (
+                select(func.count())
+                .select_from(Tenant)
+                .where(Tenant.status == AccountStatus.active)
+            )
+            total = int((await self.db.execute(count_stmt)).scalar_one())
+
+            stmt = (
+                select(Tenant)
+                .where(Tenant.status == AccountStatus.active)
+                .order_by(Tenant.name)
+                .limit(limit)
+                .offset(offset)
+            )
+            result = await self.db.execute(stmt)
+            tenants = list(result.scalars().all())
+            return tenants, total
+
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_all_active: {e}")
+            raise RuntimeError("Database error while fetching active tenants") from e
 
     async def update(self, tenant:Tenant) -> Tenant :
         try:         

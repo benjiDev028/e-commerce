@@ -416,6 +416,7 @@ class ProductRepository:
     async def get_listing(
         self,
         *,
+        tenant_id: Optional[int],
         category_id: Optional[uuid.UUID],
         q: Optional[str],
         min_price: Optional[Decimal],
@@ -432,6 +433,8 @@ class ProductRepository:
             Product.deleted_at == None,
         ]
 
+        if tenant_id is not None:
+            conditions.append(Product.tenant_id == tenant_id)
         if category_id is not None:
             conditions.append(Product.category_id == category_id)
         if q:
