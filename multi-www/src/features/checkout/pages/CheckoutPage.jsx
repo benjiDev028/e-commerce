@@ -306,13 +306,48 @@ function PaymentStep({ payment, onChange, onNext, onBack }) {
     isValidExpiry(payment.cardExpiry) &&
     payment.cardCvv.length >= 3;
 
-  const canContinue = tab === "mobile_money"
-    ? !!(payment.operator && payment.phone.length >= 8)
-    : cardValid;
+  const isPayOnDelivery = payment.payment_timing === "PAY_ON_DELIVERY";
+
+  const canContinue = isPayOnDelivery || (
+    tab === "mobile_money"
+      ? !!(payment.operator && payment.phone.length >= 8)
+      : cardValid
+  );
 
   return (
     <div className="space-y-6">
       <h2 className="text-sm font-medium text-stone-900">Mode de paiement</h2>
+
+      {/* ── Quand payer ? ── */}
+      <div>
+        <p className="text-[11px] font-medium text-stone-500 uppercase tracking-wider mb-2">
+          Quand souhaitez-vous payer ?
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { id: "PAY_NOW",         label: "Maintenant" },
+            { id: "PAY_ON_DELIVERY", label: "À la livraison" },
+          ].map(({ id, label }) => (
+            <button
+              key={id}
+              onClick={() => onChange({ ...payment, payment_timing: id })}
+              className={cn(
+                "border-2 py-3 text-xs font-medium transition-all",
+                payment.payment_timing === id
+                  ? "border-accent-500 bg-accent-50 text-accent-700"
+                  : "border-stone-200 text-stone-500 hover:border-stone-300"
+              )}
+            >
+              {payment.payment_timing === id ? "● " : "○ "}{label}
+            </button>
+          ))}
+        </div>
+        {isPayOnDelivery && (
+          <p className="text-[11px] text-stone-500 mt-2 bg-stone-50 border border-stone-100 px-3 py-2">
+            Votre paiement sera collecté à la livraison
+          </p>
+        )}
+      </div>
 
       {/* ── Onglets ── */}
       <div className="grid grid-cols-2 gap-2">
@@ -752,6 +787,7 @@ export default function CheckoutPage() {
     cardExpiry: "",
     cardCvv: "",
     cardType: "visa",
+    payment_timing: "PAY_ON_DELIVERY",
   });
 
   const flatItems = cart?.tenants?.flatMap((t) => t.items) ?? [];
@@ -765,8 +801,8 @@ export default function CheckoutPage() {
   }, [step]);
 
   const { mutate: placeOrder, isPending } = useMutation({
-    mutationFn: ({ addressId, addressSnapshot, customerSnapshot, paymentMethod }) =>
-      cartApi.checkout(addressId, addressSnapshot, customerSnapshot, paymentMethod),
+    mutationFn: ({ addressId, addressSnapshot, customerSnapshot, paymentMethod, paymentTiming }) =>
+      cartApi.checkout(addressId, addressSnapshot, customerSnapshot, paymentMethod, paymentTiming),
     onSuccess: (res) => {
       setOrderId(res?.orders?.[0]?.order_id ?? null);
       // Vide immédiatement le cache panier sans attendre le refetch
@@ -796,6 +832,8 @@ export default function CheckoutPage() {
       ? { method: "mobile_money", operator: payment.operator, phone: `${payment.countryCode}${payment.phone}` }
       : { method: "card", card_type: payment.cardType };
 
+    const paymentTiming = payment.payment_timing;
+
     if (isGuest) {
       placeOrder({
         addressId: null,
@@ -806,12 +844,13 @@ export default function CheckoutPage() {
           email: guestInfo.email,
         },
         paymentMethod,
+        paymentTiming,
       });
     } else {
       const customerSnapshot = user
         ? { first_name: user.first_name, last_name: user.last_name, email: user.email }
         : null;
-      placeOrder({ addressId: address.id, addressSnapshot: address, customerSnapshot, paymentMethod });
+      placeOrder({ addressId: address.id, addressSnapshot: address, customerSnapshot, paymentMethod, paymentTiming });
     }
   };
 
