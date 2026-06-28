@@ -88,6 +88,7 @@ services:
         REACT_APP_CART_URL: "http://localhost:9003"
         REACT_APP_ORDER_URL: "http://localhost:9004"
         REACT_APP_NOTIFICATION_URL: "http://localhost:9005"
+        REACT_APP_PAYMENT_URL: "http://localhost:9006"
 
     container_name: www_app
     ports:
@@ -350,6 +351,51 @@ services:
     networks:
       - multi_network
 
+  postgres_payment:
+    image: postgres:16-alpine
+    container_name: postgres_payment
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi_password
+      POSTGRES_DB: multi_payment
+    ports:
+      - "5439:5432"
+    volumes:
+      - pg_payment_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_payment"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  multi_payment:
+    build:
+      context: ./multi-payment
+      dockerfile: dockerfile
+    container_name: payment_api
+    env_file:
+      - ${PAYMENT_ENV_FILE:-.env.payment.ci.example}
+    environment:
+      UVICORN_RELOAD: "1"
+      API_PORT: "9006"
+      RUN_MIGRATIONS: "1"
+      ALLOWED_ORIGINS: '["*"]'
+    ports:
+      - "9006:9006"
+    volumes:
+      - ./multi-payment:/app
+    depends_on:
+      postgres_payment:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - multi_network
+
 volumes:
   pg_user_data:
   pg_tenant_data:
@@ -357,6 +403,7 @@ volumes:
   pg_cart_data:
   pg_order_data:
   pg_notification_data:
+  pg_payment_data:
   logs_multi_user:
   logs_multi_tenant:
 

@@ -26,6 +26,7 @@ from app.db.schemas.order import (
     OrderTransitionRequest,
     TenantOrderListItem,
     TenantOrderListResponse,
+    TenantOrderStatsResponse,
     money,
 )
 from app.enums.order_action import OrderAction
@@ -65,6 +66,9 @@ class OrderService:
             delivery_fee=money(data.delivery_fee),
             total=money(data.total),
             currency=data.currency,
+            payment_method=data.payment_method,
+            payment_timing=data.payment_timing,
+            payment_status=data.payment_status,
         )
 
         for item in data.items_snapshot:
@@ -229,6 +233,27 @@ class OrderService:
             total=total,
             page=page,
             limit=limit,
+        )
+
+    async def get_tenant_order_stats(self, actor: dict[str, Any]) -> TenantOrderStatsResponse:
+        tenant_id = self._resolve_owner_tenant_id(actor)
+
+        total = await self.repository.count_by_tenant(tenant_id=tenant_id)
+        pending = await self.repository.count_by_tenant(tenant_id=tenant_id, status_filter="PENDING")
+        confirmed = await self.repository.count_by_tenant(tenant_id=tenant_id, status_filter="CONFIRMED")
+        shipped = await self.repository.count_by_tenant(tenant_id=tenant_id, status_filter="SHIPPED")
+        delivered = await self.repository.count_by_tenant(tenant_id=tenant_id, status_filter="DELIVERED")
+        cancelled = await self.repository.count_by_tenant(tenant_id=tenant_id, status_filter="CANCELLED")
+        revenue_delivered = await self.repository.revenue_for_tenant(tenant_id=tenant_id)
+
+        return TenantOrderStatsResponse(
+            total=total,
+            pending=pending,
+            confirmed=confirmed,
+            shipped=shipped,
+            delivered=delivered,
+            cancelled=cancelled,
+            revenue_delivered=revenue_delivered,
         )
 
     async def update_order_status(
