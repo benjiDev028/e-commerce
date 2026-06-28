@@ -1,7 +1,11 @@
 # app/db/schemas/auth.py
 
-from pydantic import BaseModel, Field , EmailStr
+from pydantic import BaseModel, Field, EmailStr, field_validator
 from typing import Optional
+
+
+def _normalize_email(v: str) -> str:
+    return v.strip().lower()
 
 
 # -------------------------
@@ -10,6 +14,11 @@ from typing import Optional
 class LoginRequest(BaseModel):
     email: str
     password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return _normalize_email(v)
 
 
 # -------------------------
@@ -39,12 +48,22 @@ class EmailVerificationRequest(BaseModel):
     email: EmailStr
     code: Optional[str] = None
 
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return _normalize_email(v)
+
 
 # -------------------------
 # FORGOT PASSWORD REQUEST
 # -------------------------
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return _normalize_email(v)
 
 
 # -------------------------
@@ -54,3 +73,8 @@ class ResetPasswordRequest(BaseModel):
     email: EmailStr
     code: str = Field(..., min_length=8, max_length=8)
     new_password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return _normalize_email(v)
