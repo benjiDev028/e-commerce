@@ -30,6 +30,7 @@ router = APIRouter(prefix="/products", tags=["products"])
 
 @router.get("", response_model=ProductListResponse)
 async def list_products(
+    tenant_id: Optional[int] = Query(None),
     category_id: Optional[uuid.UUID] = Query(None),
     q: Optional[str] = Query(None, min_length=1, max_length=100),
     min_price: Optional[Decimal] = Query(None, gt=0),
@@ -42,6 +43,7 @@ async def list_products(
 ):
     service = ProductService(db)
     return await service.get_products(
+        tenant_id=tenant_id,
         category_id=category_id,
         q=q,
         min_price=min_price,

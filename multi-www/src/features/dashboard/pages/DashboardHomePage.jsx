@@ -11,26 +11,11 @@ import {
 } from "lucide-react";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { productApi } from "../../../lib/api/product.api";
+import { orderApi } from "../../../lib/api/order.api";
+import { useOwnerStats } from "../hooks/useOwnerStats";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
-
-// ─── Mock data (à remplacer quand les services orders/wallet seront prêts) ───
-
-const MOCK_ORDERS = [
-  { id: "ord-001", amount: 124.5,  status: "DELIVERED", date: "2026-04-16T10:22:00Z" },
-  { id: "ord-002", amount: 89.0,   status: "SHIPPED",   date: "2026-04-15T14:05:00Z" },
-  { id: "ord-003", amount: 210.75, status: "CONFIRMED", date: "2026-04-14T09:11:00Z" },
-  { id: "ord-004", amount: 45.0,   status: "PENDING",   date: "2026-04-13T18:34:00Z" },
-  { id: "ord-005", amount: 330.0,  status: "CANCELLED", date: "2026-04-12T08:00:00Z" },
-];
-
-const MOCK_STATS = {
-  ordersToday: 3,
-  ordersDelta: "+2 depuis hier",
-  revenueMonth: 1842.5,
-  commissionRate: 6,
-};
 
 // ─── Palette statuts commandes ────────────────────────────────────────────────
 
@@ -99,8 +84,19 @@ export default function DashboardHomePage() {
     meta: { silentError: true },
   });
 
+  const { data: stats } = useOwnerStats();
+
+  const { data: recentOrdersData } = useQuery({
+    queryKey: ["tenant-orders-recent"],
+    queryFn: () => orderApi.getTenantOrders({ limit: 5 }),
+    staleTime: 2 * 60 * 1000,
+    retry: false,
+    meta: { silentError: true },
+  });
+
   const activeCount   = productsData?.total ?? 0;
-  const inactiveCount = 0; // sera disponible quand l'API retournera le breakdown
+  const inactiveCount = 0;
+  const recentOrders  = recentOrdersData?.data ?? [];
 
   return (
     <div className="flex flex-col gap-8">
@@ -119,16 +115,16 @@ export default function DashboardHomePage() {
       <div className="grid grid-cols-3 gap-4">
         <KpiCard
           icon={ShoppingBag}
-          label="Commandes aujourd'hui"
-          value={MOCK_STATS.ordersToday}
-          sub={MOCK_STATS.ordersDelta}
+          label="Commandes totales"
+          value={stats?.total ?? "—"}
+          sub={`${stats?.pending ?? 0} en attente`}
           accent="bg-stone-100 text-stone-500"
         />
         <KpiCard
           icon={TrendingUp}
-          label="Revenus du mois"
-          value={formatPrice(MOCK_STATS.revenueMonth, "CAD")}
-          sub={`Taux commission ${MOCK_STATS.commissionRate}%`}
+          label="Revenus livrés"
+          value={stats ? formatPrice(parseFloat(stats.revenue_delivered), "CAD") : "—"}
+          sub={`${stats?.delivered ?? 0} commande${stats?.delivered !== 1 ? "s" : ""} livrée${stats?.delivered !== 1 ? "s" : ""}`}
           accent="bg-stone-100 text-stone-500"
         />
         <KpiCard
@@ -155,7 +151,7 @@ export default function DashboardHomePage() {
             </button>
           </div>
 
-          {MOCK_ORDERS.length > 0 ? (
+          {recentOrders.length > 0 ? (
             <table className="w-full">
               <thead>
                 <tr className="border-b border-stone-50">
@@ -170,23 +166,23 @@ export default function DashboardHomePage() {
                 </tr>
               </thead>
               <tbody>
-                {MOCK_ORDERS.map((o) => (
+                {recentOrders.map((o) => (
                   <tr
                     key={o.id}
                     onClick={() => navigate(ROUTES.DASHBOARD_ORDER_DETAIL(o.id))}
                     className="border-b border-stone-50 last:border-0 hover:bg-stone-50 cursor-pointer transition-colors"
                   >
                     <td className="px-6 py-3.5 text-xs font-medium text-stone-900">
-                      #{o.id.slice(-6).toUpperCase()}
+                      #{String(o.id).slice(-6).toUpperCase()}
                     </td>
                     <td className="px-6 py-3.5 text-xs text-stone-700">
-                      {formatPrice(o.amount, "CAD")}
+                      {formatPrice(parseFloat(o.total), o.currency ?? "CAD")}
                     </td>
                     <td className="px-6 py-3.5">
                       <StatusPill status={o.status} />
                     </td>
                     <td className="px-6 py-3.5 text-xs text-stone-400">
-                      {relativeDate(o.date)}
+                      {relativeDate(o.created_at)}
                     </td>
                   </tr>
                 ))}

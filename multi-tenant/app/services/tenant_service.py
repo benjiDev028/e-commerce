@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.schemas.tenant import TenantCreate, TenantNotificationContact, TenantRead, TenantPublicRead, TenantUpdateOwner
+from app.db.schemas.tenant import TenantCreate, TenantNotificationContact, TenantPublicListItem, TenantPublicListResponse, TenantRead, TenantPublicRead, TenantUpdateOwner
 from app.enums.account_status import AccountStatus
 from app.db.models.tenant import Tenant
 from app.repositories.tenant_repository import TenantRepository
@@ -102,6 +102,17 @@ class TenantService:
             tenant_name=tenant.name,
             owner_user_id=tenant.user_id,
             status=tenant.status,
+        )
+
+    async def list_public_tenants(self, page: int, limit: int) -> TenantPublicListResponse:
+        logger.info(f"list_public_tenants page={page} limit={limit}")
+        offset = (page - 1) * limit
+        tenants, total = await self.repo.get_all_active(limit=limit, offset=offset)
+        return TenantPublicListResponse(
+            data=[TenantPublicListItem.model_validate(t) for t in tenants],
+            total=total,
+            page=page,
+            limit=limit,
         )
 
     async def update_tenant_by_owner(self,user_id:UUID,tenant_data:TenantUpdateOwner) -> TenantRead:

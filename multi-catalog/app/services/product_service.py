@@ -418,6 +418,7 @@ class ProductService:
     async def get_products(
         self,
         *,
+        tenant_id: Optional[int],
         category_id: Optional[uuid.UUID],
         q: Optional[str],
         min_price: Optional[Decimal],
@@ -428,6 +429,7 @@ class ProductService:
         limit: int,
     ) -> ProductListResponse:
         rows, total = await self.repo.get_listing(
+            tenant_id=tenant_id,
             category_id=category_id,
             q=q,
             min_price=min_price,

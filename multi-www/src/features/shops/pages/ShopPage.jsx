@@ -113,16 +113,17 @@ function ProductSkeleton() {
 
 export default function ShopPage() {
   const { shopSlug } = useParams();
+  const tenantId = parseInt(shopSlug, 10);
 
   const { data: shop, isLoading: shopLoading } = useQuery({
-    queryKey: ["shop", shopSlug],
-    queryFn: () => shopApi.getBySlug(shopSlug),
+    queryKey: ["shop", tenantId],
+    queryFn: () => shopApi.getById(tenantId),
     retry: 1,
   });
 
   const { data: productsData, isLoading: productsLoading } = useQuery({
-    queryKey: ["shop-products", shopSlug],
-    queryFn: () => shopApi.getProducts(shopSlug, { limit: 50 }),
+    queryKey: ["shop-products", tenantId],
+    queryFn: () => shopApi.getProducts(tenantId, { limit: 50 }),
     retry: 1,
   });
 
