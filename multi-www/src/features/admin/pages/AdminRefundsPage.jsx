@@ -12,22 +12,6 @@ import StatusBadge from "../../../components/ui/StatusBadge";
 import { TableSkeleton } from "../../../components/ui/Skeleton";
 import Modal from "../../../components/ui/Modal";
 
-// ─── Mock data ────────────────────────────────────────────────────────────────
-
-const MOCK_REFUNDS_INIT = [
-  { id: "ref-001", order_id: "ord-9a0e38c1", tenant_id: 5, tenant_name: "Épicerie Sauvage", amount: 345.00, currency: "CAD", reason: "Produit défectueux",   note: "Le panier garni avait plusieurs produits avariés.",          status: "PENDING",   date: "2026-04-17T11:00:00Z" },
-  { id: "ref-002", order_id: "ord-5b1d72aa", tenant_id: 4, tenant_name: "UrbanWear MTL",    amount: 60.00,  currency: "CAD", reason: "Erreur de commande",    note: "La mauvaise taille a été expédiée.",                        status: "PENDING",   date: "2026-04-16T09:30:00Z" },
-  { id: "ref-003", order_id: "ord-c4a7b290", tenant_id: 5, tenant_name: "Épicerie Sauvage", amount: 128.00, currency: "CAD", reason: "Autre",                  note: "Client insatisfait, demande remboursement complet.",        status: "PENDING",   date: "2026-04-15T14:00:00Z" },
-  { id: "ref-004", order_id: "ord-e1f9d53b", tenant_id: 4, tenant_name: "UrbanWear MTL",    amount: 89.00,  currency: "CAD", reason: "Produit défectueux",     note: "Couture défectueuse sur la veste.",                        status: "APPROVED",  date: "2026-04-12T10:00:00Z" },
-  { id: "ref-005", order_id: "ord-2c8e04df", tenant_id: 5, tenant_name: "Épicerie Sauvage", amount: 30.00,  currency: "CAD", reason: "Erreur de commande",    note: "Mauvais article livré.",                                   status: "COMPLETED", date: "2026-04-10T08:00:00Z" },
-  { id: "ref-006", order_id: "ord-7f3a91bc", tenant_id: 4, tenant_name: "UrbanWear MTL",    amount: 187.50, currency: "CAD", reason: "Autre",                  note: "Client ne répond plus aux messages.",                      status: "REJECTED",  date: "2026-04-08T16:00:00Z" },
-];
-
-const MOCK_TENANTS = [
-  { id: 4, name: "UrbanWear MTL" },
-  { id: 5, name: "Épicerie Sauvage" },
-];
-
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const STATUS_LABELS = {
@@ -94,7 +78,7 @@ function relativeDate(iso) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AdminRefundsPage() {
-  const [refunds, setRefunds]           = useState(MOCK_REFUNDS_INIT);
+  const [refunds, setRefunds]           = useState([]);
   const [statusFilter, setStatusFilter] = useSearchParamState("status", "ALL");
   const [tenantFilter, setTenantFilter] = useSearchParamState("tenant", "all");
   const [search, setSearch]             = useSearchParamState("q", "");
@@ -103,23 +87,11 @@ export default function AdminRefundsPage() {
   useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
   const [modal, setModal]               = useState(null); // { refund, decision }
 
-  // isLoading — remplacer par useQuery quand l'endpoint sera prêt
   const isLoading = false;
 
-  // Mock mutation — câbler sur PATCH /admin/refunds/:id/decision quand prêt
   const mutation = useMutation({
-    mutationFn: async ({ id, decision, note }) => {
-      await new Promise((r) => setTimeout(r, 600));
-      return { id, decision, note };
-    },
-    onSuccess: (_, vars) => {
-      setRefunds((prev) =>
-        prev.map((r) => r.id === vars.id ? { ...r, status: vars.decision } : r)
-      );
-      toast.success(vars.decision === "APPROVED" ? "Remboursement approuvé" : "Remboursement refusé");
-      setModal(null);
-    },
-    onError: () => toast.error("Échec de l'opération"),
+    mutationFn: async () => { throw new Error("Endpoint non disponible"); },
+    onError: () => toast.error("Fonctionnalité non disponible"),
   });
 
   const filtered = refunds.filter((r) => {
@@ -156,7 +128,6 @@ export default function AdminRefundsPage() {
         </h1>
         <p className="text-xs text-stone-400 mt-0.5">
           {filtered.length} demande{filtered.length !== 1 ? "s" : ""}
-          <span className="ml-2 text-amber-500">· données de démonstration</span>
         </p>
       </div>
 
@@ -196,9 +167,6 @@ export default function AdminRefundsPage() {
           className="border border-stone-200 px-3 py-2 text-sm text-stone-600 bg-white focus:outline-none focus:border-stone-400"
         >
           <option value="all">Toutes les boutiques</option>
-          {MOCK_TENANTS.map((t) => (
-            <option key={t.id} value={String(t.id)}>{t.name}</option>
-          ))}
         </select>
       </div>
 
