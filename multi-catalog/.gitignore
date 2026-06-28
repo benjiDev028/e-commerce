@@ -19,6 +19,9 @@ venv/
 logs/*.log
 logs/*.log.*
 
+# Uploads (fichiers produits uploadés localement)
+uploads/
+
 # OS
 .DS_Store
 Thumbs.db
