@@ -170,6 +170,12 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
 // ─── Step 0 — Sélection d'adresse ──────────────────────────────────────────────
 
 function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, onGuestInfoChange }) {
+  const { data: addresses = [], isLoading } = useQuery({
+    queryKey: ["addresses", userId],
+    queryFn: () => userApi.getAddresses(userId),
+    enabled: !!userId && !isGuest,
+  });
+
   if (isGuest) {
     return (
       <GuestAddressForm
@@ -188,12 +194,6 @@ function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, o
       />
     );
   }
-
-  const { data: addresses = [], isLoading } = useQuery({
-    queryKey: ["addresses", userId],
-    queryFn: () => userApi.getAddresses(userId),
-    enabled: !!userId,
-  });
 
   if (isLoading) {
     return (
