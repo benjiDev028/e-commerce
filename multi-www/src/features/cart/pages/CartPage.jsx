@@ -21,7 +21,12 @@ export default function CartPage() {
             label: "Annuler",
             onClick: () => {
               if (item.product_id) {
-                addToCart.mutate({ product_id: item.product_id, qty: item.qty });
+                addToCart.mutate({
+                  product_id: item.product_id,
+                  qty: item.qty,
+                  ...(item.selected_attributes ? { selected_attributes: item.selected_attributes } : {}),
+                  ...(item.variant_id ? { variant_id: item.variant_id } : {}),
+                });
               }
             },
           },
