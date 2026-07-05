@@ -7,6 +7,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.catalog_client import restore_stock
+from app.core.notification_client import NotificationClient
+from app.core.tenant_client import TenantClient
+from app.core.user_client import UserClient
 from app.db.models.order import Order
 from app.db.models.order_event import OrderEvent
 from app.db.models.order_item import OrderItem
@@ -23,6 +26,7 @@ from app.db.schemas.order import (
     OrderTransitionRequest,
     TenantOrderListItem,
     TenantOrderListResponse,
+    TenantOrderStatsResponse,
     money,
 )
 from app.enums.order_action import OrderAction
@@ -37,6 +41,9 @@ class OrderService:
     def __init__(self, db: AsyncSession):
         self.db = db
         self.repository = OrderRepository(db)
+        self.notifications = NotificationClient()
+        self.tenants = TenantClient()
+        self.users = UserClient()
 
     async def create_order(
         self,
@@ -59,12 +66,17 @@ class OrderService:
             delivery_fee=money(data.delivery_fee),
             total=money(data.total),
             currency=data.currency,
+            payment_method=data.payment_method,
+            payment_timing=data.payment_timing,
+            payment_status=data.payment_status,
         )
 
         for item in data.items_snapshot:
             order.items.append(
                 OrderItem(
                     product_id=str(item.product_id),
+                    variant_id=str(item.variant_id) if item.variant_id else None,
+                    selected_attributes=item.selected_attributes,
                     title_snapshot=item.title_snapshot,
                     image_snapshot=item.image_snapshot,
                     unit_price_snapshot=money(item.unit_price_snapshot),
@@ -101,6 +113,7 @@ class OrderService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Order creation failed",
             )
+        await self._notify_order_created(created)
         return created
 
     async def get_order(self, order_id: UUID) -> Order:
@@ -222,6 +235,27 @@ class OrderService:
             limit=limit,
         )
 
+    async def get_tenant_order_stats(self, actor: dict[str, Any]) -> TenantOrderStatsResponse:
+        tenant_id = self._resolve_owner_tenant_id(actor)
+
+        total = await self.repository.count_by_tenant(tenant_id=tenant_id)
+        pending = await self.repository.count_by_tenant(tenant_id=tenant_id, status_filter="PENDING")
+        confirmed = await self.repository.count_by_tenant(tenant_id=tenant_id, status_filter="CONFIRMED")
+        shipped = await self.repository.count_by_tenant(tenant_id=tenant_id, status_filter="SHIPPED")
+        delivered = await self.repository.count_by_tenant(tenant_id=tenant_id, status_filter="DELIVERED")
+        cancelled = await self.repository.count_by_tenant(tenant_id=tenant_id, status_filter="CANCELLED")
+        revenue_delivered = await self.repository.revenue_for_tenant(tenant_id=tenant_id)
+
+        return TenantOrderStatsResponse(
+            total=total,
+            pending=pending,
+            confirmed=confirmed,
+            shipped=shipped,
+            delivered=delivered,
+            cancelled=cancelled,
+            revenue_delivered=revenue_delivered,
+        )
+
     async def update_order_status(
         self,
         order_id: UUID,
@@ -272,6 +306,8 @@ class OrderService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Order status update failed",
             ) from exc
+
+        await self._notify_order_status_changed(updated)
 
         return OrderStatusUpdateResponse(
             id=updated.id,
@@ -333,6 +369,8 @@ class OrderService:
             for item in order.items
         ])
 
+        await self._notify_order_cancelled(updated)
+
         return OrderCancelDedicatedResponse(
             id=updated.id,
             status=OrderStatus(updated.status),
@@ -376,6 +414,9 @@ class OrderService:
                 {"product_id": item.product_id, "qty": item.qty}
                 for item in order.items
             ])
+            await self._notify_order_cancelled(saved)
+        else:
+            await self._notify_order_status_changed(saved)
 
         return saved
 
@@ -421,6 +462,63 @@ class OrderService:
 
         order.cancellation_reason = cancellation_reason
         order.cancelled_by = str(cancelled_by)
+
+    async def _notify_order_created(self, order: Order) -> None:
+        contact, owner = await self._get_tenant_owner_contact(order)
+        await self.notifications.send_order_email(
+            order=order,
+            event_type="order.created",
+            template_key="order_created",
+            variables=_shop_contact_variables(owner),
+        )
+        await self._notify_tenant_order_received(order, contact=contact, owner=owner)
+
+    async def _notify_tenant_order_received(
+        self,
+        order: Order,
+        *,
+        contact=None,
+        owner=None,
+    ) -> None:
+        if contact is None or owner is None:
+            contact, owner = await self._get_tenant_owner_contact(order)
+        if not contact:
+            return
+        if not owner:
+            return
+
+        owner_name = " ".join(part for part in [owner.first_name, owner.last_name] if part) or None
+        await self.notifications.send_tenant_order_received_email(
+            order=order,
+            recipient=str(owner.email),
+            owner_name=owner_name,
+        )
+
+    async def _get_tenant_owner_contact(self, order: Order):
+        contact = await self.tenants.get_notification_contact(order.tenant_id)
+        if not contact:
+            return None, None
+        owner = await self.users.get_user_contact(contact.owner_user_id)
+        return contact, owner
+
+    async def _notify_order_status_changed(self, order: Order) -> None:
+        if order.status == OrderStatus.CANCELLED.value:
+            await self._notify_order_cancelled(order)
+            return
+
+        await self.notifications.send_order_email(
+            order=order,
+            event_type=f"order.{order.status.lower()}",
+            template_key="order_status_updated",
+            event_suffix=order.status.lower(),
+        )
+
+    async def _notify_order_cancelled(self, order: Order) -> None:
+        await self.notifications.send_order_email(
+            order=order,
+            event_type="order.cancelled",
+            template_key="order_cancelled",
+        )
 
     def _check_forced_failure(self, data: OrderCreateRequest) -> None:
         pickup_info = data.pickup_snapshot or data.pickup_info or {}
@@ -617,3 +715,15 @@ class OrderService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Owner tenant_id is required",
             )
+
+
+def _shop_contact_variables(owner) -> dict[str, Any]:
+    email = str(owner.email) if owner and owner.email else ""
+    phone = owner.phone_number if owner and owner.phone_number else ""
+    return {
+        "has_shop_contact": bool(email or phone),
+        "has_shop_email": bool(email),
+        "has_shop_phone": bool(phone),
+        "shop_contact_email": email,
+        "shop_contact_phone": phone,
+    }

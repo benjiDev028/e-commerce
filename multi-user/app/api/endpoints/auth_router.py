@@ -1,12 +1,16 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.rate_limit import limiter
 
 from app.db.schemas.auth import (
     RefreshRequest,
     AuthResponse,
     LogoutRequest,
     EmailVerificationRequest,
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
 )
 from app.db.schemas.user import UserRead
 
@@ -16,8 +20,10 @@ from app.services.auth_service import (
     InvalidCredentials,
     TokenError,
     EmailVerificationError,
+    PasswordResetError,
 )
 
+from app.core.config import settings
 from app.core.logging import get_logger
 
 logger = get_logger("auth_router")
@@ -29,7 +35,9 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 # 🔑 LOGIN
 # =========================================================
 @router.post("/login", response_model=AuthResponse)
+@limiter.limit("10/minute")
 async def login(
+    request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: AsyncSession = Depends(get_db),
 ):
@@ -111,6 +119,7 @@ async def refresh(
 # =========================================================
 @router.post("/logout")
 async def logout(
+    request: Request,
     data: LogoutRequest,
     db: AsyncSession = Depends(get_db)
 ):
@@ -119,7 +128,12 @@ async def logout(
     try:
         logger.info("AUTH logout_attempt")
 
-        result = await service.logout(data.refresh_token)
+        # Récupère le JTI de l'access token courant (posé par le middleware)
+        user_ctx = getattr(request.state, "user", None)
+        access_jti = user_ctx.get("jti") if user_ctx else None
+        access_ttl = settings.ACCESS_TOKEN_TTL * 60  # minutes → secondes
+
+        result = await service.logout(data.refresh_token, access_jti, access_ttl)
 
         logger.info("AUTH logout_success")
 
@@ -137,7 +151,9 @@ async def logout(
 # 📧 SEND VERIFICATION CODE
 # =========================================================
 @router.post("/send-verification")
+@limiter.limit("5/minute")
 async def send_verification(
+    request: Request,
     data: EmailVerificationRequest,
     db: AsyncSession = Depends(get_db)
 ):
@@ -169,7 +185,9 @@ async def send_verification(
 # 📧 VERIFY EMAIL
 # =========================================================
 @router.post("/verify-email")
+@limiter.limit("10/minute")
 async def verify_email(
+    request: Request,
     data: EmailVerificationRequest,
     db: AsyncSession = Depends(get_db)
 ):
@@ -196,6 +214,74 @@ async def verify_email(
 
     except Exception as e:
         logger.error(f"AUTH verify_error {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error"
+        )
+
+
+# =========================================================
+# 🔑 FORGOT PASSWORD
+# =========================================================
+@router.post("/forgot-password")
+@limiter.limit("5/minute")
+async def forgot_password(
+    request: Request,
+    data: ForgotPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    service = AuthService(db)
+
+    try:
+        logger.info(f"AUTH forgot_password_attempt email=***{data.email[-4:]}")
+        result = await service.send_password_reset(data.email)
+        return result
+
+    except PasswordResetError as e:
+        logger.warning(f"AUTH forgot_password_error {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+    except Exception as e:
+        logger.error(f"AUTH forgot_password_unexpected {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error"
+        )
+
+
+# =========================================================
+# 🔑 RESET PASSWORD
+# =========================================================
+@router.post("/reset-password")
+@limiter.limit("5/minute")
+async def reset_password(
+    request: Request,
+    data: ResetPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    service = AuthService(db)
+
+    try:
+        logger.info(f"AUTH reset_password_attempt email=***{data.email[-4:]}")
+        result = await service.reset_password(
+            email=data.email,
+            code=data.code,
+            new_password=data.new_password,
+        )
+        return result
+
+    except PasswordResetError as e:
+        logger.warning(f"AUTH reset_password_failed {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+    except Exception as e:
+        logger.error(f"AUTH reset_password_unexpected {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error"

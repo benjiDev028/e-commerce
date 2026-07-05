@@ -12,8 +12,19 @@ class Settings(BaseSettings):
     service_jwt_secret: str = Field(default="changeme-in-production", alias="SERVICE_JWT_SECRET")
     service_jwt_issuer: str = Field(default="cart-service", alias="SERVICE_JWT_ISSUER")
     service_jwt_audience: str = Field(default="multi-order-service", alias="SERVICE_JWT_AUDIENCE")
+    allowed_origins: list[str] = Field(default=["http://localhost:9005"], alias="ALLOWED_ORIGINS")
+    rabbitmq_url: str = Field(default="", alias="RABBITMQ_URL")
     log_level: str = "INFO"
     environment: str = "development"
+    notification_url: str = "http://multi_notification:9005/v1"
+    notification_enabled: bool = True
+    notification_timeout_seconds: float = 5.0
+    notification_locale: str = "fr"
+    catalog_public_url: str = "http://localhost:9002"
+    tenant_url: str = "http://multi_tenant:9001/v1"
+    user_url: str = "http://multi_user:9000/v1"
+    user_service_jwt_issuer: str = "identity-service"
+    user_service_jwt_audience: str = "identity-service-users"
 
     model_config = SettingsConfigDict(
         env_file=".env.order.ci.example",

@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 class CartItemCreate(BaseModel):
     product_id: UUID
     qty: int = Field(gt=0)
+    selected_attributes: dict[str, str] | None = None
+    variant_id: UUID | None = None
 
 
 class CartItemQuantityUpdate(BaseModel):
@@ -20,6 +22,8 @@ class CartItemRead(BaseModel):
     cart_id: UUID
     tenant_id: int
     product_id: UUID
+    variant_id: UUID | None = None
+    selected_attributes: dict[str, str] | None = None
     qty: int
     unit_price_snapshot: float
     title_snapshot: str
@@ -33,6 +37,8 @@ class CartItemAddResponse(BaseModel):
     id: UUID
     cart_id: UUID
     product_id: UUID
+    variant_id: UUID | None = None
+    selected_attributes: dict[str, str] | None = None
     tenant_id: int
     title_snapshot: str
     unit_price_snapshot: float

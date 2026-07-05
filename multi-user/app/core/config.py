@@ -33,6 +33,26 @@ class Settings(BaseSettings):
     RABBITMQ_URL: Optional[str] = None
 
     # ----------------------
+    # Notification service
+    # ----------------------
+    PROJECT_NAME: str = "multi-user"
+    NOTIFICATION_URL: str = "http://multi_notification:9005/v1"
+    NOTIFICATION_ENABLED: bool = True
+    NOTIFICATION_FAIL_OPEN: bool = True
+    NOTIFICATION_TIMEOUT_SECONDS: float = 5.0
+    NOTIFICATION_LOCALE: str = "fr"
+
+    # ----------------------
+    # Redis
+    # ----------------------
+    REDIS_URL: Optional[str] = None
+
+    # ----------------------
+    # CORS
+    # ----------------------
+    ALLOWED_ORIGINS: list[str] = ["http://localhost:9005"]
+
+    # ----------------------
     # Environment
     # ----------------------
     ENVIRONMENT: str = "development"

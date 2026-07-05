@@ -1,4 +1,5 @@
 import axios from "axios";
+import { useAuthStore } from "../../store/authStore";
 
 const orderClient = axios.create({
   baseURL: process.env.REACT_APP_ORDER_URL,
@@ -10,8 +11,6 @@ orderClient.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
-  // Include tenant_id for owner endpoints (not in JWT by default)
-  const { useAuthStore } = require("../../store/authStore");
   const tenantId = useAuthStore.getState().tenantId;
   if (tenantId) {
     config.headers["X-Tenant-Id"] = String(tenantId);

@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.schemas.tenant import TenantRead, TenantUpdateStatus, TenantListResponse, TenantStatsResponse
 from app.enums.account_status import AccountStatus
+from app.core.notification_client import NotificationClient
+from app.core.user_client import UserClient
 from app.repositories.admin_repository import AdminRepository
 from app.core.logging import get_logger
 
@@ -15,6 +17,8 @@ logger = get_logger("admin_tenant_service")
 class AdminService:
     def __init__(self, db: AsyncSession):
         self.repo = AdminRepository(db)
+        self.notifications = NotificationClient()
+        self.users = UserClient()
 
     async def get_all_tenants(
         self,
@@ -57,13 +61,25 @@ class AdminService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Tenant not found"
             )
+        previous_status = tenant.status.value if hasattr(tenant.status, "value") else str(tenant.status)
         tenant.status = tenant_data.status
 
         updated = await self.repo.update(tenant)
+        updated_status = updated.status.value if hasattr(updated.status, "value") else str(updated.status)
+        if previous_status != updated_status:
+            owner = await self.users.get_user_contact(updated.user_id)
+            owner_name = None
+            if owner:
+                owner_name = " ".join(part for part in [owner.first_name, owner.last_name] if part) or None
+                await self.notifications.send_tenant_status_changed(
+                    tenant=updated,
+                    owner_email=str(owner.email),
+                    owner_name=owner_name,
+                    previous_status=previous_status,
+                )
         return TenantRead.model_validate(updated)
 
     
     
-
 
 

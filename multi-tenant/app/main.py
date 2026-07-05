@@ -3,7 +3,9 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
 from contextlib import asynccontextmanager
+from app.core.config import settings
 from app.core.logging import setup_logging, get_logger
 from app.api.tenant_router import router as tenant_router
 from app.api.admin_router import router as admin_router
@@ -37,9 +39,22 @@ app = FastAPI(
 )
 
 app.get("/v1/health", tags=["health"])(lambda: {"status": "ok"})
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        return response
+
+
 # -------------------------
 # Middlewares
 # -------------------------
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(AuthMiddleware)
 app.add_middleware(
     CORSMiddleware,

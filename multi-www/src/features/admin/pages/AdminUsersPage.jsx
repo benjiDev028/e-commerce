@@ -15,19 +15,6 @@ import StatusBadge from "../../../components/ui/StatusBadge";
 import { TableSkeleton } from "../../../components/ui/Skeleton";
 import Modal from "../../../components/ui/Modal";
 
-// ─── Mock fallback (si backend indisponible) ──────────────────────────────────
-
-const MOCK_USERS = [
-  { id: "u1", first_name: "Marie",    last_name: "Tremblay", email: "marie.tremblay@email.com", role: "owner",    is_active: true,  created_at: "2026-03-10T09:00:00Z" },
-  { id: "u2", first_name: "Luc",      last_name: "Bergeron", email: "luc.bergeron@email.com",   role: "owner",    is_active: true,  created_at: "2026-03-12T10:30:00Z" },
-  { id: "u3", first_name: "Sophie",   last_name: "Leblanc",  email: "sophie.leblanc@email.com", role: "customer", is_active: true,  created_at: "2026-04-01T14:00:00Z" },
-  { id: "u4", first_name: "Pierre",   last_name: "Gauthier", email: "p.gauthier@email.com",     role: "customer", is_active: true,  created_at: "2026-04-05T08:20:00Z" },
-  { id: "u5", first_name: "Julie",    last_name: "Morin",    email: "julie.morin@email.com",    role: "customer", is_active: false, created_at: "2026-04-10T11:00:00Z" },
-  { id: "u6", first_name: "André",    last_name: "Roy",      email: "andre.roy@email.com",      role: "owner",    is_active: true,  created_at: "2026-02-20T09:45:00Z" },
-  { id: "u7", first_name: "Isabelle", last_name: "Côté",     email: "isa.cote@email.com",       role: "customer", is_active: false, created_at: "2026-04-15T16:30:00Z" },
-  { id: "u8", first_name: "Marc",     last_name: "Fortin",   email: "marc.fortin@email.com",    role: "admin",    is_active: true,  created_at: "2026-01-05T09:00:00Z" },
-];
-
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const ROLE_LABEL = { admin: "Admin", owner: "Vendeur", customer: "Client" };
@@ -212,8 +199,7 @@ export default function AdminUsersPage() {
   });
 
   // Normalise peu importe si le backend retourne [] ou { items: [] }
-  const allUsers = isError ? MOCK_USERS : normalizeUsers(rawData);
-  const usingMock = isError;
+  const allUsers = normalizeUsers(isError ? null : rawData);
 
   // ─── Mutations ────────────────────────────────────────────────────────────
 
@@ -314,7 +300,6 @@ export default function AdminUsersPage() {
           <h1 className="text-lg font-semibold text-stone-900">Utilisateurs</h1>
           <p className="text-xs text-stone-400 mt-0.5">
             {stats.total} inscrits — {stats.active} actifs, {stats.inactive} inactifs
-            {usingMock && <span className="ml-2 text-amber-500">· données de démonstration</span>}
           </p>
         </div>
         <Link to={ROUTES.ADMIN_USER_NEW}

@@ -4,64 +4,6 @@ import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
 
-// ─── Mock data ────────────────────────────────────────────────────────────────
-
-const MOCK_WALLET = {
-  available:  842.30,
-  pending:    187.50,
-  total:      3210.80,
-  currency:   "CAD",
-  month_volume: 1842.50,
-};
-
-const MOCK_SETTLEMENTS = [
-  {
-    id: "stl-001",
-    date: "2026-04-16T10:00:00Z",
-    order_id: "ord-9a0e38c1",
-    gross:    345.00,
-    rate:     6,
-    net:      324.30,
-    currency: "CAD",
-  },
-  {
-    id: "stl-002",
-    date: "2026-04-14T15:30:00Z",
-    order_id: "ord-2c8e04df",
-    gross:    64.00,
-    rate:     6,
-    net:      60.16,
-    currency: "CAD",
-  },
-  {
-    id: "stl-003",
-    date: "2026-04-11T09:15:00Z",
-    order_id: "ord-c4a7b290",
-    gross:    128.00,
-    rate:     8,
-    net:      117.76,
-    currency: "CAD",
-  },
-  {
-    id: "stl-004",
-    date: "2026-04-08T14:00:00Z",
-    order_id: "ord-e1f9d53b",
-    gross:    89.00,
-    rate:     8,
-    net:      81.88,
-    currency: "CAD",
-  },
-  {
-    id: "stl-005",
-    date: "2026-03-30T11:45:00Z",
-    order_id: "ord-5b1d72aa",
-    gross:    210.75,
-    rate:     8,
-    net:      193.89,
-    currency: "CAD",
-  },
-];
-
 // ─── Palier de commission ─────────────────────────────────────────────────────
 
 const TIERS = [
@@ -111,8 +53,8 @@ function formatShortDate(iso) {
 
 export default function DashboardFinancesPage() {
   const navigate  = useNavigate();
-  const currency  = MOCK_WALLET.currency;
-  const volume    = MOCK_WALLET.month_volume;
+  const currency  = "CAD";
+  const volume    = 0;
   const current   = getCurrentTier(volume);
   const next      = getNextTier(volume);
   const progress  = next
@@ -139,25 +81,9 @@ export default function DashboardFinancesPage() {
 
       {/* KPI cards */}
       <div className="grid grid-cols-3 gap-4">
-        <KpiCard
-          icon={Wallet}
-          label="Solde disponible"
-          value={formatPrice(MOCK_WALLET.available, currency)}
-          sub="Versable"
-          highlight
-        />
-        <KpiCard
-          icon={Clock}
-          label="En attente"
-          value={formatPrice(MOCK_WALLET.pending, currency)}
-          sub="Prochaine période de versement"
-        />
-        <KpiCard
-          icon={TrendingUp}
-          label="Total reçu"
-          value={formatPrice(MOCK_WALLET.total, currency)}
-          sub="Depuis l'ouverture"
-        />
+        <KpiCard icon={Wallet}    label="Solde disponible" value="—" sub="Versable"                       highlight />
+        <KpiCard icon={Clock}     label="En attente"        value="—" sub="Prochaine période de versement" />
+        <KpiCard icon={TrendingUp} label="Total reçu"       value="—" sub="Depuis l'ouverture" />
       </div>
 
       {/* Commission */}
@@ -241,7 +167,7 @@ export default function DashboardFinancesPage() {
             </tr>
           </thead>
           <tbody>
-            {MOCK_SETTLEMENTS.map((s) => {
+            {[].map((s) => {
               const commission = s.gross * (s.rate / 100);
               return (
                 <tr key={s.id} className="border-b border-stone-50 last:border-0 hover:bg-stone-50/50 transition-colors">

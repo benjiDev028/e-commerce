@@ -1,0 +1,124 @@
+"""
+Consumer RabbitMQ pour multi-order.
+
+payment.completed → auto-confirme la commande PENDING (PAY_NOW payé)
+"""
+import asyncio
+import json
+import logging
+
+from app.core.config import settings
+
+logger = logging.getLogger("order.events")
+
+_consumer_task: asyncio.Task | None = None
+
+
+async def _consume_payment_events() -> None:
+    """
+    Consomme payment.completed depuis RabbitMQ.
+    Reconnexion automatique toutes les 5s si RabbitMQ est indisponible.
+    """
+    if not settings.rabbitmq_url:
+        logger.warning("RABBITMQ_URL non défini — consumer payment.completed désactivé")
+        return
+
+    while True:
+        try:
+            import aio_pika
+            from app.db.database import AsyncSessionLocal
+            from app.db.models.order import Order
+            from app.db.models.order_event import OrderEvent
+            from app.enums.order_event_type import OrderEventType
+            from app.enums.order_status import OrderStatus
+            from sqlalchemy import select
+
+            connection = await aio_pika.connect_robust(settings.rabbitmq_url)
+            logger.info("Consumer payment.completed connecté à RabbitMQ")
+
+            async with connection:
+                channel = await connection.channel()
+                await channel.set_qos(prefetch_count=10)
+
+                exchange = await channel.declare_exchange(
+                    "notifications",
+                    aio_pika.ExchangeType.TOPIC,
+                    durable=True,
+                )
+                queue = await channel.declare_queue(
+                    "order_payment_completed",
+                    durable=True,
+                )
+                await queue.bind(exchange, routing_key="payment.completed")
+
+                async with queue.iterator() as messages:
+                    async for message in messages:
+                        async with message.process():
+                            try:
+                                data = json.loads(message.body)
+                                order_id = data.get("order_id")
+                                if not order_id:
+                                    continue
+
+                                async with AsyncSessionLocal() as db:
+                                    result = await db.execute(
+                                        select(Order).where(Order.id == str(order_id))
+                                    )
+                                    order = result.scalar_one_or_none()
+
+                                    if order is None:
+                                        logger.warning(
+                                            "payment.completed order_id=%s introuvable", order_id
+                                        )
+                                        continue
+
+                                    if order.status != OrderStatus.PENDING.value:
+                                        logger.info(
+                                            "payment.completed order_id=%s status=%s — ignoré (déjà traité)",
+                                            order_id, order.status,
+                                        )
+                                        continue
+
+                                    order.status = OrderStatus.CONFIRMED.value
+                                    db.add(OrderEvent(
+                                        order_id=str(order.id),
+                                        event_type=OrderEventType.CONFIRMED.value,
+                                        triggered_by="payment-service",
+                                        metadata_={"payment_event": "payment.completed"},
+                                    ))
+                                    await db.commit()
+                                    logger.info(
+                                        "Commande auto-confirmée order_id=%s (payment.completed)",
+                                        order_id,
+                                    )
+
+                            except Exception as exc:
+                                logger.error(
+                                    "Erreur traitement payment.completed: %s", exc
+                                )
+
+        except asyncio.CancelledError:
+            logger.info("Consumer payment.completed arrêté")
+            return
+        except Exception as exc:
+            logger.warning(
+                "Consumer payment.completed déconnecté: %s — reconnexion dans 5s", exc
+            )
+            await asyncio.sleep(5)
+
+
+def start_consumer() -> None:
+    global _consumer_task
+    _consumer_task = asyncio.create_task(_consume_payment_events())
+    logger.info("Consumer payment.completed démarré")
+
+
+async def stop_consumer() -> None:
+    global _consumer_task
+    if _consumer_task and not _consumer_task.done():
+        _consumer_task.cancel()
+        try:
+            await _consumer_task
+        except asyncio.CancelledError:
+            pass
+    logger.info("Consumer payment.completed arrêté")

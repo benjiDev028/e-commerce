@@ -1,8 +1,205 @@
-export default function ProfilePage() {
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { User, Mail, Phone, Shield } from "lucide-react";
+import { userApi } from "../../../lib/api/user.api";
+import { useAuthStore } from "../../../store/authStore";
+
+const ROLE_LABEL = {
+  customer: "Client",
+  owner:    "Vendeur",
+  admin:    "Administrateur",
+};
+
+function Field({ label, value, children }) {
   return (
     <div>
-      <h2 className="text-xl font-semibold text-gray-900 mb-6">Mon profil</h2>
-      <p className="text-gray-500">Gestion du profil — à implémenter.</p>
+      <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">
+        {label}
+      </label>
+      {children ?? (
+        <p className="text-sm text-gray-900 py-2">{value || "—"}</p>
+      )}
+    </div>
+  );
+}
+
+export default function ProfilePage() {
+  const qc = useQueryClient();
+  const setUser = useAuthStore((s) => s.setUser);
+
+  const { data: profile, isLoading } = useQuery({
+    queryKey: ["profile"],
+    queryFn: () => userApi.getProfile(),
+  });
+
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ first_name: "", last_name: "", phone_number: "" });
+
+  useEffect(() => {
+    if (profile) {
+      setForm({
+        first_name:   profile.first_name ?? "",
+        last_name:    profile.last_name  ?? "",
+        phone_number: profile.phone_number ?? "",
+      });
+    }
+  }, [profile]);
+
+  const updateMut = useMutation({
+    mutationFn: (data) => userApi.updateProfile(data),
+    onSuccess: (updated) => {
+      qc.setQueryData(["profile"], updated);
+      setUser(updated);
+      setEditing(false);
+      toast.success("Profil mis à jour");
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.detail ?? "Impossible de mettre à jour le profil");
+    },
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const payload = {
+      first_name:   form.first_name.trim(),
+      last_name:    form.last_name.trim(),
+      phone_number: form.phone_number.trim() || null,
+    };
+    updateMut.mutate(payload);
+  };
+
+  const handleCancel = () => {
+    if (profile) {
+      setForm({
+        first_name:   profile.first_name ?? "",
+        last_name:    profile.last_name  ?? "",
+        phone_number: profile.phone_number ?? "",
+      });
+    }
+    setEditing(false);
+  };
+
+  useEffect(() => {
+    document.title = "Mon profil — MultiShop";
+    return () => { document.title = "MultiShop"; };
+  }, []);
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4 animate-pulse">
+        <div className="h-4 bg-gray-100 rounded w-32" />
+        <div className="h-24 bg-gray-100 rounded" />
+        <div className="h-24 bg-gray-100 rounded" />
+      </div>
+    );
+  }
+
+  const inputCls =
+    "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 disabled:bg-gray-50 disabled:text-gray-400";
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-xl font-semibold text-gray-900">Mon profil</h2>
+        {!editing && (
+          <button
+            onClick={() => setEditing(true)}
+            className="text-sm font-medium text-gray-900 border border-gray-200 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            Modifier
+          </button>
+        )}
+      </div>
+
+      {/* Informations non modifiables */}
+      <div className="bg-white border border-gray-100 rounded-xl p-6 mb-4 space-y-4">
+        <div className="flex items-center gap-2 mb-4 pb-4 border-b border-gray-100">
+          <div className="w-9 h-9 bg-gray-900 rounded-full flex items-center justify-center shrink-0">
+            <User size={16} strokeWidth={1.5} className="text-white" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-gray-900">
+              {profile?.first_name} {profile?.last_name}
+            </p>
+            <p className="text-xs text-gray-400">{profile?.email}</p>
+          </div>
+          <span className="ml-auto inline-flex items-center gap-1 text-xs text-gray-500 bg-gray-100 px-2.5 py-1 rounded-full">
+            <Shield size={11} strokeWidth={1.5} />
+            {ROLE_LABEL[profile?.role] ?? profile?.role ?? "—"}
+          </span>
+        </div>
+
+        <Field label="Email">
+          <div className="flex items-center gap-2">
+            <Mail size={13} strokeWidth={1.5} className="text-gray-400 shrink-0" />
+            <span className="text-sm text-gray-500">{profile?.email}</span>
+            <span className="text-[10px] text-gray-400 ml-1">(non modifiable)</span>
+          </div>
+        </Field>
+      </div>
+
+      {/* Formulaire modifiable */}
+      <form onSubmit={handleSubmit}>
+        <div className="bg-white border border-gray-100 rounded-xl p-6 space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Prénom">
+              <input
+                className={inputCls}
+                value={form.first_name}
+                onChange={(e) => setForm((f) => ({ ...f, first_name: e.target.value }))}
+                disabled={!editing}
+                placeholder="Jean"
+                required
+              />
+            </Field>
+            <Field label="Nom">
+              <input
+                className={inputCls}
+                value={form.last_name}
+                onChange={(e) => setForm((f) => ({ ...f, last_name: e.target.value }))}
+                disabled={!editing}
+                placeholder="Dupont"
+                required
+              />
+            </Field>
+          </div>
+
+          <Field label="Téléphone">
+            <div className="flex items-center gap-2">
+              <Phone size={13} strokeWidth={1.5} className="text-gray-400 shrink-0" />
+              <input
+                className={inputCls}
+                value={form.phone_number}
+                onChange={(e) => setForm((f) => ({ ...f, phone_number: e.target.value }))}
+                disabled={!editing}
+                placeholder="+243 8XX XXX XXX"
+                type="tel"
+              />
+            </div>
+          </Field>
+        </div>
+
+        {editing && (
+          <div className="flex items-center gap-3 mt-4">
+            <button
+              type="submit"
+              disabled={updateMut.isPending}
+              className="px-5 py-2 text-sm font-medium bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors disabled:opacity-50"
+            >
+              {updateMut.isPending ? "Enregistrement…" : "Enregistrer"}
+            </button>
+            <button
+              type="button"
+              onClick={handleCancel}
+              disabled={updateMut.isPending}
+              className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900 rounded-lg hover:bg-gray-100 transition-colors"
+            >
+              Annuler
+            </button>
+          </div>
+        )}
+      </form>
     </div>
   );
 }
