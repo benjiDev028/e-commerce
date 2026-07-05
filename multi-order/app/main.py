@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -6,12 +8,20 @@ from app.api.v1.admin_order_router import router as admin_order_router
 from app.api.v1.order_router import router as order_router
 from app.core.auth_middleware import AuthMiddleware
 from app.core.config import settings
+from app.core.events import start_consumer, stop_consumer
 from app.core.logging import configure_logging
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    start_consumer()
+    yield
+    await stop_consumer()
 
 
 def create_app() -> FastAPI:
     configure_logging()
-    app = FastAPI(title="multi-order service")
+    app = FastAPI(title="multi-order service", lifespan=lifespan)
     class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         async def dispatch(self, request, call_next):
             response = await call_next(request)
@@ -25,7 +35,7 @@ def create_app() -> FastAPI:
     app.add_middleware(AuthMiddleware)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.allowed_origins,
+        allow_origins=["*"],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

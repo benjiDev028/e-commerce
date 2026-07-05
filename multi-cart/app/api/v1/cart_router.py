@@ -122,24 +122,28 @@ async def merge_guest_cart(
 )
 async def checkout_cart(
     data: CartCheckoutRequest,
+    x_cart_token: str | None = Header(default=None, alias="X-Cart-Token"),
     current_user: UUID | None = Depends(get_optional_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CartCheckoutResponse:
     """
-    Checkout the authenticated user's active cart.
-
-    A guest cart cannot be checked out. Orders are created per tenant through
-    Order-service and rolled back if one creation fails.
+    Checkout a cart. Requires either a JWT (authenticated user) or an
+    X-Cart-Token (guest). Orders are created per tenant through Order-service
+    and rolled back if one creation fails.
     """
+    cart_token: str | None = None
     if current_user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required",
-        )
+        cart_token = x_cart_token.strip() if x_cart_token else None
+        if not cart_token:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentification ou panier invité requis",
+            )
 
     service = CartService(db)
     return await service.checkout(
         user_id=current_user,
+        cart_token=cart_token,
         checkout_data=data,
     )
 

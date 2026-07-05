@@ -16,7 +16,7 @@ export MAX_RETRIES="${MIGRATION_MAX_RETRIES:-30}"
 export SLEEP_SECONDS="${MIGRATION_RETRY_SLEEP:-2}"
 export API_PORT="${API_PORT:-9006}"
 
-export SYNC_DB_URL="$(echo "$DATABASE_URL" | sed 's/postgresql+asyncpg/postgresql+psycopg/g')"
+export SYNC_DB_URL="$(echo "$DATABASE_URL" | sed 's/postgresql+asyncpg/postgresql+psycopg2/g')"
 
 # ---------------------------
 # 1) Wait for PostgreSQL

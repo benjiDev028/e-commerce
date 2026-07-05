@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     service_jwt_issuer: str = Field(default="cart-service", alias="SERVICE_JWT_ISSUER")
     service_jwt_audience: str = Field(default="multi-order-service", alias="SERVICE_JWT_AUDIENCE")
     allowed_origins: list[str] = Field(default=["http://localhost:9005"], alias="ALLOWED_ORIGINS")
+    rabbitmq_url: str = Field(default="", alias="RABBITMQ_URL")
     log_level: str = "INFO"
     environment: str = "development"
     notification_url: str = "http://multi_notification:9005/v1"
