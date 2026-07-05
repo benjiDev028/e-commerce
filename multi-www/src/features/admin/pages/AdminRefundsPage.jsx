@@ -78,7 +78,7 @@ function relativeDate(iso) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AdminRefundsPage() {
-  const [refunds, setRefunds]           = useState([]);
+  const [refunds]           = useState([]);
   const [statusFilter, setStatusFilter] = useSearchParamState("status", "ALL");
   const [tenantFilter, setTenantFilter] = useSearchParamState("tenant", "all");
   const [search, setSearch]             = useSearchParamState("q", "");

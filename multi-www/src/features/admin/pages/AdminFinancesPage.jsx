@@ -61,7 +61,6 @@ function exportCSV(settlements) {
 }
 
 export default function AdminFinancesPage() {
-  const cur = "CAD";
   const isLoading = false;
 
   return (

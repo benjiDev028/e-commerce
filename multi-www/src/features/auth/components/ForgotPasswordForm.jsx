@@ -19,7 +19,7 @@ export default function ForgotPasswordForm() {
   const [resendSeconds, setResendSeconds] = useState(0);
   const timerRef = useRef(null);
 
-  const { register, handleSubmit, getValues, formState: { errors } } = useForm({
+  const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
   });
 

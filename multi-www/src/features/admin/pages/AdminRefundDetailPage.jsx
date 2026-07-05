@@ -37,9 +37,9 @@ function StatusPill({ status }) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AdminRefundDetailPage() {
-  const { id } = useParams();
+  useParams();
   const navigate = useNavigate();
-  const [refund, setRefund]   = useState(null);
+  const [refund]   = useState(null);
   const [copied, setCopied]   = useState(false);
   const [decision, setDecision] = useState("APPROVED");
   const [adminNote, setAdminNote] = useState("");
