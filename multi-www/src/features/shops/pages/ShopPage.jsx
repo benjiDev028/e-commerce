@@ -138,9 +138,9 @@ export default function ShopPage() {
 
       {/* ── Bandeau éditorial boutique ───────────────────────────────────── */}
       <div className="relative bg-stone-100 overflow-hidden">
-        {shop?.banner_image || shop?.cover_image ? (
+        {shop?.banner_url || shop?.banner_image || shop?.cover_image ? (
           <img
-            src={shop.banner_image ?? shop.cover_image}
+            src={shop.banner_url ?? shop.banner_image ?? shop.cover_image}
             alt={shopName}
             className="w-full h-56 md:h-72 object-cover"
           />
@@ -154,9 +154,11 @@ export default function ShopPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="border-b border-stone-100 py-6 sm:py-8 flex items-end gap-4 sm:gap-6">
           {/* Avatar */}
-          <div className="w-14 h-14 bg-white border border-stone-200 flex items-center justify-center shrink-0 -mt-7 shadow-sm">
+          <div className="w-14 h-14 bg-white border border-stone-200 flex items-center justify-center shrink-0 -mt-7 shadow-sm overflow-hidden">
             {shopLoading ? (
               <div className="w-14 h-14 bg-stone-100 animate-pulse" />
+            ) : shop?.logo_url ? (
+              <img src={shop.logo_url} alt={shopName} className="w-full h-full object-cover" />
             ) : (
               <Store size={18} strokeWidth={1.5} className="text-stone-400" />
             )}
