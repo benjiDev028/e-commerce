@@ -42,6 +42,7 @@ export default function LoginForm() {
           id="email"
           type="email"
           placeholder="exemple@domaine.com"
+          autoComplete="email"
           className={`auth-field__input${errors.username ? " auth-field__input--error" : ""}`}
           {...register("username")}
         />
@@ -53,6 +54,7 @@ export default function LoginForm() {
             id="password"
             type={showPassword ? "text" : "password"}
             placeholder="••••••••"
+            autoComplete="current-password"
             className={`auth-field__input${errors.password ? " auth-field__input--error" : ""}`}
             {...register("password")}
           />
@@ -66,6 +68,15 @@ export default function LoginForm() {
           </button>
         </div>
       </Field>
+
+      <div className="flex justify-end -mt-1">
+        <Link
+          to={ROUTES.FORGOT_PASSWORD}
+          className="text-xs text-stone-500 hover:text-stone-900 transition-colors"
+        >
+          Mot de passe oublié ?
+        </Link>
+      </div>
 
       {error && (
         <p className="auth-error">

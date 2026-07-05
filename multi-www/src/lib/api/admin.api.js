@@ -39,7 +39,6 @@ export const adminUserApi = {
   promoteToAdmin: (userId) =>
     client.patch(`/v1/admin/users/${userId}/update`, { role: "admin" }).then((r) => r.data),
 
-  // ⏳ Pas encore disponible côté backend — mock
   delete: (userId) => Promise.reject(new Error("not_implemented")),
 };
 

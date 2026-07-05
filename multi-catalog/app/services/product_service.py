@@ -49,11 +49,27 @@ class ProductService:
         self.repo = ProductRepository(db)
 
     # ------------------------------------------------------------------
+    # HELPERS
+    # ------------------------------------------------------------------
+
+    async def _get_verified_tenant(self, current_user: dict) -> dict:
+        """Appelle le tenant service ET vérifie localement que le tenant appartient bien au user courant."""
+        tenant = await get_tenant_for_owner(current_user["token"])
+        if str(tenant.get("user_id")) != str(current_user["user_id"]):
+            logger.error(
+                f"SECURITY tenant_ownership_mismatch "
+                f"user_id={current_user['user_id']} "
+                f"tenant_user_id={tenant.get('user_id')}"
+            )
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+        return tenant
+
+    # ------------------------------------------------------------------
     # POST /products
     # ------------------------------------------------------------------
 
     async def create_product(self, data: ProductCreate, current_user: dict) -> ProductRead:
-        tenant = await get_tenant_for_owner(current_user["token"])
+        tenant = await self._get_verified_tenant(current_user)
         tenant_id: int = tenant["id"]
         tenant_status: str = tenant["status"]
 
@@ -128,7 +144,7 @@ class ProductService:
     async def update_product(
         self, product_id: uuid.UUID, data: ProductUpdate, current_user: dict
     ) -> ProductRead:
-        tenant = await get_tenant_for_owner(current_user["token"])
+        tenant = await self._get_verified_tenant(current_user)
         tenant_id: int = tenant["id"]
 
         product = await self.repo.get_for_owner(product_id, tenant_id)
@@ -183,7 +199,7 @@ class ProductService:
     async def delete_product(
         self, product_id: uuid.UUID, current_user: dict
     ) -> ProductDeleteResponse:
-        tenant = await get_tenant_for_owner(current_user["token"])
+        tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
@@ -205,7 +221,7 @@ class ProductService:
     async def upload_images(
         self, product_id: uuid.UUID, files: list[UploadFile], current_user: dict
     ) -> list[ProductImageRead]:
-        tenant = await get_tenant_for_owner(current_user["token"])
+        tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
@@ -237,7 +253,7 @@ class ProductService:
     async def add_images(
         self, product_id: uuid.UUID, data: ProductImagesCreate, current_user: dict
     ) -> list[ProductImageRead]:
-        tenant = await get_tenant_for_owner(current_user["token"])
+        tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
@@ -282,7 +298,7 @@ class ProductService:
     async def delete_image(
         self, product_id: uuid.UUID, image_id: uuid.UUID, current_user: dict
     ) -> None:
-        tenant = await get_tenant_for_owner(current_user["token"])
+        tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
@@ -369,7 +385,7 @@ class ProductService:
         page: int,
         limit: int,
     ) -> ProductOwnerListResponse:
-        tenant = await get_tenant_for_owner(current_user["token"])
+        tenant = await self._get_verified_tenant(current_user)
         tenant_id: int = tenant["id"]
 
         rows, total = await self.repo.get_owner_listing(
@@ -405,6 +421,7 @@ class ProductService:
     async def get_products(
         self,
         *,
+        tenant_id: Optional[int],
         category_id: Optional[uuid.UUID],
         q: Optional[str],
         min_price: Optional[Decimal],
@@ -415,6 +432,7 @@ class ProductService:
         limit: int,
     ) -> ProductListResponse:
         rows, total = await self.repo.get_listing(
+            tenant_id=tenant_id,
             category_id=category_id,
             q=q,
             min_price=min_price,

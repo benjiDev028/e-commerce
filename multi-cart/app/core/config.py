@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     service_jwt_issuer: str = Field(default="cart-service", alias="SERVICE_JWT_ISSUER")
     service_jwt_audience: str = Field(default="multi-order-service", alias="SERVICE_JWT_AUDIENCE")
 
+    # CORS
+    allowed_origins: list[str] = Field(default=["http://localhost:9005"], alias="ALLOWED_ORIGINS")
+
     # Environment
     environment: str = "development"
 

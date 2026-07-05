@@ -1,0 +1,12 @@
+Bonjour {{first_name}},
+
+Le statut de votre compte a ete mis a jour.
+
+Statut actuel: {{status_label}}
+
+{{#is_active}}
+Votre compte est active. Vous pouvez maintenant vous connecter et utiliser votre espace.
+{{/is_active}}
+{{^is_active}}
+Votre compte est desactive. Certaines fonctionnalites peuvent etre indisponibles.
+{{/is_active}}

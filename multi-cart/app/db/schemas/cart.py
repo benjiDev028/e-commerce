@@ -22,6 +22,8 @@ class CartRead(BaseModel):
 class CartTenantItemRead(BaseModel):
     id: UUID
     product_id: UUID
+    variant_id: UUID | None = None
+    selected_attributes: dict[str, str] | None = None
     title_snapshot: str
     image_snapshot: str | None = None
     unit_price_snapshot: float
@@ -67,11 +69,17 @@ class CartCheckoutRequest(BaseModel):
     address_snapshot: dict | None = None
     customer_snapshot: dict | None = None
     pickup_info: dict | None = None
+    payment_method: dict | None = None
+    payment_timing: str = "PAY_ON_DELIVERY"
 
     @model_validator(mode="after")
     def validate_delivery_details(self):
-        if self.delivery_method == DeliveryMethod.HOME and self.address_id is None:
-            raise ValueError("address_id is required for HOME delivery")
+        if (
+            self.delivery_method == DeliveryMethod.HOME
+            and self.address_id is None
+            and self.address_snapshot is None
+        ):
+            raise ValueError("address_id or address_snapshot is required for HOME delivery")
         return self
 
 

@@ -42,9 +42,15 @@ export default function QuickViewModal() {
   const shopSlug = product?.tenant_name ? toSlug(product.tenant_name) : "boutique";
   const inStock  = product ? (product.stock ?? 0) > 0 : false;
   const maxQty   = Math.min(product?.stock ?? 1, 10);
+  const hasVariants = product?.attributes?.length > 0 && product?.variants?.length > 0;
 
   const handleAdd = () => {
     if (!product) return;
+    if (hasVariants) {
+      navigate(ROUTES.PRODUCT(shopSlug, product.id));
+      close();
+      return;
+    }
     addToCart.mutate({ product_id: product.id, qty }, {
       onSuccess: () => {
         toast.success(`${product.title} ajouté au panier`, {
@@ -149,7 +155,7 @@ export default function QuickViewModal() {
                       className="w-full flex items-center justify-center gap-2 bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.18em] uppercase hover:bg-stone-800 transition-colors"
                     >
                       <ShoppingBag size={13} strokeWidth={1.5} />
-                      Ajouter au panier
+                      {hasVariants ? "Choisir les options" : "Ajouter au panier"}
                     </button>
                   </>
                 ) : (

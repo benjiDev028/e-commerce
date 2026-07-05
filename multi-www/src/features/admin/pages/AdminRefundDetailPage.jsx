@@ -7,77 +7,6 @@ import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
 
-// ─── Mock data ────────────────────────────────────────────────────────────────
-
-const MOCK_REFUNDS = {
-  "ref-001": {
-    id: "ref-001",
-    order_id: "ord-9a0e38c1",
-    order_total: 345.00,
-    order_status: "DELIVERED",
-    order_date: "2026-04-15T08:50:00Z",
-    tenant_id: 5,
-    tenant_name: "Épicerie Sauvage",
-    customer_id: "user-003",
-    customer_email: "sophie.gagnon@outlook.com",
-    customer_name: "Sophie Gagnon",
-    amount: 345.00,
-    currency: "CAD",
-    reason: "Produit défectueux",
-    note: "Le panier garni avait plusieurs produits avariés à la livraison. Photos disponibles sur demande.",
-    status: "PENDING",
-    date: "2026-04-17T11:00:00Z",
-    type: "total",
-    wallet_balance: 324.30,
-    settlement_done: true,
-    admin_note: null,
-  },
-  "ref-002": {
-    id: "ref-002",
-    order_id: "ord-5b1d72aa",
-    order_total: 210.75,
-    order_status: "DELIVERED",
-    order_date: "2026-04-15T11:05:00Z",
-    tenant_id: 4,
-    tenant_name: "UrbanWear MTL",
-    customer_id: "user-004",
-    customer_email: "jean.leclerc@gmail.com",
-    customer_name: "Jean Leclerc",
-    amount: 60.00,
-    currency: "CAD",
-    reason: "Erreur de commande",
-    note: "La mauvaise taille a été expédiée (XL au lieu de M).",
-    status: "PENDING",
-    date: "2026-04-16T09:30:00Z",
-    type: "partiel",
-    wallet_balance: 198.10,
-    settlement_done: true,
-    admin_note: null,
-  },
-  "ref-004": {
-    id: "ref-004",
-    order_id: "ord-e1f9d53b",
-    order_total: 89.00,
-    order_status: "DELIVERED",
-    order_date: "2026-04-11T13:45:00Z",
-    tenant_id: 4,
-    tenant_name: "UrbanWear MTL",
-    customer_id: "user-001",
-    customer_email: "alexandre.tremblay@gmail.com",
-    customer_name: "Alexandre Tremblay",
-    amount: 89.00,
-    currency: "CAD",
-    reason: "Produit défectueux",
-    note: "Couture défectueuse sur la veste, non conforme à la description.",
-    status: "APPROVED",
-    date: "2026-04-12T10:00:00Z",
-    type: "total",
-    wallet_balance: 81.88,
-    settlement_done: true,
-    admin_note: "Remboursement validé après vérification des photos transmises.",
-  },
-};
-
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const STATUS_CONFIG = {
@@ -110,22 +39,14 @@ function StatusPill({ status }) {
 export default function AdminRefundDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [refund, setRefund]   = useState(MOCK_REFUNDS[id]);
+  const [refund, setRefund]   = useState(null);
   const [copied, setCopied]   = useState(false);
   const [decision, setDecision] = useState("APPROVED");
   const [adminNote, setAdminNote] = useState("");
 
-  // Mock mutation — câbler sur PATCH /admin/refunds/:id/decision quand prêt
   const mutation = useMutation({
-    mutationFn: async (vars) => {
-      await new Promise((r) => setTimeout(r, 700));
-      return vars;
-    },
-    onSuccess: (vars) => {
-      setRefund((prev) => ({ ...prev, status: vars.decision, admin_note: vars.note }));
-      toast.success(vars.decision === "APPROVED" ? "Remboursement approuvé" : "Remboursement refusé");
-    },
-    onError: () => toast.error("Échec de l'opération"),
+    mutationFn: async () => { throw new Error("Endpoint non disponible"); },
+    onError: () => toast.error("Fonctionnalité non disponible"),
   });
 
   if (!refund) {

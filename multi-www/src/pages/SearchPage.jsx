@@ -1,6 +1,7 @@
+import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Search, ArrowRight } from "lucide-react";
+import { Search, ArrowRight, ChevronRight } from "lucide-react";
 import { productApi } from "../lib/api/product.api";
 import ProductCard from "../components/ui/ProductCard";
 import { ROUTES } from "../constants/routes";
@@ -29,9 +30,27 @@ export default function SearchPage() {
 
   const products = data?.data ?? [];
 
+  useEffect(() => {
+    document.title = q ? `Recherche "${q}" — MultiShop` : "Recherche — MultiShop";
+    return () => { document.title = "MultiShop"; };
+  }, [q]);
+
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 sm:pt-14 pb-6 border-b border-stone-100">
+      <div className="max-w-7xl mx-auto px-6 pt-10 pb-6 border-b border-stone-100">
+        <nav className="flex items-center gap-1 text-[11px] text-stone-400 mb-4 flex-wrap">
+          <Link to={ROUTES.HOME} className="hover:text-stone-900 transition-colors">Accueil</Link>
+          <ChevronRight size={10} strokeWidth={2} />
+          {q ? (
+            <>
+              <Link to={ROUTES.SEARCH} className="hover:text-stone-900 transition-colors">Recherche</Link>
+              <ChevronRight size={10} strokeWidth={2} />
+              <span className="text-stone-600 truncate max-w-[240px]">«{q}»</span>
+            </>
+          ) : (
+            <span className="text-stone-600">Recherche</span>
+          )}
+        </nav>
         <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">
           Recherche
         </p>
@@ -69,7 +88,7 @@ export default function SearchPage() {
             </Link>
           </div>
         ) : isLoading ? (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-3 sm:gap-x-5 gap-y-8 sm:gap-y-12">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-12">
             {Array.from({ length: 8 }).map((_, i) => <ProductSkeleton key={i} />)}
           </div>
         ) : products.length === 0 ? (
@@ -89,7 +108,7 @@ export default function SearchPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-3 sm:gap-x-5 gap-y-8 sm:gap-y-12">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-12">
             {products.map((p, i) => (
               <ProductCard key={p.id} product={p} index={i} animate={false} />
             ))}

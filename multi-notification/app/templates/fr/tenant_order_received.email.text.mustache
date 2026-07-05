@@ -1,0 +1,16 @@
+Bonjour {{owner_name}},
+
+Votre boutique {{tenant_name}} vient de recevoir une nouvelle commande.
+
+Commande: #{{order_number}}
+Identifiant complet: {{order_id}}
+Client: {{customer_name}} {{#customer_email}}({{customer_email}}){{/customer_email}}
+
+Articles:
+{{#items}}
+- {{product_name}} x{{qty}}: {{line_total}} {{currency}}
+{{/items}}
+
+Total: {{total}} {{currency}}
+
+Connectez-vous a votre espace vendeur pour confirmer et traiter la commande.

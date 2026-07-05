@@ -8,10 +8,16 @@ class CartItemRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def get_by_cart_and_product(self, cart_id: str, product_id: str) -> CartItem | None:
+    async def get_by_cart_and_product(
+        self,
+        cart_id: str,
+        product_id: str,
+        option_signature: str = "",
+    ) -> CartItem | None:
         stmt = select(CartItem).where(
             CartItem.cart_id == cart_id,
             CartItem.product_id == product_id,
+            CartItem.option_signature == option_signature,
         )
         result = await self.db.execute(stmt)
         return result.scalars().first()

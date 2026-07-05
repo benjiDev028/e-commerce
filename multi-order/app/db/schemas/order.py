@@ -17,7 +17,9 @@ class OrderItemSnapshot(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     product_id: UUID
-    title_snapshot: str = Field(min_length=1, max_length=200)
+    variant_id: UUID | None = None
+    selected_attributes: dict[str, str] | None = None
+    title_snapshot: str = Field(min_length=1, max_length=255)
     image_snapshot: str | None = None
     unit_price_snapshot: Decimal = Field(ge=0)
     qty: int = Field(gt=0)
@@ -54,6 +56,9 @@ class OrderCreateRequest(BaseModel):
     currency: str = Field(min_length=3, max_length=3)
     items: list[OrderItemSnapshot] | None = Field(default=None, min_length=1)
     items_snapshot: list[OrderItemSnapshot] | None = Field(default=None, min_length=1)
+    payment_method: dict | None = None
+    payment_timing: str = "PAY_ON_DELIVERY"
+    payment_status: str = "UNPAID"
 
     @model_validator(mode="after")
     def normalize_snapshots(self):
@@ -107,6 +112,8 @@ class OrderItemRead(BaseModel):
     id: UUID
     order_id: UUID
     product_id: UUID
+    variant_id: UUID | None = None
+    selected_attributes: dict[str, str] | None = None
     title_snapshot: str
     image_snapshot: str | None = None
     unit_price_snapshot: Decimal
@@ -120,6 +127,8 @@ class OrderCreateItemRead(BaseModel):
 
     id: UUID
     product_id: UUID
+    variant_id: UUID | None = None
+    selected_attributes: dict[str, str] | None = None
     title_snapshot: str
     unit_price_snapshot: Decimal
     qty: int
@@ -155,6 +164,9 @@ class OrderRead(BaseModel):
     currency: str
     cancellation_reason: str | None
     cancelled_by: UUID | None
+    payment_method: dict | None = None
+    payment_timing: str = "PAY_ON_DELIVERY"
+    payment_status: str = "UNPAID"
     created_at: datetime
     updated_at: datetime
     items: list[OrderItemRead] = Field(default_factory=list)
@@ -214,6 +226,8 @@ class TenantOrderItemRead(BaseModel):
 
     id: UUID
     product_id: UUID
+    variant_id: UUID | None = None
+    selected_attributes: dict[str, str] | None = None
     title_snapshot: str
     unit_price_snapshot: Decimal
     qty: int
@@ -233,6 +247,8 @@ class TenantOrderListItem(BaseModel):
     delivery_fee: Decimal
     total: Decimal
     currency: str
+    payment_status: str = "UNPAID"
+    payment_timing: str = "PAY_ON_DELIVERY"
     items: list[TenantOrderItemRead] = Field(default_factory=list)
     created_at: datetime
 
@@ -329,6 +345,18 @@ class AdminOrderStatsResponse(BaseModel):
     counts: AdminOrderStatsCounts
     revenue: AdminOrderStatsRevenue
     late_orders: int
+
+
+class TenantOrderStatsResponse(BaseModel):
+    model_config = ConfigDict(json_encoders={Decimal: float})
+
+    total: int
+    pending: int
+    confirmed: int
+    shipped: int
+    delivered: int
+    cancelled: int
+    revenue_delivered: Decimal
 
 
 class OrderTransitionRequest(BaseModel):

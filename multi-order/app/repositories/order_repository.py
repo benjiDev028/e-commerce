@@ -188,6 +188,14 @@ class OrderRepository:
         result = await self.db.execute(statement)
         return Decimal(result.scalar_one())
 
+    async def revenue_for_tenant(self, tenant_id: int) -> Decimal:
+        statement = select(func.coalesce(func.sum(Order.total), 0)).where(
+            Order.tenant_id == tenant_id,
+            Order.status == "DELIVERED",
+        )
+        result = await self.db.execute(statement)
+        return Decimal(result.scalar_one())
+
     async def count_late_confirmed_orders(self, *, cutoff: datetime) -> int:
         statement = (
             select(func.count(Order.id))

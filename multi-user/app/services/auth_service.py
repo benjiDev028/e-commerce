@@ -1,17 +1,23 @@
+import asyncio
 import hashlib
 import secrets
+import string
+import time
 from datetime import datetime, timedelta, timezone
 
 from app.core.logging import get_logger
-from app.core.security import verify_password, create_access_token
+from app.core.security import verify_password, create_access_token, hash_password
 from app.core.config import settings
+from app.core.notification_client import NotificationClient, notification_event_id
 
 from app.db.models.refresh_token import RefreshToken
 from app.db.models.email_verification import EmailVerification
+from app.db.models.password_reset import PasswordReset
 
 from app.repositories.user_repository import UserRepository
 from app.repositories.refresh_token_repository import RefreshTokenRepository
 from app.repositories.email_verification_repository import EmailVerificationRepository
+from app.repositories.password_reset_repository import PasswordResetRepository
 
 
 # =========================================================
@@ -34,6 +40,10 @@ class EmailVerificationError(AuthError):
     pass
 
 
+class PasswordResetError(AuthError):
+    pass
+
+
 # =========================================================
 # 🔐 AUTH SERVICE
 # =========================================================
@@ -49,6 +59,8 @@ class AuthService:
         self.users = UserRepository(db)
         self.tokens = RefreshTokenRepository(db)
         self.verifications = EmailVerificationRepository(db)
+        self.resets = PasswordResetRepository(db)
+        self.notifications = NotificationClient()
 
     # =========================================================
     # 🔑 LOGIN
@@ -151,7 +163,7 @@ class AuthService:
     # =========================================================
     # 🚪 LOGOUT
     # =========================================================
-    async def logout(self, refresh_token: str):
+    async def logout(self, refresh_token: str, access_jti: str | None = None, access_ttl_seconds: int = 0):
 
         logger.info("Logout attempt")
 
@@ -162,6 +174,11 @@ class AuthService:
             await self.tokens.revoke(token)
             logger.info(f"AUDIT logout_success user_id={token.user_id}")
 
+        # 🔐 blackliste l'access token pour le reste de sa durée de vie
+        if access_jti and access_ttl_seconds > 0:
+            from app.core.redis_client import blacklist_token
+            await blacklist_token(access_jti, access_ttl_seconds)
+
         # ⚠️ toujours retourner succès (sécurité)
         return {"message": "logged out"}
 
@@ -171,30 +188,42 @@ class AuthService:
     async def send_email_verification(self, email: str):
 
         logger.info(f"Generate email verification email={self._mask(email)}")
+        t0 = time.monotonic()
 
-        user = await self.users.get_by_email(email)
+        try:
+            user = await self.users.get_by_email(email)
 
-        if not user:
-            logger.warning("SECURITY email_verification_user_not_found")
-            raise EmailVerificationError("User not found")
+            if not user:
+                # Anti-enumeration : même réponse qu'un compte existant
+                logger.warning(f"SECURITY email_verification_user_not_found email={self._mask(email)}")
+                return {"message": "verification code sent"}
 
-        code = self._generate_code()
+            code = self._generate_code()
 
-        verification = EmailVerification(
-            user_id=user.id,
-            email=email,
-            code=code,
-            expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
-        )
+            verification = EmailVerification(
+                user_id=user.id,
+                email=email,
+                code=code,
+                expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+            )
 
-        await self.verifications.create(verification)
+            created_verification = await self.verifications.create(verification)
 
-        # 👉 futur microservice notification
-        # notification.send(email, code)
+            try:
+                await self.notifications.send_verification_code(
+                    user=user,
+                    code=code,
+                    verification_id=created_verification.id,
+                )
+            except Exception as exc:
+                logger.error(f"verification_notification_failed user_id={user.id} error={exc}")
+                raise EmailVerificationError("Verification notification could not be sent") from exc
 
-        logger.info(f"AUDIT verification_code_sent user_id={user.id} and code={code}")
+            logger.info(f"AUDIT verification_code_sent user_id={user.id}")
 
-        return {"message": "verification code sent"}
+            return {"message": "verification code sent"}
+        finally:
+            await self._constant_time_delay(t0)
 
     # =========================================================
     # 📧 VERIFY EMAIL
@@ -231,7 +260,86 @@ class AuthService:
 
         logger.info(f"AUDIT email_verified user_id={user.id}")
 
+        await self.notifications.send_email(
+            event_id=notification_event_id("user-email-verified", user.id),
+            event_type="user.email_verified",
+            user=user,
+            template_key="user_email_verified",
+            variables={},
+        )
+
         return {"message": "email verified"}
+
+    # =========================================================
+    # 🔑 FORGOT PASSWORD — envoie un code de réinitialisation
+    # =========================================================
+    async def send_password_reset(self, email: str):
+
+        logger.info(f"Password reset request email={self._mask(email)}")
+        t0 = time.monotonic()
+
+        try:
+            user = await self.users.get_by_email(email)
+
+            # Anti-enumeration : même réponse qu'un compte existant
+            if not user:
+                logger.warning(f"SECURITY password_reset_user_not_found email={self._mask(email)}")
+                return {"message": "Si ce compte existe, vous recevrez un code par email."}
+
+            code = self._generate_code()
+            code_hash = self._hash(code)
+
+            reset = PasswordReset(
+                user_id=user.id,
+                code_hash=code_hash,
+                expires_at=datetime.now(timezone.utc) + timedelta(minutes=15),
+            )
+
+            created_reset = await self.resets.create(reset)
+
+            try:
+                await self.notifications.send_password_reset(
+                    user=user,
+                    code=code,
+                    reset_id=created_reset.id,
+                )
+            except Exception as exc:
+                logger.error(f"password_reset_notification_failed user_id={user.id} error={exc}")
+                raise PasswordResetError("Code could not be sent") from exc
+
+            logger.info(f"AUDIT password_reset_code_sent user_id={user.id}")
+            return {"message": "Si ce compte existe, vous recevrez un code par email."}
+        finally:
+            await self._constant_time_delay(t0)
+
+    # =========================================================
+    # 🔑 RESET PASSWORD — valide le code et change le mot de passe
+    # =========================================================
+    async def reset_password(self, email: str, code: str, new_password: str):
+
+        logger.info(f"Password reset attempt email={self._mask(email)}")
+
+        user = await self.users.get_by_email(email)
+
+        # Anti-enumeration : même erreur générique
+        if not user:
+            logger.warning(f"SECURITY reset_password_user_not_found email={self._mask(email)}")
+            raise PasswordResetError("Code invalide ou expiré")
+
+        code_hash = self._hash(code)
+        reset = await self.resets.get_valid(user.id, code_hash)
+
+        if not reset:
+            logger.warning(f"SECURITY reset_password_invalid_code user_id={user.id}")
+            raise PasswordResetError("Code invalide ou expiré")
+
+        # Mise à jour du mot de passe
+        user.password_hash = hash_password(new_password)
+        await self.resets.mark_used(reset)
+        await self.db.commit()
+
+        logger.info(f"AUDIT password_reset_success user_id={user.id}")
+        return {"message": "Mot de passe réinitialisé"}
 
     # =========================================================
     # 🔧 HELPERS
@@ -239,9 +347,17 @@ class AuthService:
     def _hash(self, value: str) -> str:
         return hashlib.sha256(value.encode()).hexdigest()
 
+    async def _constant_time_delay(self, t0: float, min_ms: float = 500.0) -> None:
+        """Garantit un temps de réponse minimum pour contrer les timing attacks."""
+        elapsed_ms = (time.monotonic() - t0) * 1000
+        delay = max(0.0, (min_ms - elapsed_ms) / 1000)
+        if delay > 0:
+            await asyncio.sleep(delay)
+
     def _generate_code(self) -> str:
-        # 🔐 sécurisé (pas random classique)
-        return str(secrets.randbelow(900000) + 100000)
+        # 🔐 8 chars alphanumériques = 2.8 trillion combinaisons
+        alphabet = string.ascii_uppercase + string.digits
+        return "".join(secrets.choice(alphabet) for _ in range(8))
 
     def _mask(self, email: str) -> str:
         return f"***{email[-4:]}" if len(email) > 4 else "***"
