@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.schemas.tenant import TenantCreate, TenantNotificationContact, TenantPublicListItem, TenantPublicListResponse, TenantRead, TenantPublicRead, TenantUpdateOwner
@@ -9,6 +9,7 @@ from app.db.models.tenant import Tenant
 from app.repositories.tenant_repository import TenantRepository
 from app.core.logging import get_logger
 from app.core.notification_client import NotificationClient
+from app.core.storage.local import save_upload, delete_file
 
 logger = get_logger("tenant_service")
 
@@ -131,5 +132,31 @@ class TenantService:
         if tenant_data.description is not None:
             tenant.description = tenant_data.description
 
+        updated = await self.repo.update(tenant)
+        return TenantRead.model_validate(updated)
+
+    async def upload_logo(self, user_id: UUID, file: UploadFile) -> TenantRead:
+        logger.info(f"upload_logo user_id={user_id}")
+        tenant = await self.repo.get_tenant_by_user_id(user_id)
+        if not tenant:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+
+        if tenant.logo_url:
+            delete_file(tenant.logo_url)
+
+        tenant.logo_url = await save_upload(file, tenant.id, "logo")
+        updated = await self.repo.update(tenant)
+        return TenantRead.model_validate(updated)
+
+    async def upload_banner(self, user_id: UUID, file: UploadFile) -> TenantRead:
+        logger.info(f"upload_banner user_id={user_id}")
+        tenant = await self.repo.get_tenant_by_user_id(user_id)
+        if not tenant:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+
+        if tenant.banner_url:
+            delete_file(tenant.banner_url)
+
+        tenant.banner_url = await save_upload(file, tenant.id, "banner")
         updated = await self.repo.update(tenant)
         return TenantRead.model_validate(updated)

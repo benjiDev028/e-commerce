@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     RABBITMQ_URL: Optional[str] = None
 
     # ----------------------
+    # Upload
+    # ----------------------
+    UPLOAD_DIR: str = "/app/uploads"
+
+    # ----------------------
     # CORS
     # ----------------------
     ALLOWED_ORIGINS: list[str] = ["http://localhost:9005"]
