@@ -91,15 +91,21 @@ class UserService:
         return await self.repo.get_by_id(user_id)
 
     
-    async def get_all_users(self, limit: int = 50, offset: int = 0) -> dict:
+    async def get_all_users(
+        self,
+        limit: int = 50,
+        offset: int = 0,
+        role: str | None = None,
+        search: str | None = None,
+    ) -> dict:
         """
         Récupère tous les utilisateurs avec pagination (admin seulement)
         """
-        logger.info(f"Récupération utilisateurs limit={limit} offset={offset}")
-        
-        users, total = await self.repo.get_all(limit=limit, offset=offset)
-        
-        total_pages = (total + limit - 1) // limit
+        logger.info(f"Récupération utilisateurs limit={limit} offset={offset} role={role} search={search}")
+
+        users, total = await self.repo.get_all(limit=limit, offset=offset, role=role, search=search)
+
+        total_pages = (total + limit - 1) // limit if total > 0 else 1
         current_page = (offset // limit) + 1
 
         return {
@@ -108,8 +114,22 @@ class UserService:
             "limit": limit,
             "offset": offset,
             "page": current_page,
-            "pages": total_pages
+            "pages": total_pages,
         }
+
+    async def delete_user(self, user_id: UUID) -> None:
+        """Suppression définitive d'un utilisateur (admin seulement)."""
+        user = await self.repo.get_by_id(user_id)
+        if not user:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
+        deleted = await self.repo.delete(user_id)
+        if not deleted:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Suppression échouée")
+        logger.info(f"Utilisateur supprimé id={user_id}")
+
+    async def get_admin_stats(self) -> dict:
+        """Statistiques globales utilisateurs pour le dashboard admin."""
+        return await self.repo.get_stats()
 
     async def become_owner_self(self, user_id: UUID) -> User:
         """
@@ -208,6 +228,8 @@ class UserService:
                 template_key="user_role_changed",
                 variables={"role": updated_role},
             )
+
+        return updated
 
     async def promote_to_owner(self, user_id: UUID) -> User:
         """

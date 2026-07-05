@@ -31,15 +31,18 @@ export const adminUserApi = {
   update: (userId, data) =>
     client.patch(`/v1/admin/users/${userId}/update`, data).then((r) => r.data),
 
-  // ✅ Réel — désactive/active via update
-  updateStatus: (userId, isActive) =>
-    client.patch(`/v1/admin/users/${userId}/update`, { is_active: isActive }).then((r) => r.data),
+  // status: "active" | "suspended" | "banned"
+  updateStatus: (userId, status) =>
+    client.patch(`/v1/admin/users/${userId}/update`, { is_active: status === "active" }).then((r) => r.data),
 
-  // ✅ Réel — promeut admin via update
   promoteToAdmin: (userId) =>
     client.patch(`/v1/admin/users/${userId}/update`, { role: "admin" }).then((r) => r.data),
 
-  delete: (userId) => Promise.reject(new Error("not_implemented")),
+  delete: (userId) =>
+    client.delete(`/v1/admin/users/${userId}`).then((r) => r.data),
+
+  getStats: () =>
+    client.get("/v1/admin/stats").then((r) => r.data),
 };
 
 // ─── Tenants ──────────────────────────────────────────────────────────────────
