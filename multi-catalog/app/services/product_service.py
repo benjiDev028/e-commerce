@@ -227,10 +227,10 @@ class ProductService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
 
         existing_orders = await self.repo.get_existing_sort_orders(product_id)
-        if len(existing_orders) + len(files) > 5:
+        if len(existing_orders) + len(files) > 4:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Maximum 5 images par produit ({len(existing_orders)} existantes)",
+                detail=f"Maximum 4 images par produit ({len(existing_orders)} existantes)",
             )
 
         next_order = max(existing_orders, default=0) + 1
@@ -263,6 +263,12 @@ class ProductService:
         # Unicité sort_order : existing + incoming
         existing_orders = await self.repo.get_existing_sort_orders(product_id)
         new_orders = [img.sort_order for img in data.images]
+
+        if len(existing_orders) + len(new_orders) > 4:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Maximum 4 images par produit ({len(existing_orders)} existantes)",
+            )
 
         if len(new_orders) != len(set(new_orders)):
             raise HTTPException(

@@ -190,15 +190,18 @@ export default function AdminUsersPage() {
   const [modal, setModal] = useState(null); // { type, user }
   const LIMIT = 20;
 
-  // ✅ Vraie API
   const { data: rawData, isLoading, isError } = useQuery({
-    queryKey: ["admin-users", pageNum],
-    queryFn: () => adminUserApi.getAll({ limit: LIMIT, offset: pageNum * LIMIT }),
+    queryKey: ["admin-users", pageNum, roleFilter, debouncedSearch],
+    queryFn: () => adminUserApi.getAll({
+      limit: LIMIT,
+      offset: pageNum * LIMIT,
+      ...(roleFilter !== "all" && { role: roleFilter }),
+      ...(debouncedSearch && { search: debouncedSearch }),
+    }),
     placeholderData: (prev) => prev,
     retry: 1,
   });
 
-  // Normalise peu importe si le backend retourne [] ou { items: [] }
   const allUsers = normalizeUsers(isError ? null : rawData);
 
   // ─── Mutations ────────────────────────────────────────────────────────────
@@ -264,15 +267,8 @@ export default function AdminUsersPage() {
 
   const isPending = promoteMutation.isPending || statusMutation.isPending || deleteMutation.isPending;
 
-  // Filtre client-side
-  const filtered = allUsers.filter((u) => {
-    const matchRole = roleFilter === "all" || u.role === roleFilter;
-    const q = searchInput.toLowerCase();
-    return matchRole && (!q
-      || (u.first_name ?? "").toLowerCase().includes(q)
-      || (u.last_name  ?? "").toLowerCase().includes(q)
-      || u.email.toLowerCase().includes(q));
-  });
+  // Le filtre role+search est passé au backend — on affiche directement
+  const filtered = allUsers;
 
   const stats = {
     total:   allUsers.length,
