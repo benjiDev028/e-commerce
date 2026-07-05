@@ -1,16 +1,24 @@
 """Integration tests for Cart API endpoints."""
-import json
+import asyncio
+import uuid
+
+import pytest
 from fastapi.testclient import TestClient
 
+from app.db.database import engine
 from app.main import app
 
 
-client = TestClient(app)
+@pytest.fixture(autouse=True)
+def dispose_engine_after_test():
+    yield
+    asyncio.run(engine.dispose())
 
 
 def test_create_cart_guest():
     """Test creating a cart as guest (no JWT)."""
-    response = client.post("/cart", json={})
+    with TestClient(app) as client:
+        response = client.post("/cart", json={})
     
     assert response.status_code in (200, 201)
     data = response.json()
@@ -18,7 +26,7 @@ def test_create_cart_guest():
     assert data["id"] is not None
     assert data["user_id"] is None
     assert data["cart_token"] is not None
-    assert data["cart_token"].startswith("tok_")
+    uuid.UUID(data["cart_token"])
     assert data["status"] == "ACTIVE"
     assert data["items"] == []
     assert data["created_at"] is not None
@@ -26,15 +34,17 @@ def test_create_cart_guest():
 
 def test_create_cart_guest_idempotent():
     """Test that reusing same cart_token returns existing cart (200)."""
-    # Create first cart
-    response1 = client.post("/cart", json={})
-    assert response1.status_code in (200, 201)
-    cart1 = response1.json()
-    cart_token = cart1["cart_token"]
-    
-    # Reuse token in Authorization header-like manner
-    # Note: This test assumes cart_token is stored and reused by guest
-    # In real scenario, guest would send cart_token in header/body
+    with TestClient(app) as client:
+        response1 = client.post("/cart", json={})
+        assert response1.status_code in (200, 201)
+        cart1 = response1.json()
+
+        response2 = client.post("/cart", headers={"X-Cart-Token": cart1["cart_token"]}, json={})
+        assert response2.status_code == 200
+        cart2 = response2.json()
+
+    assert cart2["id"] == cart1["id"]
+    assert cart2["cart_token"] == cart1["cart_token"]
 
 
 def test_create_cart_authenticated():

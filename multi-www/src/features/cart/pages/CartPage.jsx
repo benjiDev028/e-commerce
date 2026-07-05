@@ -1,14 +1,39 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Minus, Plus, X, ShoppingBag, ArrowRight, Package } from "lucide-react";
-import { useCartQuery, useRemoveCartItem, useUpdateCartItemQty } from "../../../hooks/useCart";
+import { toast } from "sonner";
+import { useCartQuery, useAddToCart, useRemoveCartItem, useUpdateCartItemQty } from "../../../hooks/useCart";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 
 export default function CartPage() {
-  const navigate = useNavigate();
+  const navigate   = useNavigate();
   const { data, isLoading } = useCartQuery();
+  const addToCart  = useAddToCart();
   const removeItem = useRemoveCartItem();
-  const updateQty = useUpdateCartItemQty();
+  const updateQty  = useUpdateCartItemQty();
+
+  const handleRemove = (item) => {
+    removeItem.mutate(item.id, {
+      onSuccess: () => {
+        toast(`"${item.title_snapshot}" supprimé`, {
+          duration: 5000,
+          action: {
+            label: "Annuler",
+            onClick: () => {
+              if (item.product_id) {
+                addToCart.mutate({
+                  product_id: item.product_id,
+                  qty: item.qty,
+                  ...(item.selected_attributes ? { selected_attributes: item.selected_attributes } : {}),
+                  ...(item.variant_id ? { variant_id: item.variant_id } : {}),
+                });
+              }
+            },
+          },
+        });
+      },
+    });
+  };
 
   const allItems = data?.tenants?.flatMap((t) => t.items) ?? [];
   const total = data?.total ?? 0;
@@ -87,9 +112,9 @@ export default function CartPage() {
               {/* Contrôles */}
               <div className="flex flex-col items-end justify-between shrink-0">
                 <button
-                  onClick={() => removeItem.mutate(item.id)}
-                  className="text-stone-300 hover:text-stone-700 transition-colors"
-                  aria-label="Supprimer"
+                  onClick={() => handleRemove(item)}
+                  className="w-11 h-11 flex items-center justify-center text-stone-300 hover:text-red-400 active:scale-95 transition-all"
+                  aria-label={`Supprimer ${item.title_snapshot}`}
                 >
                   <X size={14} strokeWidth={1.5} />
                 </button>
@@ -98,14 +123,16 @@ export default function CartPage() {
                   <button
                     onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty - 1 })}
                     disabled={item.qty <= 1}
-                    className="w-8 h-8 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors"
+                    aria-label="Diminuer la quantité"
+                    className="w-11 h-11 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 active:bg-stone-50 transition-colors"
                   >
                     <Minus size={11} strokeWidth={1.5} />
                   </button>
                   <span className="w-8 text-center text-xs font-medium text-stone-900">{item.qty}</span>
                   <button
                     onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty + 1 })}
-                    className="w-8 h-8 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors"
+                    aria-label="Augmenter la quantité"
+                    className="w-11 h-11 flex items-center justify-center text-stone-400 hover:text-stone-900 active:bg-stone-50 transition-colors"
                   >
                     <Plus size={11} strokeWidth={1.5} />
                   </button>
@@ -184,7 +211,7 @@ export default function CartPage() {
 
           <button
             onClick={() => navigate(ROUTES.CHECKOUT)}
-            className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors"
+            className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 active:bg-stone-700 active:scale-[0.99] transition-all"
           >
             Commander
           </button>

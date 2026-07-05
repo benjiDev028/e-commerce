@@ -11,6 +11,7 @@ import { useInView } from "../../hooks/useInView";
 import { useAddToCart } from "../../hooks/useCart";
 import { useQuickViewStore } from "../../store/quickViewStore";
 import WishlistButton from "./WishlistButton";
+import RatingStars from "./RatingStars";
 
 export default function ProductCard({ product, isNew = false, index = 0, animate = true }) {
   const [ref, inView] = useInView();
@@ -71,6 +72,8 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
               <img
                 src={mainImage}
                 alt={product.title}
+                loading="lazy"
+                decoding="async"
                 className={cn(
                   "absolute inset-0 w-full h-full object-cover transition-all duration-700 ease-out group-hover:scale-[1.04]",
                   hoverImage ? "transition-opacity duration-500" : "",
@@ -81,7 +84,10 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
               {hoverImage && (
                 <img
                   src={hoverImage}
-                  alt={product.title}
+                  alt={`${product.title} — vue alternative`}
+                  loading="lazy"
+                  decoding="async"
+                  aria-hidden="true"
                   className={cn(
                     "absolute inset-0 w-full h-full object-cover transition-opacity duration-500 group-hover:scale-[1.04]",
                     hovered ? "opacity-100" : "opacity-0"
@@ -118,24 +124,24 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
           )}
         </div>
 
-        {/* Wishlist */}
-        <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+        {/* Wishlist — toujours visible sur mobile, hover sur desktop */}
+        <div className="absolute top-3 right-3 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
           <WishlistButton product={product} />
         </div>
 
-        {/* Bottom actions */}
+        {/* Bottom actions — toujours visible sur mobile, hover sur desktop */}
         {!isOutOfStock && (
-          <div className="absolute inset-x-0 bottom-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out">
+          <div className="absolute inset-x-0 bottom-0 sm:translate-y-full sm:group-hover:translate-y-0 transition-transform duration-300 ease-out">
             <div className="flex">
               <button
                 onClick={handleQuickView}
-                className="flex-1 flex items-center justify-center bg-white/95 py-3 text-[10px] tracking-[0.2em] uppercase font-semibold text-stone-700 hover:bg-stone-900 hover:text-white transition-colors duration-200 border-r border-stone-200"
+                className="flex-1 flex items-center justify-center bg-white/95 py-3 text-[10px] tracking-[0.2em] uppercase font-semibold text-stone-700 hover:bg-stone-900 hover:text-white active:bg-stone-900 active:text-white transition-colors duration-200 border-r border-stone-200"
               >
                 Aperçu
               </button>
               <button
                 onClick={handleQuickAdd}
-                className="flex-1 flex items-center justify-center gap-1.5 bg-white py-3 text-[10px] tracking-[0.22em] uppercase font-semibold text-stone-900 hover:bg-stone-900 hover:text-white transition-colors duration-200"
+                className="flex-1 flex items-center justify-center gap-1.5 bg-accent-500 py-3 text-[10px] tracking-[0.22em] uppercase font-semibold text-white hover:bg-accent-600 active:bg-accent-700 transition-colors duration-200"
               >
                 <ShoppingBag size={11} strokeWidth={1.5} />
                 {hasVariants ? "Options" : "Ajouter"}
@@ -162,20 +168,12 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
             {product.category.name}
           </p>
         )}
-        {product.min_variant_price ? (
-          <div className="flex items-baseline gap-2 pt-1.5">
-            <p className="text-sm font-semibold text-stone-900 tracking-wide">
-              {formatPrice(product.min_variant_price, product.currency)}
-            </p>
-            <p className="text-xs text-stone-400 line-through">
-              {formatPrice(product.price, product.currency)}
-            </p>
-          </div>
-        ) : (
-          <p className="text-sm font-semibold text-stone-900 pt-1.5 tracking-wide">
-            {formatPrice(product.price, product.currency)}
-          </p>
+        {product.review_count > 0 && (
+          <RatingStars rating={product.rating ?? 0} count={product.review_count} className="pt-0.5" />
         )}
+        <p className="text-sm font-semibold text-stone-900 pt-1.5 tracking-wide">
+          {formatPrice(product.price, product.currency)}
+        </p>
       </div>
     </div>
   );

@@ -12,6 +12,7 @@ Projet e-commerce compose de plusieurs microservices lances avec Docker Compose.
 | Catalog API | http://localhost:9002 | Categories, produits, images |
 | Cart API | http://localhost:9003 | Paniers client/guest |
 | Order API | http://localhost:9004 | Base du service commandes |
+| Notification API | http://localhost:9005 | Notifications asynchrones SMS/email |
 | RabbitMQ UI | http://localhost:15672 | Interface RabbitMQ |
 
 RabbitMQ utilise les credentials par defaut:
@@ -57,6 +58,7 @@ Les fichiers d'environnement CI utilises par Docker Compose sont:
 .env.catalog.ci.example
 .env.cart.ci.example
 .env.order.ci.example
+.env.notification.ci.example
 ```
 
 ## Verifier Le Demarrage
@@ -76,6 +78,7 @@ curl http://localhost:9002/v1/health
 curl http://localhost:9003/health
 curl http://localhost:9003/v1/health
 curl http://localhost:9004/health
+curl http://localhost:9005/v1/health
 ```
 
 Tester le panier:
@@ -309,6 +312,17 @@ POST /orders/{order_id}/deliver
 POST /orders/{order_id}/cancel
 DELETE /orders/{order_id}
 ```
+
+### Notification
+
+```text
+GET /health
+GET /v1/health
+POST /v1/notifications
+GET /v1/notifications/{event_id}
+```
+
+Le service Notification accepte une demande, la publie dans RabbitMQ, puis un worker rend le template Mustache et envoie via SMTP ou Africa's Talking selon la configuration.
 
 Tests Postman dedies ORD-001:
 

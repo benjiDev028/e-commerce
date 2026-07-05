@@ -20,6 +20,13 @@ class TenantPublicRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class TenantNotificationContact(BaseModel):
+    tenant_id: int
+    tenant_name: str
+    owner_user_id: uuid.UUID
+    status: AccountStatus
+
+
 class TenantRead(BaseModel):
     id: int
     name: str
@@ -66,3 +73,19 @@ class TenantStatsResponse(BaseModel):
     pending: int
     suspended: int
     deleted: int
+
+
+class TenantPublicListItem(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class TenantPublicListResponse(BaseModel):
+    data: list[TenantPublicListItem]
+    total: int
+    page: int
+    limit: int

@@ -15,17 +15,6 @@ import StatusBadge from "../../../components/ui/StatusBadge";
 import { TableSkeleton } from "../../../components/ui/Skeleton";
 import Modal from "../../../components/ui/Modal";
 
-// ─── Mock fallback ────────────────────────────────────────────────────────────
-
-const MOCK_TENANTS = [
-  { id: 1, name: "Atelier du Nord",   description: "Artisanat québécois",  user_id: "u1", status: "pending",   created_at: "2026-04-18T08:00:00Z" },
-  { id: 2, name: "BioMarché Québec",  description: "Épicerie bio locale",  user_id: "u2", status: "pending",   created_at: "2026-04-17T10:05:00Z" },
-  { id: 3, name: "Tech Nomade",       description: null,                   user_id: "u6", status: "pending",   created_at: "2026-04-16T14:20:00Z" },
-  { id: 4, name: "UrbanWear MTL",     description: "Mode urbaine",         user_id: "u7", status: "active",    created_at: "2026-03-10T09:00:00Z" },
-  { id: 5, name: "Épicerie Sauvage",  description: "Produits du terroir",  user_id: "u8", status: "active",    created_at: "2026-02-20T09:45:00Z" },
-  { id: 6, name: "Librairie Boréale", description: "Livres et culture",    user_id: "u5", status: "suspended", created_at: "2026-01-15T11:00:00Z" },
-];
-
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const STATUS_LABEL = {
@@ -165,9 +154,8 @@ export default function AdminTenantsPage() {
     staleTime: 2 * 60 * 1000,
   });
 
-  const tenants = isError ? MOCK_TENANTS : (Array.isArray(rawData?.data) ? rawData.data : Array.isArray(rawData) ? rawData : MOCK_TENANTS);
+  const tenants = isError ? [] : (Array.isArray(rawData?.data) ? rawData.data : Array.isArray(rawData) ? rawData : []);
   const total   = rawData?.total ?? tenants.length;
-  const usingMock = isError;
 
   // ✅ Mutation statut — utilise user_id (UUID)
   const statusMutation = useMutation({
@@ -227,7 +215,6 @@ export default function AdminTenantsPage() {
           </h1>
           <p className="text-xs text-stone-400 mt-0.5">
             {stats ? `${stats.total} total — ${stats.active} actives, ${stats.pending} en attente, ${stats.suspended} suspendues` : `${total} boutiques`}
-            {usingMock && <span className="ml-2 text-amber-500">· données de démonstration</span>}
           </p>
         </div>
       </div>

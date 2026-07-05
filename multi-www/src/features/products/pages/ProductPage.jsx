@@ -11,6 +11,7 @@ import { toSlug } from "../../../utils/toSlug";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import WishlistButton from "../../../components/ui/WishlistButton";
+import RatingStars from "../../../components/ui/RatingStars";
 import VariantSelector, { findVariant } from "../components/VariantSelector";
 import { useRecentlyViewedStore } from "../../../store/recentlyViewedStore";
 
@@ -54,6 +55,12 @@ export default function ProductPage() {
     retry: 1,
   });
 
+  // Document title
+  useEffect(() => {
+    if (product?.title) document.title = `${product.title} — MultiShop`;
+    return () => { document.title = "MultiShop"; };
+  }, [product?.title]);
+
   // Track recently viewed
   useEffect(() => {
     if (!product) return;
@@ -83,9 +90,15 @@ export default function ProductPage() {
 
   const handleAddToCart = () => {
     if (!product) return;
-    addToCart.mutate({ product_id: product.id, qty }, {
+    addToCart.mutate({
+      product_id: product.id,
+      qty,
+      ...(hasVariants ? { selected_attributes: selectedAttrs } : {}),
+      ...(selectedVariant?.id ? { variant_id: selectedVariant.id } : {}),
+    }, {
       onSuccess: () => {
-        toast.success(`${product.title} ajouté au panier`, {
+        const optionLabel = hasVariants ? Object.values(selectedAttrs).filter(Boolean).join(" / ") : "";
+        toast.success(`${product.title}${optionLabel ? ` - ${optionLabel}` : ""} ajouté au panier`, {
           action: {
             label: "Voir le panier",
             onClick: () => navigate(ROUTES.CART),
@@ -125,6 +138,9 @@ export default function ProductPage() {
   const hasVariants = product.attributes?.length > 0 && product.variants?.length > 0;
   const selectedVariant = hasVariants ? findVariant(product.variants, selectedAttrs) : null;
   const allAttrsSelected = hasVariants ? product.attributes.every((a) => selectedAttrs[a.name]) : true;
+  const missingAttr = hasVariants && !allAttrsSelected
+    ? product.attributes.find((a) => !selectedAttrs[a.name])?.name
+    : null;
   const effectivePrice = selectedVariant?.price ?? basePrice;
   const variantStock = selectedVariant?.stock ?? null;
   const inStock = hasVariants
@@ -182,10 +198,12 @@ export default function ProductPage() {
           {/* Thumbnails */}
           {allImages.length > 1 && (
             <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
-              {allImages.map((img) => (
+              {allImages.map((img, i) => (
                 <button
                   key={img.id ?? img.url}
                   onClick={() => setSelectedImage(img.url)}
+                  aria-label={`Image ${i + 1}`}
+                  aria-pressed={displayImage === resolveImageUrl(img.url)}
                   className={cn(
                     "w-16 h-16 bg-stone-100 overflow-hidden border-2 transition-colors shrink-0",
                     displayImage === resolveImageUrl(img.url)
@@ -206,16 +224,21 @@ export default function ProductPage() {
           {product.tenant_name && (
             <Link
               to={ROUTES.SHOP(shopSlug)}
-              className="text-[11px] uppercase tracking-widest text-accent-500 hover:text-accent-600 transition-colors mb-3"
+              className="text-[11px] uppercase tracking-widest text-stone-400 hover:text-stone-700 transition-colors mb-3"
             >
               {product.tenant_name}
             </Link>
           )}
 
           {/* Titre */}
-          <h1 className="text-3xl font-serif font-light text-stone-900 leading-snug mb-4">
+          <h1 className="text-3xl font-serif font-light text-stone-900 leading-snug mb-3">
             {product.title}
           </h1>
+
+          {/* Avis */}
+          <div className="mb-4">
+            <RatingStars rating={product.rating ?? 0} count={product.review_count ?? 0} />
+          </div>
 
           {/* Prix + Stock */}
           <div className="flex items-center gap-3 mb-5">
@@ -259,29 +282,24 @@ export default function ProductPage() {
             </div>
           )}
 
-          {/* Description */}
-          {product.description && (
-            <p className="text-sm text-stone-500 leading-relaxed mb-8">
-              {product.description}
-            </p>
-          )}
-
           {/* Quantité + Panier */}
-          <div className="mt-auto space-y-3">
+          <div className="space-y-3">
             {inStock && (
               <div className="flex items-center gap-3">
                 <div className="flex items-center border border-stone-200">
                   <button
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
                     disabled={qty <= 1}
+                    aria-label="Diminuer la quantité"
                     className="w-10 h-10 flex items-center justify-center text-stone-500 hover:text-stone-900 disabled:opacity-30 transition-colors"
                   >
                     <Minus size={13} strokeWidth={1.5} />
                   </button>
-                  <span className="w-10 text-center text-sm font-medium text-stone-900">{qty}</span>
+                  <span className="w-10 text-center text-sm font-medium text-stone-900" aria-live="polite" aria-label={`Quantité : ${qty}`}>{qty}</span>
                   <button
                     onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
                     disabled={qty >= maxQty}
+                    aria-label="Augmenter la quantité"
                     className="w-10 h-10 flex items-center justify-center text-stone-500 hover:text-stone-900 disabled:opacity-30 transition-colors"
                   >
                     <Plus size={13} strokeWidth={1.5} />
@@ -295,15 +313,20 @@ export default function ProductPage() {
               ref={ctaRef}
               onClick={handleAddToCart}
               disabled={!inStock || (hasVariants && !allAttrsSelected)}
-              className="w-full flex items-center justify-center gap-2 bg-stone-900 text-white py-4 text-xs font-medium tracking-[0.18em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 bg-accent-500 text-white py-4 text-xs font-medium tracking-[0.18em] uppercase hover:bg-accent-600 active:bg-accent-700 active:scale-[0.99] transition-all disabled:bg-stone-200 disabled:text-stone-400 disabled:cursor-not-allowed"
             >
               <ShoppingBag size={14} strokeWidth={1.5} />
-              {!inStock
-                ? "Indisponible"
-                : hasVariants && !allAttrsSelected
-                ? "Sélectionnez vos options"
-                : "Ajouter au panier"}
+              {!inStock ? "Indisponible" : "Ajouter au panier"}
             </button>
+
+            {/* Hint si variante manquante */}
+            {hasVariants && !allAttrsSelected && inStock && (
+              <p className="text-[11px] text-amber-600 text-center -mt-1">
+                {missingAttr
+                  ? `Veuillez sélectionner : ${missingAttr}`
+                  : "Veuillez sélectionner toutes les options"}
+              </p>
+            )}
 
             {/* Réassurance */}
             <div className="border border-stone-100 divide-y divide-stone-50 mt-2">
@@ -322,6 +345,13 @@ export default function ProductPage() {
               ))}
             </div>
           </div>
+
+          {/* Description */}
+          {product.description && (
+            <p className="text-sm text-stone-500 leading-relaxed mt-6">
+              {product.description}
+            </p>
+          )}
         </div>
       </div>
 
@@ -333,6 +363,7 @@ export default function ProductPage() {
             ? "translate-y-0 opacity-100"
             : "translate-y-full opacity-0 pointer-events-none"
         )}
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-4">
           {product.main_image && (
@@ -351,7 +382,7 @@ export default function ProductPage() {
           <button
             onClick={handleAddToCart}
             disabled={!inStock || (hasVariants && !allAttrsSelected)}
-            className="shrink-0 flex items-center gap-2 bg-stone-900 text-white px-6 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="shrink-0 flex items-center gap-2 bg-accent-500 text-white px-6 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase hover:bg-accent-600 active:bg-accent-700 active:scale-95 transition-all disabled:bg-stone-200 disabled:text-stone-400 disabled:cursor-not-allowed"
           >
             <ShoppingBag size={13} strokeWidth={1.5} />
             {!inStock ? "Indisponible" : "Ajouter au panier"}

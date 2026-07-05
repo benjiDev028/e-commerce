@@ -1,7 +1,9 @@
+import { useEffect, useRef } from "react";
 import { X, ShoppingBag, Minus, Plus, Package, ArrowRight } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { useCartDrawerStore } from "../../../store/cartDrawerStore";
-import { useCartQuery, useRemoveCartItem, useUpdateCartItemQty } from "../../../hooks/useCart";
+import { useCartQuery, useAddToCart, useRemoveCartItem, useUpdateCartItemQty } from "../../../hooks/useCart";
 import { formatPrice } from "../../../utils/formatPrice";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
@@ -10,10 +12,44 @@ const FREE_SHIPPING = 75;
 
 export default function CartDrawer() {
   const { isOpen, close } = useCartDrawerStore();
-  const navigate  = useNavigate();
+  const navigate   = useNavigate();
+  const prevOpenRef = useRef(isOpen);
   const { data, isLoading } = useCartQuery();
+
+  // Retourner le focus sur le bouton panier quand le drawer se ferme
+  useEffect(() => {
+    if (prevOpenRef.current && !isOpen) {
+      const trigger = document.querySelector("[data-cart-trigger]");
+      trigger?.focus();
+    }
+    prevOpenRef.current = isOpen;
+  }, [isOpen]);
+  const addToCart  = useAddToCart();
   const removeItem = useRemoveCartItem();
   const updateQty  = useUpdateCartItemQty();
+
+  const handleRemove = (item) => {
+    removeItem.mutate(item.id, {
+      onSuccess: () => {
+        toast(`"${item.title_snapshot}" supprimé`, {
+          duration: 5000,
+          action: {
+            label: "Annuler",
+            onClick: () => {
+              if (item.product_id) {
+                addToCart.mutate({
+                  product_id: item.product_id,
+                  qty: item.qty,
+                  ...(item.selected_attributes ? { selected_attributes: item.selected_attributes } : {}),
+                  ...(item.variant_id ? { variant_id: item.variant_id } : {}),
+                });
+              }
+            },
+          },
+        });
+      },
+    });
+  };
 
   const allItems = data?.tenants?.flatMap((t) => t.items) ?? [];
   const total    = data?.total ?? 0;
@@ -35,7 +71,9 @@ export default function CartDrawer() {
       {/* Panel */}
       <div
         className={cn(
-          "fixed right-0 top-0 bottom-0 z-50 w-full max-w-[400px] bg-white flex flex-col shadow-2xl transition-transform duration-300",
+          "fixed right-0 top-0 bottom-0 z-50 w-full bg-white flex flex-col shadow-2xl transition-transform duration-300",
+          // Garde 48px à gauche sur les petits écrans pour fermer par clic overlay
+          "[max-width:min(400px,calc(100vw-48px))]",
           isOpen ? "translate-x-0" : "translate-x-full"
         )}
       >
@@ -49,7 +87,7 @@ export default function CartDrawer() {
           </div>
           <button
             onClick={close}
-            className="text-stone-400 hover:text-stone-900 transition-colors p-1"
+            className="text-stone-400 hover:text-stone-900 transition-colors w-11 h-11 flex items-center justify-center -mr-2"
             aria-label="Fermer le panier"
           >
             <X size={18} strokeWidth={1.5} />
@@ -132,26 +170,28 @@ export default function CartDrawer() {
                         <button
                           onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty - 1 })}
                           disabled={item.qty <= 1}
-                          className="w-7 h-7 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors"
+                          aria-label="Diminuer la quantité"
+                          className="w-11 h-11 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors active:bg-stone-50"
                         >
-                          <Minus size={10} strokeWidth={1.5} />
+                          <Minus size={12} strokeWidth={1.5} />
                         </button>
-                        <span className="w-7 text-center text-xs font-medium text-stone-900">
+                        <span className="w-8 text-center text-xs font-medium text-stone-900">
                           {item.qty}
                         </span>
                         <button
                           onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty + 1 })}
-                          className="w-7 h-7 flex items-center justify-center text-stone-400 hover:text-stone-900 transition-colors"
+                          aria-label="Augmenter la quantité"
+                          className="w-11 h-11 flex items-center justify-center text-stone-400 hover:text-stone-900 transition-colors active:bg-stone-50"
                         >
-                          <Plus size={10} strokeWidth={1.5} />
+                          <Plus size={12} strokeWidth={1.5} />
                         </button>
                       </div>
                       <button
-                        onClick={() => removeItem.mutate(item.id)}
-                        className="text-stone-300 hover:text-red-400 transition-colors p-1"
-                        aria-label="Supprimer"
+                        onClick={() => handleRemove(item)}
+                        className="text-stone-300 hover:text-red-400 transition-colors w-11 h-11 flex items-center justify-center active:scale-95"
+                        aria-label={`Supprimer ${item.title_snapshot}`}
                       >
-                        <X size={12} strokeWidth={1.5} />
+                        <X size={14} strokeWidth={1.5} />
                       </button>
                     </div>
                   </div>

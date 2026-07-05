@@ -19,6 +19,7 @@ from app.db.schemas.order import (
     OrderStatusUpdateResponse,
     OrderTransitionRequest,
     TenantOrderListResponse,
+    TenantOrderStatsResponse,
 )
 from app.enums.order_action import OrderAction
 from app.enums.order_status import OrderStatus
@@ -50,6 +51,14 @@ async def list_my_orders(
         page=page,
         limit=limit,
     )
+
+
+@router.get("/tenant/stats", response_model=TenantOrderStatsResponse)
+async def get_tenant_order_stats(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> TenantOrderStatsResponse:
+    return await OrderService(db).get_tenant_order_stats(actor=current_user)
 
 
 @router.get("/tenant", response_model=TenantOrderListResponse)
@@ -171,7 +180,8 @@ async def cancel_order_with_body(
 async def cancel_order(
     order_id: UUID,
     data: OrderCancelRequest | None = Body(default=None),
+    current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    await OrderService(db).cancel_order(order_id, data)
+    await OrderService(db).cancel_order(order_id, data, actor=current_user)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -11,53 +11,7 @@ import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
 
-// ─── Mock — liste des remboursements de l'owner ───────────────────────────────
-
-const MOCK_MY_REFUNDS = [
-  {
-    id: "ref-004",
-    order_id: "ord-e1f9d53b",
-    customer_name: "Alexandre Tremblay",
-    customer_email: "alexandre.tremblay@gmail.com",
-    amount: 89.00,
-    currency: "CAD",
-    reason: "Produit défectueux",
-    status: "APPROVED",
-    date: "2026-04-12T10:00:00Z",
-    admin_note: "Remboursement validé après vérification des photos transmises.",
-  },
-  {
-    id: "ref-005",
-    order_id: "ord-2c8e04df",
-    customer_name: "Jean Leclerc",
-    customer_email: "jean.leclerc@outlook.com",
-    amount: 30.00,
-    currency: "CAD",
-    reason: "Erreur de commande",
-    status: "COMPLETED",
-    date: "2026-04-10T08:00:00Z",
-    admin_note: null,
-  },
-  {
-    id: "ref-006",
-    order_id: "ord-7f3a91bc",
-    customer_name: "Marie Tremblay",
-    customer_email: "marie.tremblay@gmail.com",
-    amount: 187.50,
-    currency: "CAD",
-    reason: "Autre",
-    status: "REJECTED",
-    date: "2026-04-08T16:00:00Z",
-    admin_note: "Délai de 30 jours dépassé.",
-  },
-];
-
-// ─── Commandes livrées éligibles (mock) ──────────────────────────────────────
-
-const ELIGIBLE_ORDERS = {
-  "ord-9a0e38c1": { id: "ord-9a0e38c1", total: 345.00, currency: "CAD", date: "2026-04-14" },
-  "ord-c4a7b290": { id: "ord-c4a7b290", total: 128.00, currency: "CAD", date: "2026-04-12" },
-};
+const ELIGIBLE_ORDERS = {};
 
 const REFUND_REASONS = [
   { value: "defective",    label: "Produit défectueux" },
@@ -134,9 +88,7 @@ function NewRefundForm({ onSuccess, onCancel, prefilledOrderId }) {
   const noteValue       = watch("note") ?? "";
 
   const onSubmit = async () => {
-    await new Promise((r) => setTimeout(r, 800));
-    toast.success("Demande de remboursement envoyée");
-    onSuccess();
+    toast.error("Fonctionnalité non disponible");
   };
 
   return (
@@ -249,7 +201,7 @@ export default function DashboardRefundsPage() {
   const [searchParams] = useSearchParams();
   const prefilledOrderId = searchParams.get("order_id") ?? "";
   const [showForm, setShowForm] = useState(!!prefilledOrderId);
-  const [refunds] = useState(MOCK_MY_REFUNDS);
+  const [refunds] = useState([]);
   const [statusFilter, setStatusFilter] = useState("ALL");
 
   const filtered = statusFilter === "ALL"

@@ -101,6 +101,10 @@ export default function AdminNotificationsPage() {
     (t) => t.status === "pending"
   );
 
+  const totalPending = (!loadingOrders && !loadingTenants)
+    ? pendingOrdersList.length + pendingTenants.length
+    : null;
+
   return (
     <div className="space-y-6">
       <div>
@@ -109,6 +113,16 @@ export default function AdminNotificationsPage() {
           Commandes en attente, nouveaux utilisateurs, boutiques à valider.
         </p>
       </div>
+
+      {totalPending > 0 && (
+        <div className="flex items-center gap-3 px-4 py-3 bg-amber-50 border border-amber-200">
+          <AlertCircle size={15} strokeWidth={1.5} className="text-amber-500 shrink-0" />
+          <p className="text-sm text-amber-900">
+            <span className="font-semibold">{totalPending} action{totalPending > 1 ? "s" : ""}</span>
+            {" "}en attente de traitement
+          </p>
+        </div>
+      )}
 
       {/* ── Commandes en attente ── */}
       <Section
@@ -141,7 +155,7 @@ export default function AdminNotificationsPage() {
                   </span>
                   <Link
                     to={ROUTES.ADMIN_ORDER_DETAIL(order.id)}
-                    className="text-[10px] text-stone-400 hover:text-stone-900 transition-colors underline underline-offset-2"
+                    className="text-xs text-stone-500 border border-stone-200 px-2.5 py-1 hover:bg-stone-900 hover:text-white hover:border-stone-900 transition-colors"
                   >
                     Voir
                   </Link>
@@ -190,7 +204,7 @@ export default function AdminNotificationsPage() {
                   </span>
                   <Link
                     to={ROUTES.ADMIN_TENANT_DETAIL(tenant.id)}
-                    className="text-[10px] text-stone-400 hover:text-stone-900 transition-colors underline underline-offset-2"
+                    className="text-xs text-stone-500 border border-stone-200 px-2.5 py-1 hover:bg-stone-900 hover:text-white hover:border-stone-900 transition-colors"
                   >
                     Voir
                   </Link>
@@ -234,7 +248,7 @@ export default function AdminNotificationsPage() {
                   <p className="text-[10px] text-stone-400">{fmtDate(user.created_at)}</p>
                   <Link
                     to={ROUTES.ADMIN_USER_DETAIL(user.id)}
-                    className="text-[10px] text-stone-400 hover:text-stone-900 transition-colors underline underline-offset-2"
+                    className="text-xs text-stone-500 border border-stone-200 px-2.5 py-1 hover:bg-stone-900 hover:text-white hover:border-stone-900 transition-colors"
                   >
                     Voir
                   </Link>

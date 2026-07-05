@@ -6,28 +6,10 @@ import {
   ArrowLeft, UserCheck, Store, ChevronRight, Mail, Phone, Calendar,
   Shield, ShieldAlert, RefreshCw, Trash2, Ban, Edit2, X, Check,
 } from "lucide-react";
-import { adminUserApi } from "../../../lib/api/admin.api";
+import { adminUserApi, adminTenantApi, adminOrderApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
-
-// ─── Mock fallback (par id) ───────────────────────────────────────────────────
-
-const MOCK_BY_ID = {
-  u1: { id: "u1", first_name: "Marie",    last_name: "Tremblay", email: "marie.tremblay@email.com", role: "owner",    is_active: true,  created_at: "2026-03-10T09:00:00Z", phone_number: "+1 514-555-0101", email_verified: true },
-  u2: { id: "u2", first_name: "Luc",      last_name: "Bergeron", email: "luc.bergeron@email.com",   role: "owner",    is_active: true,  created_at: "2026-03-12T10:30:00Z", phone_number: null, email_verified: true },
-  u3: { id: "u3", first_name: "Sophie",   last_name: "Leblanc",  email: "sophie.leblanc@email.com", role: "customer", is_active: true,  created_at: "2026-04-01T14:00:00Z", phone_number: "+1 438-555-0203", email_verified: false },
-  u5: { id: "u5", first_name: "Julie",    last_name: "Morin",    email: "julie.morin@email.com",    role: "customer", is_active: false, created_at: "2026-04-10T11:00:00Z", phone_number: null, email_verified: true },
-};
-const MOCK_TENANT = {
-  u1: { id: "t1", name: "Atelier du Nord",  status: "active",  products: 24, revenue: 12_430 },
-  u2: { id: "t2", name: "BioMarché Québec", status: "pending", products: 0,  revenue: 0 },
-};
-const MOCK_ORDERS = [
-  { id: "7F3A91BC", amount: 187.50, status: "PENDING",   date: "2026-04-18T09:14:00Z" },
-  { id: "C4A7B290", amount:  38.75, status: "DELIVERED", date: "2026-04-12T10:05:00Z" },
-  { id: "E1F9D53B", amount:  89.00, status: "DELIVERED", date: "2026-04-10T13:50:00Z" },
-];
 
 const ROLE_STYLE   = { admin: "bg-red-50 text-red-700", owner: "bg-indigo-50 text-indigo-700", customer: "bg-stone-100 text-stone-600" };
 const ROLE_LABEL   = { admin: "Admin", owner: "Vendeur", customer: "Client" };
@@ -168,21 +150,31 @@ export default function AdminUserDetailPage() {
   const { data: user, isLoading } = useQuery({
     queryKey: ["admin-user", id],
     queryFn: () => adminUserApi.getById(id),
-    placeholderData: cachedUser ?? MOCK_BY_ID[id] ?? null,
+    placeholderData: cachedUser ?? null,
     retry: false,
   });
 
-  const resolvedUser = user ?? cachedUser ?? MOCK_BY_ID[id];
-  const tenant = MOCK_TENANT[id] ?? null;
+  const resolvedUser = user ?? cachedUser;
+
+  const { data: tenantData } = useQuery({
+    queryKey: ["admin-user-tenant", id],
+    queryFn: () => adminTenantApi.getAll({ user_id: id, limit: 1 }),
+    enabled: resolvedUser?.role === "owner",
+  });
+  const tenant = tenantData?.data?.[0] ?? null;
+
+  const { data: ordersData } = useQuery({
+    queryKey: ["admin-user-orders", id],
+    queryFn: () => adminOrderApi.getAll({ user_id: id, limit: 5 }),
+    enabled: !!resolvedUser,
+  });
+  const orders = ordersData?.data ?? ordersData?.orders ?? [];
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["admin-users"] });
     qc.invalidateQueries({ queryKey: ["admin-user", id] });
   };
 
-  const notImpl = () => toast.error("Non disponible — backend en cours de développement");
-
-  // Mutation promotion owner
   const promoteMutation = useMutation({
     mutationFn: (role) => role === "owner" ? adminUserApi.promoteToOwner(id) : adminUserApi.promoteToAdmin(id),
     onSuccess: (_, role) => {
@@ -192,7 +184,6 @@ export default function AdminUserDetailPage() {
     onError: () => toast.error("Échec de la promotion"),
   });
 
-  // Mutation statut (activer/désactiver)
   const statusMutation = useMutation({
     mutationFn: (isActive) => adminUserApi.updateStatus(id, isActive),
     onSuccess: (_, isActive) => {
@@ -202,7 +193,6 @@ export default function AdminUserDetailPage() {
     onError: () => toast.error("Échec de la mise à jour"),
   });
 
-  // Mutation mise à jour infos
   const updateMutation = useMutation({
     mutationFn: (data) => adminUserApi.update(id, data),
     onSuccess: () => {
@@ -213,7 +203,7 @@ export default function AdminUserDetailPage() {
   });
 
   const handleConfirm = () => {
-    if (modal === "delete")        { notImpl(); setModal(null); }
+    if (modal === "delete")        { adminUserApi.delete(id).catch(() => toast.error("Suppression non disponible")); setModal(null); }
     if (modal === "ban")           { statusMutation.mutate(false); }
     if (modal === "suspend")       { statusMutation.mutate(false); }
     if (modal === "reactivate")    { statusMutation.mutate(true); }
@@ -343,11 +333,7 @@ export default function AdminUserDetailPage() {
                     <p className="text-sm font-medium text-stone-900">{tenant.name}</p>
                     <p className="text-[11px] text-stone-400 mt-0.5">ID : {tenant.id}</p>
                   </div>
-                  <span className={cn("text-[10px] font-medium px-2 py-0.5", TENANT_STYLE[tenant.status])}>{TENANT_LABEL[tenant.status]}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-stone-50 px-3 py-2.5"><p className="text-xs font-semibold text-stone-900">{tenant.products}</p><p className="text-[10px] text-stone-400 mt-0.5">Produits</p></div>
-                  <div className="bg-stone-50 px-3 py-2.5"><p className="text-xs font-semibold text-stone-900">{fmt(tenant.revenue)}</p><p className="text-[10px] text-stone-400 mt-0.5">Revenus totaux</p></div>
+                  <span className={cn("text-[10px] font-medium px-2 py-0.5", TENANT_STYLE[tenant.status])}>{TENANT_LABEL[tenant.status] ?? tenant.status}</span>
                 </div>
                 <Link to={ROUTES.ADMIN_TENANT_DETAIL(tenant.id)} className="flex items-center gap-0.5 text-xs text-stone-400 hover:text-stone-900 transition-colors">
                   Voir la boutique <ChevronRight size={12} />
@@ -359,26 +345,32 @@ export default function AdminUserDetailPage() {
           </div>
         )}
 
-        {/* Commandes */}
+        {/* Commandes récentes */}
         <div className="bg-white border border-stone-100">
           <div className="px-5 py-4 border-b border-stone-100">
             <span className="text-sm font-medium text-stone-900">Commandes récentes</span>
           </div>
-          <div className="divide-y divide-stone-50">
-            {MOCK_ORDERS.map((o) => (
-              <div key={o.id} className="flex items-center gap-4 px-5 py-3.5">
-                <span className="text-xs font-mono text-stone-400 shrink-0">#{o.id}</span>
-                <span className="flex-1 text-xs font-medium text-stone-900">{fmt(o.amount)}</span>
-                <span className={cn("text-[10px] font-medium px-2 py-0.5 shrink-0", ORDER_STYLE[o.status])}>{ORDER_LABEL[o.status]}</span>
-                <span className="text-[10px] text-stone-400 shrink-0">{new Date(o.date).toLocaleDateString("fr-CA")}</span>
+          {orders.length === 0 ? (
+            <div className="px-5 py-6 text-center text-xs text-stone-400">Aucune commande</div>
+          ) : (
+            <>
+              <div className="divide-y divide-stone-50">
+                {orders.map((o) => (
+                  <div key={o.id} className="flex items-center gap-4 px-5 py-3.5">
+                    <span className="text-xs font-mono text-stone-400 shrink-0">#{String(o.id).slice(0, 8).toUpperCase()}</span>
+                    <span className="flex-1 text-xs font-medium text-stone-900">{fmt(o.subtotal ?? o.total ?? 0)}</span>
+                    <span className={cn("text-[10px] font-medium px-2 py-0.5 shrink-0", ORDER_STYLE[o.status])}>{ORDER_LABEL[o.status] ?? o.status}</span>
+                    <span className="text-[10px] text-stone-400 shrink-0">{new Date(o.created_at).toLocaleDateString("fr-CA")}</span>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <div className="px-5 py-3 border-t border-stone-50">
-            <p className="text-[11px] text-stone-400">
-              Total : <span className="font-medium text-stone-700">{fmt(MOCK_ORDERS.reduce((s, o) => s + o.amount, 0))}</span>
-            </p>
-          </div>
+              <div className="px-5 py-3 border-t border-stone-50">
+                <p className="text-[11px] text-stone-400">
+                  Total : <span className="font-medium text-stone-700">{fmt(orders.reduce((s, o) => s + (o.subtotal ?? o.total ?? 0), 0))}</span>
+                </p>
+              </div>
+            </>
+          )}
         </div>
 
       </div>
