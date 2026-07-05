@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
@@ -66,3 +66,21 @@ async def update_my_tenant(
         current_user["user_id"],
         tenant_data
     )
+
+@router.post("/me/logo", response_model=TenantRead)
+async def upload_logo(
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.owner)),
+):
+    service = TenantService(db)
+    return await service.upload_logo(current_user["user_id"], file)
+
+@router.post("/me/banner", response_model=TenantRead)
+async def upload_banner(
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.owner)),
+):
+    service = TenantService(db)
+    return await service.upload_banner(current_user["user_id"], file)

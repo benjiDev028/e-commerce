@@ -9,4 +9,16 @@ export const tenantApi = {
 
   updateMyTenant: (data) =>
     tenantClient.patch("/v1/tenants/me", data).then((r) => r.data),
+
+  uploadLogo: (file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return tenantClient.post("/v1/tenants/me/logo", fd).then((r) => r.data);
+  },
+
+  uploadBanner: (file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return tenantClient.post("/v1/tenants/me/banner", fd).then((r) => r.data);
+  },
 };

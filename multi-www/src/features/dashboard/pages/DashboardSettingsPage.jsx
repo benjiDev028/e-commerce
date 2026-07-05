@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Store, Image } from "lucide-react";
 import { tenantApi } from "../../../lib/api/tenant.api";
 
 const schema = z.object({
@@ -33,6 +34,8 @@ function Field({ label, id, error, hint, children }) {
 
 export default function DashboardSettingsPage() {
   const queryClient = useQueryClient();
+  const logoInputRef = useRef(null);
+  const bannerInputRef = useRef(null);
 
   const { data: tenant, isLoading } = useQuery({
     queryKey: ["my-tenant"],
@@ -71,6 +74,28 @@ export default function DashboardSettingsPage() {
     },
   });
 
+  const { mutate: uploadLogo, isPending: logoUploading } = useMutation({
+    mutationFn: tenantApi.uploadLogo,
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["my-tenant"], updated);
+      toast.success("Logo mis à jour");
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.detail ?? "Erreur lors de l'upload du logo");
+    },
+  });
+
+  const { mutate: uploadBanner, isPending: bannerUploading } = useMutation({
+    mutationFn: tenantApi.uploadBanner,
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["my-tenant"], updated);
+      toast.success("Bannière mise à jour");
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.detail ?? "Erreur lors de l'upload de la bannière");
+    },
+  });
+
   const onSubmit = (data) => {
     updateTenant({
       name: data.name.trim(),
@@ -97,6 +122,77 @@ export default function DashboardSettingsPage() {
         <p className="text-sm text-stone-400 mt-1">
           Modifiez les informations visibles par vos acheteurs.
         </p>
+      </div>
+
+      {/* Visuels boutique */}
+      <div className="bg-white border border-stone-100">
+        <div className="px-6 py-4 border-b border-stone-100">
+          <h2 className="text-sm font-medium text-stone-900">Visuels boutique</h2>
+          <p className="text-xs text-stone-400 mt-0.5">Cliquez sur une zone pour changer l'image.</p>
+        </div>
+        <div className="px-6 py-6 flex flex-col gap-6">
+
+          {/* Logo */}
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-medium text-stone-700">Logo</p>
+            <button
+              type="button"
+              onClick={() => logoInputRef.current?.click()}
+              disabled={logoUploading}
+              className="w-20 h-20 border border-stone-200 flex items-center justify-center overflow-hidden bg-stone-50 hover:bg-stone-100 transition-colors relative"
+            >
+              {tenant?.logo_url ? (
+                <img src={tenant.logo_url} alt="Logo" className="w-full h-full object-cover" />
+              ) : (
+                <Store size={20} strokeWidth={1} className="text-stone-300" />
+              )}
+              {logoUploading && (
+                <div className="absolute inset-0 bg-white/70 flex items-center justify-center">
+                  <div className="w-4 h-4 border-2 border-stone-300 border-t-stone-700 rounded-full animate-spin" />
+                </div>
+              )}
+            </button>
+            <input
+              ref={logoInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadLogo(f); e.target.value = ""; }}
+            />
+            <p className="text-[11px] text-stone-400">JPG, PNG ou WebP · max 5 Mo</p>
+          </div>
+
+          {/* Bannière */}
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-medium text-stone-700">Bannière</p>
+            <button
+              type="button"
+              onClick={() => bannerInputRef.current?.click()}
+              disabled={bannerUploading}
+              className="w-full h-28 border border-stone-200 flex items-center justify-center overflow-hidden bg-stone-50 hover:bg-stone-100 transition-colors relative"
+            >
+              {tenant?.banner_url ? (
+                <img src={tenant.banner_url} alt="Bannière" className="w-full h-full object-cover" />
+              ) : (
+                <Image size={24} strokeWidth={1} className="text-stone-300" />
+              )}
+              {bannerUploading && (
+                <div className="absolute inset-0 bg-white/70 flex items-center justify-center">
+                  <div className="w-4 h-4 border-2 border-stone-300 border-t-stone-700 rounded-full animate-spin" />
+                </div>
+              )}
+            </button>
+            <input
+              ref={bannerInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadBanner(f); e.target.value = ""; }}
+            />
+            <p className="text-[11px] text-stone-400">JPG, PNG ou WebP · max 5 Mo · ratio 4:1 recommandé</p>
+          </div>
+
+        </div>
       </div>
 
       {/* Formulaire */}

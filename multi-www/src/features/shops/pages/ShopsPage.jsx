@@ -28,9 +28,9 @@ function ShopCard({ shop }) {
     <Link to={ROUTES.SHOP(shop.id)} className="group block">
       {/* Image / placeholder éditorial */}
       <div className="aspect-[4/3] bg-stone-100 overflow-hidden mb-4 relative">
-        {shop.banner_image || shop.cover_image ? (
+        {shop.banner_url || shop.banner_image || shop.cover_image ? (
           <img
-            src={shop.banner_image ?? shop.cover_image}
+            src={shop.banner_url ?? shop.banner_image ?? shop.cover_image}
             alt={shop.name}
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
