@@ -24,6 +24,18 @@ function fmtDate(iso) {
   });
 }
 
+function OrderRowSkeleton() {
+  return (
+    <tr className="border-b border-stone-50 animate-pulse">
+      {[...Array(5)].map((_, i) => (
+        <td key={i} className="px-5 py-4">
+          <div className="h-3 bg-stone-100 rounded w-3/4" />
+        </td>
+      ))}
+    </tr>
+  );
+}
+
 function OrderCardSkeleton() {
   return (
     <div className="border border-stone-100 p-4 animate-pulse space-y-2">
