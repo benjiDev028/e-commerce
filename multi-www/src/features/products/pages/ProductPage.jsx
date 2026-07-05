@@ -270,6 +270,13 @@ export default function ProductPage() {
 
           <div className="w-12 h-px bg-stone-200 mb-5" />
 
+          {/* Description */}
+          {product.description && (
+            <p className="text-sm text-stone-500 leading-relaxed mb-6">
+              {product.description}
+            </p>
+          )}
+
           {/* Sélecteur de variantes */}
           {hasVariants && (
             <div className="mb-6">
@@ -346,12 +353,6 @@ export default function ProductPage() {
             </div>
           </div>
 
-          {/* Description */}
-          {product.description && (
-            <p className="text-sm text-stone-500 leading-relaxed mt-6">
-              {product.description}
-            </p>
-          )}
         </div>
       </div>
 
