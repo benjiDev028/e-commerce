@@ -20,6 +20,7 @@ const COLOR_MAP = {
 };
 
 function getColor(val) {
+  if (val.startsWith("#")) return val;
   return COLOR_MAP[val.toLowerCase()] ?? null;
 }
 
