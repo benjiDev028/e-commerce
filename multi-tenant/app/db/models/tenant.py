@@ -40,6 +40,9 @@ class Tenant(Base):
         nullable=True,
     )
 
+    logo_url = Column(String(512), nullable=True)
+    banner_url = Column(String(512), nullable=True)
+
     status = Column(
         Enum(AccountStatus),
         nullable=False,

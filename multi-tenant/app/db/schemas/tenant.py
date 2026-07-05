@@ -16,6 +16,8 @@ class TenantPublicRead(BaseModel):
     id: int
     name: str
     status: AccountStatus
+    logo_url: Optional[str] = None
+    banner_url: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
@@ -33,6 +35,8 @@ class TenantRead(BaseModel):
     description: Optional[str] = None
     status: AccountStatus
     user_id: uuid.UUID
+    logo_url: Optional[str] = None
+    banner_url: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -79,6 +83,8 @@ class TenantPublicListItem(BaseModel):
     id: int
     name: str
     description: Optional[str] = None
+    logo_url: Optional[str] = None
+    banner_url: Optional[str] = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
