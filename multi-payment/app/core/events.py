@@ -17,9 +17,20 @@ if TYPE_CHECKING:
 logger = get_logger("events")
 
 _consumer_task: asyncio.Task | None = None
+_publisher_connection = None
 
 
 # ─── Publisher ───────────────────────────────────────────────────────────────
+
+async def _get_publisher_connection():
+    """Retourne une connexion RabbitMQ réutilisable pour le publisher."""
+    global _publisher_connection
+    import aio_pika
+
+    if _publisher_connection is None or _publisher_connection.is_closed:
+        _publisher_connection = await aio_pika.connect_robust(settings.RABBITMQ_URL)
+    return _publisher_connection
+
 
 async def publish_event(event_type: str, payload: dict) -> None:
     """Publie un event JSON sur l'exchange 'notifications' de RabbitMQ."""
@@ -30,27 +41,29 @@ async def publish_event(event_type: str, payload: dict) -> None:
     try:
         import aio_pika
 
-        connection = await aio_pika.connect_robust(settings.RABBITMQ_URL)
-        async with connection:
-            channel = await connection.channel()
-            exchange = await channel.declare_exchange(
-                "notifications",
-                aio_pika.ExchangeType.TOPIC,
-                durable=True,
-            )
-            body = json.dumps({"event_type": event_type, **payload}).encode()
-            await exchange.publish(
-                aio_pika.Message(
-                    body=body,
-                    content_type="application/json",
-                    delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
-                ),
-                routing_key=event_type,
-            )
+        connection = await _get_publisher_connection()
+        channel = await connection.channel()
+        exchange = await channel.declare_exchange(
+            "notifications",
+            aio_pika.ExchangeType.TOPIC,
+            durable=True,
+        )
+        body = json.dumps({"event_type": event_type, **payload}).encode()
+        await exchange.publish(
+            aio_pika.Message(
+                body=body,
+                content_type="application/json",
+                delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+            ),
+            routing_key=event_type,
+        )
         logger.info(f"Event publié event_type={event_type}")
 
     except Exception as e:
         logger.warning(f"Impossible de publier l'event {event_type}: {e}")
+        # Réinitialise la connexion pour forcer un reconnect au prochain appel
+        global _publisher_connection
+        _publisher_connection = None
 
 
 # ─── Consumer ────────────────────────────────────────────────────────────────

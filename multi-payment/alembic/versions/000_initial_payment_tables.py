@@ -27,7 +27,7 @@ def upgrade() -> None:
         sa.Column("payment_method", sa.String(length=16), nullable=False),
         sa.Column("payment_timing", sa.String(length=20), nullable=False),
         sa.Column("status", sa.String(length=16), nullable=False, server_default="UNPAID"),
-        sa.Column("provider", sa.String(length=32), nullable=False, server_default="flutterwave"),
+        sa.Column("provider", sa.String(length=32), nullable=False, server_default="maishapay"),
         sa.Column("provider_reference", sa.String(length=255), nullable=True),
         sa.Column("phone_number", sa.String(length=20), nullable=True),
         sa.Column("operator", sa.String(length=32), nullable=True),
