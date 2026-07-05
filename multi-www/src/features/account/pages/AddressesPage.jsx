@@ -210,14 +210,15 @@ export default function AddressesPage() {
   return (
     <div>
       {/* En-tête */}
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-semibold text-gray-900">Mes adresses</h2>
+      <div className="flex items-center justify-between mb-6 gap-3">
+        <h2 className="text-lg font-light text-stone-900 tracking-wide">Mes adresses</h2>
         <button
           onClick={() => setModal({ mode: "create" })}
-          className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors"
+          className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-gray-900 text-white hover:bg-gray-700 transition-colors shrink-0"
         >
-          <Plus size={15} />
-          Ajouter une adresse
+          <Plus size={13} />
+          <span className="hidden sm:inline">Ajouter une adresse</span>
+          <span className="sm:hidden">Ajouter</span>
         </button>
       </div>
 
@@ -249,77 +250,69 @@ export default function AddressesPage() {
         </div>
       )}
 
-      {/* Table */}
+      {/* Cards responsive */}
       {userId && !isLoading && addresses.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-gray-100">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                <th className="px-4 py-3">Étiquette</th>
-                <th className="px-4 py-3">Adresse</th>
-                <th className="px-4 py-3">Ville</th>
-                <th className="px-4 py-3">Code postal</th>
-                <th className="px-4 py-3">Pays</th>
-                <th className="px-4 py-3">Statut</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {addresses.map((a) => (
-                <tr key={a.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3 font-medium text-gray-900">
-                    {a.label || <span className="text-gray-400">—</span>}
-                  </td>
-                  <td className="px-4 py-3 text-gray-600">{formatAddress(a)}</td>
-                  <td className="px-4 py-3 text-gray-600">{a.city}</td>
-                  <td className="px-4 py-3 text-gray-600">{a.postal_code}</td>
-                  <td className="px-4 py-3 text-gray-600 uppercase">{a.country_code}</td>
-                  <td className="px-4 py-3">
-                    {a.is_default ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-900 text-white">
-                        <Star size={10} fill="currentColor" /> Par défaut
-                      </span>
-                    ) : (
-                      <span className="text-gray-400 text-xs">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-2">
-                      {/* Définir par défaut */}
-                      {!a.is_default && (
-                        <button
-                          onClick={() => defaultMut.mutate(a.id)}
-                          disabled={defaultMut.isPending}
-                          title="Définir par défaut"
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors"
-                        >
-                          <Star size={15} />
-                        </button>
-                      )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {addresses.map((a) => (
+            <div
+              key={a.id}
+              className="border border-gray-100 rounded-xl p-4 bg-white hover:border-gray-300 transition-colors"
+            >
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <MapPin size={14} className="text-gray-400 shrink-0 mt-0.5" />
+                  <span className="text-sm font-semibold text-gray-900 truncate">
+                    {a.label || "Adresse"}
+                  </span>
+                </div>
+                {a.is_default && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-900 text-white shrink-0">
+                    <Star size={9} fill="currentColor" /> Défaut
+                  </span>
+                )}
+              </div>
 
-                      {/* Modifier */}
-                      <button
-                        onClick={() => setModal({ mode: "edit", address: a })}
-                        title="Modifier"
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors"
-                      >
-                        <Pencil size={15} />
-                      </button>
+              <p className="text-sm text-gray-600 leading-snug mb-0.5">
+                {formatAddress(a)}
+              </p>
+              <p className="text-sm text-gray-500">
+                {[a.postal_code, a.city].filter(Boolean).join(" ")}
+                {a.province ? `, ${a.province}` : ""}
+              </p>
+              {a.country_code && (
+                <p className="text-xs text-gray-400 uppercase mt-0.5">{a.country_code}</p>
+              )}
 
-                      {/* Supprimer */}
-                      <button
-                        onClick={() => setDeleteId(a.id)}
-                        title="Supprimer"
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+              <div className="flex items-center gap-1 mt-3 pt-3 border-t border-gray-50">
+                {!a.is_default && (
+                  <button
+                    onClick={() => defaultMut.mutate(a.id)}
+                    disabled={defaultMut.isPending}
+                    title="Définir par défaut"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+                  >
+                    <Star size={13} /> Définir par défaut
+                  </button>
+                )}
+                <div className="ml-auto flex items-center gap-1">
+                  <button
+                    onClick={() => setModal({ mode: "edit", address: a })}
+                    title="Modifier"
+                    className="p-1.5 rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    onClick={() => setDeleteId(a.id)}
+                    title="Supprimer"
+                    className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 

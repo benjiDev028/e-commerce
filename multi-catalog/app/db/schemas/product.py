@@ -171,6 +171,7 @@ class ProductListItem(BaseModel):
     stock: int
     main_image: Optional[str] = None
     attributes: list[Any] = []
+    min_variant_price: Optional[Decimal] = None
 
 
 class ProductListResponse(BaseModel):

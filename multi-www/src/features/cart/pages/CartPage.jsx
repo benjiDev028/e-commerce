@@ -71,15 +71,15 @@ export default function CartPage() {
     <div className="min-h-screen bg-white">
 
       {/* ── En-tête ──────────────────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-6 pt-14 pb-8 border-b border-stone-100">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 sm:pt-14 pb-6 sm:pb-8 border-b border-stone-100">
         <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">Mon panier</p>
-        <h1 className="text-4xl font-serif font-light text-stone-900">
+        <h1 className="text-3xl sm:text-4xl font-serif font-light text-stone-900">
           {allItems.length} article{allItems.length > 1 ? "s" : ""}
         </h1>
       </div>
 
       {/* ── Contenu 2 colonnes ───────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-6 py-12 grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-12 items-start">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-12 grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 sm:gap-12 items-start">
 
         {/* ── Liste articles ───────────────────────────────────────────── */}
         <div className="divide-y divide-stone-100">

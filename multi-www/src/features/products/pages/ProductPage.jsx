@@ -110,7 +110,7 @@ export default function ProductPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-5xl mx-auto px-6 py-12">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
         <ProductSkeleton />
       </div>
     );
@@ -118,7 +118,7 @@ export default function ProductPage() {
 
   if (isError || !product) {
     return (
-      <div className="max-w-5xl mx-auto px-6 py-24 text-center">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-24 text-center">
         <Package size={40} strokeWidth={1} className="text-stone-200 mx-auto mb-4" />
         <p className="text-sm font-medium text-stone-900 mb-1">Produit introuvable</p>
         <p className="text-xs text-stone-400 mb-6">Ce produit n'existe pas ou n'est plus disponible.</p>
@@ -150,7 +150,7 @@ export default function ProductPage() {
   const maxQty = Math.min(displayStock, 10);
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-10">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-1 text-[11px] text-stone-400 mb-10 flex-wrap">
         <Link to={ROUTES.HOME} className="hover:text-stone-900 transition-colors">Accueil</Link>
@@ -166,7 +166,7 @@ export default function ProductPage() {
         <span className="text-stone-600 truncate max-w-[200px]">{product.title}</span>
       </nav>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-12 lg:gap-16">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-12 lg:gap-16">
         {/* ── Galerie images ── */}
         <div className="flex flex-col gap-3">
           {/* Image principale */}
@@ -365,7 +365,7 @@ export default function ProductPage() {
         )}
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="max-w-5xl mx-auto px-6 py-3 flex items-center gap-4">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-4">
           {product.main_image && (
             <img
               src={resolveImageUrl(product.main_image)}
