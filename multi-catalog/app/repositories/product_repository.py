@@ -159,6 +159,41 @@ class ProductRepository:
             logger.error(f"Erreur delete_image image_id={image.id}: {e}")
             raise RuntimeError("Database error while deleting image") from e
 
+    async def delete_image_and_promote(self, image: ProductImage) -> None:
+        """Supprime une image et si c'était la principale (sort_order=1),
+        promeut la suivante à sort_order=1 dans la même transaction."""
+        try:
+            was_main = image.sort_order == 1
+            product_id = image.product_id
+
+            # Récupérer la prochaine image avant suppression
+            next_image = None
+            if was_main:
+                stmt = (
+                    select(ProductImage)
+                    .where(
+                        ProductImage.product_id == product_id,
+                        ProductImage.id != image.id,
+                    )
+                    .order_by(asc(ProductImage.sort_order))
+                    .limit(1)
+                )
+                result = await self.db.execute(stmt)
+                next_image = result.scalar_one_or_none()
+
+            await self.db.delete(image)
+            await self.db.flush()  # supprime d'abord pour libérer la contrainte unique
+
+            if next_image is not None:
+                next_image.sort_order = 1
+
+            await self.db.commit()
+            logger.info(f"Image supprimée id={image.id}, promue={next_image.id if next_image else None}")
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Erreur delete_image_and_promote image_id={image.id}: {e}")
+            raise RuntimeError("Database error while deleting image") from e
+
     async def get_existing_sort_orders(self, product_id: uuid.UUID) -> set[int]:
         try:
             stmt = select(ProductImage.sort_order).where(ProductImage.product_id == product_id)
@@ -459,6 +494,16 @@ class ProductRepository:
 
             order_col = _SORT_MAP.get(sort, desc(Product.created_at))
 
+            min_variant_price_sq = (
+                select(func.min(ProductVariant.price))
+                .where(
+                    ProductVariant.product_id == Product.id,
+                    ProductVariant.price.isnot(None),
+                )
+                .correlate(Product)
+                .scalar_subquery()
+            )
+
             stmt = (
                 select(
                     Product.id,
@@ -472,6 +517,7 @@ class ProductRepository:
                     Product.created_at,
                     Category.name.label("category_name"),
                     pi.url.label("main_image"),
+                    min_variant_price_sq.label("min_variant_price"),
                 )
                 .join(Category, Product.category_id == Category.id)
                 .outerjoin(

@@ -54,7 +54,7 @@ export default function SearchPage() {
         <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">
           Recherche
         </p>
-        <h1 className="text-4xl font-serif font-light text-stone-900">
+        <h1 className="text-2xl sm:text-4xl font-serif font-light text-stone-900">
           {q ? (
             <>
               Résultats pour{" "}
@@ -73,7 +73,7 @@ export default function SearchPage() {
         )}
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
         {!q ? (
           <div className="flex flex-col items-center justify-center py-24 text-center">
             <Search size={44} strokeWidth={1} className="text-stone-200 mb-6" />
