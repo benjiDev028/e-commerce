@@ -67,6 +67,7 @@ jobs:
           file: ./multi-www/dockerfile
           push: true
           tags: |
+            ghcr.io/benjidev028/multi-www:latest
             ghcr.io/benjidev028/multi-www:${{ github.ref_name }}
             ghcr.io/benjidev028/multi-www:${{ github.sha }}
           build-args: |
