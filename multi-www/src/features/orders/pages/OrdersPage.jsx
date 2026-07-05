@@ -87,13 +87,7 @@ export default function OrdersPage() {
           {/* ── Vue mobile : cartes empilées ── */}
           <div className="md:hidden space-y-2">
             {isLoading
-              ? Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="bg-white border border-stone-100 p-4 animate-pulse space-y-2">
-                    <div className="h-3 bg-stone-100 rounded w-1/3" />
-                    <div className="h-3 bg-stone-100 rounded w-1/2" />
-                    <div className="h-3 bg-stone-100 rounded w-1/4" />
-                  </div>
-                ))
+              ? Array.from({ length: 3 }).map((_, i) => <OrderCardSkeleton key={i} />)
               : orders.map((order) => {
                   const s = STATUS[order.status] ?? { label: order.status, cls: "bg-stone-100 text-stone-500" };
                   const total = order.total ?? 0;
