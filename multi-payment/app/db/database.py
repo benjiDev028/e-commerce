@@ -7,7 +7,7 @@ engine = create_async_engine(
     echo=False,
     future=True,
     pool_pre_ping=True,
-    pool_size=10,
+    pool_size=20,
     max_overflow=5,
 )
 

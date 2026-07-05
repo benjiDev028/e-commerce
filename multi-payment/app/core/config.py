@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     # ----------------------
     JWT_SECRET: str
     ALGORITHM: str = "HS256"
-    JWT_ISSUER: str = "multi-user-service"
+    JWT_ISSUER: str = "identity-service"
     JWT_AUDIENCE: str = "identity-service-users"
 
     # ----------------------
@@ -22,12 +22,13 @@ class Settings(BaseSettings):
     RABBITMQ_URL: Optional[str] = None
 
     # ----------------------
-    # Payment provider
+    # Payment provider — MaishaPay
     # ----------------------
-    PAYMENT_PROVIDER: str = "flutterwave"
-    FLUTTERWAVE_SECRET_KEY: str = ""
-    FLUTTERWAVE_WEBHOOK_SECRET: str = ""
-    FLUTTERWAVE_BASE_URL: str = "https://api.flutterwave.com/v3"
+    PAYMENT_PROVIDER: str = "maishapay"
+    MAISHAPAY_PUBLIC_KEY: str = ""
+    MAISHAPAY_SECRET_KEY: str = ""
+    MAISHAPAY_BASE_URL: str = "https://marchand.maishapay.online/api"
+    MAISHAPAY_GATEWAY_MODE: int = 0  # 0=sandbox, 1=production
 
     # ----------------------
     # Payment settings
@@ -48,6 +49,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env.payment.ci.example",
         case_sensitive=True,
+        extra="ignore",
     )
 
     def __init__(self, **kwargs):

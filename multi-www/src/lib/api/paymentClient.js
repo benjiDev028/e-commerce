@@ -2,6 +2,7 @@ import axios from "axios";
 
 const paymentClient = axios.create({
   baseURL: process.env.REACT_APP_PAYMENT_URL,
+  timeout: 150_000, // MaishaPay synchrone — attente PIN jusqu'à 120s
   headers: { "Content-Type": "application/json" },
 });
 

@@ -41,7 +41,7 @@ class Payment(Base):
     payment_method = Column(String(16), nullable=False)
     payment_timing = Column(String(20), nullable=False)
     status = Column(String(16), nullable=False, server_default="UNPAID")
-    provider = Column(String(32), nullable=False, server_default="flutterwave")
+    provider = Column(String(32), nullable=False, server_default="maishapay")
     provider_reference = Column(String(255), nullable=True)
     phone_number = Column(String(20), nullable=True)
     operator = Column(String(32), nullable=True)

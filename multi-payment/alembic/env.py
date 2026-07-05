@@ -18,7 +18,7 @@ target_metadata = Base.metadata
 
 def get_database_url() -> str:
     db_url = os.environ.get("SYNC_DB_URL") or os.environ.get("DATABASE_URL", "")
-    return db_url.replace("postgresql+asyncpg://", "postgresql+psycopg://")
+    return db_url.replace("postgresql+asyncpg://", "postgresql+psycopg2://")
 
 
 def run_migrations_offline() -> None:

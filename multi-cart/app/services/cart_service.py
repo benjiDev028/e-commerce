@@ -339,10 +339,11 @@ class CartService:
     async def checkout(
         self,
         *,
-        user_id: UUID,
+        user_id: UUID | None = None,
+        cart_token: str | None = None,
         checkout_data: CartCheckoutRequest,
     ) -> CartCheckoutResponse:
-        cart = await self.resolve_active_cart(user_id=user_id, cart_token=None)
+        cart = await self.resolve_active_cart(user_id=user_id, cart_token=cart_token)
         items = await self.item_repository.list_by_cart(str(cart.id))
 
         if not items:

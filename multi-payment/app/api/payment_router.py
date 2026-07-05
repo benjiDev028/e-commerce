@@ -1,10 +1,7 @@
-import json
-
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 
-from app.core.config import settings
 from app.core.dependencies.auth import get_current_user
 from app.core.logging import get_logger
 from app.db.database import get_db
@@ -13,7 +10,6 @@ from app.db.schemas.payment import (
     PaymentListResponse,
     PaymentRead,
 )
-from app.services.flutterwave_client import FlutterwaveClient
 from app.services.payment_service import PaymentService
 
 router = APIRouter(prefix="/v1/payments", tags=["payments"])
@@ -61,29 +57,18 @@ async def get_payment(
     return await service.get_payment(payment_id, actor=actor)
 
 
-@router.post("/webhook/flutterwave", status_code=status.HTTP_200_OK)
-async def flutterwave_webhook(
+@router.post("/webhook/maishapay", status_code=200, include_in_schema=False)
+async def maishapay_webhook(
     request: Request,
-    verif_hash: str | None = Header(None, alias="verif-hash"),
     db: AsyncSession = Depends(get_db),
 ):
-    raw_body = await request.body()
-
-    flw = FlutterwaveClient()
-    if not flw.verify_webhook_signature(raw_body, verif_hash or ""):
-        logger.warning("Webhook Flutterwave — signature invalide")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid webhook signature",
-        )
-
-    try:
-        payload = json.loads(raw_body)
-    except json.JSONDecodeError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid JSON payload",
-        )
+    """
+    Webhook MaishaPay — reçoit les confirmations de paiement asynchrones.
+    MaishaPay appelle cette URL quand le statut d'une transaction change.
+    """
+    payload = await request.json()
+    logger.info("MaishaPay webhook reçu: %s", payload)
 
     service = PaymentService(db)
-    return await service.handle_webhook(payload)
+    await service.handle_maishapay_webhook(payload)
+    return {"ok": True}
