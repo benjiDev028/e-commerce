@@ -94,6 +94,13 @@ jobs:
 
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u benjidev028 --password-stdin
 
-            docker compose -f docker-compose.prod.yml pull multi_www
+            docker system prune -f
+
+            for i in 1 2 3; do
+              docker compose -f docker-compose.prod.yml pull multi_www && break
+              echo "Pull failed (attempt $i), retrying in 10s..."
+              sleep 10
+            done
+
             docker compose -f docker-compose.prod.yml up -d --no-deps multi_www
             docker image prune -f

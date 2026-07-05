@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
-  AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
+  ComposedChart, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import {
   Users, Store, Package, ShoppingBag, Wallet,
   TrendingUp, TrendingDown, CheckCircle, AlertCircle, ChevronRight,
 } from "lucide-react";
-import { adminTenantApi, adminOrderApi } from "../../../lib/api/admin.api";
+import { adminTenantApi, adminOrderApi, adminUserApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 
@@ -108,12 +108,21 @@ export default function AdminOverviewPage() {
     staleTime: 60 * 1000,
   });
 
+  // ── API réelle : stats utilisateurs ───────────────────────────────────────
+  const { data: userStats } = useQuery({
+    queryKey: ["admin-user-stats"],
+    queryFn:  adminUserApi.getStats,
+    staleTime: 5 * 60 * 1000,
+  });
+
   const pending          = tenantStats?.pending   ?? 0;
   const activeShops      = tenantStats?.active    ?? 0;
   const suspendedShops   = tenantStats?.suspended ?? 0;
   const totalShops       = tenantStats?.total     ?? 0;
   const pendingTenants   = Array.isArray(pendingTenantsData?.data) ? pendingTenantsData.data : Array.isArray(pendingTenantsData) ? pendingTenantsData : [];
   const recentOrders     = Array.isArray(recentOrdersData?.data)  ? recentOrdersData.data  : Array.isArray(recentOrdersData)  ? recentOrdersData  : [];
+  const totalUsers       = userStats?.total ?? "—";
+  const newUsersChart    = userStats?.new_users_per_month ?? [];
 
   return (
     <div className="space-y-8">
@@ -126,7 +135,7 @@ export default function AdminOverviewPage() {
 
       {/* ── KPIs ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard icon={Users}       label="Utilisateurs inscrits"  value="—"           sub="" trend={null} />
+        <KpiCard icon={Users}       label="Utilisateurs inscrits"  value={totalUsers}  sub={userStats ? `${userStats.owners ?? 0} vendeurs` : ""} trend={null} />
         <KpiCard icon={Store}       label="Boutiques actives"       value={activeShops} sub={`${pending} en attente`} trend={null} accent={pending > 0 ? "amber" : "green"} />
         <KpiCard icon={ShoppingBag} label="Commandes aujourd'hui"  value="—"           sub="" trend={null} accent="blue" />
         <KpiCard icon={Wallet}      label="Revenus du mois"         value="—"           sub="" trend={null} accent="green" />
@@ -147,7 +156,7 @@ export default function AdminOverviewPage() {
           <p className="text-sm font-medium text-stone-900 mb-1">Revenus — 7 derniers jours</p>
           <p className="text-xs text-stone-400 mb-4">Revenus quotidiens en CAD</p>
           <ResponsiveContainer width="100%" height={220}>
-            <AreaChart data={[]} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+            <ComposedChart data={[]} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%"  stopColor="#1c1917" stopOpacity={0.12} />
@@ -160,7 +169,7 @@ export default function AdminOverviewPage() {
               <Tooltip content={<RevenueTooltip />} />
               <Area type="monotone" dataKey="revenue" stroke="#1c1917" strokeWidth={1.5} fill="url(#revGrad)" dot={false} activeDot={{ r: 3, fill: "#1c1917" }} />
               <Bar dataKey="orders" fill="#e7e5e4" radius={[2,2,0,0]} barSize={6} />
-            </AreaChart>
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
 
@@ -199,7 +208,7 @@ export default function AdminOverviewPage() {
           <p className="text-sm font-medium text-stone-900 mb-1">Nouveaux utilisateurs</p>
           <p className="text-xs text-stone-400 mb-4">6 derniers mois — clients vs vendeurs</p>
           <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={[]} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barGap={3}>
+            <BarChart data={newUsersChart} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barGap={3}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f0ef" vertical={false} />
               <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#a8a29e" }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 10, fill: "#a8a29e" }} axisLine={false} tickLine={false} width={24} />
