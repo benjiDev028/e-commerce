@@ -87,12 +87,12 @@ export default function ShopsPage() {
     <div className="min-h-screen bg-white">
 
       {/* ── En-tête éditorial ────────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-6 pt-12 pb-12 border-b border-stone-100">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 sm:pt-12 pb-10 sm:pb-12 border-b border-stone-100">
         <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-3">
           Marketplace
         </p>
         <div className="flex items-end justify-between gap-6">
-          <h1 className="text-5xl font-serif font-light text-stone-900 tracking-tight">
+          <h1 className="text-3xl sm:text-5xl font-serif font-light text-stone-900 tracking-tight">
             Toutes les boutiques
           </h1>
           <p className="text-xs text-stone-400 mb-1 hidden md:block">
@@ -102,7 +102,7 @@ export default function ShopsPage() {
       </div>
 
       {/* ── Filtres ──────────────────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-6 py-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="flex items-center gap-1 border-b border-stone-100 overflow-x-auto pb-0">
           {FILTERS.map((f) => (
             <button
@@ -122,7 +122,7 @@ export default function ShopsPage() {
       </div>
 
       {/* ── Grille ───────────────────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-6 pb-24">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-16 sm:pb-24">
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-12">
             {Array.from({ length: 8 }).map((_, i) => <ShopSkeleton key={i} />)}

@@ -61,7 +61,7 @@ class CartService:
             logger.info(f"Looking for existing cart for user: {user_id}")
         elif cart_token:
             existing = await self.repository.get_active_by_token(cart_token)
-            logger.info(f"Looking for existing cart with token: {cart_token}")
+            logger.info(f"Looking for existing cart with token: {cart_token[:8]}…")
         else:
             existing = None
 
@@ -360,6 +360,15 @@ class CartService:
         created_order_ids: list[UUID] = []
         total = Decimal("0.00")
 
+        # Étape 1 : décrémenter le stock AVANT de créer les commandes.
+        # Si le stock est insuffisant ou le service indisponible, on lève immédiatement.
+        all_items = [
+            {"product_id": item.product_id, "qty": item.qty}
+            for item in items
+        ]
+        await self.catalog_client.decrement_stock_batch(all_items)
+
+        # Étape 2 : créer les commandes. Si échec → restaurer le stock.
         try:
             for tenant_id, tenant_items in grouped_items.items():
                 tenant = await self.tenant_client.get_public_tenant(tenant_id)
@@ -410,20 +419,15 @@ class CartService:
                 )
                 total += subtotal
         except HTTPException as exc:
+            # Restaurer le stock si la création de commandes échoue
+            await self.catalog_client.restore_stock_batch(all_items)
             await self._rollback_orders(created_order_ids)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Checkout failed. Created orders were rolled back.",
+                detail="Checkout failed. Stock and orders were rolled back.",
             ) from exc
 
         await self.repository.update_status(cart, CartStatus.CHECKED_OUT.value)
-
-        # Décrémente le stock pour chaque produit commandé (best-effort)
-        all_items = [
-            {"product_id": item.product_id, "qty": item.qty}
-            for item in items
-        ]
-        await self.catalog_client.decrement_stock_batch(all_items)
 
         return CartCheckoutResponse(
             cart_id=cart.id,

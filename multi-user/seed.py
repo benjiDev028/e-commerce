@@ -16,6 +16,9 @@ from app.core.security import hash_password
 
 ADMIN_EMAIL = os.getenv("SEED_ADMIN_EMAIL", "admin@admin.com")
 ADMIN_PASSWORD = os.getenv("SEED_ADMIN_PASSWORD", "Admin1234!")
+
+if not os.getenv("SEED_ADMIN_PASSWORD"):
+    print("[seed] WARNING: using default admin password — set SEED_ADMIN_PASSWORD in production", flush=True)
 ADMIN_FIRST_NAME = "Admin"
 ADMIN_LAST_NAME = "System"
 

@@ -307,14 +307,17 @@ class ProductService:
         if not image:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
 
+        # Bloquer uniquement si c'est la seule image d'un produit actif
         if image.sort_order == 1 and product.status == ProductStatus.active:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Cannot delete main image (sort_order=1) of an active product",
-            )
+            existing = await self.repo.get_existing_sort_orders(product_id)
+            if len(existing) <= 1:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Cannot delete the only image of an active product",
+                )
 
         try:
-            await self.repo.delete_image(image)
+            await self.repo.delete_image_and_promote(image)
             delete_file(image.url)  # nettoyage fichier local (silencieux si S3)
         except RuntimeError as e:
             raise HTTPException(
