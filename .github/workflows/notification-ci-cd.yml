@@ -30,7 +30,9 @@ jobs:
         run: docker compose down -v --remove-orphans || true
 
       - name: Create CI env file
-        run: cp .env.notification.ci.example .env.notification.local
+        run: |
+          cp .env.notification.ci.example .env.notification.local
+          echo "NOTIFICATION_ENV_FILE=.env.notification.local" >> $GITHUB_ENV
 
       - name: Build containers
         run: docker compose build postgres_notification multi_notification
