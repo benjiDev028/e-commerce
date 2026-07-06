@@ -139,6 +139,8 @@ services:
       timeout: 10s
       retries: 3
       start_period: 60s
+    volumes:
+      - catalog_uploads:/app/uploads
     restart: unless-stopped
     networks:
       - multi_network
@@ -424,6 +426,8 @@ volumes:
   pg_tenant_data:
     driver: local
   tenant_uploads:
+    driver: local
+  catalog_uploads:
     driver: local
   pg_catalog_data:
     driver: local
