@@ -108,6 +108,9 @@ export const adminOrderApi = {
   getAll: (params) =>
     orderClient.get("/admin/orders", { params }).then((r) => r.data),
 
+  getStats: (params) =>
+    orderClient.get("/admin/orders/stats", { params }).then((r) => r.data),
+
   getById: (id) =>
     orderClient.get(`/orders/${id}`).then((r) => r.data),
 
