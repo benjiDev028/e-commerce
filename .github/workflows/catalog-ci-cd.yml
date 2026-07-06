@@ -111,5 +111,5 @@ jobs:
               sleep 15
             done
 
-            docker compose -f docker-compose.prod.yml up -d --no-deps catalog_api
+            docker compose -f docker-compose.prod.yml up -d --no-deps --force-recreate catalog_api
             docker image prune -af

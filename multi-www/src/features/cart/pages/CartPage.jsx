@@ -38,6 +38,9 @@ export default function CartPage() {
   const allItems = data?.tenants?.flatMap((t) => t.items) ?? [];
   const total = data?.total ?? 0;
   const currency = data?.currency ?? "CAD";
+  const hasOutOfStock = allItems.some(
+    (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty
+  );
 
   if (isLoading) {
     return (
@@ -104,6 +107,11 @@ export default function CartPage() {
               {/* Infos */}
               <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                 <p className="text-sm font-medium text-stone-900 truncate">{item.title_snapshot}</p>
+                {item.stock !== null && item.stock !== undefined && item.stock < item.qty && (
+                  <p className="text-[11px] font-medium text-red-500">
+                    {item.stock === 0 ? "Rupture de stock" : `Plus que ${item.stock} disponible${item.stock > 1 ? "s" : ""}`}
+                  </p>
+                )}
                 <p className="text-sm font-medium text-stone-900 mt-auto">
                   {formatPrice(item.unit_price_snapshot * item.qty, item.currency ?? currency)}
                 </p>
@@ -131,8 +139,9 @@ export default function CartPage() {
                   <span className="w-8 text-center text-xs font-medium text-stone-900">{item.qty}</span>
                   <button
                     onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty + 1 })}
+                    disabled={item.stock !== null && item.stock !== undefined && item.qty >= item.stock}
                     aria-label="Augmenter la quantité"
-                    className="w-11 h-11 flex items-center justify-center text-stone-400 hover:text-stone-900 active:bg-stone-50 transition-colors"
+                    className="w-11 h-11 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 active:bg-stone-50 transition-colors"
                   >
                     <Plus size={11} strokeWidth={1.5} />
                   </button>
@@ -209,9 +218,15 @@ export default function CartPage() {
             Livraison et taxes calculées à la commande.
           </p>
 
+          {hasOutOfStock && (
+            <p className="text-[11px] text-red-500 leading-relaxed">
+              Certains articles ne sont plus disponibles. Retirez-les pour continuer.
+            </p>
+          )}
           <button
             onClick={() => navigate(ROUTES.CHECKOUT)}
-            className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 active:bg-stone-700 active:scale-[0.99] transition-all"
+            disabled={hasOutOfStock}
+            className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 active:bg-stone-700 active:scale-[0.99] transition-all disabled:bg-stone-300 disabled:cursor-not-allowed"
           >
             Commander
           </button>
