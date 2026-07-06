@@ -13,12 +13,16 @@ export const tenantApi = {
   uploadLogo: (file) => {
     const fd = new FormData();
     fd.append("file", file);
-    return tenantClient.post("/v1/tenants/me/logo", fd).then((r) => r.data);
+    return tenantClient.post("/v1/tenants/me/logo", fd, {
+      headers: { "Content-Type": undefined },
+    }).then((r) => r.data);
   },
 
   uploadBanner: (file) => {
     const fd = new FormData();
     fd.append("file", file);
-    return tenantClient.post("/v1/tenants/me/banner", fd).then((r) => r.data);
+    return tenantClient.post("/v1/tenants/me/banner", fd, {
+      headers: { "Content-Type": undefined },
+    }).then((r) => r.data);
   },
 };

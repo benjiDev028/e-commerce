@@ -263,6 +263,7 @@ export default function DashboardProductFormPage() {
         await productApi.deleteImage(id, imageId);
         setExistingImages((prev) => prev.filter((i) => i.id !== imageId));
         queryClient.invalidateQueries({ queryKey: ["product", id] });
+        queryClient.invalidateQueries({ queryKey: ["shop-products"] });
       } catch {
         toast.error("Impossible de supprimer l'image");
       }
@@ -277,6 +278,7 @@ export default function DashboardProductFormPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["my-products"] });
       queryClient.invalidateQueries({ queryKey: ["product", id] });
+      queryClient.invalidateQueries({ queryKey: ["shop-products"] });
       navigate(ROUTES.DASHBOARD_PRODUCTS);
     },
     onError: () => {
