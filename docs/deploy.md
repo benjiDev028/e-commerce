@@ -56,6 +56,8 @@ cp .env.catalog.ci.example .env.catalog
 cp .env.tenant.ci.example .env.tenant
 cp .env.cart.ci.example .env.cart
 cp .env.order.ci.example .env.order
+cp .env.payment.ci.example .env.payment
+cp .env.notification.ci.example .env.notification
 ```
 
 Valeurs à changer dans chaque fichier :
@@ -194,12 +196,14 @@ git push origin master
 
 ```
 .github/workflows/
-  user-ci-cd.yml      → test + build + push + deploy multi-user
-  catalog-ci-cd.yml   → test + build + push + deploy multi-catalog
-  tenant-ci-cd.yml    → test + build + push + deploy multi-tenant
-  cart-ci-cd.yml      → test + build + push + deploy multi-cart
-  order-ci-cd.yml     → test + build + push + deploy multi-order
-  www-ci-cd.yml       → build + push + deploy multi-www
+  user-ci-cd.yml         → test + build + push + deploy multi-user
+  catalog-ci-cd.yml      → test + build + push + deploy multi-catalog
+  tenant-ci-cd.yml       → test + build + push + deploy multi-tenant
+  cart-ci-cd.yml         → test + build + push + deploy multi-cart
+  order-ci-cd.yml        → test + build + push + deploy multi-order
+  payment-ci-cd.yml      → test + build + push + deploy multi-payment
+  notification-ci-cd.yml → test + build + push + deploy multi-notification
+  www-ci-cd.yml          → build + push + deploy multi-www
 ```
 
 Chaque workflow :

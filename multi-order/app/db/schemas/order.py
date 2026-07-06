@@ -304,6 +304,7 @@ class AdminOrderListItem(BaseModel):
     id: UUID
     user_id: UUID | None
     tenant_id: int
+    tenant_name: str | None = None
     status: OrderStatus
     total: Decimal
     currency: str
