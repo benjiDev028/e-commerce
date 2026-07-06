@@ -796,6 +796,43 @@ class OrderService:
                 detail="Invalid authentication context",
             )
 
+    def _validate_dedicated_cancel_actor(self, *, order: Order, actor: dict[str, Any]) -> str:
+        role = actor.get("role")
+
+        if role == UserRole.admin.value:
+            return role
+
+        if role == UserRole.owner.value:
+            self._validate_owner_order_scope(order=order, actor=actor)
+            return role
+
+        if role == UserRole.customer.value:
+            actor_id = self._actor_user_id(actor)
+            if str(actor_id) != order.user_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Customers can only cancel their own orders",
+                )
+            return role
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions",
+        )
+
+    def _validate_dedicated_cancel_rule(self, *, current_status: OrderStatus, role: str) -> None:
+        if not is_valid_transition(current_status, OrderStatus.CANCELLED, role):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Cannot cancel an order with status {current_status.value}",
+            )
+
+    def _dedicated_cancel_metadata(self, *, reason: str, previous_status: OrderStatus) -> dict[str, Any]:
+        return {
+            "reason": reason,
+            "previous_status": previous_status.value,
+        }
+
     def _resolve_owner_tenant_id(self, actor: dict[str, Any]) -> int:
         if actor.get("role") != UserRole.owner.value:
             raise HTTPException(
