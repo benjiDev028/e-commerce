@@ -34,7 +34,7 @@ cd "$PROJECT_DIR"
 # ---- Vérification des .env locaux ----
 echo "==> Vérification des fichiers .env locaux..."
 MISSING=0
-ENV_FILES=(.env.user .env.catalog .env.tenant .env.cart .env.order .env.payment)
+ENV_FILES=(.env.user .env.catalog .env.tenant .env.cart .env.order .env.payment .env.notification)
 
 for f in "${ENV_FILES[@]}"; do
   if [ -f "$f" ]; then

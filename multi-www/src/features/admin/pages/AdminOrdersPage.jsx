@@ -149,7 +149,7 @@ export default function AdminOrdersPage() {
                       to={ROUTES.ADMIN_TENANT_DETAIL(o.tenant_id)}
                       className="text-xs text-stone-600 hover:text-stone-900 hover:underline transition-colors"
                     >
-                      #{o.tenant_id}
+                      {o.tenant_name ?? `#${o.tenant_id}`}
                     </Link>
                   </td>
                   <td className="px-5 py-3.5 text-xs text-stone-500 font-mono">
