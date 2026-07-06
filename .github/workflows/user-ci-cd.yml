@@ -104,6 +104,14 @@ jobs:
 
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u benjidev028 --password-stdin
 
-            docker compose -f docker-compose.prod.yml pull user_api
+            docker image prune -af
+            docker builder prune -af
+
+            for i in 1 2 3; do
+              docker compose -f docker-compose.prod.yml pull user_api && break
+              echo "Pull failed (attempt $i), retrying in 15s..."
+              sleep 15
+            done
+
             docker compose -f docker-compose.prod.yml up -d --no-deps user_api
-            docker image prune -f
+            docker image prune -af
