@@ -47,6 +47,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        # Ensure CORS headers are present on static file responses
+        if request.url.path.startswith("/uploads/"):
+            response.headers["Access-Control-Allow-Origin"] = "*"
         return response
 
 
