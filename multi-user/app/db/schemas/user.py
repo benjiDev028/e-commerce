@@ -83,6 +83,14 @@ class UserAdminUpdate(BaseModel):
 
 
 # -------------------------
+# CHANGE PASSWORD MODEL
+# -------------------------
+class UserChangePassword(BaseModel):
+    current_password: str = Field(..., min_length=8, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+# -------------------------
 # LOGIN MODEL
 # -------------------------
 class UserLogin(BaseModel):

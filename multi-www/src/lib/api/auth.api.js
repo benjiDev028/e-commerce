@@ -39,4 +39,7 @@ export const authApi = {
 
   verifyEmail: ({ email, code }) =>
     client.post("/v1/auth/verify-email", { email, code }).then((r) => r.data),
+
+  changePassword: ({ current_password, new_password }) =>
+    client.patch("/v1/users/me/password", { current_password, new_password }),
 };

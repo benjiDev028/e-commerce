@@ -3,13 +3,13 @@
 from uuid import uuid4, UUID
 from datetime import datetime, timezone
 from fastapi import HTTPException, status
-from app.db.schemas.user import UserCreate, UserRead, UserAdminUpdate, UserSelfUpdate
+from app.db.schemas.user import UserCreate, UserRead, UserAdminUpdate, UserSelfUpdate, UserChangePassword
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.user import User, UserRole
 from app.repositories.user_repository import UserRepository
 from app.db.schemas.user import UserCreate
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 from app.core.logging import get_logger
 from app.core.notification_client import NotificationClient, notification_event_id
 
@@ -116,6 +116,17 @@ class UserService:
             "page": current_page,
             "pages": total_pages,
         }
+
+    async def change_password(self, user_id: UUID, data: UserChangePassword) -> None:
+        """Changement de mot de passe — vérifie l'ancien avant d'enregistrer le nouveau."""
+        user = await self.repo.get_by_id(user_id)
+        if not user:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
+        if not verify_password(data.current_password, user.password_hash):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mot de passe actuel incorrect")
+        user.password_hash = hash_password(data.new_password)
+        await self.repo.update(user)
+        logger.info(f"Mot de passe changé user_id={user_id}")
 
     async def delete_user(self, user_id: UUID) -> None:
         """Suppression définitive d'un utilisateur (admin seulement)."""

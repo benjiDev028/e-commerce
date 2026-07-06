@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { User, Mail, Phone, Calendar, Shield, Eye, EyeOff, Lock } from "lucide-react";
 import { authApi } from "../../../lib/api/auth.api";
@@ -21,12 +21,22 @@ function initials(u) {
 function PasswordForm() {
   const [form, setForm] = useState({ current: "", next: "", confirm: "" });
   const [show, setShow] = useState({ current: false, next: false });
-  const [saving, setSaving] = useState(false);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const toggle = (k) => () => setShow((s) => ({ ...s, [k]: !s[k] }));
 
-  const handleSubmit = async (e) => {
+  const { mutate: changePassword, isPending: saving } = useMutation({
+    mutationFn: authApi.changePassword,
+    onSuccess: () => {
+      toast.success("Mot de passe mis à jour");
+      setForm({ current: "", next: "", confirm: "" });
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.detail ?? "Erreur lors du changement de mot de passe");
+    },
+  });
+
+  const handleSubmit = (e) => {
     e.preventDefault();
     if (form.next !== form.confirm) {
       toast.error("Les mots de passe ne correspondent pas");
@@ -36,12 +46,7 @@ function PasswordForm() {
       toast.error("Le mot de passe doit contenir au moins 8 caractères");
       return;
     }
-    setSaving(true);
-    // Mock — endpoint non disponible côté backend
-    await new Promise((r) => setTimeout(r, 600));
-    setSaving(false);
-    toast.success("Mot de passe mis à jour");
-    setForm({ current: "", next: "", confirm: "" });
+    changePassword({ current_password: form.current, new_password: form.next });
   };
 
   return (
