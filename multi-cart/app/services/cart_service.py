@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import uuid
@@ -173,6 +174,18 @@ class CartService:
         total = Decimal("0.00")
         currency = items[0].currency if items else "USD"
 
+        # Fetch stock for all unique product_ids in parallel (best-effort)
+        unique_pids = list({item.product_id for tenant_items in grouped_items.values() for item in tenant_items})
+
+        async def _safe_get_product(pid: str):
+            try:
+                return await self.catalog_client.get_active_product(UUID(pid))
+            except Exception:
+                return None
+
+        fetched = await asyncio.gather(*[_safe_get_product(pid) for pid in unique_pids])
+        product_map = {pid: p for pid, p in zip(unique_pids, fetched)}
+
         for tenant_id, tenant_items in grouped_items.items():
             tenant = await self.tenant_client.get_public_tenant(tenant_id)
             response_items: list[CartTenantItemRead] = []
@@ -181,6 +194,8 @@ class CartService:
             for item in tenant_items:
                 item_subtotal = Decimal(item.unit_price_snapshot) * item.qty
                 tenant_subtotal += item_subtotal
+                product = product_map.get(item.product_id)
+                stock = _stock_for_item(product, item) if product is not None else None
                 response_items.append(
                     CartTenantItemRead(
                         id=item.id,
@@ -192,6 +207,7 @@ class CartService:
                         unit_price_snapshot=_money_to_float(item.unit_price_snapshot),
                         qty=item.qty,
                         subtotal=_money_to_float(item_subtotal),
+                        stock=stock,
                     )
                 )
 
