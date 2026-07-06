@@ -350,6 +350,56 @@ services:
     networks:
       - multi_network
 
+  # PostgreSQL for Notification Service
+  postgres_notification:
+    image: postgres:16-alpine
+    container_name: multi_postgres_notification
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi
+      POSTGRES_DB: multi_notification
+    volumes:
+      - pg_notification_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_notification"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - multi_network
+
+  # Notification Service
+  multi_notification:
+    image: ghcr.io/benjidev028/multi-notification:latest
+    container_name: multi_notification
+    env_file:
+      - .env.notification
+    environment:
+      SERVICE_MODE: "all"
+      UVICORN_RELOAD: "0"
+      RUN_MIGRATIONS: "1"
+      DB_WAIT_SECONDS: "60"
+      RABBIT_WAIT_SECONDS: "60"
+    entrypoint: ["sh", "/app/entrypoint.sh"]
+    ports:
+      - "9007:9005"
+    depends_on:
+      postgres_notification:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9005/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - multi_network
+
   # Frontend
   multi_www:
     image: ghcr.io/benjidev028/multi-www:latest
@@ -382,6 +432,8 @@ volumes:
   pg_order_data:
     driver: local
   pg_payment_data:
+    driver: local
+  pg_notification_data:
     driver: local
 
 
