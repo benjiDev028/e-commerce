@@ -115,6 +115,13 @@ export default function AdminOverviewPage() {
     staleTime: 5 * 60 * 1000,
   });
 
+  // ── API réelle : stats commandes ──────────────────────────────────────────
+  const { data: orderStats } = useQuery({
+    queryKey: ["admin-order-stats"],
+    queryFn:  () => adminOrderApi.getStats(),
+    staleTime: 2 * 60 * 1000,
+  });
+
   const pending          = tenantStats?.pending   ?? 0;
   const activeShops      = tenantStats?.active    ?? 0;
   const suspendedShops   = tenantStats?.suspended ?? 0;
@@ -123,6 +130,15 @@ export default function AdminOverviewPage() {
   const recentOrders     = Array.isArray(recentOrdersData?.data)  ? recentOrdersData.data  : Array.isArray(recentOrdersData)  ? recentOrdersData  : [];
   const totalUsers       = userStats?.total ?? "—";
   const newUsersChart    = userStats?.new_users_per_month ?? [];
+  const totalOrders      = orderStats?.counts?.total ?? "—";
+  const totalRevenue     = orderStats?.revenue?.gross != null ? fmt(parseFloat(orderStats.revenue.gross)) : "—";
+  const orderStatusChart = orderStats ? [
+    { name: "En attente", value: orderStats.counts.pending,   color: "#f59e0b" },
+    { name: "Confirmée",  value: orderStats.counts.confirmed, color: "#3b82f6" },
+    { name: "Expédiée",   value: orderStats.counts.shipped,   color: "#6366f1" },
+    { name: "Livrée",     value: orderStats.counts.delivered, color: "#22c55e" },
+    { name: "Annulée",    value: orderStats.counts.cancelled, color: "#ef4444" },
+  ].filter((e) => e.value > 0) : [];
 
   return (
     <div className="space-y-8">
@@ -137,14 +153,14 @@ export default function AdminOverviewPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard icon={Users}       label="Utilisateurs inscrits"  value={totalUsers}  sub={userStats ? `${userStats.owners ?? 0} vendeurs` : ""} trend={null} />
         <KpiCard icon={Store}       label="Boutiques actives"       value={activeShops} sub={`${pending} en attente`} trend={null} accent={pending > 0 ? "amber" : "green"} />
-        <KpiCard icon={ShoppingBag} label="Commandes aujourd'hui"  value="—"           sub="" trend={null} accent="blue" />
-        <KpiCard icon={Wallet}      label="Revenus du mois"         value="—"           sub="" trend={null} accent="green" />
+        <KpiCard icon={ShoppingBag} label="Commandes totales"  value={totalOrders} sub="" trend={null} accent="blue" />
+        <KpiCard icon={Wallet}      label="Revenus totaux"    value={totalRevenue} sub="" trend={null} accent="green" />
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard icon={Package}     label="Produits actifs"       value="—" sub="" />
         <KpiCard icon={AlertCircle} label="Boutiques suspendues"  value={suspendedShops} accent={suspendedShops > 0 ? "red" : "stone"} />
-        <KpiCard icon={CheckCircle} label="Commandes totales"     value="—" />
+        <KpiCard icon={CheckCircle} label="Commandes livrées"     value={orderStats?.counts?.delivered ?? "—"} />
         <KpiCard icon={TrendingUp}  label="Total boutiques"       value={totalShops} />
       </div>
 
@@ -179,14 +195,14 @@ export default function AdminOverviewPage() {
           <p className="text-xs text-stone-400 mb-4">Distribution totale</p>
           <ResponsiveContainer width="100%" height={180}>
             <PieChart>
-              <Pie data={[]} cx="50%" cy="50%" innerRadius={50} outerRadius={75} paddingAngle={2} dataKey="value">
-                {[].map((e, i) => <Cell key={i} fill={e.color} />)}
+              <Pie data={orderStatusChart} cx="50%" cy="50%" innerRadius={50} outerRadius={75} paddingAngle={2} dataKey="value">
+                {orderStatusChart.map((e, i) => <Cell key={i} fill={e.color} />)}
               </Pie>
               <Tooltip formatter={(v, n) => [v.toLocaleString("fr-CA"), n]} contentStyle={{ fontSize: 11, border: "1px solid #e7e5e4", borderRadius: 0 }} />
             </PieChart>
           </ResponsiveContainer>
           <div className="mt-2 space-y-1.5">
-            {[].map((e) => (
+            {orderStatusChart.map((e) => (
               <div key={e.name} className="flex items-center justify-between text-[11px]">
                 <div className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ background: e.color }} />
@@ -260,7 +276,7 @@ export default function AdminOverviewPage() {
               <Link key={o.id} to={ROUTES.ADMIN_ORDER_DETAIL(o.id)}
                 className="flex items-center gap-3 px-5 py-3.5 hover:bg-stone-50 transition-colors">
                 <span className="text-xs font-mono text-stone-400 shrink-0">#{o.id}</span>
-                <span className="flex-1 text-xs text-stone-700 truncate">{o.tenant ?? o.tenant_name ?? "—"}</span>
+                <span className="flex-1 text-xs text-stone-700 truncate">{o.tenant ?? o.tenant_name ?? `Boutique #${o.tenant_id}`}</span>
                 <span className="text-xs font-medium text-stone-900 shrink-0">{fmtFull(o.amount ?? o.total ?? 0)}</span>
                 <span className={cn("text-[10px] font-medium px-2 py-0.5 shrink-0", STATUS_STYLE[o.status])}>{STATUS_LABEL[o.status] ?? o.status}</span>
                 <span className="text-[10px] text-stone-400 shrink-0">{relDate(o.date ?? o.created_at)}</span>
