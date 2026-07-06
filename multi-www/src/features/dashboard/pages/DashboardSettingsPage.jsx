@@ -81,7 +81,8 @@ export default function DashboardSettingsPage() {
       toast.success("Logo mis à jour");
     },
     onError: (err) => {
-      toast.error(err.response?.data?.detail ?? "Erreur lors de l'upload du logo");
+      const detail = err.response?.data?.detail;
+      toast.error(typeof detail === "string" ? detail : "Erreur lors de l'upload du logo");
     },
   });
 
@@ -92,7 +93,8 @@ export default function DashboardSettingsPage() {
       toast.success("Bannière mise à jour");
     },
     onError: (err) => {
-      toast.error(err.response?.data?.detail ?? "Erreur lors de l'upload de la bannière");
+      const detail = err.response?.data?.detail;
+      toast.error(typeof detail === "string" ? detail : "Erreur lors de l'upload de la bannière");
     },
   });
 
