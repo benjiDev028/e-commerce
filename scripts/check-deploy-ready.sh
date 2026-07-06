@@ -109,7 +109,7 @@ else
 fi
 
 # Fichiers .env
-for f in .env.user .env.catalog .env.tenant .env.cart .env.order .env.payment; do
+for f in .env.user .env.catalog .env.tenant .env.cart .env.order .env.payment .env.notification; do
   if [ -f "/opt/e-commerce/$f" ]; then
     ok "$f présent"
   else

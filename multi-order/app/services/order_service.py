@@ -1,3 +1,4 @@
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -14,6 +15,12 @@ from app.db.models.order import Order
 from app.db.models.order_event import OrderEvent
 from app.db.models.order_item import OrderItem
 from app.db.schemas.order import (
+    AdminOrderListItem,
+    AdminOrderListResponse,
+    AdminOrderStatsCounts,
+    AdminOrderStatsPeriod,
+    AdminOrderStatsResponse,
+    AdminOrderStatsRevenue,
     CustomerOrderListItem,
     CustomerOrderListResponse,
     OrderCancelDedicatedRequest,
@@ -254,6 +261,95 @@ class OrderService:
             delivered=delivered,
             cancelled=cancelled,
             revenue_delivered=revenue_delivered,
+        )
+
+    async def list_admin_orders(
+        self,
+        *,
+        actor: dict[str, Any],
+        tenant_id: int | None = None,
+        user_id: UUID | None = None,
+        status_filter: OrderStatus | None = None,
+        from_date: date | None = None,
+        to_date: date | None = None,
+        page: int = 1,
+        limit: int = 20,
+    ) -> AdminOrderListResponse:
+        self._require_roles(actor.get("role"), {UserRole.admin.value})
+        from_dt = datetime.combine(from_date, datetime.min.time()) if from_date else None
+        to_dt = datetime.combine(to_date, datetime.max.time()) if to_date else None
+        offset = (page - 1) * limit
+
+        total = await self.repository.count_for_admin(
+            tenant_id=tenant_id,
+            user_id=str(user_id) if user_id else None,
+            status_filter=status_filter.value if status_filter else None,
+            from_created_at=from_dt,
+            to_created_at=to_dt,
+        )
+        orders = await self.repository.list_for_admin(
+            tenant_id=tenant_id,
+            user_id=str(user_id) if user_id else None,
+            status_filter=status_filter.value if status_filter else None,
+            from_created_at=from_dt,
+            to_created_at=to_dt,
+            limit=limit,
+            offset=offset,
+        )
+
+        return AdminOrderListResponse(
+            data=[
+                AdminOrderListItem(
+                    id=o.id,
+                    user_id=o.user_id,
+                    tenant_id=o.tenant_id,
+                    tenant_name=o.tenant_name_snapshot,
+                    status=OrderStatus(o.status),
+                    total=o.total,
+                    currency=o.currency,
+                    created_at=o.created_at,
+                )
+                for o in orders
+            ],
+            total=total,
+            page=page,
+            limit=limit,
+        )
+
+    async def get_admin_order_stats(
+        self,
+        *,
+        actor: dict[str, Any],
+        from_date: date | None = None,
+        to_date: date | None = None,
+    ) -> AdminOrderStatsResponse:
+        self._require_roles(actor.get("role"), {UserRole.admin.value})
+        from_dt = datetime.combine(from_date, datetime.min.time()) if from_date else None
+        to_dt = datetime.combine(to_date, datetime.max.time()) if to_date else None
+
+        counts = await self.repository.count_by_status_for_admin_stats(
+            from_created_at=from_dt,
+            to_created_at=to_dt,
+        )
+        revenue = await self.repository.delivered_revenue_for_admin_stats(
+            from_created_at=from_dt,
+            to_created_at=to_dt,
+        )
+        cutoff = datetime.utcnow() - timedelta(days=2)
+        late = await self.repository.count_late_confirmed_orders(cutoff=cutoff)
+
+        return AdminOrderStatsResponse(
+            period=AdminOrderStatsPeriod(from_date=from_date, to=to_date),
+            counts=AdminOrderStatsCounts(
+                total=sum(counts.values()),
+                pending=counts.get("PENDING", 0),
+                confirmed=counts.get("CONFIRMED", 0),
+                shipped=counts.get("SHIPPED", 0),
+                delivered=counts.get("DELIVERED", 0),
+                cancelled=counts.get("CANCELLED", 0),
+            ),
+            revenue=AdminOrderStatsRevenue(gross=revenue),
+            late_orders=late,
         )
 
     async def update_order_status(
