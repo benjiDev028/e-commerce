@@ -29,6 +29,7 @@ class CartTenantItemRead(BaseModel):
     unit_price_snapshot: float
     qty: int
     subtotal: float
+    stock: int | None = None
 
 
 class CartTenantGroupRead(BaseModel):
