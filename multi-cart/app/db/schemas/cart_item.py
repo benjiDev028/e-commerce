@@ -6,13 +6,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class CartItemCreate(BaseModel):
     product_id: UUID
-    qty: int = Field(gt=0)
+    qty: int = Field(gt=0, le=9999)
     selected_attributes: dict[str, str] | None = None
     variant_id: UUID | None = None
 
 
 class CartItemQuantityUpdate(BaseModel):
-    qty: int = Field(ge=0)
+    qty: int = Field(ge=0, le=9999)
 
 
 class CartItemRead(BaseModel):
