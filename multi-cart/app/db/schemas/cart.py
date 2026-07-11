@@ -81,6 +81,11 @@ class CartCheckoutRequest(BaseModel):
             and self.address_snapshot is None
         ):
             raise ValueError("address_id or address_snapshot is required for HOME delivery")
+        if (
+            self.delivery_method == DeliveryMethod.PICKUP
+            and self.address_snapshot is not None
+        ):
+            raise ValueError("address_snapshot must not be provided for PICKUP delivery")
         return self
 
 

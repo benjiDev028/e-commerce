@@ -35,12 +35,14 @@ class CartItemRepository:
         result = await self.db.execute(stmt)
         return result.scalars().first()
 
-    async def list_by_cart(self, cart_id: str) -> list[CartItem]:
+    async def list_by_cart(self, cart_id: str, limit: int | None = None) -> list[CartItem]:
         stmt = (
             select(CartItem)
             .where(CartItem.cart_id == cart_id)
             .order_by(CartItem.tenant_id, CartItem.created_at)
         )
+        if limit is not None:
+            stmt = stmt.limit(limit)
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
@@ -50,10 +52,20 @@ class CartItemRepository:
         await self.db.refresh(cart_item)
         return cart_item
 
+    def stage_create(self, cart_item: CartItem) -> CartItem:
+        """Stage cart item creation without committing (for atomic batch ops)."""
+        self.db.add(cart_item)
+        return cart_item
+
     async def update_quantity(self, cart_item: CartItem, qty: int) -> CartItem:
         cart_item.qty = qty
         await self.db.commit()
         await self.db.refresh(cart_item)
+        return cart_item
+
+    def stage_update_quantity(self, cart_item: CartItem, qty: int) -> CartItem:
+        """Stage a quantity update without committing (for atomic batch ops)."""
+        cart_item.qty = qty
         return cart_item
 
     async def delete(self, cart_item: CartItem) -> None:

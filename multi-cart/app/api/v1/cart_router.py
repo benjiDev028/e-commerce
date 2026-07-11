@@ -1,4 +1,4 @@
-import uuid
+import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -78,10 +78,10 @@ async def create_or_get_cart(
 
             logger.info("Guest cart token not found, creating a new guest cart")
 
-        cart_token = str(uuid.uuid4())
+        cart_token = secrets.token_urlsafe(32)
         logger.info(f"Guest cart token generated: {cart_token[:8]}…")
     else:
-        logger.info(f"Authenticated user: {user_id}")
+        logger.info(f"Authenticated user: {str(user_id)[:8]}…")
 
     cart, created = await service.get_or_create_cart(user_id=user_id, cart_token=cart_token)
 
@@ -137,7 +137,7 @@ async def checkout_cart(
         if not cart_token:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Authentification ou panier invité requis",
+                detail="Authentication required or guest cart token missing",
             )
 
     service = CartService(db)

@@ -59,7 +59,7 @@ class CartService:
         """
         if user_id:
             existing = await self.repository.get_active_by_user(str(user_id))
-            logger.info(f"Looking for existing cart for user: {user_id}")
+            logger.info(f"Looking for existing cart for user: {str(user_id)[:8]}…")
         elif cart_token:
             existing = await self.repository.get_active_by_token(cart_token)
             logger.info(f"Looking for existing cart with token: {cart_token[:8]}…")
@@ -84,11 +84,12 @@ class CartService:
         self,
         user_id: UUID | None = None,
         cart_token: str | None = None,
+        lock: bool = False,
     ) -> Cart:
         if user_id:
-            cart = await self.repository.get_active_by_user(str(user_id))
+            cart = await self.repository.get_active_by_user(str(user_id), lock=lock)
         elif cart_token:
-            cart = await self.repository.get_active_by_token(cart_token)
+            cart = await self.repository.get_active_by_token(cart_token, lock=lock)
         else:
             cart = None
 
@@ -110,7 +111,7 @@ class CartService:
         selected_attributes: dict[str, str] | None = None,
         variant_id: UUID | None = None,
     ) -> CartItem:
-        cart = await self.resolve_active_cart(user_id=user_id, cart_token=cart_token)
+        cart = await self.resolve_active_cart(user_id=user_id, cart_token=cart_token, lock=True)
         product = await self.catalog_client.get_active_product(product_id)
         selection = _normalize_selected_attributes(selected_attributes)
         variant = _resolve_variant(product, selection, variant_id)
@@ -164,7 +165,7 @@ class CartService:
         cart_token: str | None,
     ) -> CartActiveRead:
         cart = await self.resolve_active_cart(user_id=user_id, cart_token=cart_token)
-        items = await self.item_repository.list_by_cart(str(cart.id))
+        items = await self.item_repository.list_by_cart(str(cart.id), limit=100)
 
         grouped_items: dict[int, list[CartItem]] = {}
         for item in items:
@@ -238,9 +239,9 @@ class CartService:
         qty: int,
     ) -> CartItem | None:
         cart = await self.resolve_active_cart(user_id=user_id, cart_token=cart_token)
-        item = await self.item_repository.get_by_id(str(item_id))
+        item = await self.item_repository.get_by_id_and_cart(str(item_id), str(cart.id))
 
-        if not item or item.cart_id != str(cart.id):
+        if not item:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Cart item not found",
@@ -295,11 +296,14 @@ class CartService:
                 detail="Guest cart not found",
             )
 
+        # get_or_create_cart commits its own transaction (user cart creation) — intentional.
         user_cart, _ = await self.get_or_create_cart(user_id=user_id, cart_token=None)
         guest_items = await self.item_repository.list_by_cart(str(guest_cart.id))
         items_merged = 0
         items_skipped = 0
+        merged_total = Decimal("0.00")
 
+        # Stage all item changes without committing so the whole merge is atomic.
         for guest_item in guest_items:
             product = await self.catalog_client.get_active_product(UUID(guest_item.product_id))
             stock = _stock_for_item(product, guest_item)
@@ -312,15 +316,17 @@ class CartService:
 
             if stock < target_qty:
                 logger.info(
-                    f"Skipping merge item id={guest_item.id} product_id={guest_item.product_id} target_qty={target_qty} stock={stock}"
+                    f"Skipping merge item id={guest_item.id} product_id={guest_item.product_id} "
+                    f"target_qty={target_qty} stock={stock}"
                 )
                 items_skipped += 1
                 continue
 
             if existing_item:
-                await self.item_repository.update_quantity(existing_item, target_qty)
+                self.item_repository.stage_update_quantity(existing_item, target_qty)
+                merged_total += Decimal(existing_item.unit_price_snapshot) * target_qty
             else:
-                await self.item_repository.create(
+                self.item_repository.stage_create(
                     CartItem(
                         cart_id=str(user_cart.id),
                         tenant_id=guest_item.tenant_id,
@@ -335,21 +341,29 @@ class CartService:
                         currency=guest_item.currency,
                     )
                 )
+                merged_total += Decimal(guest_item.unit_price_snapshot) * guest_item.qty
             items_merged += 1
 
-        await self.repository.update_status(guest_cart, CartStatus.MERGED.value)
-        merged_items = await self.item_repository.list_by_cart(str(user_cart.id))
-        total = sum(
-            Decimal(item.unit_price_snapshot) * item.qty
-            for item in merged_items
-        )
+        # Stage guest cart status change.
+        guest_cart.status = CartStatus.MERGED.value
+
+        # Single atomic commit — all or nothing.
+        try:
+            await self.db.commit()
+        except Exception as exc:
+            await self.db.rollback()
+            logger.error(f"Merge failed for cart_token={cart_token[:8]}…: {exc}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Merge failed, no changes were applied",
+            ) from exc
 
         return CartMergeResponse(
             id=user_cart.id,
             status=user_cart.status,
             items_merged=items_merged,
             items_skipped=items_skipped,
-            total=_money_to_float(total),
+            total=_money_to_float(merged_total),
         )
 
     async def checkout(
@@ -359,7 +373,7 @@ class CartService:
         cart_token: str | None = None,
         checkout_data: CartCheckoutRequest,
     ) -> CartCheckoutResponse:
-        cart = await self.resolve_active_cart(user_id=user_id, cart_token=cart_token)
+        cart = await self.resolve_active_cart(user_id=user_id, cart_token=cart_token, lock=True)
         items = await self.item_repository.list_by_cart(str(cart.id))
 
         if not items:
@@ -422,7 +436,10 @@ class CartService:
                         for item in tenant_items
                     ],
                 }
-                order = await self.order_client.create_order(payload)
+                order = await self.order_client.create_order(
+                    payload,
+                    idempotency_key=f"{cart.id}-{tenant_id}",
+                )
                 created_order_ids.append(order.order_id)
                 created_orders.append(
                     CartCheckoutOrderRead(
@@ -434,7 +451,7 @@ class CartService:
                     )
                 )
                 total += subtotal
-        except HTTPException as exc:
+        except Exception as exc:
             # Restaurer le stock si la création de commandes échoue
             await self.catalog_client.restore_stock_batch(all_items)
             await self._rollback_orders(created_order_ids)
