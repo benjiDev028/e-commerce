@@ -1,3 +1,4 @@
+import time
 from decimal import Decimal
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
@@ -9,6 +10,8 @@ from pydantic import BaseModel, ConfigDict
 
 from app.core.config import settings
 from app.core.logging import logger
+
+_token_cache: dict = {"token": None, "exp": 0.0}
 
 
 class CreatedOrder(BaseModel):
@@ -22,15 +25,18 @@ class OrderClient:
     def __init__(self, base_url: str | None = None):
         self.base_url = (base_url or settings.order_url).rstrip("/")
 
-    async def create_order(self, payload: dict) -> CreatedOrder:
+    async def create_order(self, payload: dict, idempotency_key: str | None = None) -> CreatedOrder:
         url = f"{self.base_url}/orders"
+        headers = {"Authorization": f"Bearer {_create_service_token()}"}
+        if idempotency_key:
+            headers["X-Idempotency-Key"] = idempotency_key
 
         try:
             async with httpx.AsyncClient(timeout=8.0) as client:
                 response = await client.post(
                     url,
                     json=_json_safe(payload),
-                    headers={"Authorization": f"Bearer {_create_service_token()}"},
+                    headers=headers,
                 )
         except httpx.RequestError as exc:
             logger.error(f"Order create request failed: {exc}")
@@ -80,18 +86,22 @@ def _json_safe(value):
 
 
 def _create_service_token() -> str:
-    now = datetime.now(timezone.utc)
+    now = time.time()
+    if _token_cache["token"] and now < _token_cache["exp"] - 30:
+        return _token_cache["token"]
+
+    dt_now = datetime.now(timezone.utc)
+    exp = dt_now + timedelta(minutes=5)
     payload = {
         "sub": "cart-service",
         "type": "service",
         "scopes": ["orders:create", "orders:rollback"],
-        "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(minutes=5)).timestamp()),
+        "iat": int(dt_now.timestamp()),
+        "exp": int(exp.timestamp()),
         "iss": settings.service_jwt_issuer,
         "aud": settings.service_jwt_audience,
     }
-    return jwt.encode(
-        payload,
-        settings.service_jwt_secret,
-        algorithm=settings.jwt_algorithm,
-    )
+    token = jwt.encode(payload, settings.service_jwt_secret, algorithm=settings.jwt_algorithm)
+    _token_cache["token"] = token
+    _token_cache["exp"] = exp.timestamp()
+    return token
