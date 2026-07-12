@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useAuthStore } from "../../store/authStore";
+import { applyRefreshInterceptor } from "./client";
 
 const orderClient = axios.create({
   baseURL: process.env.REACT_APP_ORDER_URL,
@@ -17,5 +18,7 @@ orderClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+applyRefreshInterceptor(orderClient);
 
 export default orderClient;

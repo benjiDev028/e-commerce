@@ -64,16 +64,32 @@ export default function VariantSelector({ attributes = [], variants = [], select
                 const hex = isColor ? getColor(val) : null;
                 const active = currentVal === val;
 
-                // Vérifier si cette valeur a au moins une variante en stock
+                // Désactiver uniquement si cette valeur n'a AUCUNE variante en stock
+                // (indépendamment des autres attributs sélectionnés — les conflits sont
+                //  résolus automatiquement au clic, voir handleSelect)
                 const hasStock = variants.some(
-                  (v) =>
-                    v.attrs?.[attr.name] === val &&
-                    Object.entries(selected)
-                      .filter(([k]) => k !== attr.name)
-                      .every(([k, sv]) => !sv || v.attrs?.[k] === sv) &&
-                    v.stock > 0
+                  (v) => v.attrs?.[attr.name] === val && v.stock > 0
                 );
                 const outOfStock = variants.length > 0 && !hasStock;
+
+                // Sélection intelligente : si la combinaison exacte n'existe pas,
+                // auto-adapter les autres attributs à la première variante compatible
+                const handleSelect = () => {
+                  const newSelected = { ...selected, [attr.name]: val };
+                  const exactMatch = variants.find((v) =>
+                    Object.entries(newSelected).every(([k, sv]) => !sv || v.attrs?.[k] === sv) &&
+                    v.stock > 0
+                  );
+                  if (exactMatch) {
+                    onChange(newSelected);
+                  } else {
+                    // Pas de combinaison exacte → prendre la 1re variante dispo pour cette valeur
+                    const firstAvailable = variants.find(
+                      (v) => v.attrs?.[attr.name] === val && v.stock > 0
+                    );
+                    onChange(firstAvailable ? { ...firstAvailable.attrs } : { [attr.name]: val });
+                  }
+                };
 
                 if (isColor && hex) {
                   return (
@@ -81,7 +97,7 @@ export default function VariantSelector({ attributes = [], variants = [], select
                       key={val}
                       type="button"
                       title={val}
-                      onClick={() => onChange({ ...selected, [attr.name]: val })}
+                      onClick={handleSelect}
                       disabled={outOfStock}
                       className={cn(
                         "w-8 h-8 rounded-full border-2 transition-all relative",
@@ -108,7 +124,7 @@ export default function VariantSelector({ attributes = [], variants = [], select
                   <button
                     key={val}
                     type="button"
-                    onClick={() => onChange({ ...selected, [attr.name]: val })}
+                    onClick={handleSelect}
                     disabled={outOfStock}
                     className={cn(
                       "min-w-[2.5rem] px-3 py-1.5 border text-xs font-medium transition-colors relative",

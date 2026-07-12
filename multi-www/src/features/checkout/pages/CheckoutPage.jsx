@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -7,6 +7,7 @@ import {
   CreditCard, Smartphone, Shield, Clock, XCircle,
 } from "lucide-react";
 import Stepper from "../../../components/ui/Stepper";
+import AddressAutocompleteInput from "../../../components/ui/AddressAutocompleteInput";
 import { useCartQuery } from "../../../hooks/useCart";
 import { useAuthStore } from "../../../store/authStore";
 import { userApi } from "../../../lib/api/user.api";
@@ -168,27 +169,50 @@ function PinWaitingOverlay({ phone, prefix, operatorId }) {
 // ─── Guest — Formulaire coordonnées ──────────────────────────────────────────
 
 function GuestAddressForm({ info, onChange, onSubmit }) {
-  const isValid =
-    info.first_name.trim() &&
-    info.last_name.trim() &&
-    info.email.includes("@") &&
-    info.street.trim() &&
-    info.city.trim();
+  const [touched, setTouched] = useState({});
 
-  const field = (key, label, placeholder, type = "text") => (
-    <div>
-      <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
-        {label}
-      </label>
-      <input
-        type={type}
-        placeholder={placeholder}
-        value={info[key]}
-        onChange={(e) => onChange({ ...info, [key]: e.target.value })}
-        className="w-full border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300"
-      />
-    </div>
-  );
+  const touch = (key) => setTouched((t) => ({ ...t, [key]: true }));
+
+  const errors = {
+    first_name: !info.first_name.trim() ? "Prénom requis" : null,
+    last_name:  !info.last_name.trim()  ? "Nom requis"    : null,
+    email:      !info.email.includes("@") ? "Email invalide" : null,
+    street:     !info.street.trim()     ? "Adresse requise" : null,
+    city:       !info.city.trim()       ? "Ville requise"   : null,
+  };
+
+  const isValid = Object.values(errors).every((e) => e === null);
+
+  const field = (key, label, placeholder, type = "text") => {
+    const hasError = touched[key] && errors[key];
+    return (
+      <div>
+        <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
+          {label}
+        </label>
+        <input
+          type={type}
+          placeholder={placeholder}
+          value={info[key]}
+          onChange={(e) => onChange({ ...info, [key]: e.target.value })}
+          onBlur={() => touch(key)}
+          className={cn(
+            "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
+            hasError ? "border-red-400 focus:border-red-500" : "border-stone-200 focus:border-stone-400"
+          )}
+        />
+        {hasError && (
+          <p className="text-[11px] text-red-500 mt-1">{errors[key]}</p>
+        )}
+      </div>
+    );
+  };
+
+  const handleSubmit = () => {
+    // Marquer tous les champs obligatoires comme touchés pour afficher les erreurs
+    setTouched({ first_name: true, last_name: true, email: true, street: true, city: true });
+    if (isValid) onSubmit();
+  };
 
   return (
     <div className="space-y-4">
@@ -201,7 +225,40 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
 
       <div className="border-t border-stone-100 pt-4 space-y-3">
         <h2 className="text-sm font-medium text-stone-900">Adresse de livraison</h2>
-        {field("street", "Adresse *", "123 Avenue de la Paix")}
+
+        {/* Rue — avec autocomplétion Google Places (RDC) */}
+        <div>
+          <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
+            Adresse *
+          </label>
+          <AddressAutocompleteInput
+            value={info.street}
+            onChange={(val) => onChange({ ...info, street: val })}
+            onPlaceSelect={(parsed) => {
+              onChange({
+                ...info,
+                // Concatène numéro + rue dans le champ "street" (pas de champ séparé ici)
+                street:      [parsed.number, parsed.street].filter(Boolean).join(" ") || info.street,
+                city:        parsed.city        || info.city,
+                province:    parsed.province    || info.province,
+                postal_code: parsed.postal_code || info.postal_code,
+              });
+              touch("street");
+              if (parsed.city) touch("city");
+            }}
+            placeholder="123 Avenue de la Paix"
+            inputClassName={cn(
+              "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
+              touched.street && errors.street
+                ? "border-red-400 focus:border-red-500"
+                : "border-stone-200 focus:border-stone-400"
+            )}
+          />
+          {touched.street && errors.street && (
+            <p className="text-[11px] text-red-500 mt-1">{errors.street}</p>
+          )}
+        </div>
+
         <div className="grid grid-cols-2 gap-3">
           {field("city", "Ville *", "Kinshasa")}
           {field("postal_code", "Code postal", "00243")}
@@ -211,9 +268,8 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
 
       <div className="flex items-center gap-3 pt-2">
         <button
-          onClick={onSubmit}
-          disabled={!isValid}
-          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          onClick={handleSubmit}
+          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors"
         >
           Continuer →
         </button>
@@ -699,7 +755,7 @@ function PaymentStep({ payment, onChange, onNext, onBack }) {
 
 // ─── Step 2 — Récap & confirmation ───────────────────────────────────────────
 
-function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onConfirm, isProcessing }) {
+function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onConfirm, isProcessing, hasOutOfStock }) {
   const op = OPERATORS_MAP[payment.operator];
   const maskedCard = payment.cardNumber
     ? `•••• •••• •••• ${payment.cardNumber.replace(/\s/g, "").slice(-4)}`
@@ -791,11 +847,18 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onC
         </div>
       </div>
 
+      {hasOutOfStock && (
+        <div className="bg-red-50 border border-red-100 px-4 py-3 text-[11px] text-red-700 leading-relaxed">
+          Certains articles ne sont plus disponibles en quantité suffisante.{" "}
+          <a href="/cart" className="underline font-medium">Retournez au panier</a> pour les retirer avant de commander.
+        </div>
+      )}
+
       <div className="flex items-center gap-3">
         <button
           onClick={onConfirm}
-          disabled={isProcessing}
-          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-50 flex items-center gap-2"
+          disabled={isProcessing || hasOutOfStock}
+          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
         >
           {isProcessing && (
             <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -966,6 +1029,7 @@ function SuccessStep({ orderId, payment, paymentStatus, isGuest }) {
 export default function CheckoutPage() {
   const queryClient = useQueryClient();
   const location = useLocation();
+  const navigate = useNavigate();
   const { data: cart, isLoading } = useCartQuery();
   const user = useAuthStore((s) => s.user);
   const isGuest = !user && location.state?.isGuest;
@@ -998,6 +1062,9 @@ export default function CheckoutPage() {
   const flatItems = cart?.tenants?.flatMap((t) => t.items) ?? [];
   const total    = cart?.total ?? 0;
   const currency = cart?.currency ?? "CDF";
+  const hasOutOfStock = flatItems.some(
+    (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty
+  );
 
   useEffect(() => {
     const titles = ["Adresse de livraison", "Mode de paiement", "Confirmation", "Commande confirmée"];
@@ -1063,10 +1130,18 @@ export default function CheckoutPage() {
       queryClient.setQueryData(["cart"], { tenants: [], total: 0, currency });
       setStep(3);
     } catch (err) {
-      toast.error(
-        err?.response?.data?.detail ?? "Une erreur est survenue lors de la commande",
-        { duration: 6000 }
-      );
+      if (err?.response?.status === 409) {
+        toast.error(
+          "Stock insuffisant — certains produits ne sont plus disponibles",
+          { duration: 6000 }
+        );
+        navigate(ROUTES.CART);
+      } else {
+        toast.error(
+          err?.response?.data?.detail ?? "Une erreur est survenue lors de la commande",
+          { duration: 6000 }
+        );
+      }
     } finally {
       setIsProcessing(false);
     }
@@ -1164,6 +1239,7 @@ export default function CheckoutPage() {
               onBack={() => setStep(1)}
               onConfirm={handleConfirm}
               isProcessing={isProcessing}
+              hasOutOfStock={hasOutOfStock}
             />
           )}
           {step === 3 && (

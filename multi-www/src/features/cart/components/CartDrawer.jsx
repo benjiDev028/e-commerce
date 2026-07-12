@@ -56,6 +56,10 @@ export default function CartDrawer() {
   const currency = data?.currency ?? "CAD";
   const remaining = Math.max(0, FREE_SHIPPING - total);
   const progress  = Math.min(100, (total / FREE_SHIPPING) * 100);
+  // Bloque le checkout si un article a un stock inférieur à la quantité demandée
+  const hasOutOfStock = allItems.some(
+    (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty
+  );
 
   return (
     <>
@@ -158,9 +162,23 @@ export default function CartDrawer() {
                   </div>
 
                   <div className="flex-1 min-w-0 flex flex-col gap-1">
-                    <p className="text-xs font-medium text-stone-900 leading-snug line-clamp-2">
-                      {item.title_snapshot}
-                    </p>
+                    <div className="flex items-start gap-1.5">
+                      <p className="text-xs font-medium text-stone-900 leading-snug line-clamp-2 flex-1">
+                        {item.title_snapshot}
+                      </p>
+                      {item.stock !== null && item.stock !== undefined && item.stock === 0 && (
+                        <span className="shrink-0 text-[10px] font-medium text-red-500 bg-red-50 px-1.5 py-0.5 leading-none">
+                          Rupture
+                        </span>
+                      )}
+                    </div>
+                    {item.stock !== null && item.stock !== undefined && item.stock < item.qty && (
+                      <p className="text-[11px] font-medium text-red-500">
+                        {item.stock === 0
+                          ? "Rupture de stock"
+                          : `Plus que ${item.stock} disponible${item.stock > 1 ? "s" : ""}`}
+                      </p>
+                    )}
                     <p className="text-xs font-semibold text-stone-900">
                       {formatPrice(item.unit_price_snapshot * item.qty, currency)}
                     </p>
@@ -180,8 +198,9 @@ export default function CartDrawer() {
                         </span>
                         <button
                           onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty + 1 })}
+                          disabled={item.stock !== null && item.stock !== undefined && item.qty >= item.stock}
                           aria-label="Augmenter la quantité"
-                          className="w-11 h-11 flex items-center justify-center text-stone-400 hover:text-stone-900 transition-colors active:bg-stone-50"
+                          className="w-11 h-11 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 transition-colors active:bg-stone-50"
                         >
                           <Plus size={12} strokeWidth={1.5} />
                         </button>
@@ -210,9 +229,17 @@ export default function CartDrawer() {
                 {formatPrice(total, currency)}
               </span>
             </div>
+
+            {hasOutOfStock && (
+              <p className="text-[11px] text-red-500 leading-relaxed bg-red-50 border border-red-100 px-3 py-2">
+                Certains articles ne sont plus disponibles en quantité suffisante. Retirez-les pour continuer.
+              </p>
+            )}
+
             <button
               onClick={() => { close(); navigate(ROUTES.CHECKOUT); }}
-              className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors flex items-center justify-center gap-2"
+              disabled={hasOutOfStock}
+              className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors flex items-center justify-center gap-2 disabled:bg-stone-300 disabled:cursor-not-allowed"
             >
               Commander <ArrowRight size={12} strokeWidth={1.5} />
             </button>
