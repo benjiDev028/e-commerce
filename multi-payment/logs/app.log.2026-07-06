@@ -1,0 +1,2 @@
+2026-07-06 18:24:22,212 | INFO | events | Consumer order.delivered démarré
+2026-07-06 18:24:25,156 | INFO | events | Consumer order.delivered connecté à RabbitMQ

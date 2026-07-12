@@ -108,4 +108,39 @@ function triggerSessionExpired() {
   setSessionExpired(true);
 }
 
+/**
+ * Applique un intercepteur 401→refresh sur n'importe quel client Axios.
+ * Utilise le client user (port 9000) pour le refresh token.
+ */
+export function applyRefreshInterceptor(axiosInstance) {
+  axiosInstance.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+      const original = error.config;
+      if (error.response?.status === 401 && !original._retry) {
+        original._retry = true;
+        const refreshToken = localStorage.getItem("refresh_token");
+        if (!refreshToken) {
+          triggerSessionExpired();
+          return Promise.reject(error);
+        }
+        try {
+          const res = await client.post("/v1/auth/refresh", {
+            refresh_token: refreshToken,
+          });
+          const { access_token, refresh_token } = res.data;
+          localStorage.setItem("access_token", access_token);
+          localStorage.setItem("refresh_token", refresh_token);
+          original.headers.Authorization = `Bearer ${access_token}`;
+          return axiosInstance(original);
+        } catch {
+          triggerSessionExpired();
+          return Promise.reject(error);
+        }
+      }
+      return Promise.reject(error);
+    }
+  );
+}
+
 export default client;

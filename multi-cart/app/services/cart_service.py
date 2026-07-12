@@ -130,9 +130,14 @@ class CartService:
         target_qty = qty + (existing_item.qty if existing_item else 0)
 
         if stock < target_qty:
+            if stock == 0:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Stock épuisé : {product.title}",
+                )
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Insufficient stock",
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Stock insuffisant : il reste {stock} exemplaire(s) de « {product.title} »",
             )
 
         if existing_item:
@@ -257,8 +262,8 @@ class CartService:
             stock = _stock_for_item(product, item)
             if stock < qty:
                 raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Insufficient stock",
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Stock insuffisant : il reste {stock} exemplaire(s) de « {product.title} »",
                 )
 
         logger.info(f"Updating cart item id={item.id} qty={item.qty}->{qty}")
@@ -390,8 +395,25 @@ class CartService:
         created_order_ids: list[UUID] = []
         total = Decimal("0.00")
 
-        # Étape 1 : décrémenter le stock AVANT de créer les commandes.
-        # Si le stock est insuffisant ou le service indisponible, on lève immédiatement.
+        # Étape 1 : pré-valider le stock en parallèle — message lisible avant decrement.
+        async def _fetch(item):
+            return await self.catalog_client.get_active_product(UUID(item.product_id)), item
+
+        product_item_pairs = await asyncio.gather(*[_fetch(item) for item in items])
+        for product, item in product_item_pairs:
+            stock = _stock_for_item(product, item)
+            if stock < item.qty:
+                if stock == 0:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail=f"« {product.title} » est en rupture de stock. Retirez-le du panier pour continuer.",
+                    )
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Stock insuffisant pour « {product.title} » — il reste {stock} exemplaire(s) mais vous en avez {item.qty} dans votre panier.",
+                )
+
+        # Étape 2 : décrémenter le stock atomiquement.
         all_items = [
             {"product_id": item.product_id, "qty": item.qty}
             for item in items
@@ -451,6 +473,10 @@ class CartService:
                     )
                 )
                 total += subtotal
+        except HTTPException as exc:
+            await self.catalog_client.restore_stock_batch(all_items)
+            await self._rollback_orders(created_order_ids)
+            raise
         except Exception as exc:
             # Restaurer le stock si la création de commandes échoue
             await self.catalog_client.restore_stock_batch(all_items)

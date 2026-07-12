@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Package, Minus, Plus, ShoppingBag, AlertTriangle, Truck, RefreshCw, ShieldCheck, ChevronRight } from "lucide-react";
+import { Package, Minus, Plus, ShoppingBag, AlertTriangle, Truck, RefreshCw, ShieldCheck, ChevronRight, Loader2, Check } from "lucide-react";
 import { productApi } from "../../../lib/api/product.api";
 import { useAddToCart } from "../../../hooks/useCart";
 import { formatPrice } from "../../../utils/formatPrice";
@@ -14,6 +14,7 @@ import WishlistButton from "../../../components/ui/WishlistButton";
 import RatingStars from "../../../components/ui/RatingStars";
 import VariantSelector, { findVariant } from "../components/VariantSelector";
 import { useRecentlyViewedStore } from "../../../store/recentlyViewedStore";
+import { useFlyToCart } from "../../../hooks/useFlyToCart";
 
 // ─── Skeleton ──────────────────────────────────────────────────────────────────
 
@@ -46,7 +47,10 @@ export default function ProductPage() {
   const [selectedAttrs, setSelectedAttrs] = useState({});
   const [selectedImage, setSelectedImage] = useState(null);
   const [stickyVisible, setStickyVisible] = useState(false);
+  const [addedEffect, setAddedEffect] = useState(false); // animation confirmation panier
   const ctaRef = useRef(null);
+  const imageContainerRef = useRef(null);
+  const { flyToCart } = useFlyToCart();
   const addToRecentlyViewed = useRecentlyViewedStore((s) => s.addItem);
 
   const { data: product, isLoading, isError } = useQuery({
@@ -89,7 +93,7 @@ export default function ProductPage() {
   }, [product]);
 
   const handleAddToCart = () => {
-    if (!product) return;
+    if (!product || addToCart.isPending || addedEffect) return;
     addToCart.mutate({
       product_id: product.id,
       qty,
@@ -98,11 +102,11 @@ export default function ProductPage() {
     }, {
       onSuccess: () => {
         const optionLabel = hasVariants ? Object.values(selectedAttrs).filter(Boolean).join(" / ") : "";
+        flyToCart(imageContainerRef.current, displayImage);
+        setAddedEffect(true);
+        setTimeout(() => setAddedEffect(false), 1800);
         toast.success(`${product.title}${optionLabel ? ` - ${optionLabel}` : ""} ajouté au panier`, {
-          action: {
-            label: "Voir le panier",
-            onClick: () => navigate(ROUTES.CART),
-          },
+          action: { label: "Voir le panier", onClick: () => navigate(ROUTES.CART) },
         });
       },
     });
@@ -170,7 +174,7 @@ export default function ProductPage() {
         {/* ── Galerie images ── */}
         <div className="flex flex-col gap-3">
           {/* Image principale */}
-          <div className="relative aspect-[3/4] bg-stone-50 overflow-hidden group">
+          <div ref={imageContainerRef} className="relative aspect-[3/4] bg-stone-50 overflow-hidden group">
             {displayImage ? (
               <img
                 src={displayImage}
@@ -240,8 +244,8 @@ export default function ProductPage() {
             <RatingStars rating={product.rating ?? 0} count={product.review_count ?? 0} />
           </div>
 
-          {/* Prix + Stock */}
-          <div className="flex items-center gap-3 mb-5">
+          {/* Prix + Badge stock */}
+          <div className="flex items-center gap-3 mb-3">
             <span className="text-2xl font-medium text-stone-900">
               {formatPrice(effectivePrice, product.currency ?? "CAD")}
             </span>
@@ -253,12 +257,19 @@ export default function ProductPage() {
             {allAttrsSelected && (
               inStock ? (
                 <span className={cn(
-                  "text-[10px] font-semibold px-2 py-0.5 tracking-wide",
-                  displayStock <= 5
+                  "text-[10px] font-semibold px-2 py-0.5 tracking-wide flex items-center gap-1",
+                  displayStock <= 3
+                    ? "bg-red-50 text-red-600"
+                    : displayStock <= 10
                     ? "bg-amber-50 text-amber-700"
                     : "bg-green-50 text-green-700"
                 )}>
-                  {displayStock <= 5 ? `Plus que ${displayStock}` : "En stock"}
+                  {displayStock <= 3
+                    ? <><AlertTriangle size={9} strokeWidth={2} />{displayStock === 1 ? "Dernier exemplaire !" : `${displayStock} restants !`}</>
+                    : displayStock <= 10
+                    ? `Plus que ${displayStock} disponibles`
+                    : "En stock"
+                  }
                 </span>
               ) : (
                 <span className="text-[10px] font-semibold px-2 py-0.5 bg-red-50 text-red-600 tracking-wide flex items-center gap-1">
@@ -268,7 +279,34 @@ export default function ProductPage() {
             )}
           </div>
 
-          <div className="w-12 h-px bg-stone-200 mb-5" />
+          {/* Barre d'urgence stock (visible seulement si stock faible) */}
+          {allAttrsSelected && inStock && displayStock <= 10 && (
+            <div className="mb-5 space-y-1.5">
+              <div className="h-1 bg-stone-100 rounded-full overflow-hidden">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all duration-700",
+                    displayStock <= 3 ? "bg-red-400" : "bg-amber-400"
+                  )}
+                  style={{ width: `${Math.min(100, (displayStock / 10) * 100)}%` }}
+                />
+              </div>
+              <p className={cn(
+                "text-[11px] font-medium",
+                displayStock <= 3 ? "text-red-500" : "text-amber-600"
+              )}>
+                {displayStock <= 3
+                  ? `⚡ Dépêchez-vous — seulement ${displayStock} article${displayStock > 1 ? "s" : ""} restant${displayStock > 1 ? "s" : ""}`
+                  : `${displayStock} articles en stock — commandez avant épuisement`
+                }
+              </p>
+            </div>
+          )}
+
+          {/* Séparateur — masqué si barre urgence visible (évite double espacement) */}
+          {(!allAttrsSelected || !inStock || displayStock > 10) && (
+            <div className="w-12 h-px bg-stone-200 mb-5" />
+          )}
 
           {/* Description */}
           {product.description && (
@@ -319,11 +357,27 @@ export default function ProductPage() {
             <button
               ref={ctaRef}
               onClick={handleAddToCart}
-              disabled={!inStock || (hasVariants && !allAttrsSelected)}
-              className="w-full flex items-center justify-center gap-2 bg-accent-500 text-white py-4 text-xs font-medium tracking-[0.18em] uppercase hover:bg-accent-600 active:bg-accent-700 active:scale-[0.99] transition-all disabled:bg-stone-200 disabled:text-stone-400 disabled:cursor-not-allowed"
+              disabled={!inStock || (hasVariants && !allAttrsSelected) || addToCart.isPending}
+              className={cn(
+                "w-full flex items-center justify-center gap-2 py-4 text-xs font-medium tracking-[0.18em] uppercase transition-all duration-300",
+                addedEffect
+                  ? "bg-green-600 text-white scale-[1.01]"
+                  : !inStock || (hasVariants && !allAttrsSelected)
+                  ? "bg-stone-200 text-stone-400 cursor-not-allowed"
+                  : addToCart.isPending
+                  ? "bg-accent-400 text-white cursor-wait"
+                  : "bg-accent-500 text-white hover:bg-accent-600 active:bg-accent-700 active:scale-[0.99]"
+              )}
             >
-              <ShoppingBag size={14} strokeWidth={1.5} />
-              {!inStock ? "Indisponible" : "Ajouter au panier"}
+              {addToCart.isPending ? (
+                <><Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> Ajout en cours…</>
+              ) : addedEffect ? (
+                <><Check size={14} strokeWidth={2.5} /> Ajouté au panier</>
+              ) : !inStock ? (
+                <><ShoppingBag size={14} strokeWidth={1.5} /> Indisponible</>
+              ) : (
+                <><ShoppingBag size={14} strokeWidth={1.5} /> Ajouter au panier</>
+              )}
             </button>
 
             {/* Hint si variante manquante */}
@@ -382,11 +436,27 @@ export default function ProductPage() {
           </div>
           <button
             onClick={handleAddToCart}
-            disabled={!inStock || (hasVariants && !allAttrsSelected)}
-            className="shrink-0 flex items-center gap-2 bg-accent-500 text-white px-6 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase hover:bg-accent-600 active:bg-accent-700 active:scale-95 transition-all disabled:bg-stone-200 disabled:text-stone-400 disabled:cursor-not-allowed"
+            disabled={!inStock || (hasVariants && !allAttrsSelected) || addToCart.isPending}
+            className={cn(
+              "shrink-0 flex items-center gap-2 px-6 py-2.5 text-[11px] font-medium tracking-[0.18em] uppercase transition-all duration-300",
+              addedEffect
+                ? "bg-green-600 text-white"
+                : !inStock || (hasVariants && !allAttrsSelected)
+                ? "bg-stone-200 text-stone-400 cursor-not-allowed"
+                : addToCart.isPending
+                ? "bg-accent-400 text-white cursor-wait"
+                : "bg-accent-500 text-white hover:bg-accent-600 active:bg-accent-700 active:scale-95"
+            )}
           >
-            <ShoppingBag size={13} strokeWidth={1.5} />
-            {!inStock ? "Indisponible" : "Ajouter au panier"}
+            {addToCart.isPending ? (
+              <><Loader2 size={13} strokeWidth={1.5} className="animate-spin" /> Ajout…</>
+            ) : addedEffect ? (
+              <><Check size={13} strokeWidth={2.5} /> Ajouté !</>
+            ) : !inStock ? (
+              <><ShoppingBag size={13} strokeWidth={1.5} /> Indisponible</>
+            ) : (
+              <><ShoppingBag size={13} strokeWidth={1.5} /> Ajouter au panier</>
+            )}
           </button>
         </div>
       </div>

@@ -5,14 +5,19 @@ const INACTIVITY_EVENTS = ["mousemove", "mousedown", "keydown", "scroll", "touch
 
 /**
  * Déconnecte l'utilisateur après `minutes` minutes d'inactivité.
- * Ne fait rien si l'utilisateur n'est pas connecté.
+ * - S'arrête si l'utilisateur se déconnecte (token → null)
+ * - Redémarre automatiquement après reconnexion (token → nouvelle valeur)
  */
 export function useInactivityTimer(minutes = 20) {
   const timerRef = useRef(null);
+  // Réactif au token : l'effet redémarre à chaque login/logout
+  const token = useAuthStore((s) => s.token);
 
   useEffect(() => {
-    const { token } = useAuthStore.getState();
-    if (!token) return; // pas connecté, rien à faire
+    if (!token) {
+      clearTimeout(timerRef.current);
+      return; // pas connecté, rien à faire
+    }
 
     const reset = () => {
       clearTimeout(timerRef.current);
@@ -31,5 +36,5 @@ export function useInactivityTimer(minutes = 20) {
       clearTimeout(timerRef.current);
       INACTIVITY_EVENTS.forEach((e) => window.removeEventListener(e, reset));
     };
-  }, [minutes]);
+  }, [token, minutes]);
 }
