@@ -31,8 +31,10 @@ export function useLogin() {
           await cartApi.mergeGuestCart(cartToken);
           useCartStore.getState().clearCartToken();
         } catch { /* silent */ }
-        queryClient.invalidateQueries({ queryKey: ["cart"] });
       }
+      // Toujours invalider le panier : la query peut être en état d'erreur
+      // (ex: session expirée → 401 sur GET /cart → retry:false → état figé)
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
 
       // 4. Page d'origine (si redirigé depuis une route protégée)
       const from = location.state?.from?.pathname ?? null;
