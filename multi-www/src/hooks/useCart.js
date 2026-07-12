@@ -53,6 +53,11 @@ export function useUpdateCartItemQty() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cart"] });
     },
+    onError: (err) => {
+      // Invalider le panier pour que les stocks soient rafraîchis (état "Rupture")
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
+      toast.error(getErrorMessage(err));
+    },
   });
 }
 

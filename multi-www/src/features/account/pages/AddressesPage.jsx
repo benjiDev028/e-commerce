@@ -4,6 +4,7 @@ import { useAuthStore } from "../../../store/authStore";
 import { userApi } from "../../../lib/api/user.api";
 import { MapPin, Plus, Pencil, Trash2, Star } from "lucide-react";
 import Modal from "../../../components/ui/Modal";
+import AddressAutocompleteInput from "../../../components/ui/AddressAutocompleteInput";
 
 // ─── Modal ajout / modification ───────────────────────────────────────────────
 
@@ -23,12 +24,27 @@ function AddressModal({ initial, onClose, onSubmit, isPending }) {
 
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
+  // Quand l'utilisateur sélectionne une suggestion Google Places
+  const handlePlaceSelect = (parsed) => {
+    setForm((f) => ({
+      ...f,
+      number:       parsed.number       || f.number,
+      street:       parsed.street       || f.street,
+      city:         parsed.city         || f.city,
+      province:     parsed.province     || f.province,
+      postal_code:  parsed.postal_code  || f.postal_code,
+      country_code: parsed.country_code || "CD",
+    }));
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     onSubmit(form);
   };
 
   const title = initial ? "Modifier l'adresse" : "Nouvelle adresse";
+
+  const inputCls = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900";
 
   return (
     <Modal title={title} onClose={onClose} size="lg">
@@ -40,19 +56,19 @@ function AddressModal({ initial, onClose, onSubmit, isPending }) {
               Étiquette <span className="text-gray-400 font-normal">(ex: Maison, Bureau)</span>
             </label>
             <input
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+              className={inputCls}
               placeholder="Maison"
               value={form.label}
               onChange={set("label")}
             />
           </div>
 
-          {/* Numéro + Rue */}
+          {/* Numéro + Rue — la rue a l'autocomplétion Google Places */}
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Numéro</label>
               <input
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+                className={inputCls}
                 placeholder="123"
                 value={form.number}
                 onChange={set("number")}
@@ -60,11 +76,12 @@ function AddressModal({ initial, onClose, onSubmit, isPending }) {
             </div>
             <div className="col-span-2">
               <label className="block text-sm font-medium text-gray-700 mb-1">Rue</label>
-              <input
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
-                placeholder="Rue de la Paix"
+              <AddressAutocompleteInput
                 value={form.street}
-                onChange={set("street")}
+                onChange={(val) => setForm((f) => ({ ...f, street: val }))}
+                onPlaceSelect={handlePlaceSelect}
+                placeholder="Rue de la Paix"
+                inputClassName={inputCls}
               />
             </div>
           </div>

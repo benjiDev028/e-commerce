@@ -1,4 +1,5 @@
 import axios from "axios";
+import { applyRefreshInterceptor } from "./client";
 
 const cartClient = axios.create({
   baseURL: process.env.REACT_APP_CART_URL,
@@ -15,5 +16,7 @@ cartClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+applyRefreshInterceptor(cartClient);
 
 export default cartClient;

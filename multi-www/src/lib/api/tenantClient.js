@@ -1,4 +1,5 @@
 import axios from "axios";
+import { applyRefreshInterceptor } from "./client";
 
 const TENANT_URL = process.env.REACT_APP_TENANT_URL;
 
@@ -12,5 +13,7 @@ tenantClient.interceptors.request.use((config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+applyRefreshInterceptor(tenantClient);
 
 export default tenantClient;
