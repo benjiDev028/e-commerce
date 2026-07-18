@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   MapPin, Package, CheckCircle, ShoppingBag,
-  CreditCard, Smartphone, Shield, Clock, XCircle,
+  CreditCard, Smartphone, Shield, Clock, XCircle, Mail,
+  ArrowRight, Zap, Truck,
 } from "lucide-react";
 import Stepper from "../../../components/ui/Stepper";
 import AddressAutocompleteInput from "../../../components/ui/AddressAutocompleteInput";
@@ -21,7 +22,7 @@ import logoMpesa  from "../../../assets/logo/m-pesa.png";
 import logoAirtel from "../../../assets/logo/airtel-money.png";
 import logoOrange from "../../../assets/logo/orange-money.png";
 
-const STEPS = ["Adresse", "Paiement", "Confirmation", "Succès"];
+const STEPS = ["Adresse", "Paiement", "Confirmation", "Terminé"];
 
 // ─── Validateurs carte ────────────────────────────────────────────────────────
 
@@ -65,7 +66,7 @@ const COUNTRIES = [
   { code: "SN", flag: "🇸🇳", name: "Sénégal",            prefix: "+221", available: false, operators: [] },
   { code: "CI", flag: "🇨🇮", name: "Côte d'Ivoire",      prefix: "+225", available: false, operators: [] },
   { code: "KE", flag: "🇰🇪", name: "Kenya",              prefix: "+254", available: false, operators: [] },
-  { code: "GH", flag: "\uD83C\uDDEC\uD83C\uDDED", name: "Ghana",              prefix: "+233", available: false, operators: [] },
+  { code: "GH", flag: "\uD83C\uDDEC\uD83C\uDDED", name: "Ghana",   prefix: "+233", available: false, operators: [] },
   { code: "NG", flag: "🇳🇬", name: "Nigeria",            prefix: "+234", available: false, operators: [] },
 ];
 
@@ -75,7 +76,7 @@ const OPERATORS_MAP = {
   orange: { id: "orange", name: "Orange Money", logo: logoOrange },
 };
 
-// ─── Logo helpers ────────��────────────────────────────────────────────────────
+// ─── Logo helpers ─────────────────────────────────────────────────────────────
 
 function OperatorLogo({ op, size = "md" }) {
   const cls = size === "sm" ? "w-10 h-7" : "w-16 h-11";
@@ -120,16 +121,21 @@ function MastercardLogo({ size = "md" }) {
   );
 }
 
-// ─── Overlay attente PIN MaishaPay ─────────────���──────────────────────────────
+// ─── Overlay attente PIN MaishaPay ────────────────────────────────────────────
 
 function PinWaitingOverlay({ phone, prefix, operatorId }) {
   const op = OPERATORS_MAP[operatorId];
   const [isLate, setIsLate] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
-    const t = setTimeout(() => setIsLate(true), 130_000);
-    return () => clearTimeout(t);
+    const late   = setTimeout(() => setIsLate(true), 130_000);
+    const ticker = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => { clearTimeout(late); clearInterval(ticker); };
   }, []);
+
+  const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
+  const ss = String(elapsed % 60).padStart(2, "0");
 
   return (
     <div className="absolute inset-0 bg-white/97 flex flex-col items-center justify-center z-20 p-8 backdrop-blur-sm">
@@ -148,17 +154,20 @@ function PinWaitingOverlay({ phone, prefix, operatorId }) {
       <p className="text-xs font-mono text-stone-700 mt-2 bg-stone-50 border border-stone-200 px-3 py-1.5">
         {prefix}{phone}
       </p>
-      {isLate ? (
-        <div className="mt-5 bg-amber-50 border border-amber-200 px-4 py-2.5 max-w-xs text-center">
+
+      {/* Timer */}
+      <div className="flex items-center gap-1.5 text-[11px] text-stone-400 mt-5 font-mono">
+        <Clock size={11} strokeWidth={1.5} />
+        <span className={elapsed >= 90 ? "text-amber-500" : ""}>{mm}:{ss}</span>
+        <span className="text-stone-300">/ 2:00</span>
+      </div>
+
+      {isLate && (
+        <div className="mt-4 bg-amber-50 border border-amber-200 px-4 py-2.5 max-w-xs text-center">
           <p className="text-[11px] text-amber-800 font-medium">La connexion prend du temps</p>
           <p className="text-[10px] text-amber-700 mt-0.5">
             Si vous avez saisi votre PIN, attendez encore quelques secondes.
           </p>
-        </div>
-      ) : (
-        <div className="flex items-center gap-1.5 text-[10px] text-stone-400 mt-5">
-          <Clock size={10} strokeWidth={1.5} />
-          Cette opération peut prendre jusqu'à 2 minutes
         </div>
       )}
     </div>
@@ -208,7 +217,6 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
   };
 
   const handleSubmit = () => {
-    // Marquer tous les champs obligatoires comme touchés pour afficher les erreurs
     setTouched({ first_name: true, last_name: true, email: true, street: true, city: true });
     if (isValid) onSubmit();
   };
@@ -225,7 +233,6 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
       <div className="border-t border-stone-100 pt-4 space-y-3">
         <h2 className="text-sm font-medium text-stone-900">Adresse de livraison</h2>
 
-        {/* Rue — avec autocomplétion Google Places (RDC) */}
         <div>
           <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
             Adresse *
@@ -236,7 +243,6 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
             onPlaceSelect={(parsed) => {
               onChange({
                 ...info,
-                // Concatène numéro + rue dans le champ "street" (pas de champ séparé ici)
                 street:      [parsed.number, parsed.street].filter(Boolean).join(" ") || info.street,
                 city:        parsed.city        || info.city,
                 province:    parsed.province    || info.province,
@@ -268,9 +274,9 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
       <div className="flex items-center gap-3 pt-2">
         <button
           onClick={handleSubmit}
-          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors"
+          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors flex items-center gap-1.5"
         >
-          Continuer →
+          Continuer <ArrowRight size={12} strokeWidth={2.5} />
         </button>
         <Link to={ROUTES.CART} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
           ← Retour au panier
@@ -280,7 +286,118 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
   );
 }
 
-// ─── Step 0 — Sélection d'adresse ────���───────────────────────────────────────
+// ─── Inline address form (utilisateur connecté sans adresse) ─────────────────
+
+function InlineAddressForm({ onSelect, onNext }) {
+  const [info, setInfo]     = useState({ street: "", city: "", postal_code: "", province: "" });
+  const [touched, setTouched] = useState({});
+
+  const errors = {
+    street: !info.street.trim() ? "Adresse requise" : null,
+    city:   !info.city.trim()   ? "Ville requise"   : null,
+  };
+  const isValid = !errors.street && !errors.city;
+
+  const touch = (key) => setTouched((t) => ({ ...t, [key]: true }));
+
+  const handleSubmit = () => {
+    setTouched({ street: true, city: true });
+    if (isValid) {
+      onSelect({ street: info.street, city: info.city, postal_code: info.postal_code, province: info.province });
+      onNext();
+    }
+  };
+
+  return (
+    <div className="space-y-3 pt-1">
+      <div>
+        <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
+          Adresse *
+        </label>
+        <AddressAutocompleteInput
+          value={info.street}
+          onChange={(val) => setInfo((i) => ({ ...i, street: val }))}
+          onPlaceSelect={(parsed) => {
+            setInfo((i) => ({
+              ...i,
+              street:      [parsed.number, parsed.street].filter(Boolean).join(" ") || i.street,
+              city:        parsed.city        || i.city,
+              province:    parsed.province    || i.province,
+              postal_code: parsed.postal_code || i.postal_code,
+            }));
+            touch("street");
+            if (parsed.city) touch("city");
+          }}
+          placeholder="123 Avenue de la Paix"
+          inputClassName={cn(
+            "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
+            touched.street && errors.street
+              ? "border-red-400 focus:border-red-500"
+              : "border-stone-200 focus:border-stone-400"
+          )}
+        />
+        {touched.street && errors.street && (
+          <p className="text-[11px] text-red-500 mt-1">{errors.street}</p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">Ville *</label>
+          <input
+            type="text"
+            placeholder="Kinshasa"
+            value={info.city}
+            onChange={(e) => setInfo((i) => ({ ...i, city: e.target.value }))}
+            onBlur={() => touch("city")}
+            className={cn(
+              "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
+              touched.city && errors.city ? "border-red-400" : "border-stone-200 focus:border-stone-400"
+            )}
+          />
+          {touched.city && errors.city && (
+            <p className="text-[11px] text-red-500 mt-1">{errors.city}</p>
+          )}
+        </div>
+        <div>
+          <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">Code postal</label>
+          <input
+            type="text"
+            placeholder="00243"
+            value={info.postal_code}
+            onChange={(e) => setInfo((i) => ({ ...i, postal_code: e.target.value }))}
+            className="w-full border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">Province</label>
+        <input
+          type="text"
+          placeholder="Kinshasa"
+          value={info.province}
+          onChange={(e) => setInfo((i) => ({ ...i, province: e.target.value }))}
+          className="w-full border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300"
+        />
+      </div>
+
+      <div className="flex items-center gap-3 pt-2">
+        <button
+          onClick={handleSubmit}
+          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors flex items-center gap-1.5"
+        >
+          Continuer <ArrowRight size={12} strokeWidth={2.5} />
+        </button>
+        <Link to={ROUTES.ACCOUNT_ADDRESSES} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
+          Gérer mes adresses
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+// ─── Step 0 — Sélection d'adresse ────────────────────────────────────────────
 
 function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, onGuestInfoChange }) {
   const { data: addresses = [], isLoading } = useQuery({
@@ -318,15 +435,12 @@ function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, o
 
   if (addresses.length === 0) {
     return (
-      <div className="text-center py-10">
-        <MapPin size={32} strokeWidth={1} className="text-stone-200 mx-auto mb-3" />
-        <p className="text-sm text-stone-500 mb-4">Aucune adresse enregistrée.</p>
-        <Link
-          to={ROUTES.ACCOUNT_ADDRESSES}
-          className="text-xs text-stone-900 border border-stone-900 px-4 py-2 hover:bg-stone-900 hover:text-white transition-colors"
-        >
-          Ajouter une adresse
-        </Link>
+      <div className="space-y-4">
+        <h2 className="text-sm font-medium text-stone-900">Adresse de livraison</h2>
+        <p className="text-[11px] text-stone-400">
+          Aucune adresse enregistrée. Saisissez votre adresse ci-dessous.
+        </p>
+        <InlineAddressForm onSelect={onSelect} onNext={onNext} />
       </div>
     );
   }
@@ -366,9 +480,9 @@ function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, o
         <button
           onClick={onNext}
           disabled={!selected}
-          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
         >
-          Continuer →
+          Continuer <ArrowRight size={12} strokeWidth={2.5} />
         </button>
         <Link to={ROUTES.CART} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
           ← Retour au panier
@@ -378,11 +492,12 @@ function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, o
   );
 }
 
-// ─��─ Step 1 — Paiement ────────────────���───────────────────────────────────────
+// ─── Step 1 — Paiement ────────────────────────────────────────────────────────
 
-function PaymentStep({ payment, onChange, onNext, onBack }) {
+function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
   const [tab, setTab] = useState(payment.type ?? "mobile_money");
   const [touched, setTouched] = useState({});
+  const [showOtherCountries, setShowOtherCountries] = useState(false);
 
   const selectedCountry = COUNTRIES.find((c) => c.code === payment.country) ?? COUNTRIES[0];
   const selectedOp = OPERATORS_MAP[payment.operator];
@@ -446,303 +561,381 @@ function PaymentStep({ payment, onChange, onNext, onBack }) {
         </p>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { id: "PAY_NOW",         label: "Maintenant" },
-            { id: "PAY_ON_DELIVERY", label: "À la livraison" },
-          ].map(({ id, label }) => (
+            {
+              id:   "PAY_NOW",
+              Icon: Zap,
+              label: "Maintenant",
+              desc:  "Paiement immédiat par mobile money ou carte",
+            },
+            {
+              id:   "PAY_ON_DELIVERY",
+              Icon: Truck,
+              label: "À la livraison",
+              desc:  "Lien de paiement envoyé par email, valable 7 jours",
+            },
+          ].map(({ id, label, desc, Icon }) => (
             <button
               key={id}
               onClick={() => onChange({ ...payment, payment_timing: id })}
               className={cn(
-                "border-2 py-3 text-xs font-medium transition-all",
+                "flex flex-col items-start gap-1.5 border-2 p-3.5 text-left transition-all",
                 payment.payment_timing === id
-                  ? "border-accent-500 bg-accent-50 text-accent-700"
-                  : "border-stone-200 text-stone-500 hover:border-stone-300"
+                  ? "border-accent-500 bg-accent-50"
+                  : "border-stone-200 hover:border-stone-300"
               )}
             >
-              {payment.payment_timing === id ? "● " : "○ "}{label}
+              <div className="flex items-center gap-2">
+                <Icon
+                  size={13}
+                  strokeWidth={1.5}
+                  className={payment.payment_timing === id ? "text-accent-600" : "text-stone-400"}
+                />
+                <span className={cn(
+                  "text-xs font-semibold",
+                  payment.payment_timing === id ? "text-accent-700" : "text-stone-700"
+                )}>
+                  {label}
+                </span>
+              </div>
+              <p className={cn(
+                "text-[10px] leading-relaxed",
+                payment.payment_timing === id ? "text-accent-600/80" : "text-stone-400"
+              )}>
+                {desc}
+              </p>
             </button>
           ))}
         </div>
+
         {isPayOnDelivery && (
-          <p className="text-[11px] text-stone-500 mt-2 bg-stone-50 border border-stone-100 px-3 py-2">
-            Vous recevrez un lien de paiement MaishaPay par email après confirmation de votre commande.
-          </p>
+          <div className="mt-3 border border-blue-100 bg-blue-50 px-4 py-3 space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Mail size={13} strokeWidth={1.5} className="text-blue-500 shrink-0" />
+              <p className="text-[11px] font-medium text-blue-800">
+                Lien de paiement envoyé par email
+              </p>
+            </div>
+            <p className="text-[11px] text-blue-700 leading-relaxed pl-5">
+              Après confirmation de votre commande, vous recevrez un lien MaishaPay pour payer en ligne
+              (mobile money ou carte). Valable 7 jours.
+            </p>
+            {customerEmail && (
+              <p className="text-[11px] text-blue-600 pl-5 font-mono mt-0.5">
+                → {customerEmail}
+              </p>
+            )}
+          </div>
         )}
       </div>
 
-      {/* ── Onglets Mobile Money / Carte ── */}
-      <div className="grid grid-cols-2 gap-2">
-        {[
-          { id: "mobile_money", label: "Mobile Money", Icon: Smartphone },
-          { id: "card",         label: "Carte bancaire",  Icon: CreditCard },
-        ].map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            onClick={() => handleTabChange(id)}
-            className={cn(
-              "flex items-center justify-center gap-2 border-2 py-3.5 text-xs font-medium transition-all",
-              tab === id
-                ? "border-accent-500 bg-accent-50 text-accent-700"
-                : "border-stone-200 text-stone-500 hover:border-stone-300"
-            )}
-          >
-            <Icon size={14} strokeWidth={1.5} />
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Mobile Money ── */}
-      {tab === "mobile_money" && (
-        <div className="space-y-6">
-
-          {/* Sélection du pays */}
-          <div>
-            <p className="text-[11px] font-medium text-stone-500 uppercase tracking-wider mb-3">
-              Sélectionnez votre pays
-            </p>
-            <div className="grid grid-cols-4 gap-2">
-              {COUNTRIES.map((country) => (
-                <button
-                  key={country.code}
-                  onClick={() => handleCountryChange(country)}
-                  disabled={!country.available}
-                  title={country.available ? country.name : `${country.name} — bientôt disponible`}
-                  className={cn(
-                    "relative border-2 p-2.5 flex flex-col items-center gap-1 transition-all text-center",
-                    payment.country === country.code && country.available
-                      ? "border-accent-500 bg-accent-50/50"
-                      : country.available
-                      ? "border-stone-100 hover:border-stone-300"
-                      : "border-stone-100 opacity-40 cursor-not-allowed"
-                  )}
-                >
-                  <span className="text-xl leading-none">{country.flag}</span>
-                  <p className="text-[9px] text-stone-600 leading-tight font-medium">{country.name}</p>
-                  {!country.available && (
-                    <span className="text-[8px] text-stone-400">bientôt</span>
-                  )}
-                  {payment.country === country.code && country.available && (
-                    <div className="absolute top-1 right-1">
-                      <CheckCircle size={10} strokeWidth={1.5} className="text-accent-500" />
-                    </div>
-                  )}
-                </button>
-              ))}
-            </div>
+      {/* ── Onglets Mobile Money / Carte — masqués pour PAY_ON_DELIVERY ── */}
+      {!isPayOnDelivery && (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { id: "mobile_money", label: "Mobile Money", Icon: Smartphone },
+              { id: "card",         label: "Carte bancaire",  Icon: CreditCard },
+            ].map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                onClick={() => handleTabChange(id)}
+                className={cn(
+                  "flex items-center justify-center gap-2 border-2 py-3.5 text-xs font-medium transition-all",
+                  tab === id
+                    ? "border-accent-500 bg-accent-50 text-accent-700"
+                    : "border-stone-200 text-stone-500 hover:border-stone-300"
+                )}
+              >
+                <Icon size={14} strokeWidth={1.5} />
+                {label}
+              </button>
+            ))}
           </div>
 
-          {/* Opérateurs du pays sélectionné */}
-          {selectedCountry.available && (
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-[11px] font-medium text-stone-500 uppercase tracking-wider">
-                  Choisir votre opérateur
-                </p>
-                <MaishaPayBadge />
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {selectedCountry.operators.map((opId) => {
-                  const op = OPERATORS_MAP[opId];
-                  if (!op) return null;
-                  return (
-                    <button
-                      key={op.id}
-                      onClick={() => onChange({ ...payment, type: "mobile_money", operator: op.id })}
-                      className={cn(
-                        "relative border-2 p-3 flex flex-col items-center gap-2 transition-all text-center",
-                        payment.operator === op.id
-                          ? "border-accent-500 bg-accent-50/50"
-                          : "border-stone-100 hover:border-stone-300"
-                      )}
-                    >
-                      <OperatorLogo op={op} />
-                      <p className="text-[10px] font-semibold text-stone-900 leading-tight">{op.name}</p>
-                      {payment.operator === op.id && (
-                        <div className="absolute top-1.5 right-1.5">
-                          <CheckCircle size={12} strokeWidth={1.5} className="text-accent-500" />
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {/* ── Mobile Money ── */}
+          {tab === "mobile_money" && (
+            <div className="space-y-6">
 
-          {/* Numéro de téléphone */}
-          {payment.operator && (
-            <div className="space-y-3 border-t border-stone-100 pt-5">
-              <p className="text-[11px] font-medium text-stone-500 uppercase tracking-wider">
-                Numéro de téléphone
-              </p>
-              <div className="flex gap-2">
-                <div className="flex items-center border border-stone-200 bg-stone-50 px-3 py-2.5 text-xs text-stone-700 shrink-0 gap-1.5">
-                  <span>{selectedCountry.flag}</span>
-                  <span className="font-mono">{selectedCountry.prefix}</span>
-                </div>
-                <input
-                  type="tel"
-                  placeholder="8XX XXX XXX"
-                  value={payment.phone}
-                  onChange={(e) =>
-                    onChange({ ...payment, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })
-                  }
-                  className="flex-1 border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300"
-                />
+              {/* Pays disponible mis en évidence */}
+              <div>
+                <p className="text-[11px] font-medium text-stone-500 uppercase tracking-wider mb-3">
+                  Sélectionnez votre pays
+                </p>
+                <button
+                  onClick={() => handleCountryChange(COUNTRIES[0])}
+                  className={cn(
+                    "w-full flex items-center gap-3 border-2 p-3.5 transition-all text-left",
+                    payment.country === "CD"
+                      ? "border-accent-500 bg-accent-50/50"
+                      : "border-stone-200 hover:border-stone-300"
+                  )}
+                >
+                  <span className="text-2xl leading-none">🇨🇩</span>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-stone-900">Congo-Kinshasa</p>
+                    <p className="text-[10px] text-stone-400 mt-0.5">+243</p>
+                  </div>
+                  {payment.country === "CD" && (
+                    <CheckCircle size={16} strokeWidth={1.5} className="text-accent-500 shrink-0" />
+                  )}
+                </button>
+
+                {/* Autres pays — collapsable */}
+                <button
+                  onClick={() => setShowOtherCountries((v) => !v)}
+                  className="mt-2 flex items-center gap-1.5 text-[10px] text-stone-400 hover:text-stone-600 transition-colors py-1 select-none"
+                >
+                  <span className={cn("inline-block transition-transform", showOtherCountries && "rotate-90")}>
+                    ▶
+                  </span>
+                  Autres pays (bientôt disponibles)
+                </button>
+                {showOtherCountries && (
+                  <div className="grid grid-cols-4 gap-1.5 mt-2 opacity-40 pointer-events-none select-none">
+                    {COUNTRIES.slice(1).map((country) => (
+                      <div
+                        key={country.code}
+                        className="border border-stone-100 p-2 flex flex-col items-center gap-1 text-center"
+                      >
+                        <span className="text-lg leading-none">{country.flag}</span>
+                        <p className="text-[8px] text-stone-500 leading-tight">{country.name}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-              {selectedOp && payment.phone.length > 0 && (
-                <div className="flex items-center gap-3 p-3 bg-stone-50 border border-stone-100">
-                  <OperatorLogo op={selectedOp} size="sm" />
-                  <div>
-                    <p className="text-xs font-medium text-stone-900">{selectedOp.name}</p>
-                    <p className="text-[10px] text-stone-400 mt-0.5">
-                      Vous recevrez une notification push pour valider le paiement
+
+              {/* Opérateurs */}
+              {selectedCountry.available && (
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-[11px] font-medium text-stone-500 uppercase tracking-wider">
+                      Choisir votre opérateur
                     </p>
+                    <MaishaPayBadge />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {selectedCountry.operators.map((opId) => {
+                      const op = OPERATORS_MAP[opId];
+                      if (!op) return null;
+                      return (
+                        <button
+                          key={op.id}
+                          onClick={() => onChange({ ...payment, type: "mobile_money", operator: op.id })}
+                          className={cn(
+                            "relative border-2 p-3 flex flex-col items-center gap-2 transition-all text-center",
+                            payment.operator === op.id
+                              ? "border-accent-500 bg-accent-50/50"
+                              : "border-stone-100 hover:border-stone-300"
+                          )}
+                        >
+                          <OperatorLogo op={op} />
+                          <p className="text-[10px] font-semibold text-stone-900 leading-tight">{op.name}</p>
+                          {payment.operator === op.id && (
+                            <div className="absolute top-1.5 right-1.5">
+                              <CheckCircle size={12} strokeWidth={1.5} className="text-accent-500" />
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
+
+              {/* Numéro de téléphone */}
+              {payment.operator && (
+                <div className="space-y-3 border-t border-stone-100 pt-5">
+                  <p className="text-[11px] font-medium text-stone-500 uppercase tracking-wider">
+                    Numéro de téléphone
+                  </p>
+                  <div className="flex gap-2">
+                    <div className="flex items-center border border-stone-200 bg-stone-50 px-3 py-2.5 text-xs text-stone-700 shrink-0 gap-1.5">
+                      <span>{selectedCountry.flag}</span>
+                      <span className="font-mono">{selectedCountry.prefix}</span>
+                    </div>
+                    <input
+                      type="tel"
+                      placeholder="8XX XXX XXX"
+                      value={payment.phone}
+                      onChange={(e) =>
+                        onChange({ ...payment, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })
+                      }
+                      className="flex-1 border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300"
+                    />
+                  </div>
+                  {selectedOp && payment.phone.length > 0 && (
+                    <div className="flex items-center gap-3 p-3 bg-stone-50 border border-stone-100">
+                      <OperatorLogo op={selectedOp} size="sm" />
+                      <div>
+                        <p className="text-xs font-medium text-stone-900">{selectedOp.name}</p>
+                        <p className="text-[10px] text-stone-400 mt-0.5">
+                          Vous recevrez une notification push pour valider le paiement
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
-        </div>
-      )}
 
-      {/* ── Carte bancaire ── */}
-      {tab === "card" && (
-        <div className="space-y-5">
-          <div className="flex items-center gap-3 flex-wrap">
-            {[
-              { id: "visa",       Logo: VisaLogo },
-              { id: "mastercard", Logo: MastercardLogo },
-            ].map(({ id, Logo }) => (
-              <button
-                key={id}
-                onClick={() => onChange({ ...payment, type: "card", cardType: id })}
-                className={cn(
-                  "transition-all rounded",
-                  payment.cardType === id
-                    ? "ring-2 ring-accent-500 ring-offset-2"
-                    : "opacity-50 hover:opacity-80"
+          {/* ── Carte bancaire ── */}
+          {tab === "card" && (
+            <div className="space-y-5">
+              <div className="flex items-center gap-3 flex-wrap">
+                {[
+                  { id: "visa",       Logo: VisaLogo },
+                  { id: "mastercard", Logo: MastercardLogo },
+                ].map(({ id, Logo }) => (
+                  <button
+                    key={id}
+                    onClick={() => onChange({ ...payment, type: "card", cardType: id })}
+                    className={cn(
+                      "transition-all rounded",
+                      payment.cardType === id
+                        ? "ring-2 ring-accent-500 ring-offset-2"
+                        : "opacity-50 hover:opacity-80"
+                    )}
+                  >
+                    <Logo />
+                  </button>
+                ))}
+                <span className="ml-auto flex items-center gap-1 text-[10px] text-stone-400">
+                  <Shield size={10} strokeWidth={1.5} /> SSL sécurisé
+                </span>
+              </div>
+
+              {/* Demo banner + bouton données de test */}
+              <div className="flex items-center justify-between bg-amber-50 border border-amber-200 px-3 py-2.5">
+                <div className="flex items-center gap-2">
+                  <div className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                  <p className="text-[11px] text-amber-700">
+                    Mode démonstration — aucun débit réel
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onChange({
+                    ...payment,
+                    type:       "card",
+                    cardType:   "visa",
+                    cardHolder: "TEST UTILISATEUR",
+                    cardNumber: "4111 1111 1111 1111",
+                    cardExpiry: "12/26",
+                    cardCvv:    "123",
+                  })}
+                  className="text-[10px] text-amber-600 hover:text-amber-800 underline underline-offset-2 shrink-0 ml-3"
+                >
+                  Données de test
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
+                  Nom sur la carte
+                </label>
+                <input
+                  type="text"
+                  placeholder="JEAN DUPONT"
+                  value={payment.cardHolder}
+                  onChange={(e) => onChange({ ...payment, cardHolder: e.target.value.toUpperCase() })}
+                  className="w-full border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300 uppercase tracking-widest"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
+                  Numéro de carte
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="1234 5678 9012 3456"
+                    value={payment.cardNumber}
+                    onChange={(e) =>
+                      onChange({ ...payment, cardNumber: formatCardNumber(e.target.value) })
+                    }
+                    onBlur={() => setTouched((t) => ({ ...t, cardNumber: true }))}
+                    className={cn(
+                      "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300 pr-16 tracking-widest",
+                      touched.cardNumber && cardErrors.cardNumber
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-stone-200 focus:border-stone-400"
+                    )}
+                  />
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                    {payment.cardType === "visa" ? <VisaLogo size="sm" /> : <MastercardLogo size="sm" />}
+                  </div>
+                </div>
+                {touched.cardNumber && cardErrors.cardNumber && (
+                  <p className="text-[11px] text-red-500 mt-1">{cardErrors.cardNumber}</p>
                 )}
-              >
-                <Logo />
-              </button>
-            ))}
-            <span className="ml-auto flex items-center gap-1 text-[10px] text-stone-400">
-              <Shield size={10} strokeWidth={1.5} /> SSL sécurisé
-            </span>
-          </div>
+              </div>
 
-          <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 px-3 py-2.5">
-            <div className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-            <p className="text-[11px] text-amber-700">
-              Mode démonstration — aucun débit réel ne sera effectué
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
-              Nom sur la carte
-            </label>
-            <input
-              type="text"
-              placeholder="JEAN DUPONT"
-              value={payment.cardHolder}
-              onChange={(e) => onChange({ ...payment, cardHolder: e.target.value.toUpperCase() })}
-              className="w-full border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300 uppercase tracking-widest"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
-              Numéro de carte
-            </label>
-            <div className="relative">
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="1234 5678 9012 3456"
-                value={payment.cardNumber}
-                onChange={(e) =>
-                  onChange({ ...payment, cardNumber: formatCardNumber(e.target.value) })
-                }
-                onBlur={() => setTouched((t) => ({ ...t, cardNumber: true }))}
-                className={cn(
-                  "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300 pr-16 tracking-widest",
-                  touched.cardNumber && cardErrors.cardNumber
-                    ? "border-red-400 focus:border-red-500"
-                    : "border-stone-200 focus:border-stone-400"
-                )}
-              />
-              <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                {payment.cardType === "visa" ? <VisaLogo size="sm" /> : <MastercardLogo size="sm" />}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
+                    Expiration
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="MM/AA"
+                    value={payment.cardExpiry}
+                    onChange={(e) =>
+                      onChange({ ...payment, cardExpiry: formatExpiry(e.target.value) })
+                    }
+                    onBlur={() => setTouched((t) => ({ ...t, cardExpiry: true }))}
+                    className={cn(
+                      "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300 tracking-widest",
+                      touched.cardExpiry && cardErrors.cardExpiry
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-stone-200 focus:border-stone-400"
+                    )}
+                  />
+                  {touched.cardExpiry && cardErrors.cardExpiry && (
+                    <p className="text-[11px] text-red-500 mt-1">{cardErrors.cardExpiry}</p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
+                    CVV
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="123"
+                    value={payment.cardCvv}
+                    onChange={(e) =>
+                      onChange({ ...payment, cardCvv: e.target.value.replace(/\D/g, "").slice(0, 4) })
+                    }
+                    onBlur={() => setTouched((t) => ({ ...t, cardCvv: true }))}
+                    className={cn(
+                      "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
+                      touched.cardCvv && cardErrors.cardCvv
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-stone-200 focus:border-stone-400"
+                    )}
+                  />
+                  {touched.cardCvv && cardErrors.cardCvv && (
+                    <p className="text-[11px] text-red-500 mt-1">{cardErrors.cardCvv}</p>
+                  )}
+                </div>
               </div>
             </div>
-            {touched.cardNumber && cardErrors.cardNumber && (
-              <p className="text-[11px] text-red-500 mt-1">{cardErrors.cardNumber}</p>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
-                Expiration
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="MM/AA"
-                value={payment.cardExpiry}
-                onChange={(e) =>
-                  onChange({ ...payment, cardExpiry: formatExpiry(e.target.value) })
-                }
-                onBlur={() => setTouched((t) => ({ ...t, cardExpiry: true }))}
-                className={cn(
-                  "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300 tracking-widest",
-                  touched.cardExpiry && cardErrors.cardExpiry
-                    ? "border-red-400 focus:border-red-500"
-                    : "border-stone-200 focus:border-stone-400"
-                )}
-              />
-              {touched.cardExpiry && cardErrors.cardExpiry && (
-                <p className="text-[11px] text-red-500 mt-1">{cardErrors.cardExpiry}</p>
-              )}
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
-                CVV
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="123"
-                value={payment.cardCvv}
-                onChange={(e) =>
-                  onChange({ ...payment, cardCvv: e.target.value.replace(/\D/g, "").slice(0, 4) })
-                }
-                onBlur={() => setTouched((t) => ({ ...t, cardCvv: true }))}
-                className={cn(
-                  "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
-                  touched.cardCvv && cardErrors.cardCvv
-                    ? "border-red-400 focus:border-red-500"
-                    : "border-stone-200 focus:border-stone-400"
-                )}
-              />
-              {touched.cardCvv && cardErrors.cardCvv && (
-                <p className="text-[11px] text-red-500 mt-1">{cardErrors.cardCvv}</p>
-              )}
-            </div>
-          </div>
-        </div>
+          )}
+        </>
       )}
 
       <div className="flex items-center gap-3 pt-2 border-t border-stone-100">
         <button
           onClick={onNext}
           disabled={!canContinue}
-          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
         >
-          Continuer →
+          Continuer <ArrowRight size={12} strokeWidth={2.5} />
         </button>
         <button onClick={onBack} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
           ← Retour
@@ -800,27 +993,38 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onC
       <div>
         <h2 className="text-sm font-medium text-stone-900 mb-3">Mode de paiement</h2>
         <div className="border border-stone-100 p-4 space-y-3">
-          <div className="flex items-center gap-3">
-            {payment.type === "mobile_money" && op ? (
-              <>
-                <OperatorLogo op={op} size="sm" />
-                <div>
-                  <p className="text-xs font-medium text-stone-900">{op.name}</p>
-                  <p className="text-xs text-stone-500 font-mono">{payment.prefix} {payment.phone}</p>
-                </div>
-              </>
-            ) : payment.type === "card" ? (
-              <>
-                {payment.cardType === "visa" ? <VisaLogo size="sm" /> : <MastercardLogo size="sm" />}
-                <div>
-                  <p className="text-xs font-medium text-stone-900 capitalize">{payment.cardType}</p>
-                  <p className="text-xs text-stone-500 tracking-widest">{maskedCard}</p>
-                </div>
-              </>
-            ) : null}
-          </div>
+          {payment.payment_timing === "PAY_ON_DELIVERY" ? (
+            <div className="flex items-start gap-3">
+              <Mail size={16} strokeWidth={1.5} className="text-blue-500 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-xs font-medium text-stone-900">Lien de paiement MaishaPay</p>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Envoyé par email après confirmation — mobile money ou carte, valable 7 jours
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              {payment.type === "mobile_money" && op ? (
+                <>
+                  <OperatorLogo op={op} size="sm" />
+                  <div>
+                    <p className="text-xs font-medium text-stone-900">{op.name}</p>
+                    <p className="text-xs text-stone-500 font-mono">{payment.prefix} {payment.phone}</p>
+                  </div>
+                </>
+              ) : payment.type === "card" ? (
+                <>
+                  {payment.cardType === "visa" ? <VisaLogo size="sm" /> : <MastercardLogo size="sm" />}
+                  <div>
+                    <p className="text-xs font-medium text-stone-900 capitalize">{payment.cardType}</p>
+                    <p className="text-xs text-stone-500 tracking-widest">{maskedCard}</p>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          )}
 
-          {/* Note PAY_NOW avec notification push */}
           {isPayNowMobile && (
             <div className="flex items-start gap-2 bg-blue-50 border border-blue-100 px-3 py-2.5 mt-2">
               <Smartphone size={13} strokeWidth={1.5} className="text-blue-500 mt-0.5 shrink-0" />
@@ -966,7 +1170,6 @@ function SuccessStep({ orderId, payment, paymentStatus, isGuest }) {
         </div>
       )}
 
-      {/* Statut du paiement */}
       {payment?.type === "mobile_money" && op && (
         <div className={cn(
           "inline-flex items-center gap-2 border px-4 py-2 mb-3",
@@ -992,7 +1195,6 @@ function SuccessStep({ orderId, payment, paymentStatus, isGuest }) {
         </div>
       )}
 
-      {/* Cas PAY_ON_DELIVERY — instruction email */}
       {isOnDelivery && (
         <div className="mx-auto max-w-xs bg-blue-50 border border-blue-100 px-4 py-3 mb-4 text-left">
           <p className="text-[11px] text-blue-800 font-medium mb-1">Lien de paiement envoyé</p>
@@ -1002,7 +1204,6 @@ function SuccessStep({ orderId, payment, paymentStatus, isGuest }) {
         </div>
       )}
 
-      {/* Cas PENDING — instruction */}
       {isPending && (
         <div className="mx-auto max-w-xs bg-amber-50 border border-amber-200 px-4 py-3 mb-4 text-left">
           <p className="text-[11px] text-amber-800 font-medium mb-1">Transaction en attente</p>
@@ -1043,7 +1244,7 @@ function SuccessStep({ orderId, payment, paymentStatus, isGuest }) {
   );
 }
 
-// ─── Page ───────────────────────────────────────────���─────────────────────────
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function CheckoutPage() {
   const queryClient = useQueryClient();
@@ -1085,6 +1286,9 @@ export default function CheckoutPage() {
     (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty
   );
 
+  // Email du client (pour affichage dans PAY_ON_DELIVERY et appel API)
+  const customerEmail = user?.email ?? (isGuest ? guestInfo.email : null);
+
   useEffect(() => {
     const titles = ["Adresse de livraison", "Mode de paiement", "Confirmation", "Commande confirmée"];
     document.title = `${titles[step] ?? "Commande"} — MultiShop`;
@@ -1114,12 +1318,10 @@ export default function CheckoutPage() {
         payment.payment_timing,
       );
 
-      // #8 — stocker tous les order_ids (multi-tenant)
       const allOrderIds = checkoutRes.orders?.map((o) => o.order_id) ?? [];
       setOrderId(allOrderIds.length === 1 ? allOrderIds[0] : allOrderIds);
 
       // 2. Initiation paiement
-      const customerEmail = isGuest ? guestInfo.email : (user?.email ?? null);
       const customerName  = isGuest
         ? `${guestInfo.first_name} ${guestInfo.last_name}`.trim()
         : user ? `${user.first_name ?? ""} ${user.last_name ?? ""}`.trim() : null;
@@ -1131,7 +1333,6 @@ export default function CheckoutPage() {
         payment.type === "mobile_money" &&
         checkoutRes.orders?.length > 0
       ) {
-        // PAY_NOW mobile money — push MaishaPay, une transaction par commande
         for (const order of checkoutRes.orders) {
           const payRes = await paymentApi.initiate({
             order_id:       order.order_id,
@@ -1154,7 +1355,6 @@ export default function CheckoutPage() {
         checkoutRes.orders?.length > 0 &&
         customerEmail
       ) {
-        // PAY_ON_DELIVERY — enregistrer le paiement + générer lien + email
         for (const order of checkoutRes.orders) {
           await paymentApi.initiate({
             order_id:       order.order_id,
@@ -1178,7 +1378,6 @@ export default function CheckoutPage() {
       }
 
       setPaymentStatus(finalStatus);
-      // #9 — invalidate proprement plutôt que setQueryData stale
       queryClient.invalidateQueries({ queryKey: ["cart"] });
       setStep(3);
     } catch (err) {
@@ -1189,8 +1388,6 @@ export default function CheckoutPage() {
         );
         navigate(ROUTES.CART);
       } else if (checkoutRes) {
-        // #7 — les commandes ont été créées mais le paiement a échoué
-        // Afficher le step succès avec statut FAILED plutôt que laisser l'utilisateur sans recours
         setPaymentStatus("FAILED");
         queryClient.invalidateQueries({ queryKey: ["cart"] });
         setStep(3);
@@ -1205,8 +1402,6 @@ export default function CheckoutPage() {
     }
   };
 
-  // Panier introuvable (404) = commande déjà passée ou panier expiré.
-  // On bloque le flux pour éviter un double-checkout sur données stales.
   const cartGone = isError && error?.response?.status === 404;
 
   if (!isLoading && (cartGone || flatItems.length === 0) && step < 3) {
@@ -1239,7 +1434,6 @@ export default function CheckoutPage() {
     );
   }
 
-  // Overlay PIN visible en step 2 pour PAY_NOW mobile money
   const showPinOverlay =
     isProcessing &&
     step === 2 &&
@@ -1276,9 +1470,24 @@ export default function CheckoutPage() {
 
       {/* Contenu */}
       <div className="max-w-lg mx-auto px-6 py-12">
-        <div className="bg-white border border-stone-100 p-8 relative overflow-hidden">
 
-          {/* Overlay attente PIN MaishaPay */}
+        {/* Mini-récap commande — visible étapes Adresse et Paiement */}
+        {step < 2 && flatItems.length > 0 && (
+          <div className="flex items-center justify-between mb-3 px-1">
+            <span className="text-xs text-stone-400">
+              {flatItems.length} article{flatItems.length > 1 ? "s" : ""}
+            </span>
+            <span className="text-sm font-semibold text-stone-900">
+              {formatPrice(total, currency)}
+            </span>
+          </div>
+        )}
+
+        {/* Panel — key={step} re-déclenche l'animation à chaque changement */}
+        <div
+          key={step}
+          className="bg-white border border-stone-100 p-8 relative overflow-hidden animate-step-enter"
+        >
           {showPinOverlay && (
             <PinWaitingOverlay
               phone={payment.phone}
@@ -1304,6 +1513,7 @@ export default function CheckoutPage() {
               onChange={setPayment}
               onNext={() => setStep(2)}
               onBack={() => setStep(0)}
+              customerEmail={customerEmail}
             />
           )}
           {step === 2 && (
