@@ -1039,7 +1039,7 @@ export default function CheckoutPage() {
   const queryClient = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
-  const { data: cart, isLoading } = useCartQuery();
+  const { data: cart, isLoading, isError, error } = useCartQuery();
   const user = useAuthStore((s) => s.user);
   const isGuest = !user && location.state?.isGuest;
 
@@ -1165,17 +1165,36 @@ export default function CheckoutPage() {
     }
   };
 
-  if (!isLoading && flatItems.length === 0 && step < 3) {
+  // Panier introuvable (404) = commande déjà passée ou panier expiré.
+  // On bloque le flux pour éviter un double-checkout sur données stales.
+  const cartGone = isError && error?.response?.status === 404;
+
+  if (!isLoading && (cartGone || flatItems.length === 0) && step < 3) {
     return (
       <div className="min-h-screen bg-stone-50 flex flex-col items-center justify-center gap-4">
         <ShoppingBag size={40} strokeWidth={1} className="text-stone-300" />
-        <p className="text-sm text-stone-500">Votre panier est vide.</p>
-        <Link
-          to={ROUTES.HOME}
-          className="text-xs text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
-        >
-          Explorer les produits
-        </Link>
+        {cartGone ? (
+          <>
+            <p className="text-sm text-stone-500">Ce panier n'est plus actif.</p>
+            <p className="text-xs text-stone-400">Votre commande a peut-être déjà été passée.</p>
+          </>
+        ) : (
+          <p className="text-sm text-stone-500">Votre panier est vide.</p>
+        )}
+        <div className="flex gap-3">
+          <Link
+            to={ROUTES.ACCOUNT_ORDERS}
+            className="text-xs text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
+          >
+            Mes commandes
+          </Link>
+          <Link
+            to={ROUTES.HOME}
+            className="text-xs text-stone-500 border border-stone-200 px-5 py-2.5 hover:bg-stone-100 transition-colors"
+          >
+            Explorer les produits
+          </Link>
+        </div>
       </div>
     );
   }
