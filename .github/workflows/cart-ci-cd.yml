@@ -102,8 +102,8 @@ jobs:
 
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u benjidev028 --password-stdin
 
-            docker image prune -af
-            docker builder prune -af
+            docker image prune -af || true
+            docker builder prune -af || true
 
             for i in 1 2 3; do
               docker compose -f docker-compose.prod.yml pull cart_api && break
@@ -112,4 +112,4 @@ jobs:
             done
 
             docker compose -f docker-compose.prod.yml up -d --no-deps cart_api
-            docker image prune -af
+            docker image prune -af || true
