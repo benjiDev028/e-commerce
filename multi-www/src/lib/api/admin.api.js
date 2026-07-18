@@ -92,14 +92,32 @@ export const adminCategoryAttributeApi = {
     catalogClient.delete(`/v1/admin/categories/attributes/${attrId}`).then((r) => r.data),
 };
 
-// ─── Products (modération) ────────────────────────────────────────────────────
+// ─── Products (modération + CRUD) ────────────────────────────────────────────
 export const adminProductApi = {
   getAll: (params) =>
     catalogClient.get("/v1/admin/products", { params }).then((r) => r.data),
 
+  getById: (id) =>
+    catalogClient.get(`/v1/admin/products/${id}`).then((r) => r.data),
+
+  update: (id, data) =>
+    catalogClient.patch(`/v1/admin/products/${id}`, data).then((r) => r.data),
+
   updateStatus: (id, status, reason) =>
     catalogClient
       .patch(`/v1/admin/products/${id}/status`, { status, reason })
+      .then((r) => r.data),
+
+  uploadImages: (id, formData) =>
+    catalogClient
+      .post(`/v1/admin/products/${id}/images/upload`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      })
+      .then((r) => r.data),
+
+  deleteImage: (id, imageId) =>
+    catalogClient
+      .delete(`/v1/admin/products/${id}/images/${imageId}`)
       .then((r) => r.data),
 };
 

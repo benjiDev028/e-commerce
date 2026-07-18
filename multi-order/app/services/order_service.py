@@ -504,12 +504,15 @@ class OrderService:
         )
         saved = await self.repository.save(order)
 
-        # Réincrémente le stock si annulation (best-effort)
         if target_status == OrderStatus.CANCELLED:
-            await restore_stock([
-                {"product_id": item.product_id, "qty": item.qty}
-                for item in order.items
-            ])
+            # Service actors (cart rollback) call restore_stock_batch themselves — skip here
+            # to avoid double-restoration. Only restore for human-initiated cancellations.
+            actor_type = actor.get("actor_type") if actor else None
+            if actor_type != "service":
+                await restore_stock([
+                    {"product_id": item.product_id, "qty": item.qty}
+                    for item in order.items
+                ])
             await self._notify_order_cancelled(saved)
         else:
             await self._notify_order_status_changed(saved)
@@ -617,6 +620,9 @@ class OrderService:
         )
 
     def _check_forced_failure(self, data: OrderCreateRequest) -> None:
+        from app.core.config import settings
+        if settings.environment not in {"development", "test"}:
+            return
         pickup_info = data.pickup_snapshot or data.pickup_info or {}
         if pickup_info.get("force_fail_tenant_id") == data.tenant_id:
             raise HTTPException(
