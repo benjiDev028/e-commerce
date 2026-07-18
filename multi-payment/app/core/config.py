@@ -37,6 +37,19 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:3000"
 
     # ----------------------
+    # Payment link (PAY_ON_DELIVERY)
+    # ----------------------
+    MAISHAPAY_CHECKOUT_URL: str = "https://maishapay.online/payment/vers1.0/merchant/checkout"
+    PAYMENT_LINK_BASE_URL: str = "http://localhost:9006"   # URL publique du service payment
+    PAYMENT_LINK_EXPIRY_DAYS: int = 7
+
+    # ----------------------
+    # Notification service (pour publier NotificationRequest)
+    # ----------------------
+    NOTIFICATION_EXCHANGE: str = "notification.events"
+    NOTIFICATION_ROUTING_KEY: str = "notification.requested"
+
+    # ----------------------
     # CORS
     # ----------------------
     ALLOWED_ORIGINS: list[str] = ["*"]
