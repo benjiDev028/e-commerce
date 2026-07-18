@@ -148,5 +148,5 @@ echo "🚀 Starting order API on port $API_PORT..."
 if [ "${UVICORN_RELOAD:-0}" = "1" ]; then
   exec uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT" --reload
 else
-  exec uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT"
+  exec uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT" --workers "${UVICORN_WORKERS:-4}"
 fi
