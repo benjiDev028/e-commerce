@@ -30,7 +30,7 @@ const editSchema = z.object({
   status: z.enum(["ACTIVE", "INACTIVE"]),
 });
 
-const CURRENCIES = ["CAD", "USD", "EUR", "GBP", "MAD", "CHF"];
+const CURRENCIES = ["USD", "EUR", "GBP", "MAD", "CHF"];
 
 // ─── Composants ───────────────────────────────────────────────────────────────
 
@@ -197,7 +197,7 @@ export default function DashboardProductFormPage() {
     formState: { errors, isDirty },
   } = useForm({
     resolver: zodResolver(isEdit ? editSchema : createSchema),
-    defaultValues: { currency: "CAD", status: "ACTIVE" },
+    defaultValues: { currency: "USD", status: "ACTIVE" },
   });
 
   // Pré-remplir en mode édition — ne pas reset si le form a déjà été modifié

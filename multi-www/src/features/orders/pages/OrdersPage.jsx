@@ -107,7 +107,7 @@ export default function OrdersPage() {
                       <div className="flex items-center justify-between">
                         <span className="text-xs text-stone-400">{date}</span>
                         <span className="text-sm font-semibold text-stone-900">
-                          {formatPrice(total, order.currency ?? "CAD")}
+                          {formatPrice(total, order.currency ?? "USD")}
                         </span>
                       </div>
                       <div className="flex items-center justify-end mt-2">
@@ -152,7 +152,7 @@ export default function OrdersPage() {
                             <span className={cn("text-xs px-2 py-0.5 font-medium", s.cls)}>{s.label}</span>
                           </td>
                           <td className="px-5 py-4 text-sm font-medium text-stone-900">
-                            {formatPrice(total, order.currency ?? "CAD")}
+                            {formatPrice(total, order.currency ?? "USD")}
                           </td>
                           <td className="px-5 py-4 text-right">
                             <Link

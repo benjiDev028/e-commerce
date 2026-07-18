@@ -18,7 +18,7 @@ const TENANT_LABEL = { active: "Active", pending: "En attente", suspended: "Susp
 const ORDER_STYLE  = { PENDING: "bg-amber-50 text-amber-700", CONFIRMED: "bg-blue-50 text-blue-700", SHIPPED: "bg-indigo-50 text-indigo-700", DELIVERED: "bg-green-50 text-green-700", CANCELLED: "bg-red-50 text-red-700" };
 const ORDER_LABEL  = { PENDING: "En attente", CONFIRMED: "Confirmée", SHIPPED: "Expédiée", DELIVERED: "Livrée", CANCELLED: "Annulée" };
 
-function fmt(n)    { return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" }).format(n); }
+function fmt(n)    { return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "USD" }).format(n); }
 function fmtDate(iso) { return new Date(iso).toLocaleDateString("fr-CA", { day: "2-digit", month: "long", year: "numeric" }); }
 function initials(u) { return `${u.first_name?.[0] ?? u.email?.[0] ?? "?"}${u.last_name?.[0] ?? ""}`.toUpperCase(); }
 
