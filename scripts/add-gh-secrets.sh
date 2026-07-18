@@ -155,6 +155,14 @@ set_secret "REACT_APP_ORDER_URL" \
   "URL du service Order (port 9004)" \
   "http://185.x.x.x:9004"
 
+set_secret "REACT_APP_PAYMENT_URL" \
+  "URL du service Payment (port 9006)" \
+  "http://185.x.x.x:9006"
+
+set_secret "REACT_APP_GOOGLE_MAPS_API_KEY" \
+  "Clé API Google Maps (Google Cloud Console → APIs & Services → Credentials)" \
+  "AIzaSyXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+
 # ---- Résumé ----
 echo ""
 echo "==> Résumé des secrets configurés :"
