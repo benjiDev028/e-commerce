@@ -8,6 +8,7 @@ import {
 import { orderApi } from "../../../lib/api/order.api";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
+import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
 
 // ─── Statuts ──────────────────────────────────────────────────────────────────
@@ -204,7 +205,7 @@ export default function OrderDetailPage() {
             <div key={item.id} className="flex items-center gap-4 px-5 py-4">
               <div className="w-14 h-14 bg-stone-50 shrink-0 overflow-hidden">
                 {item.image_snapshot ? (
-                  <img src={item.image_snapshot} alt={item.title_snapshot} className="w-full h-full object-cover" />
+                  <img src={resolveImageUrl(item.image_snapshot)} alt={item.title_snapshot} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
                     <Package size={16} strokeWidth={1} className="text-stone-300" />

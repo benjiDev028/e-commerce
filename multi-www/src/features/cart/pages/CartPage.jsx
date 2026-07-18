@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useCartQuery, useAddToCart, useRemoveCartItem, useUpdateCartItemQty } from "../../../hooks/useCart";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
+import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 
 export default function CartPage() {
   const navigate   = useNavigate();
@@ -93,7 +94,7 @@ export default function CartPage() {
               <div className="w-24 h-32 bg-stone-100 shrink-0 overflow-hidden">
                 {item.image_snapshot ? (
                   <img
-                    src={item.image_snapshot}
+                    src={resolveImageUrl(item.image_snapshot)}
                     alt={item.title_snapshot}
                     className="w-full h-full object-cover"
                   />
