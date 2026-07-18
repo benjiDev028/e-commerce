@@ -9,6 +9,7 @@ from app.db.models.tenant import Tenant
 from app.repositories.tenant_repository import TenantRepository
 from app.core.logging import get_logger
 from app.core.notification_client import NotificationClient
+from app.core.user_client import UserClient
 from app.core.storage.local import save_upload, delete_file
 
 logger = get_logger("tenant_service")
@@ -18,6 +19,7 @@ class TenantService:
     def __init__(self, db: AsyncSession):
         self.repo = TenantRepository(db)
         self.notifications = NotificationClient()
+        self.user_client = UserClient()
 
     async def create_tenant(self, tenant_data: TenantCreate, current_user: dict) -> TenantRead:
         """
@@ -98,10 +100,12 @@ class TenantService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Tenant not found"
             )
+        user = await self.user_client.get_user_contact(tenant.user_id)
         return TenantNotificationContact(
             tenant_id=tenant.id,
             tenant_name=tenant.name,
             owner_user_id=tenant.user_id,
+            owner_email=user.email if user else None,
             status=tenant.status,
         )
 

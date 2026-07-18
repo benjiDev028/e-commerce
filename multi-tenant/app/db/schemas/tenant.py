@@ -26,6 +26,7 @@ class TenantNotificationContact(BaseModel):
     tenant_id: int
     tenant_name: str
     owner_user_id: uuid.UUID
+    owner_email: Optional[str] = None
     status: AccountStatus
 
 
