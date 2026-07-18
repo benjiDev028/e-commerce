@@ -15,7 +15,7 @@ export default function CartDrawer() {
   const { isOpen, close } = useCartDrawerStore();
   const navigate   = useNavigate();
   const prevOpenRef = useRef(isOpen);
-  const { data, isLoading } = useCartQuery();
+  const { data, isLoading, isError } = useCartQuery();
 
   // Retourner le focus sur le bouton panier quand le drawer se ferme
   useEffect(() => {
@@ -52,8 +52,8 @@ export default function CartDrawer() {
     });
   };
 
-  const allItems = data?.tenants?.flatMap((t) => t.items) ?? [];
-  const total    = data?.total ?? 0;
+  const allItems = !isError ? (data?.tenants?.flatMap((t) => t.items) ?? []) : [];
+  const total    = !isError ? (data?.total ?? 0) : 0;
   const currency = data?.currency ?? "USD";
   const remaining = Math.max(0, FREE_SHIPPING - total);
   const progress  = Math.min(100, (total / FREE_SHIPPING) * 100);
