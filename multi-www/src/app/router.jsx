@@ -55,6 +55,7 @@ import AdminTenantsPage from "../features/admin/pages/AdminTenantsPage";
 import AdminTenantDetailPage from "../features/admin/pages/AdminTenantDetailPage";
 import AdminCategoriesPage from "../features/admin/pages/AdminCategoriesPage";
 import AdminProductsPage from "../features/admin/pages/AdminProductsPage";
+import AdminProductEditPage from "../features/admin/pages/AdminProductEditPage";
 import AdminOrdersPage from "../features/admin/pages/AdminOrdersPage";
 import AdminOrderDetailPage from "../features/admin/pages/AdminOrderDetailPage";
 import AdminFinancesPage from "../features/admin/pages/AdminFinancesPage";
@@ -173,6 +174,7 @@ export const router = createBrowserRouter([
       { path: "tenants/:id",                            element: <AdminTenantDetailPage /> },
       { path: "catalog/categories",                     element: <AdminCategoriesPage /> },
       { path: "catalog/products",                       element: <AdminProductsPage /> },
+      { path: "catalog/products/:id",                   element: <AdminProductEditPage /> },
       { path: "orders",                                 element: <AdminOrdersPage /> },
       { path: "orders/:id",                             element: <AdminOrderDetailPage /> },
       { path: "finances",                               element: <AdminFinancesPage /> },

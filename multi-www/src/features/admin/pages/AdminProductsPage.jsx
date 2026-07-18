@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Search, Package, MoreVertical, CheckCircle, XCircle, Trash2, Store } from "lucide-react";
+import { Search, Package, MoreVertical, CheckCircle, XCircle, Trash2, Store, Pencil } from "lucide-react";
 import { adminProductApi, adminCategoryApi } from "../../../lib/api/admin.api";
 import { cn } from "../../../utils/cn";
 import StatusBadge from "../../../components/ui/StatusBadge";
@@ -23,7 +24,7 @@ function fmtDate(iso) {
 
 // ─── Action menu ──────────────────────────────────────────────────────────────
 
-function ActionMenu({ product, onAction }) {
+function ActionMenu({ product, onAction, onEdit }) {
   const [open, setOpen] = useState(false);
   const [openUp, setOpenUp] = useState(false);
   const ref = useRef(null);
@@ -63,6 +64,10 @@ function ActionMenu({ product, onAction }) {
           className={cn("absolute right-0 w-44 bg-white border border-stone-100 shadow-lg z-50 py-1",
             openUp ? "bottom-full mb-1" : "top-full mt-1")}
         >
+          <button role="menuitem" onClick={() => { setOpen(false); onEdit(product); }} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-stone-700 hover:bg-stone-50">
+            <Pencil size={12} strokeWidth={1.5} /> Modifier
+          </button>
+          <div className="border-t border-stone-100 my-1" />
           {product.status !== "ACTIVE" && (
             <button role="menuitem" onClick={() => act("activate")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-green-700 hover:bg-green-50">
               <CheckCircle size={12} strokeWidth={1.5} /> Activer
@@ -137,6 +142,7 @@ function StatusModal({ action, product, onConfirm, onCancel, isPending }) {
 
 export default function AdminProductsPage() {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [search, setSearch]             = useSearchParamState("q", "");
   const [statusFilter, setStatusFilter] = useSearchParamState("status", "all");
   const [categoryFilter, setCategoryFilter] = useSearchParamState("cat", "");
@@ -185,6 +191,7 @@ export default function AdminProductsPage() {
   });
 
   const handleAction = (product, action) => setModal({ type: action, product });
+  const handleEdit = (product) => navigate(`/admin/catalog/products/${product.id}`);
 
   const handleConfirm = (status, reason) => {
     statusMutation.mutate({ id: modal.product.id, status, reason });
@@ -305,7 +312,7 @@ export default function AdminProductsPage() {
                 <td className="px-5 py-3.5 text-xs text-stone-400">{fmtDate(p.created_at)}</td>
                 <td className="px-5 py-3.5">
                   <div className="flex items-center justify-end">
-                    <ActionMenu product={p} onAction={handleAction} />
+                    <ActionMenu product={p} onAction={handleAction} onEdit={handleEdit} />
                   </div>
                 </td>
               </tr>

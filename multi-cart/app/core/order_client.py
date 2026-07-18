@@ -59,10 +59,11 @@ class OrderClient:
 
     async def cancel_order(self, order_id: UUID) -> None:
         url = f"{self.base_url}/orders/{order_id}"
+        headers = {"Authorization": f"Bearer {_create_service_token()}"}
 
         try:
             async with httpx.AsyncClient(timeout=8.0) as client:
-                response = await client.delete(url)
+                response = await client.delete(url, headers=headers)
         except httpx.RequestError as exc:
             logger.error(f"Order rollback request failed order_id={order_id}: {exc}")
             return

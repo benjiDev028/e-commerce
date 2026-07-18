@@ -56,6 +56,7 @@ class CartMergeResponse(BaseModel):
     status: str
     items_merged: int
     items_skipped: int
+    skipped_titles: list[str] = Field(default_factory=list)
     total: float
 
 
