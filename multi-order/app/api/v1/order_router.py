@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies.auth import get_current_user, get_order_create_actor
+from app.core.dependencies.auth import get_current_user, get_order_create_actor, get_order_rollback_actor
 from app.db.database import get_db
 from app.db.models.order import Order
 from app.db.schemas.order import (
@@ -180,8 +180,8 @@ async def cancel_order_with_body(
 async def cancel_order(
     order_id: UUID,
     data: OrderCancelRequest | None = Body(default=None),
-    current_user: dict = Depends(get_current_user),
+    actor: dict = Depends(get_order_rollback_actor),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    await OrderService(db).cancel_order(order_id, data, actor=current_user)
+    await OrderService(db).cancel_order(order_id, data, actor=actor)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
