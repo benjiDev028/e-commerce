@@ -900,9 +900,13 @@ function SuccessStep({ orderId, payment, paymentStatus, isGuest }) {
           Votre commande a été créée mais le paiement n'a pas abouti.
         </p>
         {orderId && (
-          <p className="text-xs text-stone-400 font-mono mb-4">
-            #{typeof orderId === "string" ? orderId.slice(-8).toUpperCase() : orderId}
-          </p>
+          <div className="flex flex-wrap justify-center gap-1.5 mb-4">
+            {(Array.isArray(orderId) ? orderId : [orderId]).map((id) => (
+              <span key={id} className="text-xs text-stone-400 font-mono">
+                #{typeof id === "string" ? id.slice(-8).toUpperCase() : id}
+              </span>
+            ))}
+          </div>
         )}
         <div className="mx-auto max-w-xs bg-red-50 border border-red-100 px-4 py-3 mb-6 text-left">
           <p className="text-[11px] text-red-800 font-medium mb-1.5">Que faire ?</p>
@@ -952,9 +956,13 @@ function SuccessStep({ orderId, payment, paymentStatus, isGuest }) {
       </p>
 
       {orderId && (
-        <p className="text-xs text-stone-400 font-mono mb-4">
-          #{typeof orderId === "string" ? orderId.slice(-8).toUpperCase() : orderId}
-        </p>
+        <div className="flex flex-wrap justify-center gap-1.5 mb-4">
+          {(Array.isArray(orderId) ? orderId : [orderId]).map((id) => (
+            <span key={id} className="text-xs text-stone-400 font-mono">
+              #{typeof id === "string" ? id.slice(-8).toUpperCase() : id}
+            </span>
+          ))}
+        </div>
       )}
 
       {/* Statut du paiement */}
@@ -1074,6 +1082,7 @@ export default function CheckoutPage() {
 
   const handleConfirm = async () => {
     setIsProcessing(true);
+    let checkoutRes = null;
     try {
       const paymentMethod = payment.type === "mobile_money"
         ? { method: "mobile_money", operator: payment.operator, phone: `${payment.prefix}${payment.phone}` }
@@ -1086,7 +1095,7 @@ export default function CheckoutPage() {
         : null;
 
       // 1. Checkout — crée la (les) commande(s), une par tenant
-      const checkoutRes = await cartApi.checkout(
+      checkoutRes = await cartApi.checkout(
         isGuest ? null : address?.id,
         address,
         customerSnapshot,
@@ -1094,8 +1103,9 @@ export default function CheckoutPage() {
         payment.payment_timing,
       );
 
-      const firstOrder = checkoutRes.orders?.[0];
-      setOrderId(firstOrder?.order_id ?? null);
+      // #8 — stocker tous les order_ids (multi-tenant)
+      const allOrderIds = checkoutRes.orders?.map((o) => o.order_id) ?? [];
+      setOrderId(allOrderIds.length === 1 ? allOrderIds[0] : allOrderIds);
 
       // 2. Initiation paiement MaishaPay (PAY_NOW + mobile money uniquement)
       // Une transaction par commande (un PIN par vendor en multi-tenant)
@@ -1127,7 +1137,8 @@ export default function CheckoutPage() {
       }
 
       setPaymentStatus(finalStatus);
-      queryClient.setQueryData(["cart"], { tenants: [], total: 0, currency });
+      // #9 — invalidate proprement plutôt que setQueryData stale
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
       setStep(3);
     } catch (err) {
       if (err?.response?.status === 409) {
@@ -1136,6 +1147,12 @@ export default function CheckoutPage() {
           { duration: 6000 }
         );
         navigate(ROUTES.CART);
+      } else if (checkoutRes) {
+        // #7 — les commandes ont été créées mais le paiement a échoué
+        // Afficher le step succès avec statut FAILED plutôt que laisser l'utilisateur sans recours
+        setPaymentStatus("FAILED");
+        queryClient.invalidateQueries({ queryKey: ["cart"] });
+        setStep(3);
       } else {
         toast.error(
           err?.response?.data?.detail ?? "Une erreur est survenue lors de la commande",

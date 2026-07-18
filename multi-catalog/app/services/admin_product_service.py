@@ -1,20 +1,25 @@
 import uuid
 from typing import Optional
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.moderation_log import ModerationLog
+from app.db.models.product_image import ProductImage
 from app.db.schemas.moderation import ProductAdminStatusResponse, ProductStatusUpdate
 from app.db.schemas.product import (
     CategoryRef,
+    ProductAdminDetail,
     ProductAdminItem,
     ProductAdminListResponse,
+    ProductAdminUpdate,
+    ProductImageRead,
 )
 from app.enums.moderation import ModerationAction, ModerationTargetType
 from app.enums.product_status import ProductStatus
 from app.repositories.admin_product_repository import AdminProductRepository
 from app.repositories.product_repository import ProductRepository
+from app.core.storage.local import delete_file, save_upload
 from app.core.logging import get_logger
 
 logger = get_logger("admin_product_service")
@@ -100,3 +105,113 @@ class AdminProductService:
             )
 
         return ProductAdminStatusResponse.model_validate(updated)
+
+    async def get_product_detail(self, product_id: uuid.UUID) -> ProductAdminDetail:
+        product = await self.admin_repo.get_by_id(product_id)
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        images = await self.repo.get_images(product_id)
+        return ProductAdminDetail(
+            id=product.id,
+            tenant_id=product.tenant_id,
+            category_id=product.category_id,
+            title=product.title,
+            description=product.description,
+            price=product.price,
+            currency=product.currency,
+            stock=product.stock,
+            status=product.status,
+            images=[ProductImageRead(**img) for img in images],
+            attributes=product.attributes or [],
+            created_at=product.created_at,
+        )
+
+    async def update_product(
+        self, product_id: uuid.UUID, data: ProductAdminUpdate
+    ) -> ProductAdminDetail:
+        product = await self.admin_repo.get_by_id(product_id)
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        if data.title is not None:
+            product.title = data.title.strip()
+        if data.description is not None:
+            product.description = data.description
+        if data.price is not None:
+            product.price = data.price
+        if data.stock is not None:
+            product.stock = data.stock
+        if data.status is not None:
+            product.status = data.status
+        if data.category_id is not None:
+            category = await self.repo.get_active_category(data.category_id)
+            if not category:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Category not found or inactive",
+                )
+            product.category_id = data.category_id
+
+        try:
+            updated = await self.repo.update(product)
+        except RuntimeError as e:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+        images = await self.repo.get_images(product_id)
+        return ProductAdminDetail(
+            id=updated.id,
+            tenant_id=updated.tenant_id,
+            category_id=updated.category_id,
+            title=updated.title,
+            description=updated.description,
+            price=updated.price,
+            currency=updated.currency,
+            stock=updated.stock,
+            status=updated.status,
+            images=[ProductImageRead(**img) for img in images],
+            attributes=updated.attributes or [],
+            created_at=updated.created_at,
+        )
+
+    async def upload_images(
+        self, product_id: uuid.UUID, files: list[UploadFile]
+    ) -> list[ProductImageRead]:
+        product = await self.admin_repo.get_by_id(product_id)
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        existing_orders = await self.repo.get_existing_sort_orders(product_id)
+        if len(existing_orders) + len(files) > 4:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Maximum 4 images par produit ({len(existing_orders)} existantes)",
+            )
+
+        next_order = max(existing_orders, default=0) + 1
+        images = []
+        for i, file in enumerate(files):
+            url = await save_upload(file, str(product_id))
+            images.append(ProductImage(product_id=product_id, url=url, sort_order=next_order + i))
+
+        try:
+            created = await self.repo.bulk_insert_images(images)
+        except (ValueError, RuntimeError) as e:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+        return [ProductImageRead.model_validate(img) for img in created]
+
+    async def delete_image(self, product_id: uuid.UUID, image_id: uuid.UUID) -> None:
+        product = await self.admin_repo.get_by_id(product_id)
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+        image = await self.repo.get_image_by_id(image_id, product_id)
+        if not image:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+
+        try:
+            await self.repo.delete_image_and_promote(image)
+            delete_file(image.url)
+        except RuntimeError as e:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))

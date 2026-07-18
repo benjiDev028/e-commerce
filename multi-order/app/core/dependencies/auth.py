@@ -58,3 +58,26 @@ def get_order_create_actor(request: Request) -> dict[str, Any]:
         "actor_type": "user",
         **user,
     }
+
+
+def get_order_rollback_actor(request: Request) -> dict[str, Any]:
+    """Accept service tokens (rollback scope) OR authenticated users."""
+    service = getattr(request.state, "service", None)
+    if service:
+        scopes = service.get("scopes") or []
+        if "orders:rollback" not in scopes and "*" not in scopes:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Missing orders:rollback service scope",
+            )
+        return {
+            "actor_type": "service",
+            "service": service.get("service"),
+            "scopes": scopes,
+        }
+
+    user = get_current_user(request)
+    return {
+        "actor_type": "user",
+        **user,
+    }

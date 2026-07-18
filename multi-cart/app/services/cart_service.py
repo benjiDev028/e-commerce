@@ -201,7 +201,11 @@ class CartService:
                 item_subtotal = Decimal(item.unit_price_snapshot) * item.qty
                 tenant_subtotal += item_subtotal
                 product = product_map.get(item.product_id)
-                stock = _stock_for_item(product, item) if product is not None else None
+                try:
+                    stock = _stock_for_item(product, item) if product is not None else None
+                except HTTPException:
+                    # Variant deleted/changed since item was added — treat as out of stock
+                    stock = 0
                 response_items.append(
                     CartTenantItemRead(
                         id=item.id,
@@ -306,12 +310,23 @@ class CartService:
         guest_items = await self.item_repository.list_by_cart(str(guest_cart.id))
         items_merged = 0
         items_skipped = 0
+        skipped_titles: list[str] = []
         merged_total = Decimal("0.00")
 
         # Stage all item changes without committing so the whole merge is atomic.
         for guest_item in guest_items:
-            product = await self.catalog_client.get_active_product(UUID(guest_item.product_id))
-            stock = _stock_for_item(product, guest_item)
+            try:
+                product = await self.catalog_client.get_active_product(UUID(guest_item.product_id))
+                stock = _stock_for_item(product, guest_item)
+            except HTTPException:
+                # Product deleted or variant changed — skip this item
+                logger.info(
+                    f"Merge skipping item id={guest_item.id} product_id={guest_item.product_id}: "
+                    "product/variant unavailable"
+                )
+                skipped_titles.append(guest_item.title_snapshot)
+                items_skipped += 1
+                continue
             existing_item = await self.item_repository.get_by_cart_and_product(
                 str(user_cart.id),
                 guest_item.product_id,
@@ -324,6 +339,7 @@ class CartService:
                     f"Skipping merge item id={guest_item.id} product_id={guest_item.product_id} "
                     f"target_qty={target_qty} stock={stock}"
                 )
+                skipped_titles.append(guest_item.title_snapshot)
                 items_skipped += 1
                 continue
 
@@ -368,6 +384,7 @@ class CartService:
             status=user_cart.status,
             items_merged=items_merged,
             items_skipped=items_skipped,
+            skipped_titles=skipped_titles,
             total=_money_to_float(merged_total),
         )
 

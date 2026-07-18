@@ -115,6 +115,30 @@ class ProductDetail(BaseModel):
 
 # --- Admin listing (GET /admin/products) ---
 
+class ProductAdminUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    description: Optional[str] = None
+    price: Optional[Decimal] = Field(None, gt=0, decimal_places=2)
+    stock: Optional[int] = Field(None, ge=0)
+    status: Optional[ProductStatus] = None
+    category_id: Optional[uuid.UUID] = None
+
+
+class ProductAdminDetail(BaseModel):
+    id: uuid.UUID
+    tenant_id: int
+    category_id: uuid.UUID
+    title: str
+    description: Optional[str]
+    price: Decimal
+    currency: Currency
+    stock: int
+    status: ProductStatus
+    images: list[ProductImageRead]
+    attributes: list[Any] = []
+    created_at: datetime
+
+
 class ProductAdminItem(BaseModel):
     id: uuid.UUID
     tenant_id: int
