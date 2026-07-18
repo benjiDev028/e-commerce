@@ -153,7 +153,7 @@ export default function OrderDetailPage() {
           <div>
             <p className="text-[10px] text-stone-400 uppercase tracking-widest mb-1">Commande</p>
             <h2 className="text-lg font-light text-stone-900 tracking-wide font-mono">
-              #{typeof id === "string" ? id.slice(-8).toUpperCase() : id}
+              #{order.order_code ?? (typeof id === "string" ? id.slice(-8).toUpperCase() : id)}
             </h2>
             {order.created_at && (
               <p className="text-xs text-stone-400 mt-1">Passée le {fmtDate(order.created_at)}</p>

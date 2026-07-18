@@ -1,3 +1,4 @@
+import secrets
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -60,7 +61,9 @@ class OrderService:
         self._check_forced_failure(data)
         self._validate_create_actor(data=data, actor=actor)
 
+        order_code = secrets.token_hex(4).upper()
         order = Order(
+            order_code=order_code,
             user_id=str(data.user_id) if data.user_id else None,
             customer_snapshot=data.customer_snapshot,
             tenant_id=data.tenant_id,
@@ -179,6 +182,7 @@ class OrderService:
             data=[
                 CustomerOrderListItem(
                     id=order.id,
+                    order_code=order.order_code,
                     tenant_id=order.tenant_id,
                     tenant_name=order.tenant_name_snapshot,
                     status=OrderStatus(order.status),
@@ -223,6 +227,7 @@ class OrderService:
             data=[
                 TenantOrderListItem(
                     id=order.id,
+                    order_code=order.order_code,
                     user_id=order.user_id,
                     status=OrderStatus(order.status),
                     delivery_method=order.delivery_method,
@@ -301,6 +306,7 @@ class OrderService:
             data=[
                 AdminOrderListItem(
                     id=o.id,
+                    order_code=o.order_code,
                     user_id=o.user_id,
                     tenant_id=o.tenant_id,
                     tenant_name=o.tenant_name_snapshot,

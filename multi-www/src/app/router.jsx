@@ -24,6 +24,7 @@ import ShopPage from "../features/shops/pages/ShopPage";
 import ProductPage from "../features/products/pages/ProductPage";
 import CartPage from "../features/cart/pages/CartPage";
 import CheckoutPage from "../features/checkout/pages/CheckoutPage";
+import PaymentLinkPage from "../features/checkout/pages/PaymentLinkPage";
 import OrdersPage from "../features/orders/pages/OrdersPage";
 import OrderDetailPage from "../features/orders/pages/OrderDetailPage";
 import ProfilePage from "../features/account/pages/ProfilePage";
@@ -118,6 +119,13 @@ export const router = createBrowserRouter([
       { path: "/auth/reset-password", element: <ResetPasswordPage /> },
       { path: "/auth/verify-email", element: <VerifyEmailPage /> },
     ],
+  },
+
+  // Lien de paiement public — standalone, sans auth, sans layout
+  {
+    path: "/pay/:token",
+    errorElement: <ErrorPage />,
+    element: <PaymentLinkPage />,
   },
 
   // Onboarding owner — page full-screen hors AppLayout
