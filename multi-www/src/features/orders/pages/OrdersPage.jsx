@@ -100,7 +100,7 @@ export default function OrdersPage() {
                     >
                       <div className="flex items-start justify-between mb-2">
                         <span className="text-xs font-mono text-stone-600">
-                          #{typeof order.id === "string" ? order.id.slice(-8).toUpperCase() : order.id}
+                          #{order.order_code ?? (typeof order.id === "string" ? order.id.slice(-8).toUpperCase() : order.id)}
                         </span>
                         <span className={cn("text-xs px-2 py-0.5 font-medium", s.cls)}>{s.label}</span>
                       </div>
@@ -142,7 +142,7 @@ export default function OrdersPage() {
                         <tr key={order.id} className="border-b border-stone-50 last:border-0 hover:bg-stone-50/50 transition-colors">
                           <td className="px-5 py-4">
                             <span className="text-xs font-mono text-stone-600">
-                              #{typeof order.id === "string" ? order.id.slice(-8).toUpperCase() : order.id}
+                              #{order.order_code ?? (typeof order.id === "string" ? order.id.slice(-8).toUpperCase() : order.id)}
                             </span>
                           </td>
                           <td className="px-5 py-4 text-xs text-stone-500">

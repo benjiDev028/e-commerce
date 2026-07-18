@@ -238,7 +238,7 @@ export default function DashboardOrderDetailPage() {
         <div className="flex-1">
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className="text-xl font-light text-stone-900 font-mono tracking-wider">
-              #{order.id.slice(-12).toUpperCase()}
+              #{order.order_code ?? order.id.slice(-12).toUpperCase()}
             </h1>
             <button
               onClick={handleCopy}

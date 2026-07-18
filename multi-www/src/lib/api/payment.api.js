@@ -31,4 +31,12 @@ export const paymentApi = {
     paymentClient
       .get("/v1/payments/me", { params: { page, limit } })
       .then((r) => r.data),
+
+  /**
+   * Récupère les données d'un lien de paiement (public, sans auth).
+   * Utilisé par la page /pay/:token pour auto-soumettre vers MaishaPay.
+   * @param {string} token
+   */
+  getPayLinkData: (token) =>
+    paymentClient.get(`/v1/payments/pay/${token}/data`).then((r) => r.data),
 };

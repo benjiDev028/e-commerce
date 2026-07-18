@@ -1082,7 +1082,7 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onC
 
 // ─── Step 3 — Résultat ───────────────────────────────────────────────────────
 
-function SuccessStep({ orderId, payment, paymentStatus, isGuest }) {
+function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest }) {
   const op = OPERATORS_MAP[payment?.operator];
 
   const isPaid       = paymentStatus === "PAID";
@@ -1106,7 +1106,7 @@ function SuccessStep({ orderId, payment, paymentStatus, isGuest }) {
           <div className="flex flex-wrap justify-center gap-1.5 mb-4">
             {(Array.isArray(orderId) ? orderId : [orderId]).map((id) => (
               <span key={id} className="text-xs text-stone-400 font-mono">
-                #{typeof id === "string" ? id.slice(-8).toUpperCase() : id}
+                #{orderCodes[id] ?? (typeof id === "string" ? id.slice(-8).toUpperCase() : id)}
               </span>
             ))}
           </div>
@@ -1164,7 +1164,7 @@ function SuccessStep({ orderId, payment, paymentStatus, isGuest }) {
         <div className="flex flex-wrap justify-center gap-1.5 mb-4">
           {(Array.isArray(orderId) ? orderId : [orderId]).map((id) => (
             <span key={id} className="text-xs text-stone-400 font-mono">
-              #{typeof id === "string" ? id.slice(-8).toUpperCase() : id}
+              #{orderCodes[id] ?? (typeof id === "string" ? id.slice(-8).toUpperCase() : id)}
             </span>
           ))}
         </div>
@@ -1257,6 +1257,7 @@ export default function CheckoutPage() {
   const [step, setStep] = useState(0);
   const [address, setAddress] = useState(null);
   const [orderId, setOrderId] = useState(null);
+  const [orderCodes, setOrderCodes] = useState({});
   const [paymentStatus, setPaymentStatus] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -1321,6 +1322,12 @@ export default function CheckoutPage() {
       const allOrderIds = checkoutRes.orders?.map((o) => o.order_id) ?? [];
       setOrderId(allOrderIds.length === 1 ? allOrderIds[0] : allOrderIds);
 
+      const codeMap = {};
+      for (const o of checkoutRes.orders ?? []) {
+        if (o.order_code) codeMap[o.order_id] = o.order_code;
+      }
+      setOrderCodes(codeMap);
+
       // 2. Initiation paiement
       const customerName  = isGuest
         ? `${guestInfo.first_name} ${guestInfo.last_name}`.trim()
@@ -1346,6 +1353,7 @@ export default function CheckoutPage() {
             operator:       payment.operator,
             customer_email: customerEmail,
             customer_name:  customerName,
+            order_code:     order.order_code,
           });
           finalStatus = payRes.status;
           if (payRes.status === "FAILED") break;
@@ -1368,6 +1376,7 @@ export default function CheckoutPage() {
             operator:       payment.type === "mobile_money" ? payment.operator : null,
             customer_email: customerEmail,
             customer_name:  customerName,
+            order_code:     order.order_code,
           });
         }
         finalStatus = "PAY_ON_DELIVERY";
@@ -1532,6 +1541,7 @@ export default function CheckoutPage() {
           {step === 3 && (
             <SuccessStep
               orderId={orderId}
+              orderCodes={orderCodes}
               payment={payment}
               paymentStatus={paymentStatus}
               isGuest={isGuest}

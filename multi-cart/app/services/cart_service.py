@@ -496,6 +496,7 @@ class CartService:
                 created_orders.append(
                     CartCheckoutOrderRead(
                         order_id=order.order_id,
+                        order_code=order.order_code,
                         tenant_id=tenant_id,
                         tenant_name=tenant.name,
                         subtotal=_money_to_float(subtotal),
