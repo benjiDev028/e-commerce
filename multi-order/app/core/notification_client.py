@@ -110,7 +110,7 @@ def _order_variables(order: Order) -> dict:
     delivery_summary = _delivery_summary(order)
     return {
         "order_id": str(order.id),
-        "order_number": str(order.id).split("-")[0].upper(),
+        "order_number": order.order_code or str(order.id).split("-")[0].upper(),
         "customer_name": first_name,
         "first_name": first_name,
         "customer_email": snapshot.get("email") or "",
