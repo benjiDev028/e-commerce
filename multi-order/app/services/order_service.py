@@ -769,6 +769,10 @@ class OrderService:
             return
 
         if role == UserRole.owner.value:
+            # Un owner peut voir ses propres achats (en tant que client)
+            if str(actor_id) == order.user_id:
+                return
+
             tenant_id = actor.get("tenant_id")
             try:
                 actor_tenant_id = int(tenant_id)
