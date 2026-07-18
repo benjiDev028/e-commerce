@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  MapPin, Package, CheckCircle, ShoppingBag,
+  Package, CheckCircle, ShoppingBag,
   CreditCard, Smartphone, Shield, Clock, XCircle, Mail,
   ArrowRight, Zap, Truck,
 } from "lucide-react";
