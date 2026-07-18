@@ -141,7 +141,7 @@ class OrderEventRead(BaseModel):
     id: UUID
     order_id: UUID
     event_type: str
-    triggered_by: UUID | None
+    triggered_by: str | None
     metadata: dict = Field(validation_alias="metadata_")
     created_at: datetime
 
