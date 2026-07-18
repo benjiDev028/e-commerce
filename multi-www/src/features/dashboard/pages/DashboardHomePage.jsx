@@ -123,7 +123,7 @@ export default function DashboardHomePage() {
         <KpiCard
           icon={TrendingUp}
           label="Revenus livrés"
-          value={stats ? formatPrice(parseFloat(stats.revenue_delivered), "CAD") : "—"}
+          value={stats ? formatPrice(parseFloat(stats.revenue_delivered), "USD") : "—"}
           sub={`${stats?.delivered ?? 0} commande${stats?.delivered !== 1 ? "s" : ""} livrée${stats?.delivered !== 1 ? "s" : ""}`}
           accent="bg-stone-100 text-stone-500"
         />
@@ -176,7 +176,7 @@ export default function DashboardHomePage() {
                       #{String(o.id).slice(-6).toUpperCase()}
                     </td>
                     <td className="px-6 py-3.5 text-xs text-stone-700">
-                      {formatPrice(parseFloat(o.total), o.currency ?? "CAD")}
+                      {formatPrice(parseFloat(o.total), o.currency ?? "USD")}
                     </td>
                     <td className="px-6 py-3.5">
                       <StatusPill status={o.status} />

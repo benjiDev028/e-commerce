@@ -247,11 +247,11 @@ export default function ProductPage() {
           {/* Prix + Badge stock */}
           <div className="flex items-center gap-3 mb-3">
             <span className="text-2xl font-medium text-stone-900">
-              {formatPrice(effectivePrice, product.currency ?? "CAD")}
+              {formatPrice(effectivePrice, product.currency ?? "USD")}
             </span>
             {selectedVariant?.price && selectedVariant.price !== basePrice && (
               <span className="text-sm text-stone-400 line-through font-normal">
-                {formatPrice(basePrice, product.currency ?? "CAD")}
+                {formatPrice(basePrice, product.currency ?? "USD")}
               </span>
             )}
             {allAttrsSelected && (
@@ -431,7 +431,7 @@ export default function ProductPage() {
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-stone-900 truncate">{product.title}</p>
             <p className="text-xs text-stone-500">
-              {formatPrice(effectivePrice, product.currency ?? "CAD")}
+              {formatPrice(effectivePrice, product.currency ?? "USD")}
             </p>
           </div>
           <button

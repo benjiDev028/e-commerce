@@ -197,7 +197,7 @@ export default function OrderDetailPage() {
             Articles ({items.length})
           </p>
           <p className="text-xs text-stone-400">
-            {formatPrice(order.total ?? 0, order.currency ?? "CAD")}
+            {formatPrice(order.total ?? 0, order.currency ?? "USD")}
           </p>
         </div>
         <div className="divide-y divide-stone-50">
@@ -215,12 +215,12 @@ export default function OrderDetailPage() {
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-stone-900 truncate">{item.title_snapshot}</p>
                 <p className="text-xs text-stone-400 mt-0.5">
-                  {formatPrice(item.unit_price_snapshot ?? 0, order.currency ?? "CAD")}
+                  {formatPrice(item.unit_price_snapshot ?? 0, order.currency ?? "USD")}
                   {" × "}{item.qty ?? 1}
                 </p>
               </div>
               <p className="text-sm font-medium text-stone-900 shrink-0">
-                {formatPrice(item.line_total ?? (item.unit_price_snapshot ?? 0) * (item.qty ?? 1), order.currency ?? "CAD")}
+                {formatPrice(item.line_total ?? (item.unit_price_snapshot ?? 0) * (item.qty ?? 1), order.currency ?? "USD")}
               </p>
             </div>
           ))}
@@ -230,15 +230,15 @@ export default function OrderDetailPage() {
         <div className="border-t border-stone-100 px-5 py-4 space-y-2">
           <div className="flex justify-between text-xs text-stone-500">
             <span>Sous-total</span>
-            <span>{formatPrice(order.subtotal ?? order.total ?? 0, order.currency ?? "CAD")}</span>
+            <span>{formatPrice(order.subtotal ?? order.total ?? 0, order.currency ?? "USD")}</span>
           </div>
           <div className="flex justify-between text-xs text-stone-500">
             <span>Livraison</span>
-            <span>{(order.delivery_fee ?? 0) > 0 ? formatPrice(order.delivery_fee, order.currency ?? "CAD") : "Gratuite"}</span>
+            <span>{(order.delivery_fee ?? 0) > 0 ? formatPrice(order.delivery_fee, order.currency ?? "USD") : "Gratuite"}</span>
           </div>
           <div className="flex justify-between text-sm font-semibold text-stone-900 pt-2 border-t border-stone-100">
             <span>Total</span>
-            <span>{formatPrice(order.total ?? 0, order.currency ?? "CAD")}</span>
+            <span>{formatPrice(order.total ?? 0, order.currency ?? "USD")}</span>
           </div>
         </div>
       </div>

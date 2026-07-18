@@ -12,7 +12,7 @@ function fmtDate(iso) {
 }
 
 function fmtPrice(n) {
-  return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" }).format(n ?? 0);
+  return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "USD" }).format(n ?? 0);
 }
 
 const ORDER_STATUS_LABEL = {

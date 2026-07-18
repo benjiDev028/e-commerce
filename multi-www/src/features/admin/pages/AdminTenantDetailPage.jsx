@@ -22,7 +22,7 @@ const STATUS_STYLE = {
 const STATUS_LABEL = { active: "Active", pending: "En attente", suspended: "Suspendue", deleted: "Supprimée" };
 
 function fmtDate(iso) { return new Date(iso).toLocaleDateString("fr-CA", { day: "2-digit", month: "long", year: "numeric" }); }
-function fmt(n) { return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" }).format(parseFloat(n)); }
+function fmt(n) { return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "USD" }).format(parseFloat(n)); }
 
 // ─── Confirm modal ────────────────────────────────────────────────────────────
 
