@@ -150,6 +150,7 @@ class OrderRead(BaseModel):
     model_config = ConfigDict(from_attributes=True, json_encoders={Decimal: float})
 
     id: UUID
+    order_code: str
     user_id: UUID | None
     customer_snapshot: dict | None = None
     tenant_id: int
@@ -182,6 +183,7 @@ class OrderCreateRead(BaseModel):
     model_config = ConfigDict(from_attributes=True, json_encoders={Decimal: float})
 
     id: UUID
+    order_code: str
     user_id: UUID | None
     tenant_id: int
     status: OrderStatus
@@ -205,6 +207,7 @@ class CustomerOrderListItem(BaseModel):
     model_config = ConfigDict(json_encoders={Decimal: float})
 
     id: UUID
+    order_code: str
     tenant_id: int
     tenant_name: str
     status: OrderStatus
@@ -238,6 +241,7 @@ class TenantOrderListItem(BaseModel):
     model_config = ConfigDict(from_attributes=True, json_encoders={Decimal: float})
 
     id: UUID
+    order_code: str
     user_id: UUID | None
     status: OrderStatus
     delivery_method: DeliveryMethod
@@ -302,6 +306,7 @@ class AdminOrderListItem(BaseModel):
     model_config = ConfigDict(json_encoders={Decimal: float})
 
     id: UUID
+    order_code: str
     user_id: UUID | None
     tenant_id: int
     tenant_name: str | None = None

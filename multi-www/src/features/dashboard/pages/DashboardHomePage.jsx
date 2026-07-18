@@ -173,7 +173,7 @@ export default function DashboardHomePage() {
                     className="border-b border-stone-50 last:border-0 hover:bg-stone-50 cursor-pointer transition-colors"
                   >
                     <td className="px-6 py-3.5 text-xs font-medium text-stone-900">
-                      #{String(o.id).slice(-6).toUpperCase()}
+                      #{o.order_code ?? String(o.id).slice(-6).toUpperCase()}
                     </td>
                     <td className="px-6 py-3.5 text-xs text-stone-700">
                       {formatPrice(parseFloat(o.total), o.currency ?? "USD")}

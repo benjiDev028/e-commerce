@@ -156,6 +156,35 @@ async def payment_link_page(
     return HTMLResponse(content=html)
 
 
+@router.get("/pay/{token}/data", include_in_schema=False)
+async def payment_link_data(
+    token: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Données JSON pour la page frontend /pay/:token.
+    Endpoint public (sans auth) — le frontend récupère ici les infos
+    pour auto-soumettre le formulaire MaishaPay Checkout.
+    """
+    service = PaymentService(db)
+    ctx = await service.get_payment_page(token)
+    payment = ctx["payment"]
+    amount_str = f"{float(payment.amount):.2f}"
+    order_ref = str(payment.order_id)[-8:].upper()
+    return {
+        "order_ref": order_ref,
+        "amount": amount_str,
+        "currency": payment.currency,
+        "checkout_url": ctx["checkout_url"],
+        "public_key": ctx["public_key"],
+        "gateway_mode": ctx["gateway_mode"],
+        "callback_url": ctx["callback_url"],
+        "return_url": ctx["return_url"],
+        "transaction_reference": f"order-{payment.order_id}",
+        "description": f"Commande #{order_ref}",
+    }
+
+
 @router.get("/{payment_id}", response_model=PaymentRead)
 async def get_payment(
     payment_id: UUID,
