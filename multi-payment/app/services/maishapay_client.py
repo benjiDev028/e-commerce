@@ -71,7 +71,7 @@ class MaishaPayClient:
             "secretApiKey":         self.secret_key,
             "amount":               float(amount),
             "currency":             currency.upper(),
-            "channel":              "MOBILEMONEY",
+            "chanel":               "MOBILEMONEY",
             "provider":             provider,
             "walletID":             phone,
         }
@@ -96,27 +96,28 @@ class MaishaPayClient:
         else:
             raise RuntimeError(f"MaishaPay inaccessible après retry — ref={transaction_reference}") from last_exc
 
-        # Statut selon la doc MaishaPay v1.0 :
-        # HTTP 200 + APPROVED  → PAID
-        # HTTP 200 + DECLINED  → FAILED  (PIN rejeté, solde insuffisant…)
-        # HTTP 201 + PENDING   → PENDING (délai opérateur rare)
-        # HTTP 400 / DECLINED  → FAILED  (paramètres invalides)
-        maisha_code = resp_json.get("status")  # 200, 201, 400
-        mp_data     = resp_json.get("data", {})
-        mp_status   = mp_data.get("status", "DECLINED")
-        tx_id       = mp_data.get("transactionId")
-        description = mp_data.get("transactionDescription", "")
+        # Réponse réelle MaishaPay v1.0 :
+        # { "status": 200, "data": { "statusCode": 200, "statusDescription": "Accepted",
+        #                            "transactionId": 12345, "transactionDescription": "..." } }
+        # HTTP 200 + statusCode 200 + "Accepted" → PAID
+        # HTTP 400 / autre  → FAILED  (paramètres invalides, credentials erronés…)
+        maisha_code  = resp_json.get("status")        # code HTTP dans le body JSON
+        mp_data      = resp_json.get("data", {})
+        status_code  = mp_data.get("statusCode")
+        status_desc  = (mp_data.get("statusDescription") or "").upper()
+        tx_id        = mp_data.get("transactionId")
+        description  = mp_data.get("transactionDescription", "")
 
-        if maisha_code == 201 or mp_status == "PENDING":
-            status = "PENDING"
-        elif mp_status == "APPROVED":
+        if maisha_code == 200 and status_code == 200 and "ACCEPT" in status_desc:
             status = "PAID"
+        elif maisha_code == 201 or "PENDING" in status_desc:
+            status = "PENDING"
         else:
             status = "FAILED"
 
         logger.info(
-            "MaishaPay ref=%s maisha_code=%s mp_status=%s internal_status=%s tx_id=%s",
-            transaction_reference, maisha_code, mp_status, status, tx_id,
+            "MaishaPay ref=%s http=%s statusCode=%s statusDesc=%s internal=%s tx_id=%s",
+            transaction_reference, maisha_code, status_code, status_desc, status, tx_id,
         )
 
         if status == "FAILED":
