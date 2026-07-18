@@ -465,7 +465,7 @@ function PaymentStep({ payment, onChange, onNext, onBack }) {
         </div>
         {isPayOnDelivery && (
           <p className="text-[11px] text-stone-500 mt-2 bg-stone-50 border border-stone-100 px-3 py-2">
-            Votre paiement sera collecté à la livraison
+            Vous recevrez un lien de paiement MaishaPay par email après confirmation de votre commande.
           </p>
         )}
       </div>
@@ -951,6 +951,8 @@ function SuccessStep({ orderId, payment, paymentStatus, isGuest }) {
       <p className="text-xs text-stone-500 mb-1">
         {isPending
           ? "Votre commande est enregistrée. Le paiement est en cours de confirmation."
+          : isOnDelivery
+          ? "Merci pour votre commande. Un lien de paiement MaishaPay vous a été envoyé par email."
           : "Merci pour votre achat. Vous allez recevoir un email de confirmation."}
       </p>
 
@@ -987,6 +989,16 @@ function SuccessStep({ orderId, payment, paymentStatus, isGuest }) {
               <p className="text-[10px] text-stone-400">Paiement à la livraison</p>
             )}
           </div>
+        </div>
+      )}
+
+      {/* Cas PAY_ON_DELIVERY — instruction email */}
+      {isOnDelivery && (
+        <div className="mx-auto max-w-xs bg-blue-50 border border-blue-100 px-4 py-3 mb-4 text-left">
+          <p className="text-[11px] text-blue-800 font-medium mb-1">Lien de paiement envoyé</p>
+          <p className="text-[10px] text-blue-700 leading-relaxed">
+            Consultez votre boîte email pour retrouver le lien de paiement MaishaPay. Il est valable 7 jours.
+          </p>
         </div>
       )}
 
@@ -1106,14 +1118,20 @@ export default function CheckoutPage() {
       const allOrderIds = checkoutRes.orders?.map((o) => o.order_id) ?? [];
       setOrderId(allOrderIds.length === 1 ? allOrderIds[0] : allOrderIds);
 
-      // 2. Initiation paiement MaishaPay (PAY_NOW + mobile money uniquement)
-      // Une transaction par commande (un PIN par vendor en multi-tenant)
+      // 2. Initiation paiement
+      const customerEmail = isGuest ? guestInfo.email : (user?.email ?? null);
+      const customerName  = isGuest
+        ? `${guestInfo.first_name} ${guestInfo.last_name}`.trim()
+        : user ? `${user.first_name ?? ""} ${user.last_name ?? ""}`.trim() : null;
+
       let finalStatus = null;
+
       if (
         payment.payment_timing === "PAY_NOW" &&
         payment.type === "mobile_money" &&
         checkoutRes.orders?.length > 0
       ) {
+        // PAY_NOW mobile money — push MaishaPay, une transaction par commande
         for (const order of checkoutRes.orders) {
           const payRes = await paymentApi.initiate({
             order_id:       order.order_id,
@@ -1125,10 +1143,34 @@ export default function CheckoutPage() {
             payment_timing: "PAY_NOW",
             phone_number:   `${payment.prefix}${payment.phone}`,
             operator:       payment.operator,
+            customer_email: customerEmail,
+            customer_name:  customerName,
           });
           finalStatus = payRes.status;
           if (payRes.status === "FAILED") break;
         }
+      } else if (
+        payment.payment_timing === "PAY_ON_DELIVERY" &&
+        checkoutRes.orders?.length > 0 &&
+        customerEmail
+      ) {
+        // PAY_ON_DELIVERY — enregistrer le paiement + générer lien + email
+        for (const order of checkoutRes.orders) {
+          await paymentApi.initiate({
+            order_id:       order.order_id,
+            user_id:        user?.id ?? null,
+            tenant_id:      order.tenant_id,
+            amount:         order.subtotal,
+            currency:       currency,
+            payment_method: payment.type === "mobile_money" ? "MOBILE_MONEY" : "CARD",
+            payment_timing: "PAY_ON_DELIVERY",
+            phone_number:   payment.type === "mobile_money" ? `${payment.prefix}${payment.phone}` : null,
+            operator:       payment.type === "mobile_money" ? payment.operator : null,
+            customer_email: customerEmail,
+            customer_name:  customerName,
+          });
+        }
+        finalStatus = "PAY_ON_DELIVERY";
       } else {
         finalStatus = payment.payment_timing === "PAY_NOW" && payment.type === "card"
           ? "CARD_DEMO"
