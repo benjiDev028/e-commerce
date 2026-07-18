@@ -2,6 +2,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
+import httpx
 from fastapi import HTTPException, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -247,7 +248,7 @@ class PaymentService:
     ) -> None:
         """
         Génère un token de lien de paiement pour PAY_ON_DELIVERY,
-        le stocke en DB et envoie l'email via le service notification.
+        le stocke en DB et envoie l'email au client + à l'owner de la boutique.
         """
         token = secrets.token_urlsafe(32)
         expires_at = datetime.now(timezone.utc) + timedelta(days=settings.PAYMENT_LINK_EXPIRY_DAYS)
@@ -266,27 +267,67 @@ class PaymentService:
         order_ref = str(payment.order_id)[-8:].upper()
         customer_name = data.customer_name or "Client"
 
+        common_variables = {
+            "customer_name": customer_name,
+            "order_number": order_ref,
+            "order_id": str(payment.order_id),
+            "amount": str(payment.amount),
+            "currency": payment.currency,
+            "payment_link": pay_url,
+            "expires_days": settings.PAYMENT_LINK_EXPIRY_DAYS,
+        }
+
+        # Email client
         await publish_notification_request({
             "event_type": "payment.link_created",
             "template_key": "payment_link",
             "locale": "fr",
             "channels": ["email"],
             "recipients": {"email": [data.customer_email]},
-            "variables": {
-                "customer_name": customer_name,
-                "order_number": order_ref,
-                "order_id": str(payment.order_id),
-                "amount": str(payment.amount),
-                "currency": payment.currency,
-                "payment_link": pay_url,
-                "expires_days": settings.PAYMENT_LINK_EXPIRY_DAYS,
-            },
+            "variables": common_variables,
         })
 
+        # Email owner de la boutique
+        owner_email = await self._fetch_owner_email(data.tenant_id)
+        if owner_email:
+            await publish_notification_request({
+                "event_type": "payment.link_owner_notification",
+                "template_key": "payment_link_owner",
+                "locale": "fr",
+                "channels": ["email"],
+                "recipients": {"email": [owner_email]},
+                "variables": common_variables,
+            })
+            logger.info(
+                "Notification owner envoyée order_id=%s owner_email=%s",
+                payment.order_id, owner_email,
+            )
+        else:
+            logger.warning(
+                "Owner email introuvable pour tenant_id=%s — notification owner ignorée",
+                data.tenant_id,
+            )
+
         logger.info(
-            "Lien de paiement généré order_id=%s email=%s expires_at=%s",
+            "Lien de paiement généré order_id=%s customer_email=%s expires_at=%s",
             payment.order_id, data.customer_email, expires_at.date(),
         )
+
+    async def _fetch_owner_email(self, tenant_id: int) -> str | None:
+        """Récupère l'email de l'owner via le service tenant (non bloquant)."""
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                resp = await client.get(
+                    f"{settings.TENANT_URL}/tenants/{tenant_id}/notification-contact"
+                )
+                if resp.status_code == 200:
+                    return resp.json().get("owner_email")
+        except Exception as exc:
+            logger.warning(
+                "Impossible de récupérer l'email owner tenant_id=%s: %s",
+                tenant_id, exc,
+            )
+        return None
 
     async def get_payment_page(self, token: str) -> dict:
         """
