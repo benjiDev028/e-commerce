@@ -17,6 +17,9 @@ import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
+import logoMpesa  from "../../../assets/logo/m-pesa.png";
+import logoAirtel from "../../../assets/logo/airtel-money.png";
+import logoOrange from "../../../assets/logo/orange-money.png";
 
 const STEPS = ["Adresse", "Paiement", "Confirmation", "Succès"];
 
@@ -67,23 +70,18 @@ const COUNTRIES = [
 ];
 
 const OPERATORS_MAP = {
-  mpesa:  { id: "mpesa",  name: "M-Pesa",       abbr: "M-PESA",  color: "#00A651", textColor: "#fff" },
-  airtel: { id: "airtel", name: "Airtel Money",  abbr: "Airtel",  color: "#E40000", textColor: "#fff" },
-  orange: { id: "orange", name: "Orange Money",  abbr: "Orange",  color: "#FF6600", textColor: "#fff" },
+  mpesa:  { id: "mpesa",  name: "M-Pesa",      logo: logoMpesa  },
+  airtel: { id: "airtel", name: "Airtel Money", logo: logoAirtel },
+  orange: { id: "orange", name: "Orange Money", logo: logoOrange },
 };
 
 // ─── Logo helpers ────────��────────────────────────────────────────────────────
 
 function OperatorLogo({ op, size = "md" }) {
-  const cls = size === "sm"
-    ? "w-10 h-7 text-[8px]"
-    : "w-16 h-11 text-[10px]";
+  const cls = size === "sm" ? "w-10 h-7" : "w-16 h-11";
   return (
-    <div
-      className={cn("rounded flex items-center justify-center font-bold tracking-wide shrink-0", cls)}
-      style={{ background: op.color, color: op.textColor }}
-    >
-      {op.abbr}
+    <div className={cn("rounded border border-stone-100 bg-white flex items-center justify-center shrink-0 overflow-hidden", cls)}>
+      <img src={op.logo} alt={op.name} className="w-full h-full object-contain p-0.5" />
     </div>
   );
 }
