@@ -8,7 +8,7 @@ import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 
 export default function CartPage() {
   const navigate   = useNavigate();
-  const { data, isLoading } = useCartQuery();
+  const { data, isLoading, isError } = useCartQuery();
   const addToCart  = useAddToCart();
   const removeItem = useRemoveCartItem();
   const updateQty  = useUpdateCartItemQty();
@@ -36,8 +36,8 @@ export default function CartPage() {
     });
   };
 
-  const allItems = data?.tenants?.flatMap((t) => t.items) ?? [];
-  const total = data?.total ?? 0;
+  const allItems = !isError ? (data?.tenants?.flatMap((t) => t.items) ?? []) : [];
+  const total = !isError ? (data?.total ?? 0) : 0;
   const currency = data?.currency ?? "USD";
   const hasOutOfStock = allItems.some(
     (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty
