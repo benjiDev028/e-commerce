@@ -10,7 +10,6 @@ import {
   Loader2,
 } from "lucide-react";
 import { adminProductApi, adminCategoryApi } from "../../../lib/api/admin.api";
-import { cn } from "../../../utils/cn";
 import StatusBadge from "../../../components/ui/StatusBadge";
 
 const STATUS_OPTIONS = [
@@ -18,10 +17,6 @@ const STATUS_OPTIONS = [
   { value: "INACTIVE", label: "Inactif" },
   { value: "DELETED",  label: "Supprimé" },
 ];
-
-function fmt(n) {
-  return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" }).format(parseFloat(n));
-}
 
 // ─── Image card ───────────────────────────────────────────────────────────────
 
@@ -41,7 +36,7 @@ function ImageCard({ image, productId, onDeleted }) {
     <div className="relative group border border-stone-200 overflow-hidden bg-stone-50">
       <img
         src={image.url}
-        alt={`image ${image.sort_order}`}
+        alt={`vue ${image.sort_order}`}
         className="w-full h-32 object-cover"
       />
       {image.sort_order === 1 && (
