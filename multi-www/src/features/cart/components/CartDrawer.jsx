@@ -7,6 +7,7 @@ import { useCartQuery, useAddToCart, useRemoveCartItem, useUpdateCartItemQty } f
 import { formatPrice } from "../../../utils/formatPrice";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
+import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 
 const FREE_SHIPPING = 75;
 
@@ -150,7 +151,7 @@ export default function CartDrawer() {
                   <div className="w-16 h-20 bg-stone-100 shrink-0 overflow-hidden">
                     {item.image_snapshot ? (
                       <img
-                        src={item.image_snapshot}
+                        src={resolveImageUrl(item.image_snapshot)}
                         alt={item.title_snapshot}
                         className="w-full h-full object-cover"
                       />

@@ -8,6 +8,7 @@ import { useAddToCart } from "../../hooks/useCart";
 import { useQuickViewStore } from "../../store/quickViewStore";
 import { formatPrice } from "../../utils/formatPrice";
 import { toSlug } from "../../utils/toSlug";
+import { resolveImageUrl } from "../../utils/resolveImageUrl";
 import { ROUTES } from "../../constants/routes";
 
 export default function QuickViewModal() {
@@ -89,7 +90,7 @@ export default function QuickViewModal() {
             <div className="sm:w-2/5 aspect-[3/4] bg-stone-50 shrink-0">
               {product.main_image ? (
                 <img
-                  src={product.main_image}
+                  src={resolveImageUrl(product.main_image)}
                   alt={product.title}
                   className="w-full h-full object-cover"
                 />
