@@ -58,6 +58,10 @@ module.exports = {
           "0%":   { opacity: "0", transform: "scale(0.96)" },
           "100%": { opacity: "1", transform: "scale(1)" },
         },
+        stepEnter: {
+          "0%":   { opacity: "0", transform: "translateY(6px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
       },
       animation: {
         "fade-in-up":   "fadeInUp 0.65s ease-out forwards",
@@ -65,6 +69,7 @@ module.exports = {
         "marquee":      "marquee 30s linear infinite",
         "marquee-slow": "marquee 55s linear infinite",
         "scale-in":     "scaleIn 0.5s ease-out forwards",
+        "step-enter":   "stepEnter 0.18s ease-out forwards",
       },
       // ─── Système z-index centralisé ─────────────────────────────────────
       zIndex: {
