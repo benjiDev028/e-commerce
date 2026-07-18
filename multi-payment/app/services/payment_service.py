@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -6,7 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.events import publish_event
+from app.core.events import publish_event, publish_notification_request
 from app.core.logging import get_logger
 from app.db.models.payment import Payment
 from app.db.schemas.payment import (
@@ -91,6 +92,16 @@ class PaymentService:
         # MaishaPay v1.0 est synchrone : on obtient le statut final immédiatement
         if payment_timing == "PAY_NOW":
             await self._initiate_provider(created, data)
+
+        # PAY_ON_DELIVERY : génère un lien de paiement et envoie par email (non bloquant)
+        if payment_timing == "PAY_ON_DELIVERY" and data.customer_email:
+            try:
+                await self._generate_payment_link(created, data)
+            except Exception as exc:
+                logger.error(
+                    "Génération lien paiement échouée order_id=%s: %s",
+                    data.order_id, exc,
+                )
 
         return created
 
@@ -228,6 +239,91 @@ class PaymentService:
                 "amount": str(payment.amount),
                 "currency": payment.currency,
             })
+
+    # ─── Payment link ─────────────────────────────────────────────────────────
+
+    async def _generate_payment_link(
+        self, payment: Payment, data: PaymentInitiateRequest
+    ) -> None:
+        """
+        Génère un token de lien de paiement pour PAY_ON_DELIVERY,
+        le stocke en DB et envoie l'email via le service notification.
+        """
+        token = secrets.token_urlsafe(32)
+        expires_at = datetime.now(timezone.utc) + timedelta(days=settings.PAYMENT_LINK_EXPIRY_DAYS)
+
+        async with self.db.begin():
+            payment.payment_link_token = token
+            payment.payment_link_expires_at = expires_at
+            await self.repository.save(payment)
+            await self.repository.add_event(
+                payment.id,
+                "payment.link_created",
+                {"customer_email": data.customer_email},
+            )
+
+        pay_url = f"{settings.PAYMENT_LINK_BASE_URL}/v1/payments/pay/{token}"
+        order_ref = str(payment.order_id)[-8:].upper()
+        customer_name = data.customer_name or "Client"
+
+        await publish_notification_request({
+            "event_type": "payment.link_created",
+            "template_key": "payment_link",
+            "locale": "fr",
+            "channels": ["email"],
+            "recipients": {"email": [data.customer_email]},
+            "variables": {
+                "customer_name": customer_name,
+                "order_number": order_ref,
+                "order_id": str(payment.order_id),
+                "amount": str(payment.amount),
+                "currency": payment.currency,
+                "payment_link": pay_url,
+                "expires_days": settings.PAYMENT_LINK_EXPIRY_DAYS,
+            },
+        })
+
+        logger.info(
+            "Lien de paiement généré order_id=%s email=%s expires_at=%s",
+            payment.order_id, data.customer_email, expires_at.date(),
+        )
+
+    async def get_payment_page(self, token: str) -> dict:
+        """
+        Vérifie le token, enregistre l'accès, retourne les données pour
+        construire la page de redirection vers Maishapay Checkout.
+        """
+        from sqlalchemy import select
+        result = await self.db.execute(
+            select(Payment).where(Payment.payment_link_token == token)
+        )
+        payment = result.scalar_one_or_none()
+
+        if not payment:
+            raise HTTPException(status_code=404, detail="Lien de paiement invalide")
+
+        if payment.payment_link_expires_at and datetime.now(timezone.utc) > payment.payment_link_expires_at:
+            raise HTTPException(status_code=410, detail="Lien de paiement expiré")
+
+        if payment.status in ("PAID", "FAILED", "EXPIRED"):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Ce paiement est déjà {payment.status.lower()}",
+            )
+
+        # Enregistrer l'accès (première fois seulement)
+        if not payment.payment_link_accessed_at:
+            payment.payment_link_accessed_at = datetime.now(timezone.utc)
+            await self.db.commit()
+
+        return {
+            "payment": payment,
+            "checkout_url": settings.MAISHAPAY_CHECKOUT_URL,
+            "public_key": settings.MAISHAPAY_PUBLIC_KEY,
+            "gateway_mode": settings.MAISHAPAY_GATEWAY_MODE,
+            "callback_url": f"{settings.PAYMENT_LINK_BASE_URL}/v1/payments/webhook/maishapay",
+            "return_url": f"{settings.FRONTEND_URL}/orders",
+        }
 
     def _check_access(self, payment: Payment, actor: dict) -> None:
         role = actor.get("role")

@@ -17,6 +17,8 @@ class PaymentInitiateRequest(BaseModel):
     phone_number: Optional[str] = None
     operator: Optional[str] = None   # "mpesa", "mtn", "orange"...
     card_type: Optional[str] = None  # "visa" | "mastercard" (demo)
+    customer_email: Optional[str] = None  # pour envoyer le lien par email (PAY_ON_DELIVERY)
+    customer_name: Optional[str] = None
 
 
 class PaymentRead(BaseModel):

@@ -32,6 +32,43 @@ async def _get_publisher_connection():
     return _publisher_connection
 
 
+async def publish_notification_request(payload: dict) -> None:
+    """
+    Publie un NotificationRequest sur l'exchange notification.events
+    (routing key notification.requested) pour que le service notification l'envoie.
+    """
+    if not settings.RABBITMQ_URL:
+        logger.warning("RABBITMQ_URL non défini — notification non publiée")
+        return
+
+    try:
+        import aio_pika
+
+        connection = await _get_publisher_connection()
+        channel = await connection.channel()
+        exchange = await channel.declare_exchange(
+            settings.NOTIFICATION_EXCHANGE,
+            aio_pika.ExchangeType.TOPIC,
+            durable=True,
+        )
+        body = json.dumps(payload).encode()
+        await exchange.publish(
+            aio_pika.Message(
+                body=body,
+                content_type="application/json",
+                delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+                headers={"x-attempt": 1},
+            ),
+            routing_key=settings.NOTIFICATION_ROUTING_KEY,
+        )
+        logger.info("NotificationRequest publié template_key=%s", payload.get("template_key"))
+
+    except Exception as e:
+        logger.warning("Impossible de publier la notification: %s", e)
+        global _publisher_connection
+        _publisher_connection = None
+
+
 async def publish_event(event_type: str, payload: dict) -> None:
     """Publie un event JSON sur l'exchange 'notifications' de RabbitMQ."""
     if not settings.RABBITMQ_URL:
