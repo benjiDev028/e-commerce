@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     NOTIFICATION_ROUTING_KEY: str = "notification.requested"
 
     # ----------------------
+    # Services internes
+    # ----------------------
+    TENANT_URL: str = "http://multi_tenant:9001"
+
+    # ----------------------
     # CORS
     # ----------------------
     ALLOWED_ORIGINS: list[str] = ["*"]
