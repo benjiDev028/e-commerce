@@ -15,6 +15,7 @@ import { cartApi } from "../../../lib/api/cart.api";
 import { paymentApi } from "../../../lib/api/payment.api";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
+import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
 
 const STEPS = ["Adresse", "Paiement", "Confirmation", "Succès"];
@@ -774,7 +775,7 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onC
             <div key={item.id} className="flex items-center gap-4 px-4 py-3">
               <div className="w-10 h-10 bg-stone-100 shrink-0 overflow-hidden">
                 {item.image_snapshot ? (
-                  <img src={item.image_snapshot} alt={item.title_snapshot} className="w-full h-full object-cover" />
+                  <img src={resolveImageUrl(item.image_snapshot)} alt={item.title_snapshot} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
                     <Package size={14} strokeWidth={1} className="text-stone-300" />
