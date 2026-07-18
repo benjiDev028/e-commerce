@@ -36,9 +36,11 @@ async def get_active_cart(
     Read the active cart with items grouped by tenant.
 
     The cart is resolved from the authenticated user_id or from X-Cart-Token.
+    When the user is authenticated but no user-linked cart exists (e.g. merge
+    failed on login), the service falls back to the guest cart via cart_token.
     Tenant names are fetched from Tenant-service.
     """
-    cart_token = None if current_user else (x_cart_token.strip() if x_cart_token else None)
+    cart_token = x_cart_token.strip() if x_cart_token else None
     service = CartService(db)
     return await service.get_active_cart_details(
         user_id=current_user,
@@ -130,15 +132,17 @@ async def checkout_cart(
     Checkout a cart. Requires either a JWT (authenticated user) or an
     X-Cart-Token (guest). Orders are created per tenant through Order-service
     and rolled back if one creation fails.
+
+    For authenticated users, cart_token is passed as a fallback: if the user has
+    no active user-linked cart (e.g. merge failed on login), the service falls
+    back to the guest cart identified by cart_token.
     """
-    cart_token: str | None = None
-    if current_user is None:
-        cart_token = x_cart_token.strip() if x_cart_token else None
-        if not cart_token:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Authentication required or guest cart token missing",
-            )
+    cart_token = x_cart_token.strip() if x_cart_token else None
+    if current_user is None and not cart_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required or guest cart token missing",
+        )
 
     service = CartService(db)
     return await service.checkout(
@@ -161,7 +165,7 @@ async def add_cart_item(
     The cart is resolved from the authenticated user_id or from X-Cart-Token.
     Product tenant, title, price and currency are always fetched from Catalog.
     """
-    cart_token = None if current_user else (x_cart_token.strip() if x_cart_token else None)
+    cart_token = x_cart_token.strip() if x_cart_token else None
     service = CartService(db)
     item = await service.add_item(
         user_id=current_user,
@@ -189,7 +193,7 @@ async def delete_cart_item(
 
     Ownership is checked through the active cart before deletion.
     """
-    cart_token = None if current_user else (x_cart_token.strip() if x_cart_token else None)
+    cart_token = x_cart_token.strip() if x_cart_token else None
     service = CartService(db)
     await service.remove_item(
         user_id=current_user,
@@ -217,7 +221,7 @@ async def update_cart_item_quantity(
     qty=0 deletes the item. Ownership is checked through the active cart.
     Stock is checked through Catalog-service only when quantity increases.
     """
-    cart_token = None if current_user else (x_cart_token.strip() if x_cart_token else None)
+    cart_token = x_cart_token.strip() if x_cart_token else None
     service = CartService(db)
     item = await service.update_item_quantity(
         user_id=current_user,
