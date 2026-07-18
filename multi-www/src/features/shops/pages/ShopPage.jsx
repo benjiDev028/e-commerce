@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { shopApi } from "../../../lib/api/shop.api";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
+import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { useAddToCart } from "../../../hooks/useCart";
 import WishlistButton from "../../../components/ui/WishlistButton";
 
@@ -40,7 +41,7 @@ function ProductCard({ product, shopSlug }) {
         <Link to={productUrl} className="block w-full h-full">
           {product.main_image ? (
             <img
-              src={product.main_image}
+              src={resolveImageUrl(product.main_image)}
               alt={product.title}
               className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             />

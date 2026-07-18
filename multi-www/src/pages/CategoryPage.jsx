@@ -10,6 +10,7 @@ import { ROUTES } from "../constants/routes";
 import { formatPrice } from "../utils/formatPrice";
 import { toSlug } from "../utils/toSlug";
 import { cn } from "../utils/cn";
+import { resolveImageUrl } from "../utils/resolveImageUrl";
 import WishlistButton from "../components/ui/WishlistButton";
 
 import imgMode    from "../assets/images/categories/Mode.png";
@@ -59,7 +60,7 @@ function ProductCard({ product }) {
         <Link to={productUrl} className="block w-full h-full">
           {product.main_image ? (
             <img
-              src={product.main_image}
+              src={resolveImageUrl(product.main_image)}
               alt={product.title}
               className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             />

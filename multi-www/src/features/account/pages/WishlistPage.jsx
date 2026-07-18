@@ -5,6 +5,7 @@ import { useWishlistStore } from "../../../store/wishlistStore";
 import { useAddToCart } from "../../../hooks/useCart";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
+import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { toSlug } from "../../../utils/toSlug";
 import WishlistButton from "../../../components/ui/WishlistButton";
 
@@ -66,7 +67,7 @@ export default function WishlistPage() {
                 <Link to={productUrl} className="block w-full h-full">
                   {product.main_image ? (
                     <img
-                      src={product.main_image}
+                      src={resolveImageUrl(product.main_image)}
                       alt={product.title}
                       className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                     />

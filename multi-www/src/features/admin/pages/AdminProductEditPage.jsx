@@ -10,6 +10,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { adminProductApi, adminCategoryApi } from "../../../lib/api/admin.api";
+import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import StatusBadge from "../../../components/ui/StatusBadge";
 
 const STATUS_OPTIONS = [
@@ -35,7 +36,7 @@ function ImageCard({ image, productId, onDeleted }) {
   return (
     <div className="relative group border border-stone-200 overflow-hidden bg-stone-50">
       <img
-        src={image.url}
+        src={resolveImageUrl(image.url)}
         alt={`vue ${image.sort_order}`}
         className="w-full h-32 object-cover"
       />
