@@ -93,7 +93,7 @@ function ProductCard({ product, shopSlug }) {
         </p>
       </Link>
       <p className="text-sm text-stone-500 mt-0.5">
-        {formatPrice(parseFloat(product.price), product.currency ?? "CAD")}
+        {formatPrice(parseFloat(product.price), product.currency ?? "USD")}
       </p>
     </div>
   );

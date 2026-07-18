@@ -38,7 +38,7 @@ export default function CartPage() {
 
   const allItems = data?.tenants?.flatMap((t) => t.items) ?? [];
   const total = data?.total ?? 0;
-  const currency = data?.currency ?? "CAD";
+  const currency = data?.currency ?? "USD";
   const hasOutOfStock = allItems.some(
     (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty
   );
