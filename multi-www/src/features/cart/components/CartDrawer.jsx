@@ -54,7 +54,7 @@ export default function CartDrawer() {
 
   const allItems = data?.tenants?.flatMap((t) => t.items) ?? [];
   const total    = data?.total ?? 0;
-  const currency = data?.currency ?? "CAD";
+  const currency = data?.currency ?? "USD";
   const remaining = Math.max(0, FREE_SHIPPING - total);
   const progress  = Math.min(100, (total / FREE_SHIPPING) * 100);
   // Bloque le checkout si un article a un stock inférieur à la quantité demandée

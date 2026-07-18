@@ -114,15 +114,15 @@ export default function QuickViewModal() {
               {product.min_variant_price ? (
                 <div className="flex items-baseline gap-2 mb-4">
                   <p className="text-lg font-semibold text-stone-900">
-                    {formatPrice(product.min_variant_price, product.currency ?? "CAD")}
+                    {formatPrice(product.min_variant_price, product.currency ?? "USD")}
                   </p>
                   <p className="text-sm text-stone-400 line-through">
-                    {formatPrice(product.price, product.currency ?? "CAD")}
+                    {formatPrice(product.price, product.currency ?? "USD")}
                   </p>
                 </div>
               ) : (
                 <p className="text-lg font-semibold text-stone-900 mb-4">
-                  {formatPrice(product.price, product.currency ?? "CAD")}
+                  {formatPrice(product.price, product.currency ?? "USD")}
                 </p>
               )}
               {product.description && (

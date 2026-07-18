@@ -53,7 +53,7 @@ function formatShortDate(iso) {
 
 export default function DashboardFinancesPage() {
   const navigate  = useNavigate();
-  const currency  = "CAD";
+  const currency  = "USD";
   const volume    = 0;
   const current   = getCurrentTier(volume);
   const next      = getNextTier(volume);

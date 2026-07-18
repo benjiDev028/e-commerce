@@ -16,7 +16,7 @@ import { useDebounce } from "../../../hooks/useDebounce";
 const STATUS_LABEL = { ACTIVE: "Actif", INACTIVE: "Inactif", DELETED: "Supprimé" };
 
 function fmt(n) {
-  return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" }).format(parseFloat(n));
+  return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "USD" }).format(parseFloat(n));
 }
 function fmtDate(iso) {
   return new Date(iso).toLocaleDateString("fr-CA", { day: "2-digit", month: "short", year: "numeric" });
