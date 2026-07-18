@@ -141,7 +141,7 @@ export default function AdminOrdersPage() {
                 <tr key={o.id} className="hover:bg-stone-50 transition-colors">
                   <td className="px-5 py-3.5">
                     <span className="text-xs font-mono font-medium text-stone-900">
-                      #{o.id.slice(-8).toUpperCase()}
+                      #{o.order_code ?? o.id.slice(-8).toUpperCase()}
                     </span>
                   </td>
                   <td className="px-5 py-3.5">

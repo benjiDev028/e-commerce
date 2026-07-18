@@ -18,6 +18,7 @@ class CreatedOrder(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     order_id: UUID
+    order_code: str | None = None
     status: str
 
 

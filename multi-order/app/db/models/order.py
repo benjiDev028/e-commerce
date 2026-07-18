@@ -64,6 +64,7 @@ class Order(Base):
     )
 
     id = Column(String(length=36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    order_code = Column(String(length=8), unique=True, nullable=False)
     user_id = Column(String(length=36), nullable=True)
     tenant_id = Column(BigInteger, nullable=False)
     tenant_name_snapshot = Column(String(length=255), nullable=False)

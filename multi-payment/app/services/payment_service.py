@@ -263,8 +263,8 @@ class PaymentService:
                 {"customer_email": data.customer_email},
             )
 
-        pay_url = f"{settings.PAYMENT_LINK_BASE_URL}/v1/payments/pay/{token}"
-        order_ref = str(payment.order_id)[-8:].upper()
+        pay_url = f"{settings.FRONTEND_URL}/pay/{token}"
+        order_ref = data.order_code or str(payment.order_id)[-8:].upper()
         customer_name = data.customer_name or "Client"
 
         common_variables = {

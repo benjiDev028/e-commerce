@@ -92,6 +92,7 @@ class CartCheckoutRequest(BaseModel):
 
 class CartCheckoutOrderRead(BaseModel):
     order_id: UUID
+    order_code: str | None = None
     tenant_id: int
     tenant_name: str
     subtotal: float
