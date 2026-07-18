@@ -86,12 +86,25 @@ class CartService:
         cart_token: str | None = None,
         lock: bool = False,
     ) -> Cart:
+        cart: Cart | None = None
+
         if user_id:
             cart = await self.repository.get_active_by_user(str(user_id), lock=lock)
+            if not cart and cart_token:
+                # Fallback : l'utilisateur est authentifié mais aucun panier lié à
+                # son user_id n'existe — cela arrive quand la fusion du panier guest
+                # a échoué silencieusement lors de la connexion.
+                # On n'accepte que les paniers sans propriétaire (user_id IS NULL)
+                # pour éviter qu'un utilisateur accède au panier d'un autre.
+                guest = await self.repository.get_active_by_token(cart_token, lock=lock)
+                if guest and guest.user_id is None:
+                    logger.info(
+                        f"resolve_active_cart: fallback to guest cart id={guest.id} "
+                        f"for user {str(user_id)[:8]}… (merge must have failed on login)"
+                    )
+                    cart = guest
         elif cart_token:
             cart = await self.repository.get_active_by_token(cart_token, lock=lock)
-        else:
-            cart = None
 
         if not cart:
             raise HTTPException(
