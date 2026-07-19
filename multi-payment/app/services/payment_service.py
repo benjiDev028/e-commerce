@@ -177,6 +177,22 @@ class PaymentService:
                     "currency": payment.currency,
                 })
 
+                if new_status == "PAID" and data.customer_email:
+                    await publish_notification_request({
+                        "event_type": "payment.confirmed",
+                        "template_key": "payment_confirmed",
+                        "locale": "fr",
+                        "channels": ["email"],
+                        "recipients": {"email": [data.customer_email]},
+                        "variables": {
+                            "customer_name": data.customer_name or "Client",
+                            "order_number": data.order_code or str(payment.order_id)[-8:].upper(),
+                            "amount": str(payment.amount),
+                            "currency": payment.currency,
+                            "operator": data.operator or "",
+                        },
+                    })
+
             elif payment.payment_method == "CARD":
                 async with self.db.begin():
                     payment.status = "PENDING"
@@ -193,6 +209,20 @@ class PaymentService:
                 "order_id": payment.order_id,
                 "payment_id": payment.id,
             })
+            if data.customer_email:
+                await publish_notification_request({
+                    "event_type": "payment.failed",
+                    "template_key": "payment_failed",
+                    "locale": "fr",
+                    "channels": ["email"],
+                    "recipients": {"email": [data.customer_email]},
+                    "variables": {
+                        "customer_name": data.customer_name or "Client",
+                        "order_number": data.order_code or str(payment.order_id)[-8:].upper(),
+                        "amount": str(payment.amount),
+                        "currency": payment.currency,
+                    },
+                })
 
         except Exception as exc:
             logger.error("Initiation MaishaPay échouée order_id=%s: %s", payment.order_id, exc)
