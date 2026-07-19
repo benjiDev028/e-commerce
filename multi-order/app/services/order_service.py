@@ -570,12 +570,14 @@ class OrderService:
 
     async def _notify_order_created(self, order: Order) -> None:
         contact, owner = await self._get_tenant_owner_contact(order)
-        await self.notifications.send_order_email(
-            order=order,
-            event_type="order.created",
-            template_key="order_created",
-            variables=_shop_contact_variables(owner),
-        )
+        # PAY_NOW : l'email client est envoyé par le payment service après confirmation du paiement
+        if order.payment_timing != "PAY_NOW":
+            await self.notifications.send_order_email(
+                order=order,
+                event_type="order.created",
+                template_key="order_created",
+                variables=_shop_contact_variables(owner),
+            )
         await self._notify_tenant_order_received(order, contact=contact, owner=owner)
 
     async def _notify_tenant_order_received(
