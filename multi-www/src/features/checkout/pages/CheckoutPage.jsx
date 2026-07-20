@@ -1390,13 +1390,15 @@ export default function CheckoutPage() {
       queryClient.invalidateQueries({ queryKey: ["cart"] });
       setStep(3);
     } catch (err) {
-      if (err?.response?.status === 409) {
+      if (err?.response?.status === 409 && !checkoutRes) {
+        // 409 avant checkout = stock insuffisant → retour panier
         toast.error(
           "Stock insuffisant — certains produits ne sont plus disponibles",
           { duration: 6000 }
         );
         navigate(ROUTES.CART);
       } else if (checkoutRes) {
+        // Checkout OK mais paiement échoué (ou 409 paiement déjà existant)
         setPaymentStatus("FAILED");
         queryClient.invalidateQueries({ queryKey: ["cart"] });
         setStep(3);
