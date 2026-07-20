@@ -48,6 +48,7 @@ class Payment(Base):
     expires_at = Column(DateTime(timezone=True), nullable=True)
     paid_at = Column(DateTime(timezone=True), nullable=True)
     metadata_ = Column(JSONB(none_as_null=True), nullable=True)
+    order_code = Column(String(8), nullable=True)
     payment_link_token = Column(String(64), nullable=True, unique=True)
     payment_link_expires_at = Column(DateTime(timezone=True), nullable=True)
     payment_link_accessed_at = Column(DateTime(timezone=True), nullable=True)
