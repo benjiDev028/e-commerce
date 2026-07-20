@@ -336,25 +336,43 @@ class ProductRepository:
             raise RuntimeError("Database error while fetching admin products") from e
 
     async def decrement_stock_batch(self, items: list[dict]) -> None:
-        """Décrémente le stock de plusieurs produits de façon atomique.
-        items: list of {product_id: UUID, qty: int}
-        Lève ValueError si le stock est insuffisant pour l'un des produits.
+        """Décrémente le stock de façon atomique.
+        items: list of {product_id: UUID, qty: int, variant_id?: UUID}
+        - variant_id présent → décrémente product_variants.stock
+        - variant_id absent  → décrémente products.stock
+        Lève ValueError si le stock est insuffisant pour l'un des items.
         """
         try:
             async with self.db.begin_nested():
                 for item in items:
-                    stmt = (
-                        update(Product)
-                        .where(Product.id == item["product_id"])
-                        .where(Product.stock >= item["qty"])
-                        .values(stock=Product.stock - item["qty"])
-                        .execution_options(synchronize_session="fetch")
-                    )
-                    result = await self.db.execute(stmt)
-                    if result.rowcount == 0:
-                        raise ValueError(
-                            f"Stock insuffisant pour le produit {item['product_id']}"
+                    qty = item["qty"]
+                    variant_id = item.get("variant_id")
+                    if variant_id:
+                        stmt = (
+                            update(ProductVariant)
+                            .where(ProductVariant.id == variant_id)
+                            .where(ProductVariant.stock >= qty)
+                            .values(stock=ProductVariant.stock - qty)
+                            .execution_options(synchronize_session="fetch")
                         )
+                        result = await self.db.execute(stmt)
+                        if result.rowcount == 0:
+                            raise ValueError(
+                                f"Stock insuffisant pour la variante {variant_id}"
+                            )
+                    else:
+                        stmt = (
+                            update(Product)
+                            .where(Product.id == item["product_id"])
+                            .where(Product.stock >= qty)
+                            .values(stock=Product.stock - qty)
+                            .execution_options(synchronize_session="fetch")
+                        )
+                        result = await self.db.execute(stmt)
+                        if result.rowcount == 0:
+                            raise ValueError(
+                                f"Stock insuffisant pour le produit {item['product_id']}"
+                            )
             await self.db.commit()
         except ValueError:
             await self.db.rollback()
@@ -366,17 +384,27 @@ class ProductRepository:
 
     async def restore_stock_batch(self, items: list[dict]) -> None:
         """Réincrémente le stock après annulation de commande.
-        items: list of {product_id: UUID, qty: int}
+        items: list of {product_id: UUID, qty: int, variant_id?: UUID}
         """
         try:
             async with self.db.begin_nested():
                 for item in items:
-                    stmt = (
-                        update(Product)
-                        .where(Product.id == item["product_id"])
-                        .values(stock=Product.stock + item["qty"])
-                        .execution_options(synchronize_session="fetch")
-                    )
+                    qty = item["qty"]
+                    variant_id = item.get("variant_id")
+                    if variant_id:
+                        stmt = (
+                            update(ProductVariant)
+                            .where(ProductVariant.id == variant_id)
+                            .values(stock=ProductVariant.stock + qty)
+                            .execution_options(synchronize_session="fetch")
+                        )
+                    else:
+                        stmt = (
+                            update(Product)
+                            .where(Product.id == item["product_id"])
+                            .values(stock=Product.stock + qty)
+                            .execution_options(synchronize_session="fetch")
+                        )
                     await self.db.execute(stmt)
             await self.db.commit()
         except SQLAlchemyError as e:
