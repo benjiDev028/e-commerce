@@ -77,9 +77,16 @@ class CatalogClient:
         return product
 
     async def decrement_stock_batch(self, items: list[dict]) -> None:
-        """items: [{"product_id": str, "qty": int}] — bloquant, lève une exception en cas d'échec."""
+        """items: [{"product_id": str, "qty": int, "variant_id"?: str}] — bloquant, lève une exception en cas d'échec."""
         url = f"{self.base_url}/internal/products/stock/decrement"
-        payload = [{"product_id": str(i["product_id"]), "qty": i["qty"]} for i in items]
+        payload = [
+            {
+                "product_id": str(i["product_id"]),
+                "qty": i["qty"],
+                **({"variant_id": str(i["variant_id"])} if i.get("variant_id") else {}),
+            }
+            for i in items
+        ]
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
                 response = await client.post(url, json=payload)
@@ -105,7 +112,14 @@ class CatalogClient:
     async def restore_stock_batch(self, items: list[dict]) -> None:
         """Restaure le stock (rollback) — best-effort, ne bloque pas en cas d'échec."""
         url = f"{self.base_url}/internal/products/stock/restore"
-        payload = [{"product_id": str(i["product_id"]), "qty": i["qty"]} for i in items]
+        payload = [
+            {
+                "product_id": str(i["product_id"]),
+                "qty": i["qty"],
+                **({"variant_id": str(i["variant_id"])} if i.get("variant_id") else {}),
+            }
+            for i in items
+        ]
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
                 response = await client.post(url, json=payload)
