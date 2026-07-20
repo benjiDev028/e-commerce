@@ -45,6 +45,10 @@ export default function AppLayout() {
   useInactivityTimer(20);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
+  useEffect(() => {
     if (!isHome) return;
     setScrolled(false);
     const handleScroll = () => setScrolled(window.scrollY > 80);
