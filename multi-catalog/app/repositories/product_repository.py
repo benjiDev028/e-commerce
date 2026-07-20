@@ -348,6 +348,7 @@ class ProductRepository:
                     qty = item["qty"]
                     variant_id = item.get("variant_id")
                     if variant_id:
+                        # Décrémente la variante
                         stmt = (
                             update(ProductVariant)
                             .where(ProductVariant.id == variant_id)
@@ -360,6 +361,13 @@ class ProductRepository:
                             raise ValueError(
                                 f"Stock insuffisant pour la variante {variant_id}"
                             )
+                        # Synchronise le stock agrégé du produit parent
+                        await self.db.execute(
+                            update(Product)
+                            .where(Product.id == item["product_id"])
+                            .values(stock=Product.stock - qty)
+                            .execution_options(synchronize_session="fetch")
+                        )
                     else:
                         stmt = (
                             update(Product)
@@ -392,20 +400,27 @@ class ProductRepository:
                     qty = item["qty"]
                     variant_id = item.get("variant_id")
                     if variant_id:
-                        stmt = (
+                        # Restaure la variante
+                        await self.db.execute(
                             update(ProductVariant)
                             .where(ProductVariant.id == variant_id)
                             .values(stock=ProductVariant.stock + qty)
                             .execution_options(synchronize_session="fetch")
                         )
-                    else:
-                        stmt = (
+                        # Synchronise le stock agrégé du produit parent
+                        await self.db.execute(
                             update(Product)
                             .where(Product.id == item["product_id"])
                             .values(stock=Product.stock + qty)
                             .execution_options(synchronize_session="fetch")
                         )
-                    await self.db.execute(stmt)
+                    else:
+                        await self.db.execute(
+                            update(Product)
+                            .where(Product.id == item["product_id"])
+                            .values(stock=Product.stock + qty)
+                            .execution_options(synchronize_session="fetch")
+                        )
             await self.db.commit()
         except SQLAlchemyError as e:
             await self.db.rollback()
