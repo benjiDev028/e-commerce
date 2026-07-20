@@ -445,7 +445,7 @@ class CartService:
 
         # Étape 2 : décrémenter le stock atomiquement.
         all_items = [
-            {"product_id": item.product_id, "qty": item.qty}
+            {"product_id": item.product_id, "qty": item.qty, "variant_id": item.variant_id}
             for item in items
         ]
         await self.catalog_client.decrement_stock_batch(all_items)
