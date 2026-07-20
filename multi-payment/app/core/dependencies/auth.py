@@ -42,6 +42,21 @@ def get_current_user(request: Request) -> Dict[str, Any]:
     }
 
 
+def get_optional_user(request: Request) -> Dict[str, Any] | None:
+    """Retourne l'utilisateur depuis request.state, ou None si non authentifié."""
+    user = getattr(request.state, "user", None)
+    if not user or not user.get("user_id"):
+        return None
+    try:
+        return {
+            "user_id": UUID(user["user_id"]),
+            "role": user.get("role"),
+            "email": user.get("email"),
+        }
+    except Exception:
+        return None
+
+
 def require_roles(*allowed_roles):
     def checker(user: Dict[str, Any] = Depends(get_current_user)):
         if user["role"] not in allowed_roles:

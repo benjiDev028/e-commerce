@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 
-from app.core.dependencies.auth import get_current_user
+from app.core.dependencies.auth import get_current_user, get_optional_user
 from app.core.logging import get_logger
 from app.db.database import get_db
 from app.db.schemas.payment import (
@@ -22,7 +22,7 @@ logger = get_logger("payment_router")
 @router.post("", response_model=PaymentRead, status_code=status.HTTP_201_CREATED)
 async def initiate_payment(
     data: PaymentInitiateRequest,
-    actor: dict = Depends(get_current_user),
+    actor: dict | None = Depends(get_optional_user),
     db: AsyncSession = Depends(get_db),
 ):
     service = PaymentService(db)
@@ -64,7 +64,7 @@ async def payment_link_page(
     payment = ctx["payment"]
 
     amount_str = f"{float(payment.amount):.2f}"
-    order_ref  = str(payment.order_id)[-8:].upper()
+    order_ref  = payment.order_code or str(payment.order_id)[-8:].upper()
     days_left  = (
         (payment.payment_link_expires_at - datetime.now(timezone.utc)).days
         if payment.payment_link_expires_at
@@ -170,7 +170,7 @@ async def payment_link_data(
     ctx = await service.get_payment_page(token)
     payment = ctx["payment"]
     amount_str = f"{float(payment.amount):.2f}"
-    order_ref = str(payment.order_id)[-8:].upper()
+    order_ref = payment.order_code or str(payment.order_id)[-8:].upper()
     return {
         "order_ref": order_ref,
         "amount": amount_str,

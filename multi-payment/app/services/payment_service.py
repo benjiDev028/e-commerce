@@ -76,6 +76,7 @@ class PaymentService:
             phone_number=data.phone_number,
             operator=data.operator,
             expires_at=expires_at,
+            order_code=data.order_code,
         )
 
         try:
