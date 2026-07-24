@@ -92,14 +92,13 @@ export default function ShopsPage() {
 
   const isLoading = shopsLoading || (activeFilter !== "Tous" && idsLoading);
 
-  const allShops = Array.isArray(allData) ? allData : allData?.data ?? [];
-
   const shops = useMemo(() => {
+    const allShops = Array.isArray(allData) ? allData : allData?.data ?? [];
     if (activeFilter === "Tous") return allShops;
     if (!filteredIds) return [];
     const idSet = new Set(filteredIds);
     return allShops.filter((s) => idSet.has(s.id));
-  }, [allShops, filteredIds, activeFilter]);
+  }, [allData, filteredIds, activeFilter]);
 
   return (
     <div className="min-h-screen bg-white">
