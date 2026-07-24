@@ -74,6 +74,15 @@ async def list_my_products(
     )
 
 
+@router.get("/tenant-ids", response_model=list[int])
+async def get_tenant_ids_by_category(
+    category_name: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
+):
+    service = ProductService(db)
+    return await service.get_tenant_ids_by_category(category_name)
+
+
 @router.get("/{product_id}", response_model=ProductDetail)
 async def get_product(
     product_id: uuid.UUID,

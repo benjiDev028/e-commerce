@@ -486,6 +486,13 @@ class ProductService:
 
         return ProductListResponse(data=data, total=total, page=page, limit=limit)
 
+    # ------------------------------------------------------------------
+    # GET /products/tenant-ids
+    # ------------------------------------------------------------------
+
+    async def get_tenant_ids_by_category(self, category_name: str | None) -> list[int]:
+        return await self.repo.get_tenant_ids_by_category(category_name)
+
     async def _resolve_tenants(self, tenant_ids: list[int]) -> dict[int, dict]:
         """Retourne un mapping tenant_id → {id, name, status} pour les tenants actifs."""
         result: dict[int, dict] = {}
