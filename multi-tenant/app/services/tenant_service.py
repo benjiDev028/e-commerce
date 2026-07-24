@@ -109,10 +109,14 @@ class TenantService:
             status=tenant.status,
         )
 
-    async def list_public_tenants(self, page: int, limit: int) -> TenantPublicListResponse:
-        logger.info(f"list_public_tenants page={page} limit={limit}")
+    async def list_public_tenants(
+        self, page: int, limit: int, category: str | None = None
+    ) -> TenantPublicListResponse:
+        logger.info(f"list_public_tenants page={page} limit={limit} category={category}")
         offset = (page - 1) * limit
-        tenants, total = await self.repo.get_all_active(limit=limit, offset=offset)
+        tenants, total = await self.repo.get_all_active(
+            limit=limit, offset=offset, category=category
+        )
         return TenantPublicListResponse(
             data=[TenantPublicListItem.model_validate(t) for t in tenants],
             total=total,
@@ -131,10 +135,12 @@ class TenantService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Tenant not found"
             )
-        if tenant_data.name is not None :
+        if tenant_data.name is not None:
             tenant.name = tenant_data.name
         if tenant_data.description is not None:
             tenant.description = tenant_data.description
+        if tenant_data.category is not None:
+            tenant.category = tenant_data.category
 
         updated = await self.repo.update(tenant)
         return TenantRead.model_validate(updated)

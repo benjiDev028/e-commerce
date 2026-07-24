@@ -457,8 +457,14 @@ class ProductService:
         for row in rows:
             tenant_info = tenant_map.get(row["tenant_id"])
             if not tenant_info:
-                # Tenant inactif ou introuvable : on exclut le produit
-                continue
+                if tenant_id is not None:
+                    # Vue boutique spécifique : le tenant a déjà été validé par le frontend.
+                    # On inclut les produits même si la résolution inter-service échoue
+                    # (ex: tenant service temporairement injoignable).
+                    tenant_info = {"name": f"Boutique #{row['tenant_id']}"}
+                else:
+                    # Listing général : exclure les produits des tenants inactifs/introuvables
+                    continue
 
             data.append(
                 ProductListItem(
