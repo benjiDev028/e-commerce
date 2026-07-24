@@ -335,6 +335,29 @@ class ProductRepository:
             logger.error(f"Erreur get_admin_listing: {e}")
             raise RuntimeError("Database error while fetching admin products") from e
 
+    async def get_tenant_ids_by_category(self, category_name: str | None) -> list[int]:
+        """Retourne les tenant_ids distincts ayant des produits actifs,
+        optionnellement filtrés par nom de catégorie."""
+        try:
+            conditions = [
+                Product.status == ProductStatus.active,
+                Product.deleted_at == None,
+            ]
+            if category_name:
+                conditions.append(Category.name == category_name)
+
+            stmt = (
+                select(Product.tenant_id)
+                .join(Category, Product.category_id == Category.id)
+                .where(*conditions)
+                .distinct()
+            )
+            rows = (await self.db.execute(stmt)).scalars().all()
+            return list(rows)
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_tenant_ids_by_category: {e}")
+            raise RuntimeError("Database error while fetching tenant ids") from e
+
     async def decrement_stock_batch(self, items: list[dict]) -> None:
         """Décrémente le stock de façon atomique.
         items: list of {product_id: UUID, qty: int, variant_id?: UUID}

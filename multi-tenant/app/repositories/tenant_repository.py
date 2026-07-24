@@ -72,24 +72,18 @@ class TenantRepository:
 
 
 
-    async def get_all_active(
-        self, limit: int, offset: int, category: str | None = None
-    ) -> tuple[list[Tenant], int]:
+    async def get_all_active(self, limit: int, offset: int) -> tuple[list[Tenant], int]:
         try:
-            conditions = [Tenant.status == AccountStatus.active]
-            if category:
-                conditions.append(Tenant.category == category)
-
             count_stmt = (
                 select(func.count())
                 .select_from(Tenant)
-                .where(*conditions)
+                .where(Tenant.status == AccountStatus.active)
             )
             total = int((await self.db.execute(count_stmt)).scalar_one())
 
             stmt = (
                 select(Tenant)
-                .where(*conditions)
+                .where(Tenant.status == AccountStatus.active)
                 .order_by(Tenant.name)
                 .limit(limit)
                 .offset(offset)
