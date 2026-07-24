@@ -261,6 +261,10 @@ export default function DashboardLayout() {
   // Fermer la sidebar mobile quand on change de route
   useEffect(() => { setSidebarOpen(false); }, [location.pathname]);
 
+  // Scroll to top de la zone de contenu à chaque changement de page
+  const mainRef = useRef(null);
+  useEffect(() => { mainRef.current?.scrollTo(0, 0); }, [location.pathname]);
+
   // Breadcrumb cliquable — construit des chemins cumulatifs depuis les segments de l'URL
   const rawSegs = location.pathname.split("/").filter(Boolean);
   const crumbs = [];
@@ -413,7 +417,7 @@ export default function DashboardLayout() {
         <StatusBanner status={tenant?.status} />
 
         {/* Page content */}
-        <main className="flex-1 overflow-y-auto">
+        <main ref={mainRef} className="flex-1 overflow-y-auto">
           <div className="max-w-[1200px] mx-auto px-6 py-8">
             <Outlet />
           </div>
