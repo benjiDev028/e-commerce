@@ -34,6 +34,7 @@ class TenantRead(BaseModel):
     id: int
     name: str
     description: Optional[str] = None
+    category: Optional[str] = None
     status: AccountStatus
     user_id: uuid.UUID
     logo_url: Optional[str] = None
@@ -55,6 +56,7 @@ class TenantCreate(BaseModel):
 class TenantUpdateOwner(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
+    category: Optional[str] = None
 
 class TenantUpdateAdmin(BaseModel) :
     name:str
@@ -84,6 +86,7 @@ class TenantPublicListItem(BaseModel):
     id: int
     name: str
     description: Optional[str] = None
+    category: Optional[str] = None
     logo_url: Optional[str] = None
     banner_url: Optional[str] = None
     created_at: datetime

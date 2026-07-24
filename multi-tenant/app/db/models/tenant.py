@@ -40,6 +40,7 @@ class Tenant(Base):
         nullable=True,
     )
 
+    category = Column(String(100), nullable=True)
     logo_url = Column(String(512), nullable=True)
     banner_url = Column(String(512), nullable=True)
 

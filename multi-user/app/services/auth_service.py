@@ -67,6 +67,8 @@ class AuthService:
     # =========================================================
     async def login(self, email: str, password: str):
 
+        email = email.strip().lower()
+
         logger.info(f"Login attempt email={self._mask(email)}")
 
         user = await self.users.get_by_email(email)
