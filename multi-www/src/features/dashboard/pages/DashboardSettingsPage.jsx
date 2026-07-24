@@ -6,6 +6,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Store, Image } from "lucide-react";
 import { tenantApi } from "../../../lib/api/tenant.api";
+import { resolveTenantImageUrl } from "../../../utils/resolveImageUrl";
+
+const CATEGORIES = ["Mode", "Maison", "Électronique", "Beauté", "Sport"];
 
 const schema = z.object({
   name: z
@@ -17,6 +20,7 @@ const schema = z.object({
     .max(500, "La description ne peut pas dépasser 500 caractères")
     .optional()
     .or(z.literal("")),
+  category: z.string().optional().or(z.literal("")),
 });
 
 function Field({ label, id, error, hint, children }) {
@@ -54,7 +58,11 @@ export default function DashboardSettingsPage() {
   // Pré-remplir le formulaire dès que les données arrivent
   useEffect(() => {
     if (tenant) {
-      reset({ name: tenant.name, description: tenant.description ?? "" });
+      reset({
+        name: tenant.name,
+        description: tenant.description ?? "",
+        category: tenant.category ?? "",
+      });
     }
   }, [tenant, reset]);
 
@@ -64,7 +72,7 @@ export default function DashboardSettingsPage() {
     mutationFn: tenantApi.updateMyTenant,
     onSuccess: (updated) => {
       queryClient.setQueryData(["my-tenant"], updated);
-      reset({ name: updated.name, description: updated.description ?? "" });
+      reset({ name: updated.name, description: updated.description ?? "", category: updated.category ?? "" });
       toast.success("Boutique mise à jour");
     },
     onError: (err) => {
@@ -102,6 +110,7 @@ export default function DashboardSettingsPage() {
     updateTenant({
       name: data.name.trim(),
       description: data.description?.trim() || null,
+      category: data.category || null,
     });
   };
 
@@ -144,7 +153,7 @@ export default function DashboardSettingsPage() {
               className="w-20 h-20 border border-stone-200 flex items-center justify-center overflow-hidden bg-stone-50 hover:bg-stone-100 transition-colors relative"
             >
               {tenant?.logo_url ? (
-                <img src={tenant.logo_url} alt="Logo" className="w-full h-full object-cover" />
+                <img src={resolveTenantImageUrl(tenant.logo_url)} alt="Logo" className="w-full h-full object-cover" />
               ) : (
                 <Store size={20} strokeWidth={1} className="text-stone-300" />
               )}
@@ -174,7 +183,7 @@ export default function DashboardSettingsPage() {
               className="w-full h-28 border border-stone-200 flex items-center justify-center overflow-hidden bg-stone-50 hover:bg-stone-100 transition-colors relative"
             >
               {tenant?.banner_url ? (
-                <img src={tenant.banner_url} alt="Bannière" className="w-full h-full object-cover" />
+                <img src={resolveTenantImageUrl(tenant.banner_url)} alt="Bannière" className="w-full h-full object-cover" />
               ) : (
                 <Image size={24} strokeWidth={1} className="text-stone-300" />
               )}
@@ -241,6 +250,19 @@ export default function DashboardSettingsPage() {
             </div>
           </Field>
 
+          <Field label="Catégorie" id="category" hint="Aide les acheteurs à trouver votre boutique. (optionnel)">
+            <select
+              id="category"
+              className="w-full border border-stone-200 px-4 py-3 text-sm text-stone-900 focus:outline-none focus:border-stone-500 transition-colors bg-white"
+              {...register("category")}
+            >
+              <option value="">— Aucune catégorie —</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </Field>
+
           {/* Actions */}
           <div className="flex items-center gap-3 pt-2 border-t border-stone-50">
             <button
@@ -257,7 +279,7 @@ export default function DashboardSettingsPage() {
               type="button"
               disabled={!isDirty || isPending}
               onClick={() =>
-                reset({ name: tenant?.name, description: tenant?.description ?? "" })
+                reset({ name: tenant?.name, description: tenant?.description ?? "", category: tenant?.category ?? "" })
               }
               className="px-5 py-2.5 text-xs font-medium text-stone-500 hover:text-stone-900 transition-colors disabled:opacity-40"
             >

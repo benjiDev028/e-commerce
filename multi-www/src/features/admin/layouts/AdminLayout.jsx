@@ -271,6 +271,10 @@ export default function AdminLayout() {
   // Fermer la sidebar mobile quand on change de route
   useEffect(() => { setSidebarOpen(false); }, [location.pathname]);
 
+  // Scroll to top de la zone de contenu à chaque changement de page
+  const mainRef = useRef(null);
+  useEffect(() => { mainRef.current?.scrollTo(0, 0); }, [location.pathname]);
+
   return (
     <div className="flex h-screen overflow-hidden" style={{ background: "#F4F4F5" }}>
       <SessionExpiredModal />
@@ -486,7 +490,7 @@ export default function AdminLayout() {
         </header>
 
         {/* Page content */}
-        <main className="flex-1 overflow-y-auto">
+        <main ref={mainRef} className="flex-1 overflow-y-auto">
           <div className="max-w-[1280px] mx-auto px-6 py-8">
             <Outlet />
           </div>

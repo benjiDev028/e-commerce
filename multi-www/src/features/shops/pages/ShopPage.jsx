@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { shopApi } from "../../../lib/api/shop.api";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
-import { resolveImageUrl } from "../../../utils/resolveImageUrl";
+import { resolveImageUrl, resolveTenantImageUrl } from "../../../utils/resolveImageUrl";
 import { useAddToCart } from "../../../hooks/useCart";
 import WishlistButton from "../../../components/ui/WishlistButton";
 
@@ -141,7 +141,7 @@ export default function ShopPage() {
       <div className="relative bg-stone-100 overflow-hidden">
         {shop?.banner_url || shop?.banner_image || shop?.cover_image ? (
           <img
-            src={shop.banner_url ?? shop.banner_image ?? shop.cover_image}
+            src={resolveTenantImageUrl(shop.banner_url ?? shop.banner_image ?? shop.cover_image)}
             alt={shopName}
             className="w-full h-56 md:h-72 object-cover"
           />
@@ -159,7 +159,7 @@ export default function ShopPage() {
             {shopLoading ? (
               <div className="w-14 h-14 bg-stone-100 animate-pulse" />
             ) : shop?.logo_url ? (
-              <img src={shop.logo_url} alt={shopName} className="w-full h-full object-cover" />
+              <img src={resolveTenantImageUrl(shop.logo_url)} alt={shopName} className="w-full h-full object-cover" />
             ) : (
               <Store size={18} strokeWidth={1.5} className="text-stone-400" />
             )}

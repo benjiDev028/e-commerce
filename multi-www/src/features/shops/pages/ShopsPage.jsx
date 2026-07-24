@@ -5,6 +5,7 @@ import { Store, ArrowRight } from "lucide-react";
 import { shopApi } from "../../../lib/api/shop.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
+import { resolveTenantImageUrl } from "../../../utils/resolveImageUrl";
 
 const FILTERS = ["Tous", "Mode", "Maison", "Électronique", "Beauté", "Sport"];
 
@@ -30,7 +31,7 @@ function ShopCard({ shop }) {
       <div className="aspect-[4/3] bg-stone-100 overflow-hidden mb-4 relative">
         {shop.banner_url || shop.banner_image || shop.cover_image ? (
           <img
-            src={shop.banner_url ?? shop.banner_image ?? shop.cover_image}
+            src={resolveTenantImageUrl(shop.banner_url ?? shop.banner_image ?? shop.cover_image)}
             alt={shop.name}
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
