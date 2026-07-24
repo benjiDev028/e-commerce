@@ -109,14 +109,10 @@ class TenantService:
             status=tenant.status,
         )
 
-    async def list_public_tenants(
-        self, page: int, limit: int, category: str | None = None
-    ) -> TenantPublicListResponse:
-        logger.info(f"list_public_tenants page={page} limit={limit} category={category}")
+    async def list_public_tenants(self, page: int, limit: int) -> TenantPublicListResponse:
+        logger.info(f"list_public_tenants page={page} limit={limit}")
         offset = (page - 1) * limit
-        tenants, total = await self.repo.get_all_active(
-            limit=limit, offset=offset, category=category
-        )
+        tenants, total = await self.repo.get_all_active(limit=limit, offset=offset)
         return TenantPublicListResponse(
             data=[TenantPublicListItem.model_validate(t) for t in tenants],
             total=total,
