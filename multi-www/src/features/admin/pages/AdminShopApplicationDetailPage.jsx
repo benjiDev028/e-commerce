@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, CheckCircle, XCircle, Clock, User, Building2, Globe, Phone } from "lucide-react";
+import { ArrowLeft, CheckCircle, XCircle, User, Building2, Globe, Phone } from "lucide-react";
 import { adminApplicationApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
@@ -92,7 +92,6 @@ function RejectModal({ onConfirm, onClose, isPending }) {
 
 export default function AdminShopApplicationDetailPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [showRejectModal, setShowRejectModal] = useState(false);
 
