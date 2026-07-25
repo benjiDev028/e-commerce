@@ -14,10 +14,11 @@ router = APIRouter(prefix="/tenants", tags=["tenants"])
 async def list_public_tenants(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=100, ge=1, le=200),
+    category: str | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
 ):
     service = TenantService(db)
-    return await service.list_public_tenants(page=page, limit=limit)
+    return await service.list_public_tenants(page=page, limit=limit, category=category)
 
 
 @router.get("/{tenant_id}/public", response_model=TenantPublicRead)

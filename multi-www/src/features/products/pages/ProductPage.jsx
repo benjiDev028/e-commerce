@@ -227,7 +227,7 @@ export default function ProductPage() {
           {/* Boutique */}
           {product.tenant_name && (
             <Link
-              to={ROUTES.SHOP(shopSlug)}
+              to={ROUTES.SHOP(product.tenant_id)}
               className="text-[11px] uppercase tracking-widest text-stone-400 hover:text-stone-700 transition-colors mb-3"
             >
               {product.tenant_name}

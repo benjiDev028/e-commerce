@@ -130,14 +130,14 @@ export const router = createBrowserRouter([
     element: <PaymentLinkPage />,
   },
 
-  // Onboarding owner — page full-screen hors AppLayout
+  // Onboarding — page full-screen hors AppLayout (accessible à tout user connecté)
   {
     path: "/onboarding",
     errorElement: <ErrorPage />,
     element: (
-      <OwnerOnlyRoute>
+      <ProtectedRoute>
         <OnboardingPage />
-      </OwnerOnlyRoute>
+      </ProtectedRoute>
     ),
   },
 

@@ -156,6 +156,9 @@ class AdminService:
         )
 
         if review_data.status == ApplicationStatus.approved:
+            # Promouvoir le user en owner (idempotent si déjà owner)
+            await self.users.promote_to_owner(application.user_id)
+
             # Créer le tenant
             tenant = Tenant(
                 user_id=application.user_id,
