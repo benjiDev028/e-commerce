@@ -40,7 +40,7 @@ function ProductSkeleton() {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ProductPage() {
-  const { shopSlug, productId } = useParams();
+  const { productId } = useParams();
   const navigate = useNavigate();
   const addToCart = useAddToCart();
   const [qty, setQty] = useState(1);
