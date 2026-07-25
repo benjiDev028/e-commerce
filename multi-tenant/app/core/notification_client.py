@@ -3,6 +3,7 @@ import httpx
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.db.models.tenant import Tenant
+from app.db.models.shop_application import ShopApplication
 
 
 logger = get_logger("notification_client")
@@ -77,6 +78,94 @@ class NotificationClient:
                     "tenant_id": tenant.id,
                     "user_id": str(tenant.user_id),
                     "previous_status": previous_status,
+                },
+            }
+        )
+
+    async def send_application_received(
+        self,
+        *,
+        application: ShopApplication,
+        owner_email: str | None,
+    ) -> None:
+        if not owner_email:
+            return
+        await self._send(
+            {
+                "event_id": f"application-received-{application.id}",
+                "event_type": "application.received",
+                "template_key": "shop_application_received",
+                "locale": settings.NOTIFICATION_LOCALE,
+                "channels": ["email"],
+                "recipients": {"email": [owner_email]},
+                "variables": {
+                    "application_id": application.id,
+                    "shop_name": application.shop_name,
+                },
+                "metadata": {
+                    "source": settings.PROJECT_NAME,
+                    "application_id": application.id,
+                    "user_id": str(application.user_id),
+                },
+            }
+        )
+
+    async def send_application_approved(
+        self,
+        *,
+        application: ShopApplication,
+        owner_email: str | None,
+        owner_name: str | None,
+    ) -> None:
+        if not owner_email:
+            return
+        await self._send(
+            {
+                "event_id": f"application-approved-{application.id}",
+                "event_type": "application.approved",
+                "template_key": "shop_application_approved",
+                "locale": settings.NOTIFICATION_LOCALE,
+                "channels": ["email"],
+                "recipients": {"email": [owner_email]},
+                "variables": {
+                    "owner_name": owner_name or "vendeur",
+                    "shop_name": application.shop_name,
+                    "tenant_id": application.tenant_id,
+                },
+                "metadata": {
+                    "source": settings.PROJECT_NAME,
+                    "application_id": application.id,
+                    "user_id": str(application.user_id),
+                },
+            }
+        )
+
+    async def send_application_rejected(
+        self,
+        *,
+        application: ShopApplication,
+        owner_email: str | None,
+        owner_name: str | None,
+    ) -> None:
+        if not owner_email:
+            return
+        await self._send(
+            {
+                "event_id": f"application-rejected-{application.id}",
+                "event_type": "application.rejected",
+                "template_key": "shop_application_rejected",
+                "locale": settings.NOTIFICATION_LOCALE,
+                "channels": ["email"],
+                "recipients": {"email": [owner_email]},
+                "variables": {
+                    "owner_name": owner_name or "vendeur",
+                    "shop_name": application.shop_name,
+                    "admin_notes": application.admin_notes or "",
+                },
+                "metadata": {
+                    "source": settings.PROJECT_NAME,
+                    "application_id": application.id,
+                    "user_id": str(application.user_id),
                 },
             }
         )

@@ -180,6 +180,15 @@ export default function ShopPage() {
                     {shop.description}
                   </p>
                 )}
+                {shop?.categories?.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {shop.categories.map((cat) => (
+                      <span key={cat} className="text-[10px] tracking-[0.15em] uppercase bg-stone-100 text-stone-600 px-2 py-0.5">
+                        {cat}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </>
             )}
           </div>

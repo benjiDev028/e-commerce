@@ -7,8 +7,7 @@ import { toast } from "sonner";
 import { Store, Image } from "lucide-react";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { resolveTenantImageUrl } from "../../../utils/resolveImageUrl";
-
-const CATEGORIES = ["Mode", "Maison", "Électronique", "Beauté", "Sport"];
+import { SHOP_CATEGORIES } from "../../../constants/shopCategories";
 
 const schema = z.object({
   name: z
@@ -20,7 +19,7 @@ const schema = z.object({
     .max(500, "La description ne peut pas dépasser 500 caractères")
     .optional()
     .or(z.literal("")),
-  category: z.string().optional().or(z.literal("")),
+  categories: z.array(z.string()).max(5, "Maximum 5 catégories").optional(),
 });
 
 function Field({ label, id, error, hint, children }) {
@@ -52,6 +51,7 @@ export default function DashboardSettingsPage() {
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isDirty },
   } = useForm({ resolver: zodResolver(schema) });
 
@@ -61,18 +61,28 @@ export default function DashboardSettingsPage() {
       reset({
         name: tenant.name,
         description: tenant.description ?? "",
-        category: tenant.category ?? "",
+        categories: tenant.categories ?? [],
       });
     }
   }, [tenant, reset]);
 
   const descriptionValue = watch("description") ?? "";
+  const selectedCategories = watch("categories") ?? [];
+
+  const toggleCategory = (cat) => {
+    const current = selectedCategories;
+    if (current.includes(cat)) {
+      setValue("categories", current.filter((c) => c !== cat), { shouldDirty: true });
+    } else if (current.length < 5) {
+      setValue("categories", [...current, cat], { shouldDirty: true });
+    }
+  };
 
   const { mutate: updateTenant, isPending } = useMutation({
     mutationFn: tenantApi.updateMyTenant,
     onSuccess: (updated) => {
       queryClient.setQueryData(["my-tenant"], updated);
-      reset({ name: updated.name, description: updated.description ?? "", category: updated.category ?? "" });
+      reset({ name: updated.name, description: updated.description ?? "", categories: updated.categories ?? [] });
       toast.success("Boutique mise à jour");
     },
     onError: (err) => {
@@ -110,7 +120,7 @@ export default function DashboardSettingsPage() {
     updateTenant({
       name: data.name.trim(),
       description: data.description?.trim() || null,
-      category: data.category || null,
+      categories: data.categories ?? [],
     });
   };
 
@@ -250,18 +260,36 @@ export default function DashboardSettingsPage() {
             </div>
           </Field>
 
-          <Field label="Catégorie" id="category" hint="Aide les acheteurs à trouver votre boutique. (optionnel)">
-            <select
-              id="category"
-              className="w-full border border-stone-200 px-4 py-3 text-sm text-stone-900 focus:outline-none focus:border-stone-500 transition-colors bg-white"
-              {...register("category")}
-            >
-              <option value="">— Aucune catégorie —</option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-          </Field>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-stone-700">Catégories</label>
+            <p className="text-xs text-stone-400">Choisissez jusqu'à 5 catégories. (optionnel)</p>
+            <div className="grid grid-cols-2 gap-2 mt-1">
+              {SHOP_CATEGORIES.map((cat) => {
+                const checked = selectedCategories.includes(cat);
+                const disabled = !checked && selectedCategories.length >= 5;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => toggleCategory(cat)}
+                    disabled={disabled}
+                    className={`text-left px-3 py-2 text-xs border transition-colors ${
+                      checked
+                        ? "bg-stone-900 text-white border-stone-900"
+                        : disabled
+                        ? "border-stone-100 text-stone-300 cursor-not-allowed"
+                        : "border-stone-200 text-stone-700 hover:border-stone-500"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.categories && (
+              <p className="text-xs text-red-500">{errors.categories.message}</p>
+            )}
+          </div>
 
           {/* Actions */}
           <div className="flex items-center gap-3 pt-2 border-t border-stone-50">
@@ -279,7 +307,7 @@ export default function DashboardSettingsPage() {
               type="button"
               disabled={!isDirty || isPending}
               onClick={() =>
-                reset({ name: tenant?.name, description: tenant?.description ?? "", category: tenant?.category ?? "" })
+                reset({ name: tenant?.name, description: tenant?.description ?? "", categories: tenant?.categories ?? [] })
               }
               className="px-5 py-2.5 text-xs font-medium text-stone-500 hover:text-stone-900 transition-colors disabled:opacity-40"
             >

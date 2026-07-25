@@ -4,9 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import {
   LayoutDashboard, Users, Store, Package, ShoppingBag,
-  Wallet, Bell, User, LogOut, ChevronRight, ChevronDown, Search, X, Menu, ArrowLeft,
+  Wallet, Bell, User, LogOut, ChevronRight, ChevronDown, Search, X, Menu, ArrowLeft, FileText,
 } from "lucide-react";
-import { adminTenantApi } from "../../../lib/api/admin.api";
+import { adminTenantApi, adminApplicationApi } from "../../../lib/api/admin.api";
 import { authApi } from "../../../lib/api/auth.api";
 import { useAuthStore } from "../../../store/authStore";
 import { useAdminNotificationStore } from "../../../store/adminNotificationStore";
@@ -22,6 +22,7 @@ const CRUMB_MAP = {
   users:         "Utilisateurs",
   new:           "Nouveau",
   tenants:       "Boutiques",
+  demandes:      "Demandes",
   catalog:       "Catalogue",
   categories:    "Catégories",
   products:      "Produits",
@@ -205,19 +206,28 @@ export default function AdminLayout() {
   // Déconnexion après 20 min d'inactivité
   useInactivityTimer(20);
 
-  // Tenant stats pour badge "en attente"
+  // Tenant stats (gardé pour compatibilité)
   const { data: tenantStats } = useQuery({
     queryKey: ["admin-tenant-stats"],
     queryFn: adminTenantApi.getStats,
     staleTime: 2 * 60 * 1000,
   });
 
+  // Application stats pour badge "Demandes"
+  const { data: applicationStats } = useQuery({
+    queryKey: ["admin-application-stats"],
+    queryFn: adminApplicationApi.getStats,
+    staleTime: 2 * 60 * 1000,
+  });
+
   const pendingTenants = tenantStats?.pending ?? 0;
+  const pendingApplications = applicationStats?.pending ?? 0;
 
   const NAV_ITEMS = [
     { label: "Vue d'ensemble", to: ROUTES.ADMIN,               icon: LayoutDashboard, end: true },
     { label: "Utilisateurs",   to: ROUTES.ADMIN_USERS,         icon: Users },
-    { label: "Boutiques",      to: ROUTES.ADMIN_TENANTS,       icon: Store, badge: pendingTenants },
+    { label: "Boutiques",      to: ROUTES.ADMIN_TENANTS,       icon: Store },
+    { label: "Demandes",       to: ROUTES.ADMIN_APPLICATIONS,  icon: FileText, badge: pendingApplications },
     {
       label: "Catalogue",
       icon: Package,

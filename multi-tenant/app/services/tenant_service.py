@@ -135,8 +135,8 @@ class TenantService:
             tenant.name = tenant_data.name
         if tenant_data.description is not None:
             tenant.description = tenant_data.description
-        if tenant_data.category is not None:
-            tenant.category = tenant_data.category
+        if tenant_data.categories is not None:
+            tenant.categories = tenant_data.categories
 
         updated = await self.repo.update(tenant)
         return TenantRead.model_validate(updated)
