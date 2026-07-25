@@ -6,8 +6,9 @@ import { shopApi } from "../../../lib/api/shop.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import { resolveTenantImageUrl } from "../../../utils/resolveImageUrl";
+import { SHOP_CATEGORIES } from "../../../constants/shopCategories";
 
-const FILTERS = ["Tous", "Mode", "Maison", "Électronique", "Beauté", "Sport"];
+const FILTERS = ["Tous", ...SHOP_CATEGORIES];
 
 // ─── Skeletons ────────────────────────────────────────────────────────────────
 
@@ -42,16 +43,16 @@ function ShopCard({ shop }) {
         )}
 
         {/* Badge catégorie */}
-        {shop.category && (
+        {shop.categories?.[0] && (
           <span className="absolute top-3 left-3 text-[10px] tracking-[0.2em] uppercase bg-white text-stone-700 px-2.5 py-1">
-            {shop.category}
+            {shop.categories[0]}
           </span>
         )}
       </div>
 
       {/* Infos */}
       <p className="text-[10px] tracking-[0.3em] uppercase text-accent-500 mb-1.5">
-        {shop.category ?? "Boutique"}
+        {shop.categories?.[0] ?? "Boutique"}
       </p>
       <h3 className="text-sm font-medium text-stone-900 mb-1 group-hover:underline underline-offset-2 transition-all">
         {shop.name ?? shop.tenant_name}

@@ -11,6 +11,8 @@ from app.core.config import settings
 from app.core.logging import setup_logging, get_logger
 from app.api.tenant_router import router as tenant_router
 from app.api.admin_router import router as admin_router
+from app.api.shop_application_router import router as shop_application_router
+from app.api.admin_shop_application_router import router as admin_shop_application_router
 from app.core.auth_middleware import AuthMiddleware
 
 
@@ -78,6 +80,8 @@ app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads"
 
 app.include_router(tenant_router, prefix="/v1")
 app.include_router(admin_router, prefix="/v1")
+app.include_router(shop_application_router, prefix="/v1")
+app.include_router(admin_shop_application_router, prefix="/v1")
 # -------------------------
 # Root endpoint
 # -------------------------
