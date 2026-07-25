@@ -220,7 +220,6 @@ export default function AdminLayout() {
     staleTime: 2 * 60 * 1000,
   });
 
-  const pendingTenants = tenantStats?.pending ?? 0;
   const pendingApplications = applicationStats?.pending ?? 0;
 
   const NAV_ITEMS = [
