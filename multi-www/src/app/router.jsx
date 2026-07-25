@@ -64,6 +64,8 @@ import AdminRefundsPage from "../features/admin/pages/AdminRefundsPage";
 import AdminRefundDetailPage from "../features/admin/pages/AdminRefundDetailPage";
 import AdminNotificationsPage from "../features/admin/pages/AdminNotificationsPage";
 import AdminProfilePage from "../features/admin/pages/AdminProfilePage";
+import AdminShopApplicationsPage from "../features/admin/pages/AdminShopApplicationsPage";
+import AdminShopApplicationDetailPage from "../features/admin/pages/AdminShopApplicationDetailPage";
 
 // ─── Guards ───────────────────────────────────────────────────────────────────
 
@@ -190,6 +192,8 @@ export const router = createBrowserRouter([
       { path: "finances/refunds/:id",                   element: <AdminRefundDetailPage /> },
       { path: "notifications",                          element: <AdminNotificationsPage /> },
       { path: "profile",                                element: <AdminProfilePage /> },
+      { path: "demandes",                               element: <AdminShopApplicationsPage /> },
+      { path: "demandes/:id",                           element: <AdminShopApplicationDetailPage /> },
       { path: "*",                                      element: <NotFoundPage /> },
     ],
   },

@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Column, String, Boolean, DateTime, Enum,Integer ,Index, text, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Column, String, Boolean, DateTime, Enum, Integer, Index, text, func
+from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy import ForeignKey
 from app.db.base import Base  # Base commun à tous les modèles
 from app.enums.user_role import UserRole
@@ -40,7 +40,7 @@ class Tenant(Base):
         nullable=True,
     )
 
-    category = Column(String(100), nullable=True)
+    categories = Column(JSONB, nullable=False, default=list, server_default="'[]'::jsonb")
     logo_url = Column(String(512), nullable=True)
     banner_url = Column(String(512), nullable=True)
 

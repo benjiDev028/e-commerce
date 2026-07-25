@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ShoppingBag, Users, Store, Clock, CheckCircle, AlertCircle } from "lucide-react";
-import { adminOrderApi, adminUserApi, adminTenantApi } from "../../../lib/api/admin.api";
+import { ShoppingBag, Users, FileText, Clock, CheckCircle, AlertCircle } from "lucide-react";
+import { adminOrderApi, adminUserApi, adminApplicationApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 
@@ -29,15 +29,10 @@ const ORDER_STATUS_STYLE = {
   DELIVERED: "bg-green-50 text-green-700",
   CANCELLED: "bg-red-50 text-red-700",
 };
-const TENANT_STATUS_LABEL = {
-  active:    "Active",
-  pending:   "En attente",
-  suspended: "Suspendue",
-};
-const TENANT_STATUS_STYLE = {
-  active:    "bg-green-50 text-green-700",
-  pending:   "bg-amber-50 text-amber-700",
-  suspended: "bg-red-50 text-red-700",
+const APPLICATION_STATUS_STYLE = {
+  pending:  "bg-amber-50 text-amber-700",
+  approved: "bg-green-50 text-green-700",
+  rejected: "bg-red-50 text-red-700",
 };
 
 // ─── Section wrapper ──────────────────────────────────────────────────────────
@@ -89,20 +84,18 @@ export default function AdminNotificationsPage() {
     staleTime: 30_000,
   });
 
-  const { data: tenantsData, isLoading: loadingTenants } = useQuery({
-    queryKey: ["admin-notifications-tenants"],
-    queryFn: () => adminTenantApi.getAll({ limit: 10 }),
+  const { data: applicationsData, isLoading: loadingApplications } = useQuery({
+    queryKey: ["admin-notifications-applications"],
+    queryFn: () => adminApplicationApi.getAll({ status: "pending", limit: 10 }),
     staleTime: 30_000,
   });
 
   const pendingOrdersList = Array.isArray(pendingOrders?.data) ? pendingOrders.data : Array.isArray(pendingOrders) ? pendingOrders : [];
   const recentUsers       = Array.isArray(usersData?.data)    ? usersData.data    : Array.isArray(usersData)    ? usersData    : [];
-  const pendingTenants    = (Array.isArray(tenantsData?.data) ? tenantsData.data  : Array.isArray(tenantsData)  ? tenantsData  : []).filter(
-    (t) => t.status === "pending"
-  );
+  const pendingApps       = Array.isArray(applicationsData?.data) ? applicationsData.data : [];
 
-  const totalPending = (!loadingOrders && !loadingTenants)
-    ? pendingOrdersList.length + pendingTenants.length
+  const totalPending = (!loadingOrders && !loadingApplications)
+    ? pendingOrdersList.length + pendingApps.length
     : null;
 
   return (
@@ -176,34 +169,34 @@ export default function AdminNotificationsPage() {
         )}
       </Section>
 
-      {/* ── Boutiques en attente ── */}
+      {/* ── Demandes en attente ── */}
       <Section
-        icon={Store}
-        title="Boutiques en attente de validation"
-        count={pendingTenants.length || undefined}
-        isLoading={loadingTenants}
-        emptyText="Aucune boutique en attente"
+        icon={FileText}
+        title="Demandes boutiques en attente"
+        count={applicationsData?.total || undefined}
+        isLoading={loadingApplications}
+        emptyText="Aucune demande en attente"
       >
-        {pendingTenants.length > 0 && (
+        {pendingApps.length > 0 && (
           <div className="divide-y divide-stone-50">
-            {pendingTenants.map((tenant) => (
+            {pendingApps.map((app) => (
               <div
-                key={tenant.id}
+                key={app.id}
                 className="flex items-center justify-between px-6 py-3 hover:bg-stone-50 transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <AlertCircle size={13} strokeWidth={1.5} className="text-amber-500 shrink-0" />
                   <div>
-                    <p className="text-xs font-medium text-stone-800">{tenant.name}</p>
-                    <p className="text-[10px] text-stone-400">{fmtDate(tenant.created_at)}</p>
+                    <p className="text-xs font-medium text-stone-800">{app.shop_name}</p>
+                    <p className="text-[10px] text-stone-400">{fmtDate(app.created_at)}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-4 shrink-0">
-                  <span className={cn("text-[10px] px-2 py-0.5 font-medium", TENANT_STATUS_STYLE[tenant.status])}>
-                    {TENANT_STATUS_LABEL[tenant.status] ?? tenant.status}
+                  <span className={cn("text-[10px] px-2 py-0.5 font-medium", APPLICATION_STATUS_STYLE[app.status])}>
+                    En attente
                   </span>
                   <Link
-                    to={ROUTES.ADMIN_TENANT_DETAIL(tenant.id)}
+                    to={ROUTES.ADMIN_APPLICATION_DETAIL(app.id)}
                     className="text-xs text-stone-500 border border-stone-200 px-2.5 py-1 hover:bg-stone-900 hover:text-white hover:border-stone-900 transition-colors"
                   >
                     Voir
@@ -211,6 +204,16 @@ export default function AdminNotificationsPage() {
                 </div>
               </div>
             ))}
+            {(applicationsData?.total ?? 0) > pendingApps.length && (
+              <div className="px-6 py-3 text-center">
+                <Link
+                  to={ROUTES.ADMIN_APPLICATIONS}
+                  className="text-xs text-stone-400 hover:text-stone-900 transition-colors underline underline-offset-2"
+                >
+                  Voir toutes les demandes →
+                </Link>
+              </div>
+            )}
           </div>
         )}
       </Section>
