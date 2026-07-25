@@ -66,4 +66,6 @@ export const ROUTES = {
   ADMIN_REFUND_DETAIL:    (id) => `/admin/finances/refunds/${id}`,
   ADMIN_NOTIFICATIONS:    "/admin/notifications",
   ADMIN_PROFILE:          "/admin/profile",
+  ADMIN_APPLICATIONS:     "/admin/demandes",
+  ADMIN_APPLICATION_DETAIL: (id) => `/admin/demandes/${id}`,
 };

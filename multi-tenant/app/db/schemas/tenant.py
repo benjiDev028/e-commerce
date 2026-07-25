@@ -15,6 +15,8 @@ from app.enums.account_status import AccountStatus
 class TenantPublicRead(BaseModel):
     id: int
     name: str
+    description: Optional[str] = None
+    categories: list[str] = []
     status: AccountStatus
     logo_url: Optional[str] = None
     banner_url: Optional[str] = None
@@ -34,7 +36,7 @@ class TenantRead(BaseModel):
     id: int
     name: str
     description: Optional[str] = None
-    category: Optional[str] = None
+    categories: list[str] = []
     status: AccountStatus
     user_id: uuid.UUID
     logo_url: Optional[str] = None
@@ -56,7 +58,7 @@ class TenantCreate(BaseModel):
 class TenantUpdateOwner(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
-    category: Optional[str] = None
+    categories: Optional[list[str]] = None
 
 class TenantUpdateAdmin(BaseModel) :
     name:str
@@ -86,7 +88,7 @@ class TenantPublicListItem(BaseModel):
     id: int
     name: str
     description: Optional[str] = None
-    category: Optional[str] = None
+    categories: list[str] = []
     logo_url: Optional[str] = None
     banner_url: Optional[str] = None
     created_at: datetime

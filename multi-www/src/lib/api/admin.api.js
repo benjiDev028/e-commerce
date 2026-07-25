@@ -121,6 +121,21 @@ export const adminProductApi = {
       .then((r) => r.data),
 };
 
+// ─── Shop Applications ────────────────────────────────────────────────────────
+export const adminApplicationApi = {
+  getAll: (params) =>
+    tenantClient.get("/v1/admin/shop-applications", { params }).then((r) => r.data),
+
+  getStats: () =>
+    tenantClient.get("/v1/admin/shop-applications/stats").then((r) => r.data),
+
+  getById: (id) =>
+    tenantClient.get(`/v1/admin/shop-applications/${id}`).then((r) => r.data),
+
+  review: (id, data) =>
+    tenantClient.patch(`/v1/admin/shop-applications/${id}/review`, data).then((r) => r.data),
+};
+
 // ─── Orders ───────────────────────────────────────────────────────────────────
 export const adminOrderApi = {
   getAll: (params) =>
