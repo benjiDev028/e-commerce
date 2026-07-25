@@ -33,7 +33,7 @@ const CATEGORY_IMAGES = {
 function ProductCard({ product }) {
   const navigate = useNavigate();
   const addToCart = useAddToCart();
-  const shopSlug = product.tenant_name ? toSlug(product.tenant_name) : "boutique";
+  const shopSlug = product.tenant_id;
   const productUrl = ROUTES.PRODUCT(shopSlug, product.id);
   const isLowStock = product.stock > 0 && product.stock <= 5;
   const hasVariants =

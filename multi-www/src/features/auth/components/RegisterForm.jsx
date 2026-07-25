@@ -58,6 +58,7 @@ export default function RegisterForm() {
 
   const onSubmit = (data) => {
     const { confirm_password, ...payload } = data;
+    payload.email = payload.email.trim().toLowerCase();
     registerUser(payload, {
       onSuccess: () => {
         const from = location.state?.from?.pathname;

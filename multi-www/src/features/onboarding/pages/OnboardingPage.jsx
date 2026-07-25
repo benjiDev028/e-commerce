@@ -398,10 +398,11 @@ export default function OnboardingPage() {
     business_type: "", motivation: "", phone: "", website: "",
   });
 
-  // Si owner a déjà un tenant actif → rediriger
+  // Si owner a déjà un tenant actif → rediriger (pas applicable aux customers)
   const { data: existingTenant, isLoading: checkingTenant } = useQuery({
     queryKey: ["my-tenant"],
     queryFn: tenantApi.getMyTenant,
+    enabled: user?.role === "owner",
     retry: false,
     meta: { silentError: true },
   });

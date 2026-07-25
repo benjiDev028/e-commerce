@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Store, ArrowRight } from "lucide-react";
@@ -74,32 +74,14 @@ function ShopCard({ shop }) {
 export default function ShopsPage() {
   const [activeFilter, setActiveFilter] = useState("Tous");
 
-  // Toutes les boutiques actives (sans filtre — le filtre se fait côté client)
-  const { data: allData, isLoading: shopsLoading } = useQuery({
-    queryKey: ["shops"],
-    queryFn: () => shopApi.getAll(),
-    staleTime: 5 * 60 * 1000,
-    retry: 1,
-  });
-
-  // Tenant IDs ayant des produits dans la catégorie sélectionnée
-  const { data: filteredIds, isLoading: idsLoading } = useQuery({
-    queryKey: ["shop-category-ids", activeFilter],
-    queryFn: () => shopApi.getTenantIdsByCategory(activeFilter),
-    enabled: activeFilter !== "Tous",
+  const { data, isLoading } = useQuery({
+    queryKey: ["shops", activeFilter],
+    queryFn: () => shopApi.getAll(activeFilter !== "Tous" ? { category: activeFilter } : {}),
     staleTime: 2 * 60 * 1000,
     retry: 1,
   });
 
-  const isLoading = shopsLoading || (activeFilter !== "Tous" && idsLoading);
-
-  const shops = useMemo(() => {
-    const allShops = Array.isArray(allData) ? allData : allData?.data ?? [];
-    if (activeFilter === "Tous") return allShops;
-    if (!filteredIds) return [];
-    const idSet = new Set(filteredIds);
-    return allShops.filter((s) => idSet.has(s.id));
-  }, [allData, filteredIds, activeFilter]);
+  const shops = Array.isArray(data) ? data : data?.data ?? [];
 
   return (
     <div className="min-h-screen bg-white">
