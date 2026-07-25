@@ -1,4 +1,4 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useState } from "react";
@@ -53,6 +53,7 @@ function ConfirmModal({ action, tenant, onConfirm, onCancel, isPending }) {
 
 export default function AdminTenantDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const [modal, setModal] = useState(null);
 
@@ -98,15 +99,28 @@ export default function AdminTenantDetailPage() {
   const statusMutation = useMutation({
     mutationFn: (status) => adminTenantApi.updateStatus(t.user_id, status),
     onSuccess: (_, status) => {
-      const labels = { active: "activée", suspended: "suspendue", deleted: "supprimée" };
+      const labels = { active: "activée", suspended: "suspendue" };
       toast.success(`Boutique ${labels[status] ?? "mise à jour"}`);
       invalidate(); setModal(null);
     },
     onError: () => { toast.error("Échec de la mise à jour"); setModal(null); },
   });
 
+  // ✅ Mutation suppression définitive
+  const deleteMutation = useMutation({
+    mutationFn: () => adminTenantApi.delete(id),
+    onSuccess: () => {
+      toast.success("Boutique supprimée définitivement");
+      qc.invalidateQueries({ queryKey: ["admin-tenants"] });
+      qc.invalidateQueries({ queryKey: ["admin-tenant-stats"] });
+      navigate(ROUTES.ADMIN_TENANTS);
+    },
+    onError: () => { toast.error("Échec de la suppression"); setModal(null); },
+  });
+
   const handleConfirm = () => {
-    const statusMap = { reject: "suspended", suspend: "suspended", delete: "deleted" };
+    if (modal === "delete") return deleteMutation.mutate();
+    const statusMap = { reject: "suspended", suspend: "suspended" };
     statusMutation.mutate(statusMap[modal]);
   };
 
@@ -118,7 +132,7 @@ export default function AdminTenantDetailPage() {
 
       {modal && (
         <ConfirmModal action={modal} tenant={t} onConfirm={handleConfirm}
-          onCancel={() => setModal(null)} isPending={statusMutation.isPending} />
+          onCancel={() => setModal(null)} isPending={statusMutation.isPending || deleteMutation.isPending} />
       )}
 
       <Link to={ROUTES.ADMIN_TENANTS} className="inline-flex items-center gap-1.5 text-xs text-stone-400 hover:text-stone-900 transition-colors">

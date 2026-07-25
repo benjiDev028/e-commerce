@@ -90,6 +90,13 @@ class AdminService:
                 )
         return TenantRead.model_validate(updated)
 
+    async def delete_tenant(self, tenant_id: int) -> None:
+        logger.info(f"delete_tenant tenant_id={tenant_id}")
+        tenant = await self.repo.get_by_id(tenant_id)
+        if not tenant:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+        await self.repo.delete(tenant_id)
+
     # ── Shop applications ──────────────────────────────────────────────────────
 
     async def list_shop_applications(

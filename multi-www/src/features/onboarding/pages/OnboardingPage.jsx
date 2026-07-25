@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Store, ArrowRight, ArrowLeft, CheckCircle, Clock } from "lucide-react";
 import { shopApplicationApi } from "../../../lib/api/shop_application.api";
@@ -492,10 +492,16 @@ export default function OnboardingPage() {
                 <CheckCircle size={48} strokeWidth={1.5} className="text-green-500" />
               </div>
               <h2 className="text-2xl font-light text-stone-900 mb-2">Demande envoyée !</h2>
-              <p className="text-sm text-stone-500 leading-relaxed">
+              <p className="text-sm text-stone-500 leading-relaxed mb-8">
                 L'équipe examinera votre dossier sous 48h.<br />
                 Vous recevrez un email de confirmation.
               </p>
+              <Link
+                to="/"
+                className="inline-flex items-center justify-center gap-2 bg-stone-900 text-white px-6 py-3 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors"
+              >
+                Retour à l'accueil
+              </Link>
             </div>
           ) : (
             /* Formulaire multi-étapes */

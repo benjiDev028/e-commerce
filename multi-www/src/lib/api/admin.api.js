@@ -60,6 +60,9 @@ export const adminTenantApi = {
     tenantClient
       .patch(`/v1/admin/tenants/${userId}/status`, { status })
       .then((r) => r.data),
+
+  delete: (tenantId) =>
+    tenantClient.delete(`/v1/admin/tenants/${tenantId}`).then((r) => r.data),
 };
 
 // ─── Categories ───────────────────────────────────────────────────────────────
