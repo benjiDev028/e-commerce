@@ -1,7 +1,8 @@
+import json
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Query, Request, status
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from app.db.schemas.payment import (
     PaymentListResponse,
     PaymentRead,
 )
+from app.services.maishapay_client import MaishaPayClient
 from app.services.payment_service import PaymentService
 
 router = APIRouter(prefix="/v1/payments", tags=["payments"])
@@ -203,8 +205,27 @@ async def maishapay_webhook(
     """
     Webhook MaishaPay — reçoit les confirmations de paiement asynchrones.
     MaishaPay appelle cette URL quand le statut d'une transaction change.
+
+    La signature HMAC-SHA256 est vérifiée (header X-MaishaPay-Signature)
+    pour s'assurer que le callback provient bien de MaishaPay et n'a pas
+    été falsifié (empêche de marquer des paiements comme PAID sans paiement réel).
     """
-    payload = await request.json()
+    raw_body = await request.body()
+
+    # Signature HMAC-SHA256 envoyée par MaishaPay dans le header de la requête.
+    # (Admettre les variantes courantes de nommage de header pour la robustesse.)
+    signature = request.headers.get("X-MaishaPay-Signature") or request.headers.get("X-Signature") or ""
+
+    if not MaishaPayClient().verify_webhook_signature(raw_body, signature):
+        logger.warning("SECURITY webhook_maishapay_signature_invalide")
+        return JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": "Signature invalide"})
+
+    try:
+        payload = json.loads(raw_body)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        logger.warning("Webhook MaishaPay body invalide: %s", exc)
+        return JSONResponse(status_code=status.HTTP_400_BAD_REQUEST, content={"detail": "Body JSON invalide"})
+
     logger.info("MaishaPay webhook reçu: %s", payload)
 
     service = PaymentService(db)

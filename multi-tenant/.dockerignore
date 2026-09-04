@@ -1,7 +1,33 @@
-__pycache__/
-*.pyc
-.venv/
-.env
+# Git
 .git
-tests/
-.env.user.local
+.gitignore
+.github
+
+# Environment files (secrets — jamais dans l'image)
+.env
+.env.*
+!.env.*.ci.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Logs
+logs/
+*.log
+
+# Uploads (data locale, pas dans l'image)
+uploads/
+
+# Couverture / rapports
+htmlcov/
+.coverage
+
+# IDE
+.vscode/
+.idea/
+*.swp

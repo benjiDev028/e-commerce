@@ -1,0 +1,30 @@
+# Git
+.git
+.gitignore
+.github
+
+# Environment files (secrets — jamais dans l'image)
+.env
+.env.*
+!.env.*.ci.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Logs
+logs/
+*.log
+
+# Couverture / rapports
+htmlcov/
+.coverage
+
+# IDE
+.vscode/
+.idea/
+*.swp

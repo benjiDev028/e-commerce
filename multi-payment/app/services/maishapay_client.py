@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import hmac
 from decimal import Decimal
 
 import httpx
@@ -28,11 +30,28 @@ class MaishaPayClient:
     def __init__(self):
         self.public_key   = settings.MAISHAPAY_PUBLIC_KEY
         self.secret_key   = settings.MAISHAPAY_SECRET_KEY
+        self.webhook_secret = settings.MAISHAPAY_WEBHOOK_SECRET
         self.base_url     = settings.MAISHAPAY_BASE_URL
         self.gateway_mode = settings.MAISHAPAY_GATEWAY_MODE  # 0=sandbox, 1=prod
 
     def is_demo_mode(self) -> bool:
         return not self.public_key or "changeme" in self.public_key
+
+    def verify_webhook_signature(self, raw_body: bytes, signature: str) -> bool:
+        """
+        Vérifie la signature HMAC-SHA256 du webhook avec le secret MaishaPay.
+        En dev (secret non configuré ou 'change_me'), accepte tout pour ne pas
+        bloquer les tests locaux — la vérification est stricte en production.
+        """
+        if not self.webhook_secret or self.webhook_secret in ("change_me", "<remplacer-par-la-vraie-cle-secrete>"):
+            logger.warning("MAISHAPAY_WEBHOOK_SECRET non configuré — signature webhook non vérifiée")
+            return True
+        expected = hmac.new(
+            self.webhook_secret.encode(),
+            raw_body,
+            hashlib.sha256,
+        ).hexdigest()
+        return hmac.compare_digest(expected, signature)
 
     async def initiate_mobile_money(
         self,

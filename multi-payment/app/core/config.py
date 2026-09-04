@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     PAYMENT_PROVIDER: str = "maishapay"
     MAISHAPAY_PUBLIC_KEY: str = ""
     MAISHAPAY_SECRET_KEY: str = ""
+    MAISHAPAY_WEBHOOK_SECRET: str = ""  # secret HMAC pour vérifier les webhooks MaishaPay
     MAISHAPAY_BASE_URL: str = "https://marchand.maishapay.online/api"
     MAISHAPAY_GATEWAY_MODE: int = 0  # 0=sandbox, 1=production
 
@@ -53,6 +54,12 @@ class Settings(BaseSettings):
     # Services internes
     # ----------------------
     TENANT_URL: str = "http://multi_tenant:9001"
+
+    # ----------------------
+    # Finance / Commission
+    # ----------------------
+    PLATFORM_COMMISSION_PCT: float = 8.0   # % prélevé sur chaque vente
+    MAISHAPAY_FEE_PCT: float = 3.5         # % de frais MaishaPay absorbés par la plateforme
 
     # ----------------------
     # CORS
