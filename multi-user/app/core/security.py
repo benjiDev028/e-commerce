@@ -1,5 +1,6 @@
 # app/core/security.py
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, status
 from jose import jwt, JWTError, ExpiredSignatureError
@@ -31,13 +32,31 @@ def hash_password(password: str) -> str:
 
 def verify_password(plain: str, hashed: str) -> bool:
     """
-    Vérifie un mot de passe
+    Vérifie un mot de passe (version synchrone — réservée aux scripts non-async).
     """
     try:
         return pwd_context.verify(plain, hashed)
     except Exception:
         logger.warning("SECURITY password_verification_failed")
         return False
+
+
+async def verify_password_async(plain: str, hashed: str) -> bool:
+    """
+    Vérifie un mot de passe sans bloquer l'event loop.
+    bcrypt est une opération CPU-intense (≈100ms) : on la délègue à un thread
+    via run_in_executor pour préserver la réactivité de l'API sous charge.
+    """
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, verify_password, plain, hashed)
+
+
+async def hash_password_async(password: str) -> str:
+    """
+    Hash un mot de passe sans bloquer l'event loop (même principe que ci-dessus).
+    """
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, hash_password, password)
 
 
 # =========================================================

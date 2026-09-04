@@ -6,7 +6,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from app.core.logging import get_logger
-from app.core.security import verify_password, create_access_token, hash_password
+from app.core.security import verify_password_async, create_access_token, hash_password_async
 from app.core.config import settings
 from app.core.notification_client import NotificationClient, notification_event_id
 
@@ -77,7 +77,7 @@ class AuthService:
             logger.warning(f"SECURITY login_failed_user_not_found email={self._mask(email)}")
             raise InvalidCredentials("Invalid credentials")
 
-        if not verify_password(password, user.password_hash):
+        if not await verify_password_async(password, user.password_hash):
             logger.warning(f"SECURITY login_failed_wrong_password user_id={user.id}")
             raise InvalidCredentials("Invalid credentials")
 
@@ -336,7 +336,7 @@ class AuthService:
             raise PasswordResetError("Code invalide ou expiré")
 
         # Mise à jour du mot de passe
-        user.password_hash = hash_password(new_password)
+        user.password_hash = await hash_password_async(new_password)
         await self.resets.mark_used(reset)
         await self.db.commit()
 

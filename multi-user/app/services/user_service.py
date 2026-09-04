@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models.user import User, UserRole
 from app.repositories.user_repository import UserRepository
 from app.db.schemas.user import UserCreate
-from app.core.security import hash_password, verify_password
+from app.core.security import hash_password_async, verify_password_async
 from app.core.logging import get_logger
 from app.core.notification_client import NotificationClient, notification_event_id
 
@@ -52,7 +52,7 @@ class UserService:
         user = User(
             id=uuid4(),
             email=email,
-            password_hash=hash_password(user_data.password),
+            password_hash=await hash_password_async(user_data.password),
             role=UserRole.customer,
             is_active=True,
             email_verified=False,
@@ -122,9 +122,9 @@ class UserService:
         user = await self.repo.get_by_id(user_id)
         if not user:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
-        if not verify_password(data.current_password, user.password_hash):
+        if not await verify_password_async(data.current_password, user.password_hash):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mot de passe actuel incorrect")
-        user.password_hash = hash_password(data.new_password)
+        user.password_hash = await hash_password_async(data.new_password)
         await self.repo.update(user)
         logger.info(f"Mot de passe changé user_id={user_id}")
 
