@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, Query, Response, status
+from fastapi import APIRouter, Body, Depends, Header, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies.auth import get_current_user, get_order_create_actor, get_order_rollback_actor
@@ -33,8 +33,11 @@ async def create_order(
     data: OrderCreateRequest,
     actor: dict = Depends(get_order_create_actor),
     db: AsyncSession = Depends(get_db),
+    # Idempotency (F5) : multi-cart envoie X-Idempotency-Key sur le checkout.
+    # Un retry retrouve la commande déjà créée au lieu d'en créer une seconde.
+    x_idempotency_key: str | None = Header(default=None, alias="X-Idempotency-Key"),
 ) -> Order:
-    return await OrderService(db).create_order(data, actor=actor)
+    return await OrderService(db).create_order(data, actor=actor, idempotency_key=x_idempotency_key)
 
 
 @router.get("/me", response_model=CustomerOrderListResponse)
@@ -77,6 +80,17 @@ async def list_tenant_orders(
         limit=limit,
         sort=sort,
     )
+
+
+@router.get("/guest/track", response_model=OrderRead)
+async def track_guest_order(
+    order_code: str = Query(min_length=8, max_length=8),
+    email: str = Query(min_length=3),
+    db: AsyncSession = Depends(get_db),
+) -> Order:
+    """Suivi guest (F7) : commande retrouvée par order_code + email du client.
+    Endpoint public — 404 générique si la paire ne matche pas."""
+    return await OrderService(db).track_guest_order(order_code=order_code, email=email)
 
 
 @router.get("/{order_id}", response_model=OrderRead)

@@ -1,0 +1,276 @@
+from datetime import datetime, timezone
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Optional
+from uuid import UUID
+
+from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import settings
+from app.core.logging import get_logger
+from app.db.models.platform_transaction import PlatformTransaction
+from app.db.models.payout_request import PayoutRequest
+from app.db.schemas.finance import (
+    AdminFinanceOverview,
+    DailyRevenue,
+    PayoutRequestCreate,
+    PayoutRequestListResponse,
+    PayoutRequestRead,
+    PlatformTransactionListResponse,
+    PlatformTransactionRead,
+    TenantBalanceListResponse,
+    TenantBalanceRead,
+)
+from app.repositories.finance_repository import FinanceRepository
+
+logger = get_logger("finance_service")
+
+TWO = Decimal("0.01")
+
+
+def _round(value: Decimal) -> Decimal:
+    return value.quantize(TWO, rounding=ROUND_HALF_UP)
+
+
+class FinanceService:
+    def __init__(self, db: AsyncSession):
+        self.repo = FinanceRepository(db)
+        self.db = db
+
+    # ── Internal: handle payment.completed event ──────────────────────────────
+
+    async def handle_payment_completed(
+        self,
+        payment_id: str,
+        order_id: str,
+        tenant_id: int,
+        gross_amount: Decimal,
+        currency: str,
+    ) -> None:
+        """
+        Appelé depuis le consumer RabbitMQ quand payment.completed est reçu.
+        Crée la PlatformTransaction et met à jour le TenantBalance.
+        Idempotent (fix #4) : ignoré si la transaction existe déjà — le check
+        en lecture ET l'index unique sur payment_id font double protection
+        contre une re-livraison du message (race entre workers).
+        """
+        existing = await self.repo.get_transaction_by_payment_id(payment_id)
+        if existing:
+            logger.info("handle_payment_completed déjà traité payment_id=%s", payment_id)
+            return
+
+        platform_fee_pct = Decimal(str(settings.PLATFORM_COMMISSION_PCT))
+        maishapay_fee_pct = Decimal(str(settings.MAISHAPAY_FEE_PCT))
+
+        platform_fee_amount = _round(gross_amount * platform_fee_pct / 100)
+        maishapay_fee_amount = _round(gross_amount * maishapay_fee_pct / 100)
+        platform_net_amount = _round(platform_fee_amount - maishapay_fee_amount)
+        tenant_net_amount = _round(gross_amount - platform_fee_amount)
+
+        tx = PlatformTransaction(
+            payment_id=payment_id,
+            order_id=order_id,
+            tenant_id=tenant_id,
+            gross_amount=gross_amount,
+            currency=currency,
+            platform_fee_pct=platform_fee_pct,
+            platform_fee_amount=platform_fee_amount,
+            maishapay_fee_pct=maishapay_fee_pct,
+            maishapay_fee_amount=maishapay_fee_amount,
+            platform_net_amount=platform_net_amount,
+            tenant_net_amount=tenant_net_amount,
+            status="available",
+        )
+        try:
+            await self.repo.create_transaction(tx)
+        except IntegrityError:
+            # Deux workers ont traité le même message en parallèle : la tx
+            # existe déjà (index unique). On la considère comme traitée.
+            await self.db.rollback()
+            logger.warning(
+                "handle_payment_completed doublon (index unique) payment_id=%s", payment_id
+            )
+            return
+
+        await self.repo.upsert_balance(tenant_id, tenant_net_amount)
+        await self.db.commit()
+
+        logger.info(
+            "finance: tx créée payment_id=%s tenant_id=%s gross=%s tenant_net=%s",
+            payment_id, tenant_id, gross_amount, tenant_net_amount,
+        )
+
+    # ── Admin endpoints ───────────────────────────────────────────────────────
+
+    async def get_admin_overview(self) -> AdminFinanceOverview:
+        data = await self.repo.get_admin_overview()
+        return AdminFinanceOverview(**data)
+
+    async def get_daily_revenue(self, days: int = 30) -> list[DailyRevenue]:
+        rows = await self.repo.get_daily_revenue(days)
+        return [DailyRevenue(**r) for r in rows]
+
+    async def list_admin_transactions(
+        self,
+        tenant_id: Optional[int] = None,
+        status: Optional[str] = None,
+        page: int = 1,
+        limit: int = 20,
+    ) -> PlatformTransactionListResponse:
+        rows, total = await self.repo.list_transactions(tenant_id, status, page, limit)
+        return PlatformTransactionListResponse(
+            data=[PlatformTransactionRead.model_validate(r) for r in rows],
+            total=total,
+            page=page,
+            limit=limit,
+        )
+
+    async def list_admin_balances(self, page: int = 1, limit: int = 20) -> TenantBalanceListResponse:
+        rows, total = await self.repo.list_balances(page, limit)
+        return TenantBalanceListResponse(
+            data=[TenantBalanceRead.model_validate(r) for r in rows],
+            total=total,
+        )
+
+    async def list_admin_payouts(
+        self,
+        status: Optional[str] = None,
+        page: int = 1,
+        limit: int = 20,
+    ) -> PayoutRequestListResponse:
+        rows, total = await self.repo.list_payouts(status=status, page=page, limit=limit)
+        return PayoutRequestListResponse(
+            data=[PayoutRequestRead.model_validate(r) for r in rows],
+            total=total,
+            page=page,
+            limit=limit,
+        )
+
+    async def review_payout(
+        self,
+        payout_id: str,
+        new_status: str,
+        admin_user_id: str,
+        provider_reference: Optional[str] = None,
+        admin_notes: Optional[str] = None,
+    ) -> PayoutRequestRead:
+        if new_status not in ("completed", "rejected"):
+            raise HTTPException(status_code=400, detail="Statut invalide")
+
+        # Premier fetch pour distinguer "introuvable" (404) de "déjà traité" (409)
+        payout = await self.repo.get_payout(payout_id)
+        if not payout:
+            raise HTTPException(status_code=404, detail="Payout introuvable")
+
+        # Mise à jour ATOMIQUE : ne réussit que si le payout est encore 'pending'.
+        # Empêche deux admins de traiter la même demande en parallèle.
+        payout = await self.repo.review_payout_atomic(
+            payout_id,
+            new_status=new_status,
+            admin_user_id=admin_user_id,
+            provider_reference=provider_reference,
+            admin_notes=admin_notes,
+        )
+        if payout is None:
+            raise HTTPException(status_code=409, detail="Cette demande a déjà été traitée")
+
+        # Si rejeté, recréditer le solde DISPONIBLE du tenant (un seul recrédit
+        # grâce à l'update atomique). N'incrémente PAS total_earned (fix #2) —
+        # un rejet n'est pas un revenu supplémentaire.
+        if new_status == "rejected":
+            await self.repo.restore_available_balance(payout.tenant_id, Decimal(str(payout.amount)))
+
+        await self.db.commit()
+        await self.db.refresh(payout)
+        return PayoutRequestRead.model_validate(payout)
+
+    # ── Owner endpoints ───────────────────────────────────────────────────────
+
+    async def get_owner_balance(self, tenant_id: int) -> TenantBalanceRead:
+        balance = await self.repo.get_balance(tenant_id)
+        if balance is None:
+            # Retourner un solde vide si le tenant n'a pas encore de transactions
+            from app.db.models.tenant_balance import TenantBalance
+            from datetime import datetime, timezone
+            dummy = TenantBalance(
+                id=0,
+                tenant_id=tenant_id,
+                available_amount=Decimal("0"),
+                total_earned=Decimal("0"),
+                currency="USD",
+                updated_at=datetime.now(timezone.utc),
+            )
+            return TenantBalanceRead.model_validate(dummy)
+        return TenantBalanceRead.model_validate(balance)
+
+    async def list_owner_transactions(
+        self,
+        tenant_id: int,
+        page: int = 1,
+        limit: int = 20,
+    ) -> PlatformTransactionListResponse:
+        rows, total = await self.repo.list_transactions(tenant_id=tenant_id, page=page, limit=limit)
+        return PlatformTransactionListResponse(
+            data=[PlatformTransactionRead.model_validate(r) for r in rows],
+            total=total,
+            page=page,
+            limit=limit,
+        )
+
+    async def list_owner_payouts(
+        self,
+        tenant_id: int,
+        page: int = 1,
+        limit: int = 20,
+    ) -> PayoutRequestListResponse:
+        rows, total = await self.repo.list_payouts(tenant_id=tenant_id, page=page, limit=limit)
+        return PayoutRequestListResponse(
+            data=[PayoutRequestRead.model_validate(r) for r in rows],
+            total=total,
+            page=page,
+            limit=limit,
+        )
+
+    async def request_payout(
+        self,
+        tenant_id: int,
+        data: PayoutRequestCreate,
+    ) -> PayoutRequestRead:
+        balance = await self.repo.get_balance(tenant_id)
+        available = Decimal(str(balance.available_amount)) if balance else Decimal("0")
+
+        if data.amount > available:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Solde insuffisant. Disponible : {available} {data.currency}",
+            )
+
+        # Vérifier qu'il n'y a pas déjà une demande en cours
+        pending, _ = await self.repo.list_payouts(tenant_id=tenant_id, status="pending", limit=1)
+        if pending:
+            raise HTTPException(status_code=409, detail="Une demande de payout est déjà en attente")
+
+        # Déduire immédiatement du solde (opération atomique, garde-fou anti-overdraft).
+        # La déduction atomique protège contre deux demandes de payout concurrentes :
+        # seule la première qui dispose du solde aboutit, l'autre échoue ici.
+        try:
+            await self.repo.deduct_balance(tenant_id, data.amount)
+        except ValueError as exc:
+            await self.db.rollback()
+            raise HTTPException(
+                status_code=400,
+                detail=f"Solde insuffisant. {exc}",
+            ) from exc
+
+        payout = PayoutRequest(
+            tenant_id=tenant_id,
+            amount=data.amount,
+            currency=data.currency,
+            phone_number=data.phone_number,
+            status="pending",
+        )
+        payout = await self.repo.create_payout(payout)
+        await self.db.commit()
+        await self.db.refresh(payout)
+        return PayoutRequestRead.model_validate(payout)

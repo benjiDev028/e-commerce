@@ -10,12 +10,15 @@ from app.core.auth_middleware import AuthMiddleware
 from app.core.config import settings
 from app.core.events import start_consumer, stop_consumer
 from app.core.logging import configure_logging
+from app.core.order_expiry_worker import start_worker, stop_worker
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     start_consumer()
+    start_worker()
     yield
+    await stop_worker()
     await stop_consumer()
 
 

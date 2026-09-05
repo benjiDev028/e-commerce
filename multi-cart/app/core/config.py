@@ -1,4 +1,4 @@
-from pydantic import Field, model_validator
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _INSECURE_DEFAULT = "changeme-in-production"
@@ -22,11 +22,14 @@ class Settings(BaseSettings):
     service_jwt_issuer: str = Field(default="cart-service", alias="SERVICE_JWT_ISSUER")
     service_jwt_audience: str = Field(default="multi-order-service", alias="SERVICE_JWT_AUDIENCE")
 
+    # Secret partagé pour les endpoints /internal du service catalog
+    internal_api_key: str = Field(default="", alias="INTERNAL_API_KEY")
+
     # CORS
     allowed_origins: list[str] = Field(default=["http://localhost:9005"], alias="ALLOWED_ORIGINS")
 
-    # Environment
-    environment: str = "development"
+    # Environment (accepte ENV ou ENVIRONMENT)
+    environment: str = Field(default="development", validation_alias=AliasChoices("ENVIRONMENT", "ENV"))
 
     model_config = SettingsConfigDict(
         env_file=".env.cart.ci.example",

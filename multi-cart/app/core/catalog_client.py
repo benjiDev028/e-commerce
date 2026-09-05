@@ -87,9 +87,10 @@ class CatalogClient:
             }
             for i in items
         ]
+        headers = {"X-Internal-Api-Key": settings.internal_api_key}
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                response = await client.post(url, json=payload)
+                response = await client.post(url, json=payload, headers=headers)
         except httpx.RequestError as exc:
             logger.error(f"Stock decrement request failed: {exc}")
             raise HTTPException(
@@ -120,9 +121,10 @@ class CatalogClient:
             }
             for i in items
         ]
+        headers = {"X-Internal-Api-Key": settings.internal_api_key}
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                response = await client.post(url, json=payload)
+                response = await client.post(url, json=payload, headers=headers)
             if response.status_code >= 400:
                 logger.error(f"Stock restore failed status={response.status_code}: {response.text}")
         except httpx.RequestError as exc:

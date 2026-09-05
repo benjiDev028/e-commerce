@@ -1,3 +1,4 @@
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
@@ -32,14 +33,20 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: list[str] = ["http://localhost:9005"]
 
     # ----------------------
-    # Environment
+    # Environment (accepte ENV ou ENVIRONMENT)
     # ----------------------
-    ENVIRONMENT: str = "development"
+    ENVIRONMENT: str = Field(default="development", validation_alias=AliasChoices("ENVIRONMENT", "ENV"))
 
     # ----------------------
     # Tenant service
     # ----------------------
     TENANT_SERVICE_URL: str = "http://tenant_api:9001"
+
+    # ----------------------
+    # Secret partagé pour les endpoints /internal (service-to-service)
+    # Comparé en constant-time ; obligatoire en production.
+    # ----------------------
+    INTERNAL_API_KEY: str = ""
 
     # ----------------------
     # URL publique du service catalog (pour construire les URLs d'images locales)
@@ -76,6 +83,9 @@ class Settings(BaseSettings):
                 raise RuntimeError("⚠️ JWT_SECRET must be defined in production")
             if not self.DATABASE_URL:
                 raise RuntimeError("⚠️ DATABASE_URL must be defined in production")
+            if not self.INTERNAL_API_KEY:
+                # Fail-closed : sans clé, tous les appels /internal seraient rejetés.
+                raise RuntimeError("⚠️ INTERNAL_API_KEY must be defined in production")
 
 
 settings = Settings()
