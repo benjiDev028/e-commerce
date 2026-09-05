@@ -77,6 +77,13 @@ class PaymentService:
             operator=data.operator,
             expires_at=expires_at,
             order_code=data.order_code,
+            # F9 : le webhook MaishaPay confirmant un paiement ne reçoit pas
+            # l'email du client — on le mémorise ici pour la notification
+            # de confirmation lors du callback.
+            metadata_={
+                "customer_email": data.customer_email,
+                "customer_name": data.customer_name,
+            } if (data.customer_email or data.customer_name) else None,
         )
 
         try:
@@ -271,6 +278,27 @@ class PaymentService:
                 "amount": str(payment.amount),
                 "currency": payment.currency,
             })
+            # F9 : notifier le client par email (absent auparavant). La confirmation
+            # via webhook survient souvent pour les liens PAY_ON_DELIVERY, où
+            # l'initiate ne pré-notifie pas (lien envoyé plus tôt).
+            meta = getattr(payment, "metadata_", None) or {}
+            customer_email = meta.get("customer_email")
+            customer_name  = meta.get("customer_name") or "Client"
+            if customer_email:
+                await publish_notification_request({
+                    "event_type": "payment.confirmed",
+                    "template_key": "payment_confirmed",
+                    "locale": "fr",
+                    "channels": ["email"],
+                    "recipients": {"email": [customer_email]},
+                    "variables": {
+                        "customer_name": customer_name,
+                        "order_number": (payment.order_code or order_id[-8:].upper()),
+                        "amount": str(payment.amount),
+                        "currency": payment.currency,
+                        "operator": payment.operator or "",
+                    },
+                })
 
     # ─── Payment link ─────────────────────────────────────────────────────────
 

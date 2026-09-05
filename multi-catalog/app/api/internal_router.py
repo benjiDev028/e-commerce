@@ -1,10 +1,18 @@
-"""Internal endpoints — service-to-service only, no user auth required."""
+"""Internal endpoints — service-to-service only.
+
+Authentification par secret partagé (header X-Internal-Api-Key).
+En dev (clé non configurée) : fail-open pour ne pas bloquer les tests locaux.
+En production : fail-closed — la clé est obligatoire (voir config).
+"""
+import hmac
 import uuid
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.db.database import get_db
 from app.repositories.product_repository import ProductRepository
 from app.core.logging import get_logger
@@ -12,6 +20,22 @@ from app.core.logging import get_logger
 logger = get_logger("internal_router")
 
 router = APIRouter(prefix="/internal", tags=["internal"])
+
+
+def require_internal_key(
+    x_internal_api_key: str = Header(default="", alias="X-Internal-Api-Key"),
+) -> None:
+    """Rejette tout appel /internal sans la clé partagée (fail-closed en prod)."""
+    expected = settings.INTERNAL_API_KEY
+    if not expected:
+        if settings.ENVIRONMENT.lower() in ("production", "prod"):
+            logger.error("SECURITY INTERNAL_API_KEY manquant en production — appel /internal rejeté")
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Non autorisé")
+        # Dev : clé non configurée → fail-open (tests locaux).
+        return
+    if not x_internal_api_key or not hmac.compare_digest(expected, x_internal_api_key):
+        logger.warning("SECURITY internal_key_invalide")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Non autorisé")
 
 
 class StockDecrementItem(BaseModel):
@@ -23,6 +47,7 @@ class StockDecrementItem(BaseModel):
 @router.post("/products/stock/decrement", status_code=204)
 async def decrement_stock(
     items: list[StockDecrementItem],
+    _: None = Depends(require_internal_key),
     db: AsyncSession = Depends(get_db),
 ):
     """Décrémente le stock de plusieurs produits. Appelé par cart-service après checkout."""
@@ -43,6 +68,7 @@ async def decrement_stock(
 @router.post("/products/stock/restore", status_code=204)
 async def restore_stock(
     items: list[StockDecrementItem],
+    _: None = Depends(require_internal_key),
     db: AsyncSession = Depends(get_db),
 ):
     """Réincrémente le stock après annulation de commande. Appelé par order-service."""

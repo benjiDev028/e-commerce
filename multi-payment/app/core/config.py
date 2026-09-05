@@ -1,3 +1,4 @@
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
@@ -60,9 +61,9 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: list[str] = ["*"]
 
     # ----------------------
-    # Environment
+    # Environment (accepte ENV ou ENVIRONMENT)
     # ----------------------
-    ENVIRONMENT: str = "development"
+    ENVIRONMENT: str = Field(default="development", validation_alias=AliasChoices("ENVIRONMENT", "ENV"))
 
     model_config = SettingsConfigDict(
         env_file=".env.payment.ci.example",
@@ -77,6 +78,30 @@ class Settings(BaseSettings):
                 raise RuntimeError("JWT_SECRET must be defined in production")
             if not self.DATABASE_URL:
                 raise RuntimeError("DATABASE_URL must be defined in production")
+            if not self.MAISHAPAY_WEBHOOK_SECRET:
+                # Fail-closed : sans secret, les webhooks MaishaPay seraient
+                # rejetés (voir verify_webhook_signature) → refuser de démarrer.
+                raise RuntimeError(
+                    "MAISHAPAY_WEBHOOK_SECRET must be defined in production"
+                )
+            # Clés marchand obligatoires en production. Sans elles, le client
+            # MaishaPay bascule en demo-mode et marque TOUS les paiements
+            # MOBILE_MONEY "PAID" sans aucun transfert réel (is_demo_mode).
+            _placeholders = {
+                "",
+                "change_me",
+                "changeme",
+                "<remplacer-par-la-vraie-cle-publique>",
+                "<remplacer-par-la-vraie-cle-secrete>",
+            }
+            if self.MAISHAPAY_PUBLIC_KEY.strip() in _placeholders:
+                raise RuntimeError(
+                    "MAISHAPAY_PUBLIC_KEY must be set to a real key in production"
+                )
+            if self.MAISHAPAY_SECRET_KEY.strip() in _placeholders:
+                raise RuntimeError(
+                    "MAISHAPAY_SECRET_KEY must be set to a real key in production"
+                )
 
 
 settings = Settings()

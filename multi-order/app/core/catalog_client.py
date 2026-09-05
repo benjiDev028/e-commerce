@@ -7,6 +7,7 @@ import httpx
 logger = logging.getLogger("catalog_client")
 
 CATALOG_URL = os.getenv("CATALOG_URL", "http://multi_catalog:9002/v1")
+INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
 
 
 async def restore_stock(items: list[dict]) -> None:
@@ -18,9 +19,10 @@ async def restore_stock(items: list[dict]) -> None:
         return
     url = f"{CATALOG_URL}/internal/products/stock/restore"
     payload = [{"product_id": str(i["product_id"]), "qty": i["qty"]} for i in items]
+    headers = {"X-Internal-Api-Key": INTERNAL_API_KEY}
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
-            response = await client.post(url, json=payload)
+            response = await client.post(url, json=payload, headers=headers)
         if response.status_code >= 400:
             logger.warning(
                 f"Stock restore returned status={response.status_code}: {response.text}"
