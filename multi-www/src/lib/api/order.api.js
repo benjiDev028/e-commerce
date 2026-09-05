@@ -10,6 +10,10 @@ export const orderApi = {
   getById: (id) =>
     orderClient.get(`/orders/${id}`).then((r) => r.data),
 
+  // Suivi guest (F7) : order_code + email → commande (endpoint public)
+  trackGuest: (params) =>
+    orderClient.get("/orders/guest/track", { params }).then((r) => r.data),
+
   getTenantOrders: (params) =>
     orderClient.get("/orders/tenant", { params }).then((r) => r.data),
 

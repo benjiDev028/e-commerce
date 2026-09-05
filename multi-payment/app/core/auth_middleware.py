@@ -22,12 +22,14 @@ class AuthLoggingMiddleware(BaseHTTPMiddleware):
         user_id = None
 
         request.state.user = None
+        request.state.token = None
 
         if auth and auth.startswith("Bearer "):
             token = auth.split(" ", 1)[1]
             try:
                 payload = decode_token(token, expected_type="access")
                 user_id = payload.get("sub")
+                request.state.token = token
                 request.state.user = {
                     "user_id": user_id,
                     "role": payload.get("role"),

@@ -25,6 +25,9 @@ def get_optional_current_user(request: Request) -> dict[str, Any] | None:
         "role": user.get("role"),
         "email": user.get("email"),
         "tenant_id": user.get("tenant_id"),
+        # Token Bearer : permet de résoudre le tenant côté serveur (service tenant)
+        # au lieu de faire confiance au header X-Tenant-Id du client.
+        "token": request.state.token,
     }
 
 

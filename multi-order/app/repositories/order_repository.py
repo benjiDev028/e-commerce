@@ -30,6 +30,24 @@ class OrderRepository:
         result = await self.db.execute(select(Order).where(Order.id == order_id))
         return result.scalar_one_or_none()
 
+    async def get_by_idempotency(self, idempotency_key: str) -> Order | None:
+        """Retourne la commande déjà créée pour cette clé d'idempotency (F5)."""
+        result = await self.db.execute(
+            select(Order)
+            .options(selectinload(Order.items), selectinload(Order.events))
+            .where(Order.idempotency_key == idempotency_key)
+        )
+        return result.scalar_one_or_none()
+
+    async def get_by_order_code(self, order_code: str) -> Order | None:
+        """Suivi guest (F7) : retrouve la commande par son order_code (unique)."""
+        result = await self.db.execute(
+            select(Order)
+            .options(selectinload(Order.items), selectinload(Order.events))
+            .where(Order.order_code == order_code)
+        )
+        return result.scalar_one_or_none()
+
     async def save(self, order: Order) -> Order:
         await self.db.commit()
         return await self.get_by_id(str(order.id))
@@ -205,6 +223,24 @@ class OrderRepository:
 
         result = await self.db.execute(statement)
         return int(result.scalar_one())
+
+    async def find_expirable_pending_orders(self, *, before: datetime, limit: int = 50) -> list[Order]:
+        """Commandes PAY_NOW jamais payées et devenues expirables :
+        status PENDING + timing PAY_NOW + payment_status UNPAID/PENDING + créées avant `before`.
+        Le worker d'expiration les annule et restaure le stock."""
+        statement = (
+            select(Order)
+            .options(selectinload(Order.items), selectinload(Order.events))
+            .where(Order.status == "PENDING")
+            .where(Order.payment_timing == "PAY_NOW")
+            .where(Order.payment_status.in_(["UNPAID", "PENDING"]))
+            .where(Order.created_at < before)
+            .order_by(Order.created_at.asc())
+            .limit(limit)
+        )
+
+        result = await self.db.execute(statement)
+        return list(result.scalars().all())
 
     def _apply_admin_filters(
         self,
