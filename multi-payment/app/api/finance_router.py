@@ -1,0 +1,133 @@
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.database import get_db
+from app.db.schemas.finance import (
+    AdminFinanceOverview,
+    DailyRevenue,
+    PayoutRequestCreate,
+    PayoutRequestListResponse,
+    PayoutRequestRead,
+    PayoutReview,
+    PlatformTransactionListResponse,
+    TenantBalanceListResponse,
+    TenantBalanceRead,
+)
+from app.core.dependencies.auth import require_owner_tenant, require_roles, get_current_user
+from app.services.finance_service import FinanceService
+
+router = APIRouter(tags=["finance"])
+
+
+# ─── Admin ────────────────────────────────────────────────────────────────────
+
+@router.get("/v1/admin/finances/overview", response_model=AdminFinanceOverview)
+async def admin_finance_overview(
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(require_roles("admin")),
+):
+    return await FinanceService(db).get_admin_overview()
+
+
+@router.get("/v1/admin/finances/revenue", response_model=list[DailyRevenue])
+async def admin_daily_revenue(
+    days: int = Query(30, ge=7, le=365),
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(require_roles("admin")),
+):
+    return await FinanceService(db).get_daily_revenue(days)
+
+
+@router.get("/v1/admin/finances/transactions", response_model=PlatformTransactionListResponse)
+async def admin_transactions(
+    tenant_id: Optional[int] = Query(None),
+    status: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(require_roles("admin")),
+):
+    return await FinanceService(db).list_admin_transactions(tenant_id, status, page, limit)
+
+
+@router.get("/v1/admin/finances/balances", response_model=TenantBalanceListResponse)
+async def admin_balances(
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(require_roles("admin")),
+):
+    return await FinanceService(db).list_admin_balances(page, limit)
+
+
+@router.get("/v1/admin/finances/payouts", response_model=PayoutRequestListResponse)
+async def admin_payouts(
+    status: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(require_roles("admin")),
+):
+    return await FinanceService(db).list_admin_payouts(status, page, limit)
+
+
+@router.patch("/v1/admin/finances/payouts/{payout_id}/review", response_model=PayoutRequestRead)
+async def admin_review_payout(
+    payout_id: str,
+    data: PayoutReview,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(require_roles("admin")),
+):
+    return await FinanceService(db).review_payout(
+        payout_id=payout_id,
+        new_status=data.status,
+        admin_user_id=str(current_user["user_id"]),
+        provider_reference=data.provider_reference,
+        admin_notes=data.admin_notes,
+    )
+
+
+# ─── Owner ────────────────────────────────────────────────────────────────────
+# tenant_id est passé explicitement par le frontend (le JWT ne le contient pas).
+
+@router.get("/v1/finances/me/balance", response_model=TenantBalanceRead)
+async def owner_balance(
+    tenant_id: int = Query(...),
+    db: AsyncSession = Depends(get_db),
+    _: int = Depends(require_owner_tenant(tenant_id)),
+):
+    return await FinanceService(db).get_owner_balance(tenant_id)
+
+
+@router.get("/v1/finances/me/transactions", response_model=PlatformTransactionListResponse)
+async def owner_transactions(
+    tenant_id: int = Query(...),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    _: int = Depends(require_owner_tenant(tenant_id)),
+):
+    return await FinanceService(db).list_owner_transactions(tenant_id, page, limit)
+
+
+@router.get("/v1/finances/me/payouts", response_model=PayoutRequestListResponse)
+async def owner_payouts(
+    tenant_id: int = Query(...),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    _: int = Depends(require_owner_tenant(tenant_id)),
+):
+    return await FinanceService(db).list_owner_payouts(tenant_id, page, limit)
+
+
+@router.post("/v1/finances/me/payouts", response_model=PayoutRequestRead, status_code=201)
+async def owner_request_payout(
+    data: PayoutRequestCreate,
+    tenant_id: int = Query(...),
+    db: AsyncSession = Depends(get_db),
+    _: int = Depends(require_owner_tenant(tenant_id)),
+):
+    return await FinanceService(db).request_payout(tenant_id, data)

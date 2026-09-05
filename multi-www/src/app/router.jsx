@@ -27,6 +27,7 @@ import CheckoutPage from "../features/checkout/pages/CheckoutPage";
 import PaymentLinkPage from "../features/checkout/pages/PaymentLinkPage";
 import OrdersPage from "../features/orders/pages/OrdersPage";
 import OrderDetailPage from "../features/orders/pages/OrderDetailPage";
+import GuestOrderTrackingPage from "../features/orders/pages/GuestOrderTrackingPage";
 import ProfilePage from "../features/account/pages/ProfilePage";
 import AddressesPage from "../features/account/pages/AddressesPage";
 import CustomerRegisterPage from "../features/auth/pages/CustomerRegisterPage";
@@ -219,6 +220,8 @@ export const router = createBrowserRouter([
       { path: "/shops/:shopSlug", element: <ShopPage /> },
       { path: "/shops/:shopSlug/:productId", element: <ProductPage /> },
       { path: "/cart", element: <CartPage /> },
+      // Suivi de commande guest (F7) — accessible sans compte
+      { path: "/orders/track", element: <GuestOrderTrackingPage /> },
       {
         path: "/checkout",
         element: (

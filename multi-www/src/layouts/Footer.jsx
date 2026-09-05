@@ -16,6 +16,7 @@ const NAV = [
     links: [
       { label: "Profil",            to: ROUTES.ACCOUNT_PROFILE },
       { label: "Mes commandes",     to: ROUTES.ACCOUNT_ORDERS },
+      { label: "Suivre une commande", to: "/orders/track" },
       { label: "Mes adresses",      to: ROUTES.ACCOUNT_ADDRESSES },
       { label: "Mes favoris",       to: ROUTES.ACCOUNT_WISHLIST },
     ],

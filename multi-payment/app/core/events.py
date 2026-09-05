@@ -2,7 +2,9 @@
 Events RabbitMQ pour multi-payment.
 
 Publisher : publie payment.completed / payment.failed / payment.expired
-Consumer  : consomme order.delivered → marque les paiements PAY_ON_DELIVERY comme PAID
+Consumers :
+  - order.delivered → marque les paiements PAY_ON_DELIVERY comme PAID
+  - payment.completed → alimente la finance (PlatformTransaction + solde tenant)
 """
 import asyncio
 import json
@@ -17,6 +19,7 @@ if TYPE_CHECKING:
 logger = get_logger("events")
 
 _consumer_task: asyncio.Task | None = None
+_finance_consumer_task: asyncio.Task | None = None
 _publisher_connection = None
 
 
@@ -200,20 +203,109 @@ async def _handle_order_delivered(
         )
 
 
+# ─── Consumer finance: payment.completed ─────────────────────────────────────
+# Self-consume : multi-payment publie payment.completed (mobile money confirmé,
+# PAY_ON_DELIVERY livré, webhook APPROVED) et alimente sa propre comptabilité.
+# Le tenant_id n'est pas dans le payload → résolu depuis le Payment (source de
+# vérité), pas depuis le message (IDOR C1).
+
+async def _consume_payment_completed_events() -> None:
+    """
+    Consomme payment.completed depuis RabbitMQ pour tenir PlatformTransaction
+    et TenantBalance à jour. Idempotent côté service (fix #4).
+    Reconnexion automatique toutes les 5s si RabbitMQ est indisponible.
+    """
+    if not settings.RABBITMQ_URL:
+        logger.warning("RABBITMQ_URL non défini — consumer finance désactivé")
+        return
+
+    while True:
+        try:
+            import aio_pika
+            from sqlalchemy import select
+            from app.db.database import async_session
+            from app.db.models.payment import Payment
+            from app.services.finance_service import FinanceService
+
+            connection = await aio_pika.connect_robust(settings.RABBITMQ_URL)
+            logger.info("Consumer finance (payment.completed) connecté à RabbitMQ")
+
+            async with connection:
+                channel = await connection.channel()
+                await channel.set_qos(prefetch_count=10)
+
+                exchange = await channel.declare_exchange(
+                    "notifications",
+                    aio_pika.ExchangeType.TOPIC,
+                    durable=True,
+                )
+                queue = await channel.declare_queue(
+                    "finance_payment_completed",
+                    durable=True,
+                )
+                await queue.bind(exchange, routing_key="payment.completed")
+
+                async with queue.iterator() as messages:
+                    async for message in messages:
+                        async with message.process():
+                            try:
+                                data = json.loads(message.body)
+                                payment_id = data.get("payment_id")
+                                if not payment_id:
+                                    logger.warning(
+                                        "payment.completed sans payment_id: %s", data
+                                    )
+                                    continue
+
+                                async with async_session() as db:
+                                    result = await db.execute(
+                                        select(Payment).where(Payment.id == str(payment_id))
+                                    )
+                                    payment = result.scalar_one_or_none()
+                                    if payment is None:
+                                        logger.warning(
+                                            "payment.completed payment_id=%s introuvable",
+                                            payment_id,
+                                        )
+                                        continue
+
+                                    service = FinanceService(db)
+                                    await service.handle_payment_completed(
+                                        payment_id=str(payment.id),
+                                        order_id=str(payment.order_id),
+                                        tenant_id=payment.tenant_id,
+                                        gross_amount=payment.amount,
+                                        currency=payment.currency,
+                                    )
+                            except Exception as exc:
+                                logger.error(
+                                    "Erreur traitement payment.completed (finance): %s", exc
+                                )
+
+        except asyncio.CancelledError:
+            logger.info("Consumer finance arrêté")
+            return
+        except Exception as e:
+            logger.warning(f"Consumer finance déconnecté: {e} — reconnexion dans 5s")
+            await asyncio.sleep(5)
+
+
 # ─── Lifecycle ───────────────────────────────────────────────────────────────
 
 def start_consumer() -> None:
-    global _consumer_task
+    global _consumer_task, _finance_consumer_task
     _consumer_task = asyncio.create_task(_consume_order_events())
-    logger.info("Consumer order.delivered démarré")
+    _finance_consumer_task = asyncio.create_task(_consume_payment_completed_events())
+    logger.info("Consumers order.delivered + finance démarrés")
 
 
 async def stop_consumer() -> None:
-    global _consumer_task
-    if _consumer_task and not _consumer_task.done():
-        _consumer_task.cancel()
-        try:
-            await _consumer_task
-        except asyncio.CancelledError:
-            pass
+    global _consumer_task, _finance_consumer_task
+    for task in (_consumer_task, _finance_consumer_task):
+        if task and not task.done():
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
     logger.info("Consumer order.delivered arrêté")

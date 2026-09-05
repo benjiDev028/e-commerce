@@ -565,7 +565,11 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
               id:   "PAY_NOW",
               Icon: Zap,
               label: "Maintenant",
-              desc:  "Paiement immédiat par mobile money ou carte",
+              desc:  "Paiement immédiat par mobile money",
+              // Paiement carte immédiat indisponible (F1) : on grise le toggle
+              // si l'onglet carte est actif (résidu d'état — l'onglet est disabled),
+              // et le guard handleConfirm bloque quoi qu'il arrive.
+              disabled: tab === "card",
             },
             {
               id:   "PAY_ON_DELIVERY",
@@ -573,15 +577,19 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
               label: "À la livraison",
               desc:  "Lien de paiement envoyé par email, valable 7 jours",
             },
-          ].map(({ id, label, desc, Icon }) => (
+          ].map(({ id, label, desc, Icon, disabled }) => (
             <button
               key={id}
+              type="button"
+              disabled={disabled}
               onClick={() => onChange({ ...payment, payment_timing: id })}
               className={cn(
                 "flex flex-col items-start gap-1.5 border-2 p-3.5 text-left transition-all",
-                payment.payment_timing === id
-                  ? "border-accent-500 bg-accent-50"
-                  : "border-stone-200 hover:border-stone-300"
+                disabled
+                  ? "border-stone-100 opacity-50 cursor-not-allowed"
+                  : payment.payment_timing === id
+                    ? "border-accent-500 bg-accent-50"
+                    : "border-stone-200 hover:border-stone-300"
               )}
             >
               <div className="flex items-center gap-2">
@@ -634,20 +642,34 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
           <div className="grid grid-cols-2 gap-2">
             {[
               { id: "mobile_money", label: "Mobile Money", Icon: Smartphone },
-              { id: "card",         label: "Carte bancaire",  Icon: CreditCard },
-            ].map(({ id, label, Icon }) => (
+              {
+                id: "card",
+                label: "Carte bancaire",
+                Icon: CreditCard,
+                disabled: true,
+              },
+            ].map(({ id, label, Icon, disabled }) => (
               <button
                 key={id}
+                type="button"
+                disabled={disabled}
                 onClick={() => handleTabChange(id)}
                 className={cn(
                   "flex items-center justify-center gap-2 border-2 py-3.5 text-xs font-medium transition-all",
-                  tab === id
-                    ? "border-accent-500 bg-accent-50 text-accent-700"
-                    : "border-stone-200 text-stone-500 hover:border-stone-300"
+                  disabled
+                    ? "border-stone-100 text-stone-300 cursor-not-allowed"
+                    : tab === id
+                      ? "border-accent-500 bg-accent-50 text-accent-700"
+                      : "border-stone-200 text-stone-500 hover:border-stone-300"
                 )}
               >
                 <Icon size={14} strokeWidth={1.5} />
                 {label}
+                {disabled && (
+                  <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[9px] font-semibold text-stone-400">
+                    Bientôt
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -806,29 +828,13 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
                 </span>
               </div>
 
-              {/* Demo banner + bouton données de test */}
-              <div className="flex items-center justify-between bg-amber-50 border border-amber-200 px-3 py-2.5">
-                <div className="flex items-center gap-2">
-                  <div className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-                  <p className="text-[11px] text-amber-700">
-                    Mode démonstration — aucun débit réel
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onChange({
-                    ...payment,
-                    type:       "card",
-                    cardType:   "visa",
-                    cardHolder: "TEST UTILISATEUR",
-                    cardNumber: "4111 1111 1111 1111",
-                    cardExpiry: "12/26",
-                    cardCvv:    "123",
-                  })}
-                  className="text-[10px] text-amber-600 hover:text-amber-800 underline underline-offset-2 shrink-0 ml-3"
-                >
-                  Données de test
-                </button>
+              {/* Carte indisponible — pas de gateway, pas de faux débit */}
+              <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 px-3 py-2.5">
+                <div className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                <p className="text-[11px] text-amber-700">
+                  Paiement par carte indisponible pour le moment — utilisez Mobile Money ou le
+                  paiement à la livraison.
+                </p>
               </div>
 
               <div>
@@ -1300,6 +1306,16 @@ export default function CheckoutPage() {
     setIsProcessing(true);
     let checkoutRes = null;
     try {
+      // Garde-fou (F1) : paiement immédiat par carte indisponible — on ne crée
+      // JAMAIS de commande/Paiement simulé. Mobile Money immédiat ou paiement à la livraison.
+      if (payment.payment_timing === "PAY_NOW" && payment.type === "card") {
+        toast.error(
+          "Le paiement immédiat par carte n'est pas encore disponible. Choisissez Mobile Money ou le paiement à la livraison.",
+          { duration: 6000 }
+        );
+        return;
+      }
+
       const paymentMethod = payment.type === "mobile_money"
         ? { method: "mobile_money", operator: payment.operator, phone: `${payment.prefix}${payment.phone}` }
         : { method: "card", card_type: payment.cardType };
@@ -1381,9 +1397,9 @@ export default function CheckoutPage() {
         }
         finalStatus = "PAY_ON_DELIVERY";
       } else {
-        finalStatus = payment.payment_timing === "PAY_NOW" && payment.type === "card"
-          ? "CARD_DEMO"
-          : "PAY_ON_DELIVERY";
+        // PAY_NOW+carte est bloqué en amont (garde-fou handleConfirm) — on ne
+        // simule jamais un paiement réussi (l'ancien CARD_DEMO est supprimé).
+        finalStatus = "PAY_ON_DELIVERY";
       }
 
       setPaymentStatus(finalStatus);

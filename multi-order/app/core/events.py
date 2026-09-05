@@ -1,7 +1,9 @@
 """
 Consumer RabbitMQ pour multi-order.
 
-payment.completed → met payment_status=PAID, le statut reste PENDING (owner confirme manuellement)
+payment.completed → met payment_status=PAID et auto-confirme la commande
+(PENDING → CONFIRMED). L'argent est reçu (mobile money/lien) : aucun intérêt à
+laisser la commande en attente d'une confirmation manuelle de l'owner (F6).
 """
 import asyncio
 import json
@@ -80,6 +82,10 @@ async def _consume_payment_events() -> None:
                                         continue
 
                                     order.payment_status = "PAID"
+                                    # Auto-confirmation (F6) : le paiement est reçu,
+                                    # la commande passe PENDING → CONFIRMED. L'OrderEvent
+                                    # CONFIRMED est posé juste en dessous.
+                                    order.status = OrderStatus.CONFIRMED.value
                                     db.add(OrderEvent(
                                         order_id=str(order.id),
                                         event_type=OrderEventType.CONFIRMED.value,
@@ -88,7 +94,7 @@ async def _consume_payment_events() -> None:
                                     ))
                                     await db.commit()
                                     logger.info(
-                                        "Paiement confirmé order_id=%s — statut reste PENDING (owner doit confirmer)",
+                                        "Paiement confirmé order_id=%s — commande auto-confirmée",
                                         order_id,
                                     )
 
