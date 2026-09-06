@@ -205,6 +205,11 @@ class ProductListResponse(BaseModel):
     limit: int
 
 
+class TenantProductCount(BaseModel):
+    tenant_id: int
+    product_count: int
+
+
 # --- Images (POST /products/{id}/images) ---
 
 class ImageInput(BaseModel):

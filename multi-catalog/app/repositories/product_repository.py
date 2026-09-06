@@ -358,6 +358,31 @@ class ProductRepository:
             logger.error(f"Erreur get_tenant_ids_by_category: {e}")
             raise RuntimeError("Database error while fetching tenant ids") from e
 
+    async def count_products_by_tenant_ids(
+        self, tenant_ids: list[int]
+    ) -> list[dict]:
+        """Compte les produits actifs par boutique (tenant_id)."""
+        if not tenant_ids:
+            return []
+        try:
+            stmt = (
+                select(Product.tenant_id, func.count(Product.id).label("product_count"))
+                .where(
+                    Product.tenant_id.in_(tenant_ids),
+                    Product.status == ProductStatus.active,
+                    Product.deleted_at == None,
+                )
+                .group_by(Product.tenant_id)
+            )
+            rows = (await self.db.execute(stmt)).mappings().all()
+            return [
+                {"tenant_id": r["tenant_id"], "product_count": r["product_count"]}
+                for r in rows
+            ]
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur count_products_by_tenant_ids: {e}")
+            raise RuntimeError("Database error while counting products") from e
+
     async def decrement_stock_batch(self, items: list[dict]) -> None:
         """Décrémente le stock de façon atomique.
         items: list of {product_id: UUID, qty: int, variant_id?: UUID}
