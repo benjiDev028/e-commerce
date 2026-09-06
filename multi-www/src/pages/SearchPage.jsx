@@ -23,7 +23,7 @@ export default function SearchPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["search", q],
-    queryFn:  () => productApi.getAll({ search: q, limit: 24 }),
+    queryFn:  () => productApi.getAll({ q, limit: 24 }),
     enabled:  q.length > 0,
     staleTime: 1000 * 60 * 2,
   });

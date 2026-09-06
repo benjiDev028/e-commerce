@@ -31,7 +31,7 @@ export default function SearchSuggestions({ open, query, inputRef, onPick }) {
   // Produits — même endpoint que SearchPage (param `search`)
   const { data: prodRes, isFetching: productsFetching } = useQuery({
     queryKey: ["search-suggest", debQ],
-    queryFn:  () => productApi.getAll({ search: debQ, limit: 4 }),
+    queryFn:  () => productApi.getAll({ q: debQ, limit: 4 }),
     enabled:  active && debQ.length >= 2,
     staleTime: 60_000,
     retry: 1,
