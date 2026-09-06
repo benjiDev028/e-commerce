@@ -82,7 +82,7 @@ export default function SearchPage() {
             </p>
             <Link
               to={ROUTES.SHOPS}
-              className="inline-flex items-center gap-2 text-xs text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
+              className="inline-flex items-center gap-2 text-xs text-stone-900 border border-stone-900 px-6 py-2.5 rounded-full hover:bg-stone-900 hover:text-white transition-colors duration-300"
             >
               Parcourir les boutiques <ArrowRight size={12} strokeWidth={1.5} />
             </Link>
@@ -102,7 +102,7 @@ export default function SearchPage() {
             </p>
             <Link
               to={ROUTES.SHOPS}
-              className="inline-flex items-center gap-2 text-xs text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
+              className="inline-flex items-center gap-2 text-xs text-stone-900 border border-stone-900 px-6 py-2.5 rounded-full hover:bg-stone-900 hover:text-white transition-colors duration-300"
             >
               Explorer les boutiques <ArrowRight size={12} strokeWidth={1.5} />
             </Link>

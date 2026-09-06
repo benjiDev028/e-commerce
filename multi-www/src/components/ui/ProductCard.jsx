@@ -108,17 +108,17 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
         {/* Badges */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 pointer-events-none">
           {isNew && !isOutOfStock && (
-            <span className="bg-accent-500 text-white text-[9px] tracking-[0.2em] uppercase px-2.5 py-1 font-semibold">
+            <span className="rounded-full bg-accent-500 text-white text-[9px] tracking-[0.2em] uppercase px-3 py-1 font-semibold shadow-sm">
               Nouveau
             </span>
           )}
           {isLowStock && (
-            <span className="bg-stone-900 text-white text-[9px] tracking-[0.15em] uppercase px-2.5 py-1 font-semibold">
+            <span className="rounded-full bg-stone-900/85 backdrop-blur-sm text-white text-[9px] tracking-[0.15em] uppercase px-3 py-1 font-semibold shadow-sm">
               Dernières pièces
             </span>
           )}
           {isOutOfStock && (
-            <span className="bg-stone-400 text-white text-[9px] tracking-[0.15em] uppercase px-2.5 py-1 font-semibold">
+            <span className="rounded-full bg-stone-400 text-white text-[9px] tracking-[0.15em] uppercase px-3 py-1 font-semibold shadow-sm">
               Épuisé
             </span>
           )}

@@ -56,7 +56,7 @@ function ProductCard({ product }) {
 
   return (
     <div className="group">
-      <div className="relative aspect-[3/4] bg-stone-100 overflow-hidden mb-3">
+      <div className="relative aspect-[3/4] bg-stone-100 overflow-hidden mb-3 rounded-2xl shadow-sm transition-shadow duration-300 group-hover:shadow-lg group-hover:shadow-black/5">
         <Link to={productUrl} className="block w-full h-full">
           {product.main_image ? (
             <img
@@ -73,7 +73,7 @@ function ProductCard({ product }) {
 
         {isLowStock && (
           <div className="absolute top-2 left-2 pointer-events-none">
-            <span className="bg-stone-900 text-white text-[9px] tracking-[0.15em] uppercase px-2 py-0.5 font-semibold">
+            <span className="rounded-full bg-stone-900/85 backdrop-blur-sm text-white text-[9px] tracking-[0.15em] uppercase px-3 py-1 font-semibold shadow-sm">
               Dernières pièces
             </span>
           </div>
