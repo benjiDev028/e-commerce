@@ -10,6 +10,7 @@ import { useCartDrawerStore } from "../../store/cartDrawerStore";
 import { ROUTES } from "../../constants/routes";
 import { authApi } from "../../lib/api/auth.api";
 import { categoryApi } from "../../lib/api/category.api";
+import SearchSuggestions from "./SearchSuggestions";
 
 const ANNOUNCEMENTS = [
   "Livraison gratuite dès 75\u00a0$",
@@ -160,6 +161,12 @@ export function Navbar({ variant = "default", className }) {
     setSearchOpen(false);
     setSearchQuery("");
     navigate(`${ROUTES.SEARCH}?q=${encodeURIComponent(q)}`);
+  };
+
+  // Sélection d'une suggestion → ferme le panneau et vide le champ
+  const handleSearchPick = () => {
+    setSearchOpen(false);
+    setSearchQuery("");
   };
 
   const handleLogout = async () => {
@@ -453,6 +460,14 @@ export function Navbar({ variant = "default", className }) {
             </button>
           </form>
         </div>
+
+        {/* ── Suggestions live (produits + boutiques) ──────────────────────── */}
+        <SearchSuggestions
+          open={searchOpen}
+          query={searchQuery}
+          inputRef={searchInputRef}
+          onPick={handleSearchPick}
+        />
       </header>
 
       {/* ════════════════════════ DRAWER MOBILE ════════════════════════════ */}
