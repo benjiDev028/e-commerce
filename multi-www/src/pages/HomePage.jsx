@@ -43,6 +43,22 @@ const STATS = [
   { value: "7j/7", label: "Support client" },
 ];
 
+const TRUST_ITEMS = [
+  "Livraison rapide à Kinshasa",
+  "Retours sous 30 jours",
+  "Paiement sécurisé SSL",
+  "Mobile Money accepté",
+  "Support 7j/7",
+  "Plus de 500 produits",
+  "50+ boutiques partenaires",
+];
+
+const DARK_STATS = [
+  { value: "500+", label: "Produits disponibles" },
+  { value: "50+",  label: "Boutiques partenaires" },
+  { value: "98%",  label: "Clients satisfaits" },
+];
+
 const TESTIMONIALS = [
   {
     name: "Isabelle M.",
@@ -223,6 +239,24 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* ── MARQUEE RÉASSURANCE ─────────────────────────────────────────────── */}
+      <div
+        aria-hidden="true"
+        className="relative overflow-hidden border-b border-stone-100 bg-white py-4"
+      >
+        <div className="flex w-max whitespace-nowrap animate-marquee-slow">
+          {[...TRUST_ITEMS, ...TRUST_ITEMS].map((item, i) => (
+            <span
+              key={i}
+              className="mx-8 inline-flex items-center gap-3 text-[11px] tracking-[0.25em] uppercase text-stone-400"
+            >
+              <span className="h-1 w-1 rounded-full bg-accent-500" />
+              {item}
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* ── STATS STRIP ──────────────────────────────────────────────────────── */}
       <section className="bg-stone-50 border-b border-stone-100">
         <div className="max-w-7xl mx-auto px-6 py-10">
@@ -363,6 +397,46 @@ export default function HomePage() {
       </section>
 
       <div className="h-px bg-stone-100" />
+
+      {/* ── VENDRE SUR ZARIHA — section éditoriale sombre ────────────────────── */}
+      <section className="bg-stone-900 py-16 sm:py-24 text-white">
+        <FadeIn className="max-w-7xl mx-auto px-4 sm:px-6 grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
+          <div>
+            <p className="text-[11px] tracking-[0.35em] uppercase text-accent-400 mb-4">
+              Vous êtes créateur ?
+            </p>
+            <h2 className="text-4xl font-serif font-light italic text-white leading-tight mb-6">
+              Lancez votre boutique,
+              <br className="hidden sm:block" /> inspirez la confiance.
+            </h2>
+            <p className="text-stone-400 text-sm leading-relaxed max-w-md mb-8">
+              Ouvrez votre espace sur Zariha en quelques minutes. Vos produits, votre image, et une
+              marketplace qui vous met en relation avec des milliers de clients.
+            </p>
+            <Link
+              to={ROUTES.BECOME_SELLER}
+              className="group inline-flex items-center gap-2 text-xs tracking-[0.25em] uppercase border border-white/30 rounded-full px-7 py-3 hover:bg-white hover:text-stone-900 transition-all duration-300"
+            >
+              Rejoindre Zariha
+              <ArrowRight size={13} strokeWidth={1.5} className="transition-transform duration-300 group-hover:translate-x-1" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            {DARK_STATS.map(({ value, label }) => (
+              <div
+                key={label}
+                className="bg-white/5 ring-1 ring-white/10 rounded-2xl p-5 text-center"
+              >
+                <p className="font-serif italic text-3xl text-white">{value}</p>
+                <p className="text-[10px] text-stone-400 uppercase tracking-[0.2em] mt-2 leading-relaxed">
+                  {label}
+                </p>
+              </div>
+            ))}
+          </div>
+        </FadeIn>
+      </section>
 
       {/* ── TÉMOIGNAGES ──────────────────────────────────────────────────────── */}
       <section className="py-16 sm:py-24">
