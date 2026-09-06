@@ -20,6 +20,7 @@ env/
 
 # Logs
 *.log
+multi-payment/logs/
 
 # OS
 .DS_Store
@@ -38,3 +39,5 @@ htmlcov/
 .env
 .env.*
 !.env.*.ci.example
+# Copie locale du service portant des clés de test — re-ignorée (la CI utilise la version root)
+multi-payment/.env.payment.ci.example
