@@ -61,8 +61,8 @@ export default function ProductPage() {
 
   // Document title
   useEffect(() => {
-    if (product?.title) document.title = `${product.title} — MultiShop`;
-    return () => { document.title = "MultiShop"; };
+    if (product?.title) document.title = `${product.title} — Zariha`;
+    return () => { document.title = "Zariha"; };
   }, [product?.title]);
 
   // Track recently viewed

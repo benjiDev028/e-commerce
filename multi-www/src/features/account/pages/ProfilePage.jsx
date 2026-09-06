@@ -81,8 +81,8 @@ export default function ProfilePage() {
   };
 
   useEffect(() => {
-    document.title = "Mon profil — MultiShop";
-    return () => { document.title = "MultiShop"; };
+    document.title = "Mon profil — Zariha";
+    return () => { document.title = "Zariha"; };
   }, []);
 
   if (isLoading) {

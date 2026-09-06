@@ -9,7 +9,9 @@ $color-primary-700: #111111;
 $color-stone-50:  #FAFAF9;
 $color-stone-100: #F5F5F4;
 $color-stone-200: #E7E5E4;
+$color-stone-300: #D6D3D1;
 $color-stone-400: #A8A29E;
+$color-stone-500: #78716C;
 $color-stone-600: #57534E;
 $color-stone-900: #1C1917;
 
@@ -24,8 +26,20 @@ $color-gray-900: #111827;
 
 $color-red-500: #ef4444;
 
+// ─── Accent terracotta (aligné sur tailwind accent-*) ────────────────────────
+$color-accent-100: #FAE9DE;
+$color-accent-200: #F4CCBA;
+$color-accent-300: #ECA888;
+$color-accent-400: #E08054;
+$color-accent-500: #C26840;   // accent principal
+$color-accent-600: #A55330;
+$color-accent-700: #883F24;
+$color-accent-900: #4D200E;
+
 // ─── Typographie ─────────────────────────────────────────────────────────────
 $font-family-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+$font-family-heading: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+$font-family-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 $font-size-xs:  0.75rem;   // 12px
 $font-size-sm:  0.875rem;  // 14px
 $font-size-base: 1rem;     // 16px

@@ -47,7 +47,7 @@ class FlutterwaveClient:
         phone: str,
         operator: str,
         order_id: str,
-        email: str = "customer@multishop.com",
+        email: str = "customer@zariha.com",
     ) -> dict:
         if self.is_demo_mode():
             logger.info(f"[DEMO] Mobile Money order_id={order_id} operator={operator} phone={phone}")

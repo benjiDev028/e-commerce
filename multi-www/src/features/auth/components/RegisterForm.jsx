@@ -2,15 +2,25 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { motion } from "framer-motion";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { Eye, EyeOff } from "lucide-react";
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Mail,
+  Phone,
+  ShieldCheck,
+  User,
+  Users,
+} from "lucide-react";
 import { useRegister } from "../hooks/useRegister";
 import { ROUTES } from "../../../constants/routes";
 import PasswordStrength from "../../../components/Passwordstrength";
 
 // ─── Validation Schema ────────────────────────────────────────────────────────
-
-
 const registerSchema = z
   .object({
     first_name: z.string().min(2, "Prénom requis (min. 2 caractères)"),
@@ -26,18 +36,20 @@ const registerSchema = z
   });
 
 // ─── Field wrapper ────────────────────────────────────────────────────────────
-function Field({ label, id, error, children }) {
+function Field({ label, id, error, icon: Icon, children }) {
   return (
     <div className="auth-field">
       <label htmlFor={id} className="auth-field__label">
         {label}
       </label>
-      {children}
+      <div className="auth-field__wrapper">
+        {Icon && <Icon size={16} strokeWidth={1.75} className="auth-field__icon" />}
+        {children}
+      </div>
       {error && <p className="auth-field__error">{error}</p>}
     </div>
   );
 }
-
 
 // ─── Main Form ────────────────────────────────────────────────────────────────
 export default function RegisterForm() {
@@ -45,7 +57,7 @@ export default function RegisterForm() {
   const location = useLocation();
   const { mutate: registerUser, isPending, error } = useRegister();
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm]   = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   const {
     register,
@@ -67,102 +79,105 @@ export default function RegisterForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="auth-form" noValidate>
-
+    <motion.form
+      onSubmit={handleSubmit(onSubmit)}
+      className="auth-form"
+      noValidate
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.18, duration: 0.45 }}
+    >
       {/* Prénom + Nom */}
       <div className="auth-row">
-        <Field label="Prénom" id="first_name" error={errors.first_name?.message}>
+        <Field label="Prénom" id="first_name" error={errors.first_name?.message} icon={User}>
           <input
             id="first_name"
             placeholder="Jean"
             autoComplete="given-name"
-            className={`auth-field__input${errors.first_name ? " auth-field__input--error" : ""}`}
+            className={`auth-field__input auth-field__input--icon${errors.first_name ? " auth-field__input--error" : ""}`}
             {...register("first_name")}
           />
         </Field>
-        <Field label="Nom" id="last_name" error={errors.last_name?.message}>
+        <Field label="Nom" id="last_name" error={errors.last_name?.message} icon={Users}>
           <input
             id="last_name"
             placeholder="Dupont"
             autoComplete="family-name"
-            className={`auth-field__input${errors.last_name ? " auth-field__input--error" : ""}`}
+            className={`auth-field__input auth-field__input--icon${errors.last_name ? " auth-field__input--error" : ""}`}
             {...register("last_name")}
           />
         </Field>
       </div>
 
       {/* Email */}
-      <Field label="Adresse e-mail" id="email" error={errors.email?.message}>
+      <Field label="Adresse e-mail" id="email" error={errors.email?.message} icon={Mail}>
         <input
           id="email"
           type="email"
           placeholder="exemple@domaine.com"
           autoComplete="email"
-          className={`auth-field__input${errors.email ? " auth-field__input--error" : ""}`}
+          className={`auth-field__input auth-field__input--icon${errors.email ? " auth-field__input--error" : ""}`}
           {...register("email")}
         />
       </Field>
 
-      {/* number phone  */}
-      <Field label="Numéro de téléphone" id="number_phone" error={errors.number_phone?.message}>
+      {/* Téléphone */}
+      <Field label="Numéro de téléphone" id="number_phone" error={errors.number_phone?.message} icon={Phone}>
         <input
           id="number_phone"
           type="tel"
           placeholder="+5142342121"
           autoComplete="tel"
           inputMode="tel"
-          className={`auth-field__input${errors.number_phone ? " auth-field__input--error" : ""}`}
+          className={`auth-field__input auth-field__input--icon${errors.number_phone ? " auth-field__input--error" : ""}`}
           {...register("number_phone")}
         />
       </Field>
 
       {/* Mot de passe */}
-      <Field label="Mot de passe" id="password" error={errors.password?.message}>
-        <div className="relative">
-          <input
-            id="password"
-            type={showPassword ? "text" : "password"}
-            placeholder="Minimum 8 caractères"
-            autoComplete="new-password"
-            className={`auth-field__input${errors.password ? " auth-field__input--error" : ""}`}
-            {...register("password")}
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword((v) => !v)}
-            aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 transition-colors"
-          >
-            {showPassword ? <EyeOff size={15} strokeWidth={1.5} /> : <Eye size={15} strokeWidth={1.5} />}
-          </button>
-        </div>
+      <Field label="Mot de passe" id="password" error={errors.password?.message} icon={Lock}>
+        <input
+          id="password"
+          type={showPassword ? "text" : "password"}
+          placeholder="Minimum 8 caractères"
+          autoComplete="new-password"
+          className={`auth-field__input auth-field__input--icon${errors.password ? " auth-field__input--error" : ""}`}
+          {...register("password")}
+        />
+        <button
+          type="button"
+          onClick={() => setShowPassword((v) => !v)}
+          aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 transition-colors"
+        >
+          {showPassword ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
+        </button>
         {passwordValue && <PasswordStrength value={passwordValue} />}
       </Field>
 
-      {/* Confirmer */}
+      {/* Confirmer le mot de passe */}
       <Field
         label="Confirmer le mot de passe"
         id="confirm_password"
         error={errors.confirm_password?.message}
+        icon={ShieldCheck}
       >
-        <div className="relative">
-          <input
-            id="confirm_password"
-            type={showConfirm ? "text" : "password"}
-            placeholder="••••••••"
-            autoComplete="new-password"
-            className={`auth-field__input${errors.confirm_password ? " auth-field__input--error" : ""}`}
-            {...register("confirm_password")}
-          />
-          <button
-            type="button"
-            onClick={() => setShowConfirm((v) => !v)}
-            aria-label={showConfirm ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 transition-colors"
-          >
-            {showConfirm ? <EyeOff size={15} strokeWidth={1.5} /> : <Eye size={15} strokeWidth={1.5} />}
-          </button>
-        </div>
+        <input
+          id="confirm_password"
+          type={showConfirm ? "text" : "password"}
+          placeholder="••••••••"
+          autoComplete="new-password"
+          className={`auth-field__input auth-field__input--icon${errors.confirm_password ? " auth-field__input--error" : ""}`}
+          {...register("confirm_password")}
+        />
+        <button
+          type="button"
+          onClick={() => setShowConfirm((v) => !v)}
+          aria-label={showConfirm ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 transition-colors"
+        >
+          {showConfirm ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
+        </button>
       </Field>
 
       {/* Erreur API */}
@@ -171,20 +186,35 @@ export default function RegisterForm() {
           {Array.isArray(error.response?.data?.detail)
             ? error.response.data.detail.map((e) => e.msg).join(", ")
             : error.response?.data?.detail || "Une erreur est survenue. Réessayez."}
-      
         </p>
       )}
 
       {/* Bouton */}
-      <button type="submit" disabled={isPending} className="auth-submit">
-        {isPending ? "Création en cours…" : "Créer mon compte"}
-      </button>
+      <motion.button
+        type="submit"
+        disabled={isPending}
+        className="auth-submit"
+        whileTap={{ scale: 0.98 }}
+        whileHover={isPending ? undefined : { y: -1 }}
+      >
+        {isPending ? (
+          <>
+            Création en cours…
+            <Loader2 size={16} strokeWidth={2} className="animate-spin" />
+          </>
+        ) : (
+          <>
+            Créer mon compte
+            <ArrowRight size={16} strokeWidth={2} className="auth-submit__arrow" />
+          </>
+        )}
+      </motion.button>
 
       {/* Lien connexion */}
       <p className="auth-footer">
         Vous avez déjà un compte ?{" "}
         <Link to={ROUTES.LOGIN}>Se connecter</Link>
       </p>
-    </form>
+    </motion.form>
   );
 }

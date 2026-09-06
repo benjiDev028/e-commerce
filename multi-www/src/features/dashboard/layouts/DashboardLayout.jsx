@@ -304,7 +304,7 @@ export default function DashboardLayout() {
         <div className="h-14 flex items-center justify-between px-5 border-b border-stone-100 shrink-0">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold tracking-[0.15em] uppercase text-stone-900">
-              MultiShop
+              Zariha
             </span>
             <span className="text-[10px] text-stone-400 tracking-widest uppercase">
               seller

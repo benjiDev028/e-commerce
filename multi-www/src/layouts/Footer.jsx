@@ -76,7 +76,7 @@ export default function Footer() {
           {/* Brand */}
           <div className="col-span-2 md:col-span-1">
             <p className="text-sm tracking-[0.25em] uppercase mb-1 text-white font-medium">
-              Multi<span className="text-accent-500">Shop</span>
+              Zariha
             </p>
             <p className="text-[11px] text-stone-500 leading-relaxed mt-3 max-w-[160px]">
               La marketplace des boutiques indépendantes au Congo.

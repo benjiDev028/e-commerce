@@ -172,7 +172,7 @@ export default function BecomeSellerPage() {
 
         {/* Motivation */}
         <Field
-          label="Pourquoi souhaitez-vous vendre sur MultiShop ?"
+          label="Pourquoi souhaitez-vous vendre sur Zariha ?"
           id="motivation"
           error={errors.motivation?.message}
           hint="Expliquez vos objectifs et ce qui vous différencie."

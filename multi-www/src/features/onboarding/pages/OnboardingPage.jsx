@@ -453,7 +453,7 @@ export default function OnboardingPage() {
       {/* Header */}
       <header className="bg-white border-b border-stone-100 px-6 h-16 flex items-center justify-between">
         <span className="text-sm font-semibold tracking-[0.12em] uppercase text-stone-900">
-          MultiShop
+          Zariha
         </span>
         <span className="text-xs text-stone-400 tracking-wide">
           Candidature boutique
