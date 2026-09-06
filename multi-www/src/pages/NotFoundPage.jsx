@@ -15,13 +15,13 @@ export default function NotFoundPage() {
       <div className="flex items-center gap-3 mt-8">
         <button
           onClick={() => navigate(-1)}
-          className="text-xs text-stone-500 hover:text-stone-900 transition-colors border border-stone-200 px-4 py-2.5"
+          className="text-xs text-stone-500 hover:text-stone-900 transition-colors border border-stone-200 px-5 py-2.5 rounded-full"
         >
           ← Retour
         </button>
         <Link
           to="/"
-          className="text-xs font-medium bg-stone-900 text-white px-5 py-2.5 hover:bg-stone-700 transition-colors"
+          className="text-xs font-medium bg-stone-900 text-white px-6 py-2.5 rounded-full hover:bg-stone-700 transition-colors"
         >
           Accueil
         </Link>

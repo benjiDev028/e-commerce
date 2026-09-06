@@ -36,6 +36,24 @@ a {
   text-decoration: none;
 }
 
+// ─── Focus visible — contour accent pour la navigation clavier ───────────────
+:focus-visible {
+  outline: 2px solid $color-accent-500;
+  outline-offset: 2px;
+}
+
+// ─── Mouvement réduit — coupe les animations décoratives si demandé ──────────
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 // ─── Images ──────────────────────────────────────────────────────────────────
 img,
 svg {
