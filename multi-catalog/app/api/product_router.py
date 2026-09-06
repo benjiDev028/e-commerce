@@ -18,6 +18,7 @@ from app.db.schemas.product import (
     ProductOwnerListResponse,
     ProductRead,
     ProductUpdate,
+    TenantProductCount,
 )
 from app.enums.currency import Currency
 from app.enums.product_status import ProductStatus
@@ -81,6 +82,17 @@ async def get_tenant_ids_by_category(
 ):
     service = ProductService(db)
     return await service.get_tenant_ids_by_category(category_name)
+
+
+@router.get("/stats/tenant-ids", response_model=list[TenantProductCount])
+async def count_products_by_tenant_ids(
+    tenant_ids: str = Query("", description="IDs de boutiques séparés par des virgules"),
+    db: AsyncSession = Depends(get_db),
+):
+    """Compte les produits actifs de chaque boutique (pour l'affichage vitrine)."""
+    ids = [int(i) for i in tenant_ids.split(",") if i.strip().isdigit()]
+    service = ProductService(db)
+    return await service.count_products_by_tenant_ids(ids)
 
 
 @router.get("/{product_id}", response_model=ProductDetail)
