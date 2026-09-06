@@ -133,17 +133,25 @@ async def resolve_owner_tenant_id(user: Dict[str, Any]) -> int:
         )
 
 
-def require_owner_tenant(tenant_id: int | None = None):
+def require_owner_tenant():
     """
-    Vérifie que le owner authentifié possède bien le tenant demandé.
-    Admin : bypass (accès global). Owner : résolution serveur + comparaison.
-    Usage : `tenant_id: int = Query(...)` puis `_: int = Depends(...)` ne marche pas
-    avec une valeur calculée → on expose une fabrique à appeler dans le endpoint.
+    Vérifie que le owner authentifié possède bien le tenant demandé (depuis query param).
+    Admin : bypass (accès global, mais tenant_id requis). Owner : résolution serveur + comparaison.
     """
-    async def checker(user: Dict[str, Any] = Depends(get_current_user)) -> int:
+    async def checker(
+        request: Request,
+        user: Dict[str, Any] = Depends(get_current_user),
+    ) -> int:
+        # Extraire tenant_id des query params au runtime
+        tenant_id_str = request.query_params.get("tenant_id")
+        if not tenant_id_str:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="tenant_id required")
+        try:
+            tenant_id = int(tenant_id_str)
+        except ValueError:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="tenant_id invalide")
+
         if user["role"] == "admin":
-            if tenant_id is None:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="tenant_id required")
             return tenant_id
 
         if user["role"] != "owner":
@@ -151,8 +159,6 @@ def require_owner_tenant(tenant_id: int | None = None):
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Insufficient permissions",
             )
-        if tenant_id is None:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="tenant_id required")
 
         owned_tenant_id = await resolve_owner_tenant_id(user)
         if owned_tenant_id != tenant_id:

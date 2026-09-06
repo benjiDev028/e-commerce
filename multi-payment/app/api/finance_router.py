@@ -96,7 +96,7 @@ async def admin_review_payout(
 async def owner_balance(
     tenant_id: int = Query(...),
     db: AsyncSession = Depends(get_db),
-    _: int = Depends(require_owner_tenant(tenant_id)),
+    _: int = Depends(require_owner_tenant()),
 ):
     return await FinanceService(db).get_owner_balance(tenant_id)
 
@@ -107,7 +107,7 @@ async def owner_transactions(
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
-    _: int = Depends(require_owner_tenant(tenant_id)),
+    _: int = Depends(require_owner_tenant()),
 ):
     return await FinanceService(db).list_owner_transactions(tenant_id, page, limit)
 
@@ -118,7 +118,7 @@ async def owner_payouts(
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
-    _: int = Depends(require_owner_tenant(tenant_id)),
+    _: int = Depends(require_owner_tenant()),
 ):
     return await FinanceService(db).list_owner_payouts(tenant_id, page, limit)
 
@@ -128,6 +128,6 @@ async def owner_request_payout(
     data: PayoutRequestCreate,
     tenant_id: int = Query(...),
     db: AsyncSession = Depends(get_db),
-    _: int = Depends(require_owner_tenant(tenant_id)),
+    _: int = Depends(require_owner_tenant()),
 ):
     return await FinanceService(db).request_payout(tenant_id, data)
