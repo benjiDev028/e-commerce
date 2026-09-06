@@ -123,10 +123,12 @@ class OrderService:
             )
         )
 
+        # Pas de session.begin() explicite : la session est déjà autobegun par le
+        # SELECT d'idempotency ci-dessus (SQLAlchemy 2.x). Un begin() explicite
+        # lèverait InvalidRequestError. On passe par repository.create() qui fait
+        # add + commit + refetch — le pattern utilisé partout ailleurs.
         try:
-            async with self.db.begin():
-                self.db.add(order)
-                await self.db.flush()
+            created = await self.repository.create(order)
         except SQLAlchemyError as exc:
             await self.db.rollback()
             raise HTTPException(
@@ -134,7 +136,6 @@ class OrderService:
                 detail="Order creation failed",
             ) from exc
 
-        created = await self.repository.get_by_id(str(order.id))
         if created is None:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
