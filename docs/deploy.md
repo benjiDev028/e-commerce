@@ -1,4 +1,4 @@
-# Guide de déploiement — MultiShop VPS Contabo
+# Guide de déploiement — Zariha VPS Contabo
 
 ## Vue d'ensemble
 

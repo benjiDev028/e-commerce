@@ -203,7 +203,7 @@ export function Navbar({ variant = "default", className }) {
                 textClass(variant)
               )}
             >
-              MultiShop
+              Zariha
             </Link>
           </div>
 
@@ -479,7 +479,7 @@ export function Navbar({ variant = "default", className }) {
             to={ROUTES.HOME}
             className="text-sm font-semibold tracking-[0.12em] uppercase text-stone-900"
           >
-            MultiShop
+            Zariha
           </Link>
           <button
             onClick={() => setMobileOpen(false)}

@@ -1,4 +1,4 @@
-# Front-end — MultiShop
+# Front-end — Zariha
 
 Application e-commerce multi-boutiques. Permet aux clients de parcourir les boutiques, les produits, gérer leur panier et passer commande.
 

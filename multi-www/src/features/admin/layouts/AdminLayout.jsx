@@ -306,7 +306,7 @@ export default function AdminLayout() {
         <div className="h-14 flex items-center justify-between px-5 shrink-0 border-b border-stone-100">
           <div className="flex items-center gap-3">
             <span className="text-sm font-semibold tracking-[0.15em] uppercase text-stone-900">
-              MultiShop
+              Zariha
             </span>
             <span className="text-[10px] font-bold tracking-wider uppercase px-1.5 py-0.5 bg-red-500 text-white">
               Admin

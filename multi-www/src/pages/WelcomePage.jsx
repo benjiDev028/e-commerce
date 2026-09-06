@@ -13,7 +13,7 @@ export default function WelcomePage() {
         Bienvenue
       </p>
       <h1 className="text-5xl md:text-6xl font-semibold text-[#1d1d1f] text-center leading-tight mb-3">
-        {user ? `${user.first_name} ${user.last_name}` : "sur MultiShop"}
+        {user ? `${user.first_name} ${user.last_name}` : "sur Zariha"}
       </h1>
       <p className="text-lg text-[#6e6e73] text-center max-w-md mb-14">
         Votre compte est prêt. Explorez les boutiques ou gérez votre espace personnel.

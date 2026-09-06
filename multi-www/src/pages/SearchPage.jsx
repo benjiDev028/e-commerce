@@ -31,8 +31,8 @@ export default function SearchPage() {
   const products = data?.data ?? [];
 
   useEffect(() => {
-    document.title = q ? `Recherche "${q}" — MultiShop` : "Recherche — MultiShop";
-    return () => { document.title = "MultiShop"; };
+    document.title = q ? `Recherche "${q}" — Zariha` : "Recherche — Zariha";
+    return () => { document.title = "Zariha"; };
   }, [q]);
 
   return (

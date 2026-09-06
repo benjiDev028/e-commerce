@@ -1298,8 +1298,8 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     const titles = ["Adresse de livraison", "Mode de paiement", "Confirmation", "Commande confirmée"];
-    document.title = `${titles[step] ?? "Commande"} — MultiShop`;
-    return () => { document.title = "MultiShop"; };
+    document.title = `${titles[step] ?? "Commande"} — Zariha`;
+    return () => { document.title = "Zariha"; };
   }, [step]);
 
   const handleConfirm = async () => {
@@ -1472,7 +1472,7 @@ export default function CheckoutPage() {
       {/* Header */}
       <header className="bg-white border-b border-stone-100 px-4 sm:px-6 h-16 flex items-center justify-between">
         <Link to={ROUTES.HOME} className="text-sm font-semibold tracking-[0.12em] uppercase text-stone-900">
-          Multi
+          Zariha
         </Link>
         <span className="flex items-center gap-1.5 text-xs text-stone-400">
           <Shield size={12} strokeWidth={1.5} className="text-accent-500" />
