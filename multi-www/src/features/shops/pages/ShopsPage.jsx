@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Store, ArrowRight } from "lucide-react";
+import { Store, ArrowRight, Package } from "lucide-react";
 import { shopApi } from "../../../lib/api/shop.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
@@ -25,7 +25,7 @@ function ShopSkeleton() {
 
 // ─── Shop Card ────────────────────────────────────────────────────────────────
 
-function ShopCard({ shop }) {
+function ShopCard({ shop, productCount }) {
   return (
     <Link to={ROUTES.SHOP(shop.id)} className="group block">
       {/* Image / placeholder éditorial */}
@@ -62,9 +62,17 @@ function ShopCard({ shop }) {
           {shop.description}
         </p>
       )}
-      <span className="inline-flex items-center gap-1.5 mt-3 text-[11px] text-stone-500 group-hover:text-accent-600 transition-colors tracking-wide">
-        Visiter <ArrowRight size={11} strokeWidth={1.5} />
-      </span>
+      <div className="flex items-center justify-between mt-3">
+        {productCount != null && (
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-stone-500">
+            <Package size={11} strokeWidth={1.5} className="text-accent-500" />
+            {productCount} produit{productCount > 1 ? "s" : ""}
+          </span>
+        )}
+        <span className="inline-flex items-center gap-1.5 text-[11px] text-stone-500 group-hover:text-accent-600 transition-colors tracking-wide">
+          Visiter <ArrowRight size={11} strokeWidth={1.5} />
+        </span>
+      </div>
     </Link>
   );
 }
@@ -100,6 +108,19 @@ export default function ShopsPage() {
     const idSet = new Set(filteredIds);
     return allShops.filter((s) => idSet.has(s.id));
   }, [allData, filteredIds, activeFilter]);
+
+  // Comptes réels de produits par boutique (une seule requête groupée)
+  const allIds = useMemo(
+    () => (Array.isArray(allData) ? allData : allData?.data ?? []).map((s) => s.id),
+    [allData]
+  );
+  const { data: counts } = useQuery({
+    queryKey: ["shops-product-counts", allIds],
+    queryFn:  () => shopApi.getProductCounts(allIds),
+    enabled:  allIds.length > 0,
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  });
 
   return (
     <div className="min-h-screen bg-white">
@@ -166,7 +187,7 @@ export default function ShopsPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-12">
             {shops.map((shop) => (
-              <ShopCard key={shop.id ?? shop.slug} shop={shop} />
+              <ShopCard key={shop.id ?? shop.slug} shop={shop} productCount={counts?.[shop.id]} />
             ))}
           </div>
         )}
