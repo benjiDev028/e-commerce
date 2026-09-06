@@ -158,7 +158,7 @@ export default function HomePage() {
         <img
           src={imgDiag1}
           alt="Hero"
-          className="absolute inset-0 w-full h-full object-cover object-center"
+          className="absolute inset-0 w-full h-full object-cover object-center animate-kenburns"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/20 to-black/55" />
 
@@ -170,10 +170,10 @@ export default function HomePage() {
             Nouvelle Collection
           </p>
           <h1
-            className="font-serif text-5xl md:text-8xl lg:text-9xl font-light italic tracking-tight mb-5 leading-[1.0] opacity-0 animate-fade-in-up"
-            style={{ animationDelay: "500ms" }}
+            className="font-serif text-5xl md:text-8xl lg:text-9xl font-light italic tracking-tight mb-5 leading-[1.0]"
           >
-            Vivre autrement
+            <span className="inline-block opacity-0 animate-rise" style={{ animationDelay: "450ms" }}>Vivre</span>{" "}
+            <span className="inline-block opacity-0 animate-rise" style={{ animationDelay: "600ms" }}>autrement</span>
           </h1>
           <p
             className="text-sm text-white/60 font-light mb-10 max-w-xs leading-relaxed opacity-0 animate-fade-in"
@@ -182,13 +182,35 @@ export default function HomePage() {
             Découvrez des boutiques soigneusement sélectionnées.
           </p>
           <div className="opacity-0 animate-fade-in" style={{ animationDelay: "1000ms" }}>
-            <Link
-              to={ROUTES.SHOPS}
-              className="group inline-flex items-center gap-3 bg-accent-500 text-white px-10 py-3.5 text-xs font-medium tracking-[0.25em] uppercase rounded-full shadow-lg shadow-accent-500/25 transition-all duration-300 hover:bg-accent-600 hover:shadow-accent-500/40 hover:shadow-xl"
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Link
+                to={ROUTES.SHOPS}
+                className="group inline-flex items-center gap-3 bg-accent-500 text-white px-10 py-3.5 text-xs font-medium tracking-[0.25em] uppercase rounded-full shadow-lg shadow-accent-500/25 transition-all duration-300 hover:bg-accent-600 hover:shadow-accent-500/40 hover:shadow-xl"
+              >
+                Découvrir
+                <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-300 group-hover:translate-x-1" />
+              </Link>
+              <Link
+                to={ROUTES.SHOPS}
+                className="inline-flex items-center gap-2 text-white/85 border border-white/40 backdrop-blur-sm px-8 py-3.5 text-xs tracking-[0.25em] uppercase rounded-full hover:bg-white/10 hover:border-white transition-all duration-300"
+              >
+                Voir les boutiques
+              </Link>
+            </div>
+
+            <div
+              className="mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[11px] text-white/70"
             >
-              Découvrir
-              <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-300 group-hover:translate-x-1" />
-            </Link>
+              <span className="flex items-center gap-1 text-amber-300 tracking-wide">
+                ★★★★★ <span className="text-white/70 ml-1">4,9/5</span>
+              </span>
+              <span className="w-1 h-1 rounded-full bg-white/30" />
+              <span>2 400+ avis vérifiés</span>
+              <span className="w-1 h-1 rounded-full bg-white/30" />
+              <span>Livraison 24h à Kinshasa</span>
+              <span className="w-1 h-1 rounded-full bg-white/30" />
+              <span>Mobile Money sécurisé</span>
+            </div>
           </div>
         </div>
 
