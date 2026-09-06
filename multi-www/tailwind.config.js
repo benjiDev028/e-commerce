@@ -62,6 +62,14 @@ module.exports = {
           "0%":   { opacity: "0", transform: "translateY(6px)" },
           "100%": { opacity: "1", transform: "translateY(0)" },
         },
+        kenburns: {
+          "0%":   { transform: "scale(1) translateY(0)" },
+          "100%": { transform: "scale(1.08) translateY(-6px)" },
+        },
+        rise: {
+          "0%":   { opacity: "0", transform: "translateY(28px)", filter: "blur(6px)" },
+          "100%": { opacity: "1", transform: "translateY(0)", filter: "blur(0)" },
+        },
       },
       animation: {
         "fade-in-up":   "fadeInUp 0.65s ease-out forwards",
@@ -70,6 +78,8 @@ module.exports = {
         "marquee-slow": "marquee 55s linear infinite",
         "scale-in":     "scaleIn 0.5s ease-out forwards",
         "step-enter":   "stepEnter 0.18s ease-out forwards",
+        "kenburns":     "kenburns 22s ease-in-out infinite alternate",
+        "rise":         "rise 1s cubic-bezier(0.22, 1, 0.36, 1) forwards",
       },
       // ─── Système z-index centralisé ─────────────────────────────────────
       zIndex: {
