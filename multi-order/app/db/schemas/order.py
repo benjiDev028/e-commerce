@@ -164,7 +164,7 @@ class OrderRead(BaseModel):
     total: Decimal
     currency: str
     cancellation_reason: str | None
-    cancelled_by: UUID | None
+    cancelled_by: str | None
     payment_method: dict | None = None
     payment_timing: str = "PAY_ON_DELIVERY"
     payment_status: str = "UNPAID"
