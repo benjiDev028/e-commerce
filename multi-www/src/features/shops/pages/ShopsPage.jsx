@@ -29,7 +29,7 @@ function ShopCard({ shop }) {
   return (
     <Link to={ROUTES.SHOP(shop.id)} className="group block">
       {/* Image / placeholder éditorial */}
-      <div className="aspect-[4/3] bg-stone-100 overflow-hidden mb-4 relative">
+      <div className="aspect-[4/3] bg-stone-100 overflow-hidden mb-4 relative rounded-2xl shadow-sm transition-shadow duration-300 group-hover:shadow-xl group-hover:shadow-black/10">
         {shop.banner_url || shop.banner_image || shop.cover_image ? (
           <img
             src={resolveTenantImageUrl(shop.banner_url ?? shop.banner_image ?? shop.cover_image)}
@@ -44,7 +44,7 @@ function ShopCard({ shop }) {
 
         {/* Badge catégorie */}
         {shop.categories?.[0] && (
-          <span className="absolute top-3 left-3 text-[10px] tracking-[0.2em] uppercase bg-white text-stone-700 px-2.5 py-1">
+          <span className="absolute top-3 left-3 text-[10px] tracking-[0.2em] uppercase bg-white/90 backdrop-blur-sm text-stone-700 px-3 py-1 rounded-full ring-1 ring-stone-900/5">
             {shop.categories[0]}
           </span>
         )}
@@ -157,7 +157,7 @@ export default function ShopsPage() {
             {activeFilter !== "Tous" && (
               <button
                 onClick={() => setActiveFilter("Tous")}
-                className="mt-6 text-xs text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
+                className="mt-6 text-xs text-stone-900 border border-stone-900 px-6 py-2.5 rounded-full hover:bg-stone-900 hover:text-white transition-colors duration-300"
               >
                 Voir toutes les boutiques
               </button>

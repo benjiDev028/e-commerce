@@ -95,7 +95,7 @@ function CategoryCard({ category, index }) {
     >
       <Link
         to={ROUTES.CATEGORY(slug)}
-        className="group relative overflow-hidden aspect-[3/4] block bg-stone-200"
+        className="group relative overflow-hidden aspect-[3/4] block bg-stone-200 rounded-2xl shadow-sm transition-shadow duration-300 hover:shadow-xl hover:shadow-black/10"
       >
         {image && (
           <img
@@ -105,8 +105,8 @@ function CategoryCard({ category, index }) {
           />
         )}
         <div className="absolute inset-0 bg-black/25 group-hover:bg-black/40 transition-colors duration-300" />
-        <div className="absolute inset-x-0 bottom-0 p-5">
-          <span className="block text-[11px] tracking-[0.3em] uppercase text-white font-medium">
+        <div className="absolute inset-x-0 bottom-0 p-4">
+          <span className="inline-flex items-center bg-black/30 backdrop-blur-sm rounded-full px-3.5 py-1.5 text-[10px] tracking-[0.3em] uppercase text-white font-medium ring-1 ring-white/20">
             {category.name}
           </span>
         </div>
@@ -184,10 +184,10 @@ export default function HomePage() {
           <div className="opacity-0 animate-fade-in" style={{ animationDelay: "1000ms" }}>
             <Link
               to={ROUTES.SHOPS}
-              className="inline-flex items-center gap-3 bg-accent-500 text-white px-10 py-3.5 text-xs font-medium tracking-[0.25em] uppercase transition-colors hover:bg-accent-600"
+              className="group inline-flex items-center gap-3 bg-accent-500 text-white px-10 py-3.5 text-xs font-medium tracking-[0.25em] uppercase rounded-full shadow-lg shadow-accent-500/25 transition-all duration-300 hover:bg-accent-600 hover:shadow-accent-500/40 hover:shadow-xl"
             >
               Découvrir
-              <ArrowRight size={14} strokeWidth={1.5} />
+              <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-300 group-hover:translate-x-1" />
             </Link>
           </div>
         </div>
@@ -413,13 +413,13 @@ export default function HomePage() {
             Recevez en avant-première nos nouvelles collections, offres exclusives et
             sélections de la semaine.
           </p>
-          <div className="flex max-w-sm mx-auto">
+          <div className="flex max-w-sm mx-auto rounded-full border border-stone-700 bg-white/5 overflow-hidden backdrop-blur-sm">
             <input
               type="email"
               placeholder="Votre adresse e-mail"
-              className="flex-1 bg-white/5 border border-stone-700 text-white placeholder-stone-500 px-4 py-3 text-sm focus:outline-none focus:border-stone-400 transition-colors"
+              className="flex-1 bg-transparent text-white placeholder-stone-500 px-5 py-3 text-sm focus:outline-none transition-colors"
             />
-            <button className="bg-accent-500 text-white px-6 py-3 text-xs font-medium tracking-[0.15em] uppercase hover:bg-accent-600 transition-colors whitespace-nowrap">
+            <button className="bg-accent-500 text-white px-6 py-3 text-xs font-medium tracking-[0.15em] uppercase rounded-full m-0.5 hover:bg-accent-600 transition-colors whitespace-nowrap">
               S'inscrire
             </button>
           </div>
