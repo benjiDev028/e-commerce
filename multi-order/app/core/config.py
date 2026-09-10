@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     notification_enabled: bool = True
     notification_timeout_seconds: float = 5.0
     notification_locale: str = "fr"
+    notification_api_key: str = Field(default="", alias="NOTIFICATION_API_KEY")
     catalog_public_url: str = "http://localhost:9002"
     tenant_url: str = "http://multi_tenant:9001/v1"
     user_url: str = "http://multi_user:9000/v1"

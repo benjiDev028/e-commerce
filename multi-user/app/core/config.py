@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     NOTIFICATION_FAIL_OPEN: bool = True
     NOTIFICATION_TIMEOUT_SECONDS: float = 5.0
     NOTIFICATION_LOCALE: str = "fr"
+    NOTIFICATION_API_KEY: str = ""
 
     # ----------------------
     # Redis
