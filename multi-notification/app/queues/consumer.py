@@ -15,44 +15,65 @@ from app.services.notification_service import NotificationService
 
 
 async def handle_message(message: aio_pika.IncomingMessage, broker: NotificationBroker) -> None:
-    async with message.process(requeue=False):
-        attempt = int((message.headers or {}).get("x-attempt", 1))
-        try:
-            payload = json.loads(message.body.decode("utf-8"))
-            payload.pop("dead_letter_error", None)
-            request = NotificationRequest.model_validate(payload)
-        except (json.JSONDecodeError, ValidationError) as exc:
-            logger.exception("invalid notification message, sending to DLQ")
-            fallback = NotificationRequest(
-                event_type="invalid.notification.message",
-                template_key="invalid",
-                channels=[],
-                recipients={},
-                metadata={"raw_error": str(exc)},
-            )
-            await broker.publish_dead_letter(fallback, attempt, str(exc))
-            return
+    attempt = int((message.headers or {}).get("x-attempt", 1))
+    try:
+        payload = json.loads(message.body.decode("utf-8"))
+        payload.pop("dead_letter_error", None)
+        request = NotificationRequest.model_validate(payload)
+    except (json.JSONDecodeError, ValidationError) as exc:
+        logger.exception("invalid notification message, sending to DLQ")
+        fallback = NotificationRequest(
+            event_type="invalid.notification.message",
+            template_key="invalid",
+            channels=[],
+            recipients={},
+            metadata={"raw_error": str(exc)},
+        )
+        await broker.publish_dead_letter(fallback, attempt, str(exc))
+        await message.ack()
+        return
 
+    try:
         async with AsyncSessionLocal() as db:
             service = NotificationService(db)
-            status = await service.process(request, attempt)
+            status = await service.process(request, attempt, force=message.redelivered)
+    except Exception as exc:
+        # Erreur infra inattendue (DB, etc.) : on ne laisse pas le message tomber
+        # silencieusement — retry via la retry queue, puis DLQ au max d'essais.
+        logger.exception("unexpected error processing notification event_id=%s", request.event_id)
+        await _retry_or_dead_letter(broker, request, attempt, error=f"unexpected error: {exc}")
+        await message.ack()
+        return
 
-        if status == NotificationStatus.SENT:
-            return
+    if status == NotificationStatus.SENT:
+        await message.ack()
+        return
 
-        next_attempt = attempt + 1
-        if next_attempt <= settings.max_delivery_attempts:
-            logger.warning(
-                "notification failed event_id=%s scheduling retry %s/%s",
-                request.event_id,
-                next_attempt,
-                settings.max_delivery_attempts,
-            )
-            await broker.publish_retry(request, next_attempt)
-            return
+    await _retry_or_dead_letter(broker, request, attempt)
+    await message.ack()
 
-        logger.error("notification failed permanently event_id=%s", request.event_id)
-        await broker.publish_dead_letter(request, attempt, "max delivery attempts reached")
+
+async def _retry_or_dead_letter(
+    broker: NotificationBroker,
+    request: NotificationRequest,
+    attempt: int,
+    *,
+    error: str | None = None,
+) -> None:
+    next_attempt = attempt + 1
+    if next_attempt <= settings.max_delivery_attempts:
+        logger.warning(
+            "notification failed event_id=%s scheduling retry %s/%s%s",
+            request.event_id,
+            next_attempt,
+            settings.max_delivery_attempts,
+            f" error={error}" if error else "",
+        )
+        await broker.publish_retry(request, next_attempt)
+        return
+
+    logger.error("notification failed permanently event_id=%s", request.event_id)
+    await broker.publish_dead_letter(request, attempt, error or "max delivery attempts reached")
 
 
 async def consume() -> None:
