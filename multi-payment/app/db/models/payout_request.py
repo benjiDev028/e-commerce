@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import uuid
 
-from sqlalchemy import BigInteger, Column, DateTime, Index, Numeric, String
+from sqlalchemy import BigInteger, Column, DateTime, Index, Numeric, String, text
 
 from app.db.base import Base
 
@@ -18,6 +18,15 @@ class PayoutRequest(Base):
     __table_args__ = (
         Index("ix_pr_tenant_id", "tenant_id"),
         Index("ix_pr_status", "status"),
+        # Un seul payout "pending" par tenant (fix LOW TOCTOU) — mirror de la
+        # migration 005. La contrainte est le garde-fou de la course entre le
+        # check pending et la création concurrente.
+        Index(
+            "ix_pr_tenant_pending_unique",
+            "tenant_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
     )
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

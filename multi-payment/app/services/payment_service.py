@@ -98,6 +98,20 @@ class PaymentService:
                 detail="Un paiement existe déjà pour cette commande",
             )
 
+        # Anti-spoofing (fix LOW #1) : un utilisateur authentifié ne peut pas
+        # initier un paiement en attachant le user_id d'un tiers comme propriétaire
+        # (frontend envoie `user?.id ?? null` — seul cas légitime, id de l'acteur
+        # lui-même ou null pour le flux guest / lien de paiement).
+        if (
+            actor
+            and data.user_id is not None
+            and str(data.user_id) != str(actor.get("user_id", ""))
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="user_id ne correspond pas à l'utilisateur authentifié",
+            )
+
         payment_method = _METHOD_MAP.get(data.payment_method, "MOBILE_MONEY")
         payment_timing = (
             data.payment_timing
@@ -738,7 +752,17 @@ class PaymentService:
         if role == "admin":
             return
         user_id = str(actor.get("user_id", ""))
-        if payment.user_id and payment.user_id != user_id:
+        # Fail-closed (fix LOW) : un paiement sans user_id (guest / lien de
+        # paiement) est réservé à son flux spécifique (token) et à l'admin.
+        # Avant, `payment.user_id` falsy passait systématiquement → n'importe
+        # quel utilisateur authentifié pouvait lire le montant / téléphone /
+        # order_id d'un paiement guest.
+        if not payment.user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Accès refusé",
+            )
+        if payment.user_id != user_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Accès refusé",
