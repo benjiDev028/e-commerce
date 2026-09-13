@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - "release/1.0.0-dev"
+      - "master"
     paths:
       - "multi-tenant/**"
       - "docker-compose.yml"
