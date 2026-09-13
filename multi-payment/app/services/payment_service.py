@@ -17,7 +17,13 @@ from app.db.schemas.payment import (
     PaymentListResponse,
 )
 from app.repositories.payment_repository import PaymentRepository
-from app.services.maishapay_client import MaishaPayClient
+from app.services.providers import (
+    FAILED,
+    PAID,
+    PENDING,
+    CardCollector,
+    MobileMoneyCollector,
+)
 
 logger = get_logger("payment_service")
 
@@ -30,11 +36,53 @@ _METHOD_MAP = {
 }
 
 
+def _make_transaction_reference(payment_id: str, attempt: int = 1) -> str:
+    """Référence unique envoyée à MaishaPay.
+    MaishaPay exige une référence différente à chaque tentative → suffixe -{n}."""
+    return f"pay-{payment_id}" if attempt <= 1 else f"pay-{payment_id}-{attempt}"
+
+
+def _split_full_name(full_name: str | None) -> tuple[str, str]:
+    """« Jean Dupont » → ("Jean", "Dupont") ; vide → ("Client", "")."""
+    parts = (full_name or "").strip().split(maxsplit=1)
+    first = parts[0] if parts else "Client"
+    last  = parts[1] if len(parts) > 1 else ""
+    return first, last
+
+
+def _customer_fields_from_request(data: PaymentInitiateRequest) -> dict:
+    """Champs client requis par les payloads v2/v3 (order + paymentChannel)."""
+    first, last = _split_full_name(data.customer_name)
+    return {
+        "customer_firstname":    first,
+        "customer_lastname":     last,
+        "customer_address":      data.customer_address or "",
+        "customer_city":         data.customer_city or "",
+        "customer_phone_number": data.phone_number or "",
+        "customer_email":        data.customer_email or "",
+    }
+
+
+def _customer_fields_from_payment(payment: Payment) -> dict:
+    """Variante « paiement à la livraison » : reconstruit depuis metadata_."""
+    meta = payment.metadata_ or {}
+    first, last = _split_full_name(meta.get("customer_name"))
+    return {
+        "customer_firstname":    first,
+        "customer_lastname":     last,
+        "customer_address":      meta.get("customer_address") or "",
+        "customer_city":         meta.get("customer_city") or "",
+        "customer_phone_number": payment.phone_number or "",
+        "customer_email":        meta.get("customer_email") or "",
+    }
+
+
 class PaymentService:
     def __init__(self, db: AsyncSession):
         self.db = db
         self.repository = PaymentRepository(db)
-        self.maishapay = MaishaPayClient()
+        self.mobile_money = MobileMoneyCollector()
+        self.card = CardCollector()
 
     # ─── Initiation ───────────────────────────────────────────────────────────
 
@@ -77,13 +125,15 @@ class PaymentService:
             operator=data.operator,
             expires_at=expires_at,
             order_code=data.order_code,
-            # F9 : le webhook MaishaPay confirmant un paiement ne reçoit pas
-            # l'email du client — on le mémorise ici pour la notification
-            # de confirmation lors du callback.
+            # Les callbacks MaishaPay ne transmettent pas l'email du client — on le
+            # mémorise ici pour les notifications de confirmation / échec et pour
+            # reconstruire plus tard le payload v2/v3 (paiement à la livraison).
             metadata_={
                 "customer_email": data.customer_email,
                 "customer_name": data.customer_name,
-            } if (data.customer_email or data.customer_name) else None,
+                "customer_address": data.customer_address,
+                "customer_city": data.customer_city,
+            } if (data.customer_email or data.customer_name or data.customer_address) else None,
         )
 
         try:
@@ -98,19 +148,10 @@ class PaymentService:
                 detail="La création du paiement a échoué",
             ) from exc
 
-        # MaishaPay v1.0 est synchrone : on obtient le statut final immédiatement
         if payment_timing == "PAY_NOW":
-            await self._initiate_provider(created, data)
-
-        # PAY_ON_DELIVERY : génère un lien de paiement et envoie par email (non bloquant)
-        if payment_timing == "PAY_ON_DELIVERY" and data.customer_email:
-            try:
-                await self._generate_payment_link(created, data)
-            except Exception as exc:
-                logger.error(
-                    "Génération lien paiement échouée order_id=%s: %s",
-                    data.order_id, exc,
-                )
+            await self._initiate_now(created, data)
+        else:
+            await self._prepare_delivery(created, data)
 
         return created
 
@@ -128,6 +169,9 @@ class PaymentService:
         if not payment:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Paiement introuvable")
         self._check_access(payment, actor)
+        # Poll checkout (5s) : si PENDING, on vérifie le statut réel chez MaishaPay
+        # (réconciliation) pour ne pas rester bloqué en PENDING sans callback.
+        await self._maybe_reconcile(payment)
         return payment
 
     async def list_my_payments(
@@ -144,185 +188,142 @@ class PaymentService:
             limit=limit,
         )
 
-    # ─── Internals ────────────────────────────────────────────────────────────
+    # ─── PAY_NOW — v2 mobile money / v3 carte (asynchrones, confirmées par callback) ──
 
-    async def _initiate_provider(
+    async def _initiate_now(
         self, payment: Payment, data: PaymentInitiateRequest
     ) -> None:
-        """
-        Appel synchrone MaishaPay v1.0 — la connexion reste ouverte jusqu'à
-        la réponse finale (APPROVED / DECLINED / PENDING).
-        """
+        """Initie le paiement immédiat. Plus d'appel synchrone 120s (v1) :
+        v2/v3 renvoient PENDING et la confirmation arrive par callback."""
+        customer = _customer_fields_from_request(data)
         try:
             if payment.payment_method == "MOBILE_MONEY" and data.phone_number:
-                result = await self.maishapay.initiate_mobile_money(
+                result = await self.mobile_money.initiate(
                     amount=data.amount,
                     currency=data.currency.upper(),
                     phone=data.phone_number,
                     operator=data.operator or "mpesa",
-                    transaction_reference=f"order-{payment.order_id}",
+                    transaction_reference=_make_transaction_reference(payment.id),
+                    description=f"Commande {payment.order_code or payment.order_id[-8:]}",
+                    customer_name=f"{customer['customer_firstname']} {customer['customer_lastname']}".strip(),
+                    customer_email=customer["customer_email"],
                 )
-                new_status = result["status"]   # PAID | PENDING
-                provider_ref = result.get("provider_reference")
-
-                async with self.db.begin():
-                    payment.provider_reference = provider_ref
-                    payment.status = new_status
-                    if new_status == "PAID":
-                        payment.paid_at = datetime.now(timezone.utc)
-                    await self.repository.save(payment)
-                    await self.repository.add_event(
-                        payment.id,
-                        f"payment.{new_status.lower()}",
-                        {"provider_reference": provider_ref},
-                    )
-
-                pub_event = "payment.completed" if new_status == "PAID" else "payment.pending"
-                await publish_event(pub_event, {
-                    "order_id": payment.order_id,
-                    "payment_id": payment.id,
-                    "amount": str(payment.amount),
-                    "currency": payment.currency,
-                })
-
-                if new_status == "PAID" and data.customer_email:
-                    await publish_notification_request({
-                        "event_type": "payment.confirmed",
-                        "template_key": "payment_confirmed",
-                        "locale": "fr",
-                        "channels": ["email"],
-                        "recipients": {"email": [data.customer_email]},
-                        "variables": {
-                            "customer_name": data.customer_name or "Client",
-                            "order_number": data.order_code or str(payment.order_id)[-8:].upper(),
-                            "amount": str(payment.amount),
-                            "currency": payment.currency,
-                            "operator": data.operator or "",
-                        },
-                    })
-
             elif payment.payment_method == "CARD":
-                async with self.db.begin():
-                    payment.status = "PENDING"
-                    await self.repository.save(payment)
-
-        except RuntimeError as exc:
-            # MaishaPay a retourné DECLINED — on marque FAILED
-            logger.warning("MaishaPay DECLINED order_id=%s: %s", payment.order_id, exc)
-            async with self.db.begin():
-                payment.status = "FAILED"
-                await self.repository.save(payment)
-                await self.repository.add_event(payment.id, "payment.failed", {"reason": str(exc)})
-            await publish_event("payment.failed", {
-                "order_id": payment.order_id,
-                "payment_id": payment.id,
-            })
-            if data.customer_email:
-                await publish_notification_request({
-                    "event_type": "payment.failed",
-                    "template_key": "payment_failed",
-                    "locale": "fr",
-                    "channels": ["email"],
-                    "recipients": {"email": [data.customer_email]},
-                    "variables": {
-                        "customer_name": data.customer_name or "Client",
-                        "order_number": data.order_code or str(payment.order_id)[-8:].upper(),
-                        "amount": str(payment.amount),
-                        "currency": payment.currency,
-                    },
-                })
-
+                # v3 : la saisie de la carte se fait SUR la paymentPage (CyberSource).
+                # On n'envoie jamais du PAN/CVV — seulement l'identité du client.
+                result = await self.card.initiate(
+                    amount=data.amount,
+                    currency=data.currency.upper(),
+                    transaction_reference=_make_transaction_reference(payment.id),
+                    description=f"Commande {payment.order_code or payment.order_id[-8:]}",
+                    card_type=data.card_type or "visa",
+                    return_url=f"{settings.FRONTEND_URL}/orders",
+                    **customer,
+                )
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Téléphone requis pour le paiement Mobile Money immédiat",
+                )
         except Exception as exc:
-            logger.error("Initiation MaishaPay échouée order_id=%s: %s", payment.order_id, exc)
-            # Non bloquant — le paiement reste UNPAID, user peut relancer
-
-    # ─── Webhook MaishaPay ────────────────────────────────────────────────────
-
-    async def handle_maishapay_webhook(self, payload: dict) -> None:
-        """
-        Traite un callback MaishaPay.
-        Logue le payload brut pour inspection, puis met à jour le statut
-        si le paiement est confirmé (APPROVED).
-        """
-        # MaishaPay envoie le résultat dans data{} ou à la racine selon leur version
-        data = payload.get("data") or payload
-        mp_status     = data.get("status", "")
-        tx_id         = str(data.get("transactionId") or "")
-        reference     = data.get("transactionReference") or data.get("reference") or ""
-
-        logger.info(
-            "Webhook MaishaPay mp_status=%s tx_id=%s reference=%s",
-            mp_status, tx_id, reference,
-        )
-
-        if not reference:
-            logger.warning("Webhook MaishaPay sans référence — ignoré")
-            return
-
-        # reference = "order-{order_id}"
-        order_id = reference.removeprefix("order-")
-        payment = await self.repository.get_by_order_id(order_id)
-        if not payment:
-            logger.warning("Webhook MaishaPay order_id=%s introuvable", order_id)
-            return
-
-        if mp_status == "APPROVED" and payment.status in ("PENDING", "UNPAID"):
-            payment.provider_reference = tx_id or payment.provider_reference
-            payment.status = "PAID"
-            payment.paid_at = datetime.now(timezone.utc)
-            await self.db.commit()
-            logger.info("Paiement confirmé via webhook order_id=%s", order_id)
-            await publish_event("payment.completed", {
-                "order_id": order_id,
-                "payment_id": str(payment.id),
-                "amount": str(payment.amount),
-                "currency": payment.currency,
-            })
-            # F9 : notifier le client par email (absent auparavant). La confirmation
-            # via webhook survient souvent pour les liens PAY_ON_DELIVERY, où
-            # l'initiate ne pré-notifie pas (lien envoyé plus tôt).
-            meta = getattr(payment, "metadata_", None) or {}
-            customer_email = meta.get("customer_email")
-            customer_name  = meta.get("customer_name") or "Client"
-            if customer_email:
-                await publish_notification_request({
-                    "event_type": "payment.confirmed",
-                    "template_key": "payment_confirmed",
-                    "locale": "fr",
-                    "channels": ["email"],
-                    "recipients": {"email": [customer_email]},
-                    "variables": {
-                        "customer_name": customer_name,
-                        "order_number": (payment.order_code or order_id[-8:].upper()),
-                        "amount": str(payment.amount),
-                        "currency": payment.currency,
-                        "operator": payment.operator or "",
-                    },
-                })
-
-    # ─── Payment link ─────────────────────────────────────────────────────────
-
-    async def _generate_payment_link(
-        self, payment: Payment, data: PaymentInitiateRequest
-    ) -> None:
-        """
-        Génère un token de lien de paiement pour PAY_ON_DELIVERY,
-        le stocke en DB et envoie l'email au client + à l'owner de la boutique.
-        """
-        token = secrets.token_urlsafe(32)
-        expires_at = datetime.now(timezone.utc) + timedelta(days=settings.PAYMENT_LINK_EXPIRY_DAYS)
+            # Non bloquant : le paiement reste UNPAID, l'utilisateur peut relancer.
+            logger.error("Initiation MaishaPay v2/v3 échouée order_id=%s: %s", payment.order_id, exc)
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Le fournisseur de paiement a refusé ou est indisponible : {exc}",
+            ) from exc
 
         async with self.db.begin():
-            payment.payment_link_token = token
-            payment.payment_link_expires_at = expires_at
+            payment.transaction_reference = _make_transaction_reference(payment.id)
+            payment.provider_reference = result.provider_reference
+            payment.payment_page_url = result.payment_page_url
+            payment.raw_request = {
+                "path": "collect/v2/store/mobileMoney"
+                if payment.payment_method == "MOBILE_MONEY"
+                else "collect/v3/store/card",
+                "amount": str(data.amount),
+                "currency": data.currency.upper(),
+                "method": payment.payment_method,
+                "redacted": True,
+            }
+            payment.raw_response = result.raw_response
+            # Single-writer : on ne persiste jamais PAID directement depuis l'initiation.
+            # `_confirm_payment` (appelé ci-dessous) est l'unique autrice de la
+            # transition → PAID + payment.completed (idem callback v3 lookup).
+            payment.status = PENDING if result.status == PAID else result.status
             await self.repository.save(payment)
             await self.repository.add_event(
                 payment.id,
-                "payment.link_created",
-                {"customer_email": data.customer_email},
+                f"payment.{result.status.lower()}",
+                {"provider_reference": result.provider_reference},
             )
 
-        pay_url = f"{settings.FRONTEND_URL}/pay/{token}"
+        # Le paiement reste PENDING tant que le callback n'a pas confirmé (v2/v3).
+        # On publie payment.pending (info) — l'auto-confirmation de la commande se
+        # fera sur payment.completed (callback).
+        if result.status == PAID:
+            await self._confirm_payment(payment, result.provider_reference)
+        else:
+            await publish_event(f"payment.{result.status.lower()}", {
+                "order_id": payment.order_id,
+                "payment_id": payment.id,
+                "amount": str(payment.amount),
+                "currency": payment.currency,
+            })
+
+    # ─── PAY_ON_DELIVERY — lien interne /paiement/{token} ─────────────────────
+
+    async def _prepare_delivery(
+        self, payment: Payment, data: PaymentInitiateRequest
+    ) -> None:
+        """Prépare le lien de paiement à la livraison :
+        - Mobile money : token + email interne (v2 déclenché au clic).
+        - Carte : appel v3 à la commande → payment_page_url stockée, email interne
+          qui redirige vers le paymentPage.
+        """
+        token = secrets.token_urlsafe(32)
+        expires_at = datetime.now(timezone.utc) + timedelta(
+            days=settings.PAYMENT_LINK_EXPIRY_DAYS
+        )
+
+        payment.payment_link_token = token
+        payment.payment_link_expires_at = expires_at
+        payment.transaction_reference = _make_transaction_reference(payment.id)
+
+        if payment.payment_method == "CARD":
+            customer = _customer_fields_from_request(data)
+            try:
+                # v3 à la commande : génère la paymentPage réutilisable. La saisie
+                # carte a lieu sur CyberSource — aucune donnée carte ici.
+                result = await self.card.initiate(
+                    amount=data.amount,
+                    currency=data.currency.upper(),
+                    transaction_reference=payment.transaction_reference,
+                    description=f"Commande {payment.order_code or payment.order_id[-8:]}",
+                    card_type=data.card_type or "visa",
+                    return_url=f"{settings.FRONTEND_URL}/orders",
+                    **customer,
+                )
+                payment.provider_reference = result.provider_reference
+                payment.payment_page_url = result.payment_page_url
+                payment.raw_response = result.raw_response
+            except Exception as exc:
+                # La commande reste créée ; le lien interne affichera une erreur.
+                logger.error(
+                    "v3 (carte livraison) échoué order_id=%s: %s", payment.order_id, exc,
+                )
+                payment.metadata_ = {**(payment.metadata_ or {}), "payment_page_failed": True}
+
+        try:
+            await self.repository.save(payment)
+            await self.repository.add_event(payment.id, "payment.link_created")
+            await self.db.commit()
+        except SQLAlchemyError as exc:
+            await self.db.rollback()
+            logger.error("Erreur save lien order_id=%s: %s", payment.order_id, exc)
+            return
+
+        pay_url = f"{settings.FRONTEND_URL}/paiement/{token}"
         order_ref = data.order_code or str(payment.order_id)[-8:].upper()
         customer_name = data.customer_name or "Client"
 
@@ -336,17 +337,16 @@ class PaymentService:
             "expires_days": settings.PAYMENT_LINK_EXPIRY_DAYS,
         }
 
-        # Email client
-        await publish_notification_request({
-            "event_type": "payment.link_created",
-            "template_key": "payment_link",
-            "locale": "fr",
-            "channels": ["email"],
-            "recipients": {"email": [data.customer_email]},
-            "variables": common_variables,
-        })
+        if data.customer_email:
+            await publish_notification_request({
+                "event_type": "payment.link_created",
+                "template_key": "payment_link",
+                "locale": "fr",
+                "channels": ["email"],
+                "recipients": {"email": [data.customer_email]},
+                "variables": common_variables,
+            })
 
-        # Email owner de la boutique
         owner_email = await self._fetch_owner_email(data.tenant_id)
         if owner_email:
             await publish_notification_request({
@@ -357,10 +357,6 @@ class PaymentService:
                 "recipients": {"email": [owner_email]},
                 "variables": common_variables,
             })
-            logger.info(
-                "Notification owner envoyée order_id=%s owner_email=%s",
-                payment.order_id, owner_email,
-            )
         else:
             logger.warning(
                 "Owner email introuvable pour tenant_id=%s — notification owner ignorée",
@@ -368,9 +364,358 @@ class PaymentService:
             )
 
         logger.info(
-            "Lien de paiement généré order_id=%s customer_email=%s expires_at=%s",
-            payment.order_id, data.customer_email, expires_at.date(),
+            "Lien de livraison prêt order_id=%s method=%s token=%s expires=%s",
+            payment.order_id, payment.payment_method, token, expires_at.date(),
         )
+
+    # ─── Page de paiement publique (/paiement/{token}) ────────────────────────
+
+    async def _load_link_payment(self, token: str) -> Payment:
+        payment = await self.repository.get_by_payment_link_token(token)
+        if not payment:
+            raise HTTPException(status_code=404, detail="Lien de paiement invalide")
+        if payment.payment_link_expires_at and datetime.now(timezone.utc) > payment.payment_link_expires_at:
+            raise HTTPException(status_code=410, detail="Lien de paiement expiré")
+        if payment.status in ("FAILED", "EXPIRED"):
+            raise HTTPException(
+                status_code=409, detail=f"Ce paiement est déjà {payment.status.lower()}",
+            )
+        return payment
+
+    async def get_payment_link_data(self, token: str) -> dict:
+        """Données publiques pour la page /paiement/:token (frontend)."""
+        payment = await self._load_link_payment(token)
+        if not payment.payment_link_accessed_at:
+            payment.payment_link_accessed_at = datetime.now(timezone.utc)
+            await self.db.commit()
+
+        # Page /paiement (poll) : si PENDING, réconciliation par lookup pour
+        # confirmer un paiement dont le callback n'est pas arrivé.
+        await self._maybe_reconcile(payment)
+
+        meta = payment.metadata_ or {}
+        return {
+            "order_ref": payment.order_code or str(payment.order_id)[-8:].upper(),
+            "order_id": payment.order_id,
+            "amount": str(payment.amount),
+            "currency": payment.currency,
+            "payment_method": payment.payment_method,      # MOBILE_MONEY | CARD
+            "status": payment.status,                       # UNPAID | PENDING | PAID...
+            "expires_at": payment.payment_link_expires_at,
+            # Carte : lien MaishaPay réutilisable à ouvrir dans le navigateur.
+            "payment_page_url": payment.payment_page_url,
+            # Carte : échec de génération du paymentPage (à signaler à l'utilisateur).
+            "payment_page_failed": bool(meta.get("payment_page_failed")),
+        }
+
+    async def initiate_delivery_payment(self, token: str) -> dict:
+        """Déclenche le Mobile Money v2 au clic sur « Payer » (uniquement MOBILE_MONEY).
+
+        Idempotent : une fois le paiement PENDING/PAID, on ne ré-initie pas.
+        Un retry après échec/re-push génère une nouvelle transaction_reference
+        (compteur stocké dans metadata_).
+        """
+        payment = await self._load_link_payment(token)
+        if payment.status == PAID:
+            return {"status": PAID}
+        if payment.payment_method != "MOBILE_MONEY":
+            raise HTTPException(
+                status_code=400,
+                detail="Ce lien n'est pas un paiement Mobile Money",
+            )
+        if payment.status == "PENDING":
+            # Push déjà envoyé — retourner l'état pour que le front ré-affiche l'écran USSD.
+            return {"status": PENDING}
+
+        meta = payment.metadata_ or {}
+        attempt = int(meta.get("txn_attempt", 1))
+        reference = _make_transaction_reference(payment.id, attempt)
+
+        customer = _customer_fields_from_payment(payment)
+        try:
+            result = await self.mobile_money.initiate(
+                amount=payment.amount,
+                currency=payment.currency,
+                phone=payment.phone_number or "",
+                operator=payment.operator or "mpesa",
+                transaction_reference=reference,
+                description=f"Commande {payment.order_code or payment.order_id[-8:]}",
+                customer_name=f"{customer['customer_firstname']} {customer['customer_lastname']}".strip(),
+                customer_email=customer["customer_email"],
+            )
+        except Exception as exc:
+            logger.error("v2 livraison échouée order_id=%s: %s", payment.order_id, exc)
+            raise HTTPException(
+                status_code=502,
+                detail=f"Le fournisseur de paiement a refusé : {exc}",
+            ) from exc
+
+        meta["txn_attempt"] = attempt + 1
+        async with self.db.begin():
+            payment.transaction_reference = reference
+            payment.provider_reference = result.provider_reference
+            payment.raw_response = result.raw_response
+            payment.raw_request = {
+                "path": "collect/v2/store/mobileMoney",
+                "amount": str(payment.amount),
+                "currency": payment.currency,
+                "redacted": True,
+            }
+            payment.metadata_ = meta
+            # Single-writer : `_confirm_payment` est l'unique autrice de PAID.
+            payment.status = PENDING if result.status == PAID else result.status
+            await self.repository.save(payment)
+            await self.repository.add_event(
+                payment.id, f"payment.{result.status.lower()}", {"attempt": attempt},
+            )
+
+        if result.status == PAID:
+            await self._confirm_payment(payment, result.provider_reference)
+            return {"status": PAID}
+        return {"status": result.status}
+
+    # ─── Callbacks (v2 POST / v3 GET) ─────────────────────────────────────────
+
+    async def handle_mobile_money_callback(self, payload: dict) -> None:
+        """Callback Mobile Money v2 (POST). Confirme un paiement APPROVED **uniquement
+        après vérification serveur par Transaction Lookup** — le callback n'est ni
+        authentifié ni signé, et notre référence est lisible par le payeur via l'API,
+        donc il peut être forgé. Même politique fail-safe que la carte (v3)."""
+        data = payload.get("data") or payload
+        reference    = (data.get("transactionReference")
+                        or data.get("originatingTransactionId")
+                        or data.get("transRefId") or "")
+        tx_id        = str(data.get("transactionId") or data.get("transactionRefId") or "")
+        mp_status    = (data.get("status") or data.get("transactionStatus") or "").upper()
+
+        logger.info("Callback v2 référence=%s status=%s tx=%s", reference, mp_status, tx_id)
+
+        if not reference:
+            logger.warning("Callback v2 sans référence — ignoré")
+            return
+
+        # La réponse MaishaPay porte « originatingTransactionId » = NOTRE référence
+        # et « transactionId » = le leur. Le callback peut écho l'un ou l'autre.
+        payment = await self.repository.get_by_transaction_reference(reference)
+        if not payment:
+            payment = await self.repository.get_by_provider_reference(reference)
+        if not payment:
+            logger.warning("Callback v2 référence=%s introuvable", reference)
+            return
+
+        payment.raw_response = payload if isinstance(payload, dict) else payment.raw_response
+
+        # CRITICAL (bypass paiement) : le callback v2 n'est ni authentifié ni signé
+        # (endpoint public, référence `pay-{uuid}` lisible par le payeur) — un
+        # « APPROVED » forgé marquerait PAID sans aucun encaissement et auto-
+        # confirmerait la commande (consumer payment.completed). Comme en v3
+        # (carte), on ne tranche JAMAIS sur la seule foi du callback : vérification
+        # serveur par Transaction Lookup. Lookup indisponible / référence inconnue
+        # → on reste PENDING/UNPAID (fail-safe), la réconciliation décidera.
+        if payment.status not in ("PENDING", "UNPAID"):
+            # Statut déjà terminal : on persiste le raw sans changer le statut.
+            await self.db.commit()
+            return
+
+        if not payment.transaction_reference:
+            logger.warning(
+                "Callback v2 référence=%s sans transaction_reference locale — reste %s",
+                reference, payment.status,
+            )
+            await self.db.commit()
+            return
+
+        verified = await self.mobile_money.verify(payment.transaction_reference)
+        if verified.status == PAID:
+            ref = verified.provider_reference or payment.provider_reference
+            await self._confirm_payment(payment, ref)             # commit inclus
+        elif verified.status == FAILED:
+            await self._fail_payment(
+                payment, "lookup_declined", reason=f"callback={mp_status}",
+            )                                                     # commit inclus
+        else:
+            # Lookup PENDING ou indisponible (sentinel ERROR → PENDING) : le
+            # callback ne suffit pas, on persiste le raw et on reste PENDING.
+            logger.warning(
+                "Callback v2 non confirmé par lookup (order_id=%s) — reste %s",
+                payment.order_id, payment.status,
+            )
+            await self.db.commit()
+
+    async def handle_card_callback(self, params: dict) -> None:
+        """Callback Carte v3 (GET). N'accepte JAMAIS un callback seul :
+        on vérifie le statut réel par Transaction Lookup avant de marquer PAID."""
+        status_code = params.get("status")
+        description = (params.get("description") or "").upper()
+        tx_ref_id   = params.get("transactionRefId") or ""
+        operator_ref = params.get("operatorRefId") or ""
+
+        logger.info(
+            "Callback v3 GET status=%s description=%s transactionRefId=%s",
+            status_code, description, tx_ref_id,
+        )
+
+        payment = None
+        if tx_ref_id:
+            # transactionRefId peut écho notre référence (originatingTransactionId)
+            # OU le transactionId MaishaPay — on couvre les deux.
+            payment = await self.repository.get_by_transaction_reference(tx_ref_id)
+            if not payment:
+                payment = await self.repository.get_by_provider_reference(tx_ref_id)
+        if not payment:
+            logger.warning("Callback v3 GET transactionRefId=%s introuvable", tx_ref_id)
+            return
+
+        payment.raw_response = {"callback": params}
+
+        # Vérification serveur — le callback GET est altérable en transit.
+        verified = await self.card.verify(payment.transaction_reference or "")
+
+        if verified.status == PAID and payment.status in ("PENDING", "UNPAID"):
+            # On préfère le transactionId retourné par le lookup (référence fiable)
+            # au transactionRefId (potentiellement notre réf — ne pas écraser).
+            ref = verified.provider_reference or payment.provider_reference
+            await self._confirm_payment(payment, ref)  # commit
+        elif verified.status == FAILED and payment.status not in ("PAID", "FAILED"):
+            await self._fail_payment(payment, "lookup_declined")  # commit
+        else:
+            logger.warning(
+                "Callback v3 GET non confirmé par lookup (order_id=%s) — reste PENDING",
+                payment.order_id,
+            )
+            await self.db.commit()
+
+    # ─── Réconciliation par Transaction Lookup ────────────────────────────────
+
+    async def _maybe_reconcile(self, payment: Payment) -> None:
+        """Vérifie le statut réel d'un paiement PENDING via Transaction Lookup.
+
+        Le callback MaishaPay peut ne jamais arriver (callbackUrl placeholder en
+        dev, réseau, lien non cliquable…). La réconciliation — déclenchée sur les
+        chemins de lecture (poll checkout, page /paiement) — interroge MaishaPay
+        directement : si la collecte a abouti côté marchand (dashboard SUCCESS),
+        on passe à PAID sans attendre le callback. Idempotente et throttlée.
+        """
+        if payment.status != PENDING or not payment.transaction_reference:
+            return
+
+        meta = payment.metadata_ or {}
+        last = meta.get("last_reconcile_at")
+        if last:
+            try:
+                last_dt = datetime.fromisoformat(last)
+                if datetime.now(timezone.utc) - last_dt < timedelta(
+                    seconds=settings.RECONCILE_INTERVAL_SECONDS
+                ):
+                    return  # throttle : pas de lookup à chaque poll (5s)
+            except (TypeError, ValueError):
+                pass
+
+        provider = self.card if payment.payment_method == "CARD" else self.mobile_money
+        try:
+            verified = await provider.verify(payment.transaction_reference)
+        except Exception as exc:
+            logger.warning(
+                "Réconciliation lookup échouée order_id=%s: %s",
+                payment.order_id, exc,
+            )
+            return
+
+        # On mémorise la date même sans changement pour ne pas re-lookuper à chaque poll.
+        meta["last_reconcile_at"] = datetime.now(timezone.utc).isoformat()
+
+        if verified.status == PAID and payment.status in ("PENDING", "UNPAID"):
+            await self._confirm_payment(
+                payment, verified.provider_reference or payment.provider_reference,
+            )  # commit inclus
+        elif verified.status == FAILED and payment.status not in ("PAID", "FAILED"):
+            await self._fail_payment(payment, "reconcile_declined")  # commit inclus
+        else:
+            # Reste PENDING (lookup PENDING ou indisponible) : on persiste le throttle.
+            payment.metadata_ = meta
+            await self.repository.save(payment)
+            await self.db.commit()
+
+    # ─── Confirmation / échec communs (idempotents) ───────────────────────────
+
+    async def _confirm_payment(
+        self, payment: Payment, provider_reference: str | None = None
+    ) -> bool:
+        """Marque PAID, publie payment.completed (+ email client). Idempotent."""
+        if payment.status == PAID:
+            return False
+
+        if provider_reference:
+            payment.provider_reference = provider_reference
+        payment.status = PAID
+        payment.paid_at = datetime.now(timezone.utc)
+        await self.repository.save(payment)
+        await self.repository.add_event(payment.id, "payment.paid")
+        await self.db.commit()
+
+        logger.info("Paiement confirmé order_id=%s", payment.order_id)
+        await publish_event("payment.completed", {
+            "order_id": payment.order_id,
+            "payment_id": payment.id,
+            "amount": str(payment.amount),
+            "currency": payment.currency,
+        })
+        await self._send_status_email(payment, "confirmed")
+        return True
+
+    async def _fail_payment(
+        self, payment: Payment, event_reason: str, reason: str = ""
+    ) -> bool:
+        """Marque FAILED, publie payment.failed (+ email). Idempotent."""
+        if payment.status in (PAID, FAILED):
+            return False
+
+        payment.status = FAILED
+        await self.repository.save(payment)
+        await self.repository.add_event(
+            payment.id, "payment.failed",
+            {"reason": reason or event_reason},
+        )
+        await self.db.commit()
+
+        logger.info("Paiement FAILED order_id=%s (%s)", payment.order_id, event_reason)
+        await publish_event("payment.failed", {
+            "order_id": payment.order_id,
+            "payment_id": payment.id,
+        })
+        await self._send_status_email(payment, "failed")
+        return True
+
+    async def _send_status_email(self, payment: Payment, kind: str) -> None:
+        """Email de confirmation (kind='confirmed') ou d'échec ('failed') au client."""
+        meta = getattr(payment, "metadata_", None) or {}
+        customer_email = meta.get("customer_email")
+        if not customer_email:
+            return
+        customer_name = meta.get("customer_name") or "Client"
+        order_number = payment.order_code or str(payment.order_id)[-8:].upper()
+
+        if kind == "confirmed":
+            event_type, template = "payment.confirmed", "payment_confirmed"
+        else:
+            event_type, template = "payment.failed", "payment_failed"
+
+        await publish_notification_request({
+            "event_type": event_type,
+            "template_key": template,
+            "locale": "fr",
+            "channels": ["email"],
+            "recipients": {"email": [customer_email]},
+            "variables": {
+                "customer_name": customer_name,
+                "order_number": order_number,
+                "amount": str(payment.amount),
+                "currency": payment.currency,
+                "operator": payment.operator or "",
+            },
+        })
+
+    # ─── Divers ───────────────────────────────────────────────────────────────
 
     async def _fetch_owner_email(self, tenant_id: int) -> str | None:
         """Récupère l'email de l'owner via le service tenant (non bloquant)."""
@@ -387,43 +732,6 @@ class PaymentService:
                 tenant_id, exc,
             )
         return None
-
-    async def get_payment_page(self, token: str) -> dict:
-        """
-        Vérifie le token, enregistre l'accès, retourne les données pour
-        construire la page de redirection vers Maishapay Checkout.
-        """
-        from sqlalchemy import select
-        result = await self.db.execute(
-            select(Payment).where(Payment.payment_link_token == token)
-        )
-        payment = result.scalar_one_or_none()
-
-        if not payment:
-            raise HTTPException(status_code=404, detail="Lien de paiement invalide")
-
-        if payment.payment_link_expires_at and datetime.now(timezone.utc) > payment.payment_link_expires_at:
-            raise HTTPException(status_code=410, detail="Lien de paiement expiré")
-
-        if payment.status in ("PAID", "FAILED", "EXPIRED"):
-            raise HTTPException(
-                status_code=409,
-                detail=f"Ce paiement est déjà {payment.status.lower()}",
-            )
-
-        # Enregistrer l'accès (première fois seulement)
-        if not payment.payment_link_accessed_at:
-            payment.payment_link_accessed_at = datetime.now(timezone.utc)
-            await self.db.commit()
-
-        return {
-            "payment": payment,
-            "checkout_url": settings.MAISHAPAY_CHECKOUT_URL,
-            "public_key": settings.MAISHAPAY_PUBLIC_KEY,
-            "gateway_mode": settings.MAISHAPAY_GATEWAY_MODE,
-            "callback_url": f"{settings.PAYMENT_LINK_BASE_URL}/v1/payments/webhook/maishapay",
-            "return_url": f"{settings.FRONTEND_URL}/orders",
-        }
 
     def _check_access(self, payment: Payment, actor: dict) -> None:
         role = actor.get("role")

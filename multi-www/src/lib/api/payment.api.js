@@ -1,9 +1,15 @@
 import paymentClient from "./paymentClient";
 
+function getPaiement(token) {
+  return paymentClient.get(`/v1/payments/paiement/${token}`).then((r) => r.data);
+}
+
 export const paymentApi = {
   /**
    * Initie un paiement pour une commande.
-   * @param {Object} data - { order_id, user_id?, tenant_id, amount, currency, payment_method, payment_timing, phone_number?, operator?, card_type? }
+   * v2/v3 sont asynchrones : retourne status PENDING (bientôt PAYED via callback).
+   * Pour la carte PAY_NOW, `payment_page_url` (v3) donne le lien sécurisé à ouvrir.
+   * @param {Object} data - { order_id, user_id?, tenant_id, amount, currency, payment_method, payment_timing, phone_number?, operator?, card_type?, … }
    */
   initiate: (data) =>
     paymentClient.post("/v1/payments", data).then((r) => r.data),
@@ -33,10 +39,24 @@ export const paymentApi = {
       .then((r) => r.data),
 
   /**
-   * Récupère les données d'un lien de paiement (public, sans auth).
-   * Utilisé par la page /pay/:token pour auto-soumettre vers MaishaPay.
+   * Données publiques d'un lien de paiement à la livraison (sans auth).
+   * Utilisé par la page /paiement/:token — inclut le statut courant.
    * @param {string} token
    */
-  getPayLinkData: (token) =>
-    paymentClient.get(`/v1/payments/pay/${token}/data`).then((r) => r.data),
+  getPaiement,
+
+  /**
+   * Déclenche le paiement v2 (mobile money) / v3 (carte) au moment du clic.
+   * Idempotent côté serveur.
+   * @param {string} token
+   */
+  initiatePaiement: (token) =>
+    paymentClient.post(`/v1/payments/paiement/${token}/initiate`).then((r) => r.data),
+
+  /**
+   * Statut courant d'un lien de paiement — alias de getPaiement (l'endpoint
+   * renvoie le statut). Utilisé pour le polling après initiation.
+   * @param {string} token
+   */
+  getPaiementStatus: getPaiement,
 };

@@ -8,6 +8,7 @@ import { useAuthStore } from "../../../store/authStore";
 import { ROUTES } from "../../../constants/routes";
 import { SHOP_CATEGORIES } from "../../../constants/shopCategories";
 import { cn } from "../../../utils/cn";
+import { OnboardingBrand } from "../../../components/common/Brand";
 
 const STEPS = ["Infos", "Catégories", "Business", "Récapitulatif"];
 
@@ -452,9 +453,7 @@ export default function OnboardingPage() {
     <div className="min-h-screen bg-stone-50 flex flex-col">
       {/* Header */}
       <header className="bg-white border-b border-stone-100 px-6 h-16 flex items-center justify-between">
-        <span className="text-sm font-semibold tracking-[0.12em] uppercase text-stone-900">
-          Zariha
-        </span>
+        <OnboardingBrand />
         <span className="text-xs text-stone-400 tracking-wide">
           Candidature boutique
         </span>

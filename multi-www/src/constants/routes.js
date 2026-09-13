@@ -24,6 +24,7 @@ export const ROUTES = {
   // Achat
   CART: "/cart",
   CHECKOUT: "/checkout",
+  PAYMENT: (token) => `/paiement/${token}`,
 
   // Espace personnel
   ACCOUNT: "/account",

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ROUTES } from "../constants/routes";
 import { Instagram, Twitter, Facebook, Mail, MapPin, ShieldCheck, RefreshCw, Truck } from "lucide-react";
+import { FooterBrand } from "../components/common/Brand";
 
 const NAV = [
   {
@@ -75,9 +76,9 @@ export default function Footer() {
 
           {/* Brand */}
           <div className="col-span-2 md:col-span-1">
-            <p className="text-sm tracking-[0.25em] uppercase mb-1 text-white font-medium">
-              Zariha
-            </p>
+            <div className="flex items-center gap-2 mb-1">
+              <FooterBrand href={ROUTES.HOME} />
+            </div>
             <p className="text-[11px] text-stone-500 leading-relaxed mt-3 max-w-[160px]">
               La marketplace des boutiques indépendantes au Congo.
             </p>
