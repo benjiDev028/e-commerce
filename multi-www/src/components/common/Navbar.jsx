@@ -11,6 +11,7 @@ import { ROUTES } from "../../constants/routes";
 import { authApi } from "../../lib/api/auth.api";
 import { categoryApi } from "../../lib/api/category.api";
 import SearchSuggestions from "./SearchSuggestions";
+import { NavbarBrand } from "./Brand";
 
 const ANNOUNCEMENTS = [
   "Livraison gratuite dès 75\u00a0$",
@@ -210,7 +211,7 @@ export function Navbar({ variant = "default", className }) {
                 textClass(variant)
               )}
             >
-              Zariha
+              <NavbarBrand />
             </Link>
           </div>
 
@@ -492,9 +493,9 @@ export function Navbar({ variant = "default", className }) {
         <div className="flex items-center justify-between px-5 h-16 border-b border-stone-100">
           <Link
             to={ROUTES.HOME}
-            className="text-sm font-semibold tracking-[0.12em] uppercase text-stone-900"
+            className="text-sm font-semibold tracking-[0.12em] uppercase text-stone-900 flex items-center"
           >
-            Zariha
+            <NavbarBrand />
           </Link>
           <button
             onClick={() => setMobileOpen(false)}

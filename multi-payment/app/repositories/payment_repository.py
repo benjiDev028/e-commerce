@@ -29,6 +29,27 @@ class PaymentRepository:
         )
         return result.scalar_one_or_none()
 
+    async def get_by_transaction_reference(self, reference: str) -> Payment | None:
+        """Retrouve un paiement par la référence envoyée à MaishaPay (callback v2)."""
+        result = await self.db.execute(
+            select(Payment).where(Payment.transaction_reference == reference)
+        )
+        return result.scalar_one_or_none()
+
+    async def get_by_provider_reference(self, reference: str) -> Payment | None:
+        """Retrouve un paiement par la transactionId retournée par MaishaPay (callback v3/GET)."""
+        result = await self.db.execute(
+            select(Payment).where(Payment.provider_reference == reference)
+        )
+        return result.scalar_one_or_none()
+
+    async def get_by_payment_link_token(self, token: str) -> Payment | None:
+        """Retrouve un paiement par son token de lien de livraison (route /paiement/{token})."""
+        result = await self.db.execute(
+            select(Payment).where(Payment.payment_link_token == token)
+        )
+        return result.scalar_one_or_none()
+
     async def update_status(self, payment: Payment, new_status: str) -> Payment:
         payment.status = new_status
         if new_status == "PAID":

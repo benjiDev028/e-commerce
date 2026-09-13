@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { Navbar } from "../../../components/common/Navbar";
+import { AuthHeroBrand, AuthCardBrand } from "../../../components/common/Brand";
 
 // ─── Variants d'entrée (stagger MG FOOD) ──────────────────────────────────────
 const heroContainer = {
@@ -39,7 +40,7 @@ export default function AuthLayout({
               animate="visible"
             >
               <motion.span variants={fadeUp} className="auth-hero__brand">
-                Zariha
+                <AuthHeroBrand />
               </motion.span>
 
               <motion.h2 variants={fadeUp} className="auth-hero__title">
@@ -73,7 +74,7 @@ export default function AuthLayout({
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
             >
-              <span className="auth-logo">Zariha</span>
+              <AuthCardBrand />
 
               <h1 className="auth-title">{cardTitle}</h1>
 

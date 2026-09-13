@@ -237,7 +237,11 @@ class UserService:
                 event_type="user.role_changed",
                 user=updated,
                 template_key="user_role_changed",
-                variables={"role": updated_role},
+                variables={
+                    "role": updated_role,
+                    "is_owner": updated_role == UserRole.owner.value,
+                    "is_admin": updated_role == UserRole.admin.value,
+                },
             )
 
         return updated

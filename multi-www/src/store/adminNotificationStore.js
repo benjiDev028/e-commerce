@@ -1,60 +1,80 @@
 import { create } from "zustand";
 
-const INITIAL = [
+const INITIAL_ADMIN_NOTIFICATIONS = [
   {
-    id: "an1",
+    id: "an-1",
     type: "tenant_pending",
-    title: "Nouvelle boutique à valider",
-    desc: "La boutique \"Atelier du Nord\" attend votre validation.",
+    title: "Nouvelle demande de boutique",
+    desc: "« Atelier du Nord » — Mode & accessoires — attend votre validation.",
     link: "/admin/dashboard/tenants",
     read: false,
-    date: "2026-04-18T08:30:00Z",
+    date: new Date(Date.now() - 1000 * 60 * 30).toISOString(), // 30 min ago
     priority: "high",
   },
   {
-    id: "an2",
+    id: "an-2",
     type: "refund_pending",
     title: "Remboursement à traiter",
-    desc: "Une demande de remboursement de 187,50 $ CAD est en attente.",
+    desc: "Demande #REF-20260906-001 — 87 500 CDF — Commande #ZRH-20260905-0023",
     link: "/admin/dashboard/finances/refunds",
     read: false,
-    date: "2026-04-17T14:20:00Z",
+    date: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(), // 2h ago
     priority: "high",
   },
   {
-    id: "an3",
+    id: "an-3",
     type: "tenant_pending",
-    title: "Nouvelle boutique à valider",
-    desc: "La boutique \"BioMarché Québec\" attend votre validation.",
+    title: "Nouvelle demande de boutique",
+    desc: "« BioMarché Kinshasa » — Alimentation bio — attend votre validation.",
     link: "/admin/dashboard/tenants",
     read: false,
-    date: "2026-04-17T10:05:00Z",
+    date: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(), // 5h ago
     priority: "high",
   },
   {
-    id: "an4",
+    id: "an-4",
     type: "owner_promoted",
     title: "Nouveau vendeur promu",
-    desc: "Un utilisateur a été promu au rôle owner.",
+    desc: "Jean Mukendi (jean.mukendi@email.com) a été promu au rôle owner.",
     link: "/admin/dashboard/users",
     read: true,
-    date: "2026-04-16T09:00:00Z",
+    date: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(), // 1 jour
     priority: "low",
   },
   {
-    id: "an5",
+    id: "an-5",
     type: "payment_failed",
-    title: "Paiement échoué",
-    desc: "Erreur de paiement détectée sur la commande #5B1D72AA.",
+    title: "Échec de paiement détecté",
+    desc: "Commande #ZRH-20260904-0012 — Mobile Money (Airtel) — Échec technique",
     link: "/admin/dashboard/orders",
     read: true,
-    date: "2026-04-15T16:45:00Z",
+    date: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(), // 2 jours
     priority: "high",
+  },
+  {
+    id: "an-6",
+    type: "order_new",
+    title: "Nouvelle commande importante",
+    desc: "Commande #ZRH-20260906-0058 — 1 250 000 CDF — 15 articles",
+    link: "/admin/dashboard/orders/ZRH-20260906-0058",
+    read: false,
+    date: new Date(Date.now() - 1000 * 60 * 10).toISOString(), // 10 min ago
+    priority: "high",
+  },
+  {
+    id: "an-7",
+    type: "tenant_approved",
+    title: "Boutique validée",
+    desc: "« Élégance Africaine » — Mode femme — a été activée.",
+    link: "/admin/dashboard/tenants",
+    read: true,
+    date: new Date(Date.now() - 1000 * 60 * 60 * 72).toISOString(), // 3 jours
+    priority: "low",
   },
 ];
 
 export const useAdminNotificationStore = create((set, get) => ({
-  notifications: INITIAL,
+  notifications: INITIAL_ADMIN_NOTIFICATIONS,
 
   unreadCount: () => get().notifications.filter((n) => !n.read).length,
 
@@ -69,4 +89,22 @@ export const useAdminNotificationStore = create((set, get) => ({
     set((s) => ({
       notifications: s.notifications.map((n) => ({ ...n, read: true })),
     })),
+
+  // Méthodes pour l'intégration temps réel
+  addNotification: (notification) =>
+    set((s) => ({
+      notifications: [
+        { ...notification, id: `an-${Date.now()}`, read: false },
+        ...s.notifications,
+      ],
+    })),
+
+  removeNotification: (id) =>
+    set((s) => ({
+      notifications: s.notifications.filter((n) => n.id !== id),
+    })),
+
+  // Pour tests / développement
+  resetToInitial: () =>
+    set(() => ({ notifications: INITIAL_ADMIN_NOTIFICATIONS })),
 }));

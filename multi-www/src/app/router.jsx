@@ -125,6 +125,12 @@ export const router = createBrowserRouter([
   },
 
   // Lien de paiement public — standalone, sans auth, sans layout
+  // /paiement/:token est le chemin envoyé par email ; /pay/:token reste un alias.
+  {
+    path: "/paiement/:token",
+    errorElement: <ErrorPage />,
+    element: <PaymentLinkPage />,
+  },
   {
     path: "/pay/:token",
     errorElement: <ErrorPage />,
