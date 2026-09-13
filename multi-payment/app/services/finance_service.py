@@ -155,8 +155,27 @@ class FinanceService:
         provider_reference: Optional[str] = None,
         admin_notes: Optional[str] = None,
     ) -> PayoutRequestRead:
+        """
+        Traite un payout admin.
+
+        NOTE (fix LOW #3) : il n'existe pas encore d'intégration disbursement
+        MaishaPay — le versement est exécuté HORS-LIGNE (manuellement) par
+        l'équipe finance. « completed » n'est donc qu'un enregistrement comptable
+        et la `provider_reference` fournie par l'admin sert de preuve du virement.
+        La complétion la refuse sans cette référence.
+        """
         if new_status not in ("completed", "rejected"):
             raise HTTPException(status_code=400, detail="Statut invalide")
+
+        # Fix LOW #3 : marquer "completed" exige une preuve du transfert réel.
+        if new_status == "completed" and not provider_reference:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "provider_reference requis pour compléter un payout : "
+                    "référence du virement effectué hors-ligne"
+                ),
+            )
 
         # Premier fetch pour distinguer "introuvable" (404) de "déjà traité" (409)
         payout = await self.repo.get_payout(payout_id)
@@ -284,7 +303,18 @@ class FinanceService:
             phone_number=data.phone_number,
             status="pending",
         )
-        payout = await self.repo.create_payout(payout)
+        try:
+            payout = await self.repo.create_payout(payout)
+        except IntegrityError as exc:
+            # Index unique partiel (005) : un payout pending existe déjà pour ce
+            # tenant (créé entre notre check et notre insert → course TOCTOU
+            # résolue par la DB). Rollback : annule aussi la déduction faite plus
+            # haut, la course est perdue proprement.
+            await self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Une demande de payout est déjà en attente",
+            ) from exc
         await self.db.commit()
         await self.db.refresh(payout)
         return PayoutRequestRead.model_validate(payout)

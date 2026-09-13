@@ -87,6 +87,8 @@ class PayoutRequestListResponse(BaseModel):
 
 class PayoutReview(BaseModel):
     status: str  # "completed" | "rejected"
+    # OBLIGATOIRE quand status="completed" (fix LOW #3) : référence du virement
+    # hors-ligne, preuve que l'argent a réellement quitté la plateforme.
     provider_reference: Optional[str] = None
     admin_notes: Optional[str] = None
 
