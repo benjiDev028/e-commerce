@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import func, select, update, and_
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.platform_transaction import PlatformTransaction
@@ -131,20 +132,36 @@ class FinanceRepository:
         )
         return result.scalar_one_or_none()
 
-    async def upsert_balance(self, tenant_id: int, amount: Decimal) -> TenantBalance:
-        """Ajoute `amount` au solde disponible et au total gagné."""
-        balance = await self.get_balance(tenant_id)
-        if balance is None:
-            balance = TenantBalance(
+    async def upsert_balance(self, tenant_id: int, amount: Decimal, currency: str = "USD") -> TenantBalance:
+        """
+        Ajoute `amount` au solde disponible et au total gagné.
+        Atomique : le crédit est fait dans une seule requête
+        INSERT ... ON CONFLICT DO UPDATE, afin que deux paiements du même
+        tenant traités en parallèle (plusieurs workers uvicorn) ne se
+        marchent pas dessus — la lecture-modification-écriture en Python
+        perdait la mise à jour (perte d'argent définitive, fix MEDIUM).
+        `currency` n'entre en jeu que lors de la création de la ligne :
+        la devise du solde est celle du premier revenu (fix MEDIUM devise).
+        """
+        result = await self.db.execute(
+            pg_insert(TenantBalance)
+            .values(
                 tenant_id=tenant_id,
                 available_amount=amount,
                 total_earned=amount,
+                currency=currency,
             )
-            self.db.add(balance)
-        else:
-            balance.available_amount = Decimal(str(balance.available_amount)) + amount
-            balance.total_earned = Decimal(str(balance.total_earned)) + amount
-        await self.db.flush()
+            .on_conflict_do_update(
+                index_elements=[TenantBalance.tenant_id],
+                set_={
+                    TenantBalance.available_amount: TenantBalance.available_amount + amount,
+                    TenantBalance.total_earned: TenantBalance.total_earned + amount,
+                    TenantBalance.updated_at: datetime.now(timezone.utc),
+                },
+            )
+            .returning(TenantBalance)
+        )
+        balance = result.scalar_one()
         await self.db.refresh(balance)
         return balance
 
@@ -153,18 +170,27 @@ class FinanceRepository:
         Recrédite UNIQUEMENT le solde disponible (rejet de payout).
         Contrairement à upsert_balance, ne touche PAS total_earned : un montant
         rejeté n'est pas un revenu supplémentaire (fix #2).
+        Atomique aussi : même raison que upsert_balance — un recrédit doit
+        ajouter au montant courant, pas écraser une lecture périmée.
         """
-        balance = await self.get_balance(tenant_id)
-        if balance is None:
-            balance = TenantBalance(
+        result = await self.db.execute(
+            pg_insert(TenantBalance)
+            .values(
                 tenant_id=tenant_id,
                 available_amount=amount,
                 total_earned=Decimal("0"),
+                currency="USD",
             )
-            self.db.add(balance)
-        else:
-            balance.available_amount = Decimal(str(balance.available_amount)) + amount
-        await self.db.flush()
+            .on_conflict_do_update(
+                index_elements=[TenantBalance.tenant_id],
+                set_={
+                    TenantBalance.available_amount: TenantBalance.available_amount + amount,
+                    TenantBalance.updated_at: datetime.now(timezone.utc),
+                },
+            )
+            .returning(TenantBalance)
+        )
+        balance = result.scalar_one()
         await self.db.refresh(balance)
         return balance
 

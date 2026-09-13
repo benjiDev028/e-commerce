@@ -93,7 +93,7 @@ class FinanceService:
             )
             return
 
-        await self.repo.upsert_balance(tenant_id, tenant_net_amount)
+        await self.repo.upsert_balance(tenant_id, tenant_net_amount, currency.upper())
         await self.db.commit()
 
         logger.info(
@@ -239,11 +239,25 @@ class FinanceService:
     ) -> PayoutRequestRead:
         balance = await self.repo.get_balance(tenant_id)
         available = Decimal(str(balance.available_amount)) if balance else Decimal("0")
+        balance_currency = balance.currency.upper() if balance else data.currency.upper()
+
+        # Garde devise (fix MEDIUM) : le montant demandé n'est comparable au solde
+        # que dans la MÊME devise. Il n'existe qu'un solde (une devise) par tenant
+        # et aucune conversion de change — refuser tout payout dans une devise
+        # différente de celle du solde plutôt que de comparer des nombres nus.
+        if data.currency.upper() != balance_currency:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Le payout doit être demandé dans la devise du solde "
+                    f"({balance_currency}), reçu {data.currency.upper()}."
+                ),
+            )
 
         if data.amount > available:
             raise HTTPException(
                 status_code=400,
-                detail=f"Solde insuffisant. Disponible : {available} {data.currency}",
+                detail=f"Solde insuffisant. Disponible : {available} {balance_currency}",
             )
 
         # Vérifier qu'il n'y a pas déjà une demande en cours
