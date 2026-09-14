@@ -1,4 +1,4 @@
-# CLAUDE.md — MultiShop E-commerce
+# CLAUDE.md — Zariha E-commerce
 
 Fichier chargé automatiquement à chaque conversation. Maintenir à jour.
 

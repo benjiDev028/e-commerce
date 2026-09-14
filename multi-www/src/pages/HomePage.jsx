@@ -43,6 +43,22 @@ const STATS = [
   { value: "7j/7", label: "Support client" },
 ];
 
+const TRUST_ITEMS = [
+  "Livraison rapide à Kinshasa",
+  "Retours sous 30 jours",
+  "Paiement sécurisé SSL",
+  "Mobile Money accepté",
+  "Support 7j/7",
+  "Plus de 500 produits",
+  "50+ boutiques partenaires",
+];
+
+const DARK_STATS = [
+  { value: "500+", label: "Produits disponibles" },
+  { value: "50+",  label: "Boutiques partenaires" },
+  { value: "98%",  label: "Clients satisfaits" },
+];
+
 const TESTIMONIALS = [
   {
     name: "Isabelle M.",
@@ -95,7 +111,7 @@ function CategoryCard({ category, index }) {
     >
       <Link
         to={ROUTES.CATEGORY(slug)}
-        className="group relative overflow-hidden aspect-[3/4] block bg-stone-200"
+        className="group relative overflow-hidden aspect-[3/4] block bg-stone-200 rounded-2xl shadow-sm transition-shadow duration-300 hover:shadow-xl hover:shadow-black/10"
       >
         {image && (
           <img
@@ -105,8 +121,8 @@ function CategoryCard({ category, index }) {
           />
         )}
         <div className="absolute inset-0 bg-black/25 group-hover:bg-black/40 transition-colors duration-300" />
-        <div className="absolute inset-x-0 bottom-0 p-5">
-          <span className="block text-[11px] tracking-[0.3em] uppercase text-white font-medium">
+        <div className="absolute inset-x-0 bottom-0 p-4">
+          <span className="inline-flex items-center bg-black/30 backdrop-blur-sm rounded-full px-3.5 py-1.5 text-[10px] tracking-[0.3em] uppercase text-white font-medium ring-1 ring-white/20">
             {category.name}
           </span>
         </div>
@@ -158,7 +174,7 @@ export default function HomePage() {
         <img
           src={imgDiag1}
           alt="Hero"
-          className="absolute inset-0 w-full h-full object-cover object-center"
+          className="absolute inset-0 w-full h-full object-cover object-center animate-kenburns"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/20 to-black/55" />
 
@@ -170,10 +186,10 @@ export default function HomePage() {
             Nouvelle Collection
           </p>
           <h1
-            className="font-serif text-5xl md:text-8xl lg:text-9xl font-light italic tracking-tight mb-5 leading-[1.0] opacity-0 animate-fade-in-up"
-            style={{ animationDelay: "500ms" }}
+            className="font-serif text-5xl md:text-8xl lg:text-9xl font-light italic tracking-tight mb-5 leading-[1.0]"
           >
-            Vivre autrement
+            <span className="inline-block opacity-0 animate-rise" style={{ animationDelay: "450ms" }}>Vivre</span>{" "}
+            <span className="inline-block opacity-0 animate-rise" style={{ animationDelay: "600ms" }}>autrement</span>
           </h1>
           <p
             className="text-sm text-white/60 font-light mb-10 max-w-xs leading-relaxed opacity-0 animate-fade-in"
@@ -182,13 +198,35 @@ export default function HomePage() {
             Découvrez des boutiques soigneusement sélectionnées.
           </p>
           <div className="opacity-0 animate-fade-in" style={{ animationDelay: "1000ms" }}>
-            <Link
-              to={ROUTES.SHOPS}
-              className="inline-flex items-center gap-3 bg-accent-500 text-white px-10 py-3.5 text-xs font-medium tracking-[0.25em] uppercase transition-colors hover:bg-accent-600"
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Link
+                to={ROUTES.SHOPS}
+                className="group inline-flex items-center gap-3 bg-accent-500 text-white px-10 py-3.5 text-xs font-medium tracking-[0.25em] uppercase rounded-full shadow-lg shadow-accent-500/25 transition-all duration-300 hover:bg-accent-600 hover:shadow-accent-500/40 hover:shadow-xl"
+              >
+                Découvrir
+                <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-300 group-hover:translate-x-1" />
+              </Link>
+              <Link
+                to={ROUTES.SHOPS}
+                className="inline-flex items-center gap-2 text-white/85 border border-white/40 backdrop-blur-sm px-8 py-3.5 text-xs tracking-[0.25em] uppercase rounded-full hover:bg-white/10 hover:border-white transition-all duration-300"
+              >
+                Voir les boutiques
+              </Link>
+            </div>
+
+            <div
+              className="mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[11px] text-white/70"
             >
-              Découvrir
-              <ArrowRight size={14} strokeWidth={1.5} />
-            </Link>
+              <span className="flex items-center gap-1 text-amber-300 tracking-wide">
+                ★★★★★ <span className="text-white/70 ml-1">4,9/5</span>
+              </span>
+              <span className="w-1 h-1 rounded-full bg-white/30" />
+              <span>2 400+ avis vérifiés</span>
+              <span className="w-1 h-1 rounded-full bg-white/30" />
+              <span>Livraison 24h à Kinshasa</span>
+              <span className="w-1 h-1 rounded-full bg-white/30" />
+              <span>Mobile Money sécurisé</span>
+            </div>
           </div>
         </div>
 
@@ -200,6 +238,24 @@ export default function HomePage() {
           <div className="w-px h-8 bg-accent-400/60 animate-pulse" />
         </div>
       </section>
+
+      {/* ── MARQUEE RÉASSURANCE ─────────────────────────────────────────────── */}
+      <div
+        aria-hidden="true"
+        className="relative overflow-hidden border-b border-stone-100 bg-white py-4"
+      >
+        <div className="flex w-max whitespace-nowrap animate-marquee-slow">
+          {[...TRUST_ITEMS, ...TRUST_ITEMS].map((item, i) => (
+            <span
+              key={i}
+              className="mx-8 inline-flex items-center gap-3 text-[11px] tracking-[0.25em] uppercase text-stone-400"
+            >
+              <span className="h-1 w-1 rounded-full bg-accent-500" />
+              {item}
+            </span>
+          ))}
+        </div>
+      </div>
 
       {/* ── STATS STRIP ──────────────────────────────────────────────────────── */}
       <section className="bg-stone-50 border-b border-stone-100">
@@ -342,6 +398,46 @@ export default function HomePage() {
 
       <div className="h-px bg-stone-100" />
 
+      {/* ── VENDRE SUR ZARIHA — section éditoriale sombre ────────────────────── */}
+      <section className="bg-stone-900 py-16 sm:py-24 text-white">
+        <FadeIn className="max-w-7xl mx-auto px-4 sm:px-6 grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
+          <div>
+            <p className="text-[11px] tracking-[0.35em] uppercase text-accent-400 mb-4">
+              Vous êtes créateur ?
+            </p>
+            <h2 className="text-4xl font-serif font-light italic text-white leading-tight mb-6">
+              Lancez votre boutique,
+              <br className="hidden sm:block" /> inspirez la confiance.
+            </h2>
+            <p className="text-stone-400 text-sm leading-relaxed max-w-md mb-8">
+              Ouvrez votre espace sur Zariha en quelques minutes. Vos produits, votre image, et une
+              marketplace qui vous met en relation avec des milliers de clients.
+            </p>
+            <Link
+              to={ROUTES.BECOME_SELLER}
+              className="group inline-flex items-center gap-2 text-xs tracking-[0.25em] uppercase border border-white/30 rounded-full px-7 py-3 hover:bg-white hover:text-stone-900 transition-all duration-300"
+            >
+              Rejoindre Zariha
+              <ArrowRight size={13} strokeWidth={1.5} className="transition-transform duration-300 group-hover:translate-x-1" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            {DARK_STATS.map(({ value, label }) => (
+              <div
+                key={label}
+                className="bg-white/5 ring-1 ring-white/10 rounded-2xl p-5 text-center"
+              >
+                <p className="font-serif italic text-3xl text-white">{value}</p>
+                <p className="text-[10px] text-stone-400 uppercase tracking-[0.2em] mt-2 leading-relaxed">
+                  {label}
+                </p>
+              </div>
+            ))}
+          </div>
+        </FadeIn>
+      </section>
+
       {/* ── TÉMOIGNAGES ──────────────────────────────────────────────────────── */}
       <section className="py-16 sm:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
@@ -413,13 +509,13 @@ export default function HomePage() {
             Recevez en avant-première nos nouvelles collections, offres exclusives et
             sélections de la semaine.
           </p>
-          <div className="flex max-w-sm mx-auto">
+          <div className="flex max-w-sm mx-auto rounded-full border border-stone-700 bg-white/5 overflow-hidden backdrop-blur-sm">
             <input
               type="email"
               placeholder="Votre adresse e-mail"
-              className="flex-1 bg-white/5 border border-stone-700 text-white placeholder-stone-500 px-4 py-3 text-sm focus:outline-none focus:border-stone-400 transition-colors"
+              className="flex-1 bg-transparent text-white placeholder-stone-500 px-5 py-3 text-sm focus:outline-none transition-colors"
             />
-            <button className="bg-accent-500 text-white px-6 py-3 text-xs font-medium tracking-[0.15em] uppercase hover:bg-accent-600 transition-colors whitespace-nowrap">
+            <button className="bg-accent-500 text-white px-6 py-3 text-xs font-medium tracking-[0.15em] uppercase rounded-full m-0.5 hover:bg-accent-600 transition-colors whitespace-nowrap">
               S'inscrire
             </button>
           </div>

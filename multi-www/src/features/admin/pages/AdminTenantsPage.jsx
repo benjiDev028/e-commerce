@@ -161,25 +161,13 @@ export default function AdminTenantsPage() {
   const statusMutation = useMutation({
     mutationFn: ({ userId, status }) => adminTenantApi.updateStatus(userId, status),
     onSuccess: (_, vars) => {
-      const labels = { active: "activée", suspended: "suspendue" };
+      const labels = { active: "activée", suspended: "suspendue", deleted: "supprimée" };
       toast.success(`Boutique ${labels[vars.status] ?? "mise à jour"}`);
       qc.invalidateQueries({ queryKey: ["admin-tenants"] });
       qc.invalidateQueries({ queryKey: ["admin-tenant-stats"] });
       setModal(null);
     },
     onError: () => { toast.error("Échec de la mise à jour"); setModal(null); },
-  });
-
-  // ✅ Mutation suppression définitive
-  const deleteMutation = useMutation({
-    mutationFn: ({ tenantId }) => adminTenantApi.delete(tenantId),
-    onSuccess: () => {
-      toast.success("Boutique supprimée définitivement");
-      qc.invalidateQueries({ queryKey: ["admin-tenants"] });
-      qc.invalidateQueries({ queryKey: ["admin-tenant-stats"] });
-      setModal(null);
-    },
-    onError: () => { toast.error("Échec de la suppression"); setModal(null); },
   });
 
   const handleAction = (tenant, action) => {
@@ -191,8 +179,7 @@ export default function AdminTenantsPage() {
 
   const handleConfirm = () => {
     const { type, tenant } = modal;
-    if (type === "delete") return deleteMutation.mutate({ tenantId: tenant.id });
-    const statusMap = { reject: "suspended", suspend: "suspended" };
+    const statusMap = { reject: "suspended", suspend: "suspended", delete: "deleted" };
     statusMutation.mutate({ userId: tenant.user_id, status: statusMap[type] });
   };
 
@@ -212,7 +199,7 @@ export default function AdminTenantsPage() {
       {modal && (
         <ConfirmModal action={modal.type} tenant={modal.tenant}
           onConfirm={handleConfirm} onCancel={() => setModal(null)}
-          isPending={statusMutation.isPending || deleteMutation.isPending} />
+          isPending={statusMutation.isPending} />
       )}
 
       {/* Header */}

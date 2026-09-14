@@ -58,8 +58,8 @@ export default function OrdersPage() {
   const orders = data?.data ?? [];
 
   useEffect(() => {
-    document.title = "Mes commandes — MultiShop";
-    return () => { document.title = "MultiShop"; };
+    document.title = "Mes commandes — Zariha";
+    return () => { document.title = "Zariha"; };
   }, []);
 
   return (

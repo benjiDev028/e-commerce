@@ -46,6 +46,11 @@ class Settings(BaseSettings):
     africastalking_base_url: str = "https://api.africastalking.com/version1"
     africastalking_timeout_seconds: float = 10.0
 
+    # Cle d'API partagee exigee par les consommateurs du service (header X-API-Key).
+    # En production (environment == "production") elle est OBLIGATOIRE : sinon le
+    # service refuse toute requete (fail-closed). En developpement, absent => fail-open.
+    notification_api_key: str | None = None
+
     model_config = SettingsConfigDict(
         env_file=".env.notification.ci.example",
         env_file_encoding="utf-8",

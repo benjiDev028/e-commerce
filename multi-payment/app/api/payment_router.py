@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import HTMLResponse
@@ -50,139 +50,58 @@ async def get_payment_by_order(
     return await service.get_payment_by_order(order_id, actor=actor)
 
 
-@router.get("/pay/{token}", response_class=HTMLResponse, include_in_schema=False)
-async def payment_link_page(
-    token: str,
-    db: AsyncSession = Depends(get_db),
-):
+# ─── Lien de paiement à la livraison (PAY_ON_DELIVERY) ───────────────────────
+
+@router.get("/paiement/{token}", include_in_schema=False)
+async def payment_link_data(token: str, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """
-    Lien de paiement public (sans auth) — redirige vers Maishapay Checkout.
-    Le client arrive ici depuis l'email de lien de paiement.
-    """
-    service = PaymentService(db)
-    ctx = await service.get_payment_page(token)
-    payment = ctx["payment"]
-
-    amount_str = f"{float(payment.amount):.2f}"
-    order_ref  = payment.order_code or str(payment.order_id)[-8:].upper()
-    days_left  = (
-        (payment.payment_link_expires_at - datetime.now(timezone.utc)).days
-        if payment.payment_link_expires_at
-        else ctx.get("expires_days", 7)
-    )
-
-    html = f"""<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <title>Redirection vers MaishaPay\u2026</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <style>
-    body {{
-      margin: 0;
-      font-family: Arial, Helvetica, sans-serif;
-      background: #f6f7f9;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-    }}
-    .card {{
-      background: #fff;
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      padding: 40px 32px;
-      max-width: 400px;
-      width: 94%;
-      text-align: center;
-    }}
-    .spinner {{
-      width: 40px;
-      height: 40px;
-      border: 3px solid #e5e7eb;
-      border-top-color: #111827;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      margin: 0 auto 20px;
-    }}
-    @keyframes spin {{ to {{ transform: rotate(360deg); }} }}
-    h1 {{ font-size: 18px; color: #111827; margin: 0 0 8px; }}
-    p  {{ font-size: 13px; color: #6b7280; margin: 0 0 6px; }}
-    .amount {{ font-size: 22px; font-weight: 700; color: #111827; margin: 16px 0; }}
-    .ref {{ font-size: 12px; color: #9ca3af; font-family: monospace; }}
-    button {{
-      margin-top: 20px;
-      background: #111827;
-      color: #fff;
-      border: none;
-      padding: 12px 28px;
-      font-size: 13px;
-      cursor: pointer;
-      border-radius: 4px;
-    }}
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="spinner"></div>
-    <h1>Redirection vers MaishaPay\u2026</h1>
-    <p>Commande #{order_ref}</p>
-    <div class="amount">{amount_str} {payment.currency}</div>
-    <p>Vous allez \u00eatre redirig\u00e9 vers la page de paiement s\u00e9curis\u00e9 MaishaPay.</p>
-    <form id="payform" method="POST" action="{ctx['checkout_url']}">
-      <input type="hidden" name="public_key"            value="{ctx['public_key']}">
-      <input type="hidden" name="amount"                value="{amount_str}">
-      <input type="hidden" name="currency"              value="{payment.currency}">
-      <input type="hidden" name="transaction_reference" value="order-{payment.order_id}">
-      <input type="hidden" name="callback_url"          value="{ctx['callback_url']}">
-      <input type="hidden" name="return_url"            value="{ctx['return_url']}">
-      <input type="hidden" name="mode"                  value="{ctx['gateway_mode']}">
-      <input type="hidden" name="chanel"                value="mobile_money">
-      <input type="hidden" name="description"           value="Commande #{order_ref}">
-      <noscript>
-        <button type="submit">Cliquer pour payer</button>
-      </noscript>
-    </form>
-    <p class="ref">Lien s\u00e9curis\u00e9 \u00b7 Expire dans {days_left} jour(s)</p>
-  </div>
-  <script>
-    setTimeout(function() {{
-      document.getElementById('payform').submit();
-    }}, 1500);
-  </script>
-</body>
-</html>"""
-
-    return HTMLResponse(content=html)
-
-
-@router.get("/pay/{token}/data", include_in_schema=False)
-async def payment_link_data(
-    token: str,
-    db: AsyncSession = Depends(get_db),
-):
-    """
-    Données JSON pour la page frontend /pay/:token.
-    Endpoint public (sans auth) — le frontend récupère ici les infos
-    pour auto-soumettre le formulaire MaishaPay Checkout.
+    Données publiques du lien de paiement (sans auth) — le client arrive ici
+    depuis l'email `{FRONTEND_URL}/paiement/{token}`.
     """
     service = PaymentService(db)
-    ctx = await service.get_payment_page(token)
-    payment = ctx["payment"]
-    amount_str = f"{float(payment.amount):.2f}"
-    order_ref = payment.order_code or str(payment.order_id)[-8:].upper()
-    return {
-        "order_ref": order_ref,
-        "amount": amount_str,
-        "currency": payment.currency,
-        "checkout_url": ctx["checkout_url"],
-        "public_key": ctx["public_key"],
-        "gateway_mode": ctx["gateway_mode"],
-        "callback_url": ctx["callback_url"],
-        "return_url": ctx["return_url"],
-        "transaction_reference": f"order-{payment.order_id}",
-        "description": f"Commande #{order_ref}",
-    }
+    return await service.get_payment_link_data(token)
+
+
+@router.post("/paiement/{token}/initiate", include_in_schema=False)
+async def initiate_delivery_payment(token: str, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """
+    Déclenche le paiement v2 (mobile money) / v3 (carte) au moment du clic.
+    Idempotent : un paiement déjà PENDING ne relance pas un push (retry = nouvelle
+    transaction_reference suffixée).
+    """
+    service = PaymentService(db)
+    return await service.initiate_delivery_payment(token)
+
+
+# ─── Callbacks MaishaPay (séparés v2 / v3, sans auth) ────────────────────────
+
+@router.post("/callback/mobile-money", status_code=200, include_in_schema=False)
+async def mobile_money_callback(request: Request, db: AsyncSession = Depends(get_db)) -> dict[str, bool]:
+    """
+    Callback Mobile Money **v2** (POST). Body JSON : {data: {transactionReference,
+    transactionId, status, …}}. Matche par transaction_reference → confirme
+    `payment.completed` si APPROVED.
+    """
+    payload = await request.json()
+    logger.info("Callback v2 mobile money reçu")
+    service = PaymentService(db)
+    await service.handle_mobile_money_callback(payload)
+    return {"ok": True}
+
+
+@router.get("/callback/card", response_class=HTMLResponse, include_in_schema=False)
+async def card_callback(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+    """
+    Callback Carte **v3** (GET) : ?status=200&description=APPROVED&transactionRefId=…
+    Altérable en transit → le service vérifie TOUJOURS le statut réel via Transaction
+    Lookup avant de marquer PAID. Réponse HTML minimal (l'utilisateur est redirigé
+    vers returnUrl par MaishaPay de toute façon).
+    """
+    params = dict(request.query_params)
+    logger.info("Callback v3 carte reçu params=%s", params)
+    service = PaymentService(db)
+    await service.handle_card_callback(params)
+    return HTMLResponse(content="OK", status_code=200)
 
 
 @router.get("/{payment_id}", response_model=PaymentRead)
@@ -193,20 +112,3 @@ async def get_payment(
 ):
     service = PaymentService(db)
     return await service.get_payment(payment_id, actor=actor)
-
-
-@router.post("/webhook/maishapay", status_code=200, include_in_schema=False)
-async def maishapay_webhook(
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-):
-    """
-    Webhook MaishaPay — reçoit les confirmations de paiement asynchrones.
-    MaishaPay appelle cette URL quand le statut d'une transaction change.
-    """
-    payload = await request.json()
-    logger.info("MaishaPay webhook reçu: %s", payload)
-
-    service = PaymentService(db)
-    await service.handle_maishapay_webhook(payload)
-    return {"ok": True}

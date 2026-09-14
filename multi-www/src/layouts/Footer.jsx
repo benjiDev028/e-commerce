@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ROUTES } from "../constants/routes";
 import { Instagram, Twitter, Facebook, Mail, MapPin, ShieldCheck, RefreshCw, Truck } from "lucide-react";
+import { FooterBrand } from "../components/common/Brand";
 
 const NAV = [
   {
@@ -16,6 +17,7 @@ const NAV = [
     links: [
       { label: "Profil",            to: ROUTES.ACCOUNT_PROFILE },
       { label: "Mes commandes",     to: ROUTES.ACCOUNT_ORDERS },
+      { label: "Suivre une commande", to: "/orders/track" },
       { label: "Mes adresses",      to: ROUTES.ACCOUNT_ADDRESSES },
       { label: "Mes favoris",       to: ROUTES.ACCOUNT_WISHLIST },
     ],
@@ -74,20 +76,32 @@ export default function Footer() {
 
           {/* Brand */}
           <div className="col-span-2 md:col-span-1">
-            <p className="text-sm tracking-[0.25em] uppercase mb-1 text-white font-medium">
-              Multi<span className="text-accent-500">Shop</span>
-            </p>
+            <div className="flex items-center gap-2 mb-1">
+              <FooterBrand href={ROUTES.HOME} />
+            </div>
             <p className="text-[11px] text-stone-500 leading-relaxed mt-3 max-w-[160px]">
               La marketplace des boutiques indépendantes au Congo.
             </p>
-            <div className="flex items-center gap-3 mt-5">
-              <a href="/" aria-label="Instagram" className="text-stone-600 hover:text-accent-400 transition-colors">
+            <div className="flex items-center gap-2.5 mt-5">
+              <a
+                href="/"
+                aria-label="Instagram"
+                className="w-9 h-9 flex items-center justify-center bg-white/10 text-stone-300 hover:text-white hover:bg-white/20 rounded-full ring-1 ring-white/10 hover:ring-white/20 transition-all duration-300 hover:-translate-y-0.5"
+              >
                 <Instagram size={15} strokeWidth={1.5} />
               </a>
-              <a href="/" aria-label="Twitter" className="text-stone-600 hover:text-accent-400 transition-colors">
+              <a
+                href="/"
+                aria-label="Twitter"
+                className="w-9 h-9 flex items-center justify-center bg-white/10 text-stone-300 hover:text-white hover:bg-white/20 rounded-full ring-1 ring-white/10 hover:ring-white/20 transition-all duration-300 hover:-translate-y-0.5"
+              >
                 <Twitter size={15} strokeWidth={1.5} />
               </a>
-              <a href="/" aria-label="Facebook" className="text-stone-600 hover:text-accent-400 transition-colors">
+              <a
+                href="/"
+                aria-label="Facebook"
+                className="w-9 h-9 flex items-center justify-center bg-white/10 text-stone-300 hover:text-white hover:bg-white/20 rounded-full ring-1 ring-white/10 hover:ring-white/20 transition-all duration-300 hover:-translate-y-0.5"
+              >
                 <Facebook size={15} strokeWidth={1.5} />
               </a>
             </div>

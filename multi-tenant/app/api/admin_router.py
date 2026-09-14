@@ -56,13 +56,3 @@ async def update_tenant_status(
     service = AdminService(db)
     return await service.update_tenant_status_by_admin(user_id, tenant_data)
 
-
-@router.delete("/{tenant_id}", status_code=204)
-async def delete_tenant(
-    tenant_id: int,
-    db: AsyncSession = Depends(get_db),
-    current_user=Depends(require_roles(UserRole.admin)),
-):
-    service = AdminService(db)
-    await service.delete_tenant(tenant_id)
-

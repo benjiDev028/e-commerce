@@ -23,7 +23,7 @@ export default function SearchPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["search", q],
-    queryFn:  () => productApi.getAll({ search: q, limit: 24 }),
+    queryFn:  () => productApi.getAll({ q, limit: 24 }),
     enabled:  q.length > 0,
     staleTime: 1000 * 60 * 2,
   });
@@ -31,8 +31,8 @@ export default function SearchPage() {
   const products = data?.data ?? [];
 
   useEffect(() => {
-    document.title = q ? `Recherche "${q}" — MultiShop` : "Recherche — MultiShop";
-    return () => { document.title = "MultiShop"; };
+    document.title = q ? `Recherche "${q}" — Zariha` : "Recherche — Zariha";
+    return () => { document.title = "Zariha"; };
   }, [q]);
 
   return (
@@ -82,7 +82,7 @@ export default function SearchPage() {
             </p>
             <Link
               to={ROUTES.SHOPS}
-              className="inline-flex items-center gap-2 text-xs text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
+              className="inline-flex items-center gap-2 text-xs text-stone-900 border border-stone-900 px-6 py-2.5 rounded-full hover:bg-stone-900 hover:text-white transition-colors duration-300"
             >
               Parcourir les boutiques <ArrowRight size={12} strokeWidth={1.5} />
             </Link>
@@ -102,7 +102,7 @@ export default function SearchPage() {
             </p>
             <Link
               to={ROUTES.SHOPS}
-              className="inline-flex items-center gap-2 text-xs text-stone-900 border border-stone-900 px-5 py-2.5 hover:bg-stone-900 hover:text-white transition-colors"
+              className="inline-flex items-center gap-2 text-xs text-stone-900 border border-stone-900 px-6 py-2.5 rounded-full hover:bg-stone-900 hover:text-white transition-colors duration-300"
             >
               Explorer les boutiques <ArrowRight size={12} strokeWidth={1.5} />
             </Link>

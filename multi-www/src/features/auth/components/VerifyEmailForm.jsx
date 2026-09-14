@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { motion } from "framer-motion";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { useSendVerification } from "../hooks/useSendVerification";
 import { useVerifyEmail } from "../hooks/useVerifyEmail";
 import { ROUTES } from "../../../constants/routes";
@@ -64,24 +66,34 @@ export default function VerifyEmailForm() {
 
   if (!email) {
     return (
-      <div className="auth-form">
+      <motion.div
+        className="auth-form"
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.18, duration: 0.45 }}
+      >
         <p className="text-sm text-stone-500 text-center">
           Accès invalide.{" "}
           <Link to={ROUTES.LOGIN} className="underline hover:text-stone-900">
             Retour à la connexion
           </Link>
         </p>
-      </div>
+      </motion.div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="auth-form">
-
+    <motion.form
+      onSubmit={handleSubmit(onSubmit)}
+      className="auth-form"
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.18, duration: 0.45 }}
+    >
       {/* Email en lecture seule */}
       <div className="auth-field">
         <p className="auth-field__label">Code envoyé à</p>
-        <p className="text-sm text-stone-600 bg-stone-50 border border-stone-200 px-3 py-2.5 truncate">
+        <p className="text-sm text-stone-500 bg-stone-100 border border-stone-200 rounded-xl px-3.5 py-2.5 truncate">
           {email}
         </p>
       </div>
@@ -109,13 +121,25 @@ export default function VerifyEmailForm() {
         </p>
       )}
 
-      <button
+      <motion.button
         type="submit"
         disabled={verifyMutation.isPending}
         className="auth-submit"
+        whileTap={{ scale: 0.98 }}
+        whileHover={verifyMutation.isPending ? undefined : { y: -1 }}
       >
-        {verifyMutation.isPending ? "Vérification…" : "Vérifier mon adresse e-mail"}
-      </button>
+        {verifyMutation.isPending ? (
+          <>
+            Vérification…
+            <Loader2 size={16} strokeWidth={2} className="animate-spin" />
+          </>
+        ) : (
+          <>
+            Vérifier mon adresse e-mail
+            <ArrowRight size={16} strokeWidth={2} className="auth-submit__arrow" />
+          </>
+        )}
+      </motion.button>
 
       <p className="auth-footer text-center">
         {resendSeconds > 0 ? (
@@ -135,6 +159,6 @@ export default function VerifyEmailForm() {
       <p className="auth-footer">
         <Link to={ROUTES.LOGIN}>Retour à la connexion</Link>
       </p>
-    </form>
+    </motion.form>
   );
 }

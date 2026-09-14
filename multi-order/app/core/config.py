@@ -1,5 +1,7 @@
-from pydantic import Field
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_INSECURE_DEFAULT = "changeme-in-production"
 
 
 class Settings(BaseSettings):
@@ -12,14 +14,25 @@ class Settings(BaseSettings):
     service_jwt_secret: str = Field(default="changeme-in-production", alias="SERVICE_JWT_SECRET")
     service_jwt_issuer: str = Field(default="cart-service", alias="SERVICE_JWT_ISSUER")
     service_jwt_audience: str = Field(default="multi-order-service", alias="SERVICE_JWT_AUDIENCE")
+
+    # Secret partagé pour les endpoints /internal du service catalog
+    internal_api_key: str = Field(default="", alias="INTERNAL_API_KEY")
     allowed_origins: list[str] = Field(default=["http://localhost:9005"], alias="ALLOWED_ORIGINS")
     rabbitmq_url: str = Field(default="", alias="RABBITMQ_URL")
+
+    # ── Expiration des commandes PAY_NOW jamais payées ──────────────────────
+    # Le worker d'expiration annule les commandes PENDING + UNPAID/PENDING et
+    # restaure le stock après ORDER_EXPIRY_MINUTES. Scan toutes les
+    # ORDER_EXPIRY_SCAN_SECONDS.
+    order_expiry_minutes: int = Field(default=60, alias="ORDER_EXPIRY_MINUTES")
+    order_expiry_scan_seconds: int = Field(default=300, alias="ORDER_EXPIRY_SCAN_SECONDS")
     log_level: str = "INFO"
-    environment: str = "development"
+    environment: str = Field(default="development", validation_alias=AliasChoices("ENVIRONMENT", "ENV"))
     notification_url: str = "http://multi_notification:9005/v1"
     notification_enabled: bool = True
     notification_timeout_seconds: float = 5.0
     notification_locale: str = "fr"
+    notification_api_key: str = Field(default="", alias="NOTIFICATION_API_KEY")
     catalog_public_url: str = "http://localhost:9002"
     tenant_url: str = "http://multi_tenant:9001/v1"
     user_url: str = "http://multi_user:9000/v1"
@@ -32,6 +45,15 @@ class Settings(BaseSettings):
         extra="ignore",
         populate_by_name=True,
     )
+
+    @model_validator(mode="after")
+    def check_secrets_in_production(self) -> "Settings":
+        if self.environment.lower() in ("production", "prod"):
+            if self.jwt_secret_key == _INSECURE_DEFAULT:
+                raise ValueError("JWT_SECRET must be set to a secure value in production")
+            if self.service_jwt_secret == _INSECURE_DEFAULT:
+                raise ValueError("SERVICE_JWT_SECRET must be set to a secure value in production")
+        return self
 
 
 settings = Settings()

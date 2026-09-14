@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import uuid
 
-from sqlalchemy import BigInteger, CheckConstraint, Column, DateTime, Index, Numeric, String
+from sqlalchemy import BigInteger, CheckConstraint, Column, DateTime, Index, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
@@ -30,6 +30,7 @@ class Payment(Base):
         Index("ix_payments_order_id", "order_id"),
         Index("ix_payments_status_created_at", "status", "created_at"),
         Index("ix_payments_tenant_id", "tenant_id"),
+        Index("ix_payments_transaction_reference", "transaction_reference"),
     )
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -43,6 +44,14 @@ class Payment(Base):
     status = Column(String(16), nullable=False, server_default="UNPAID")
     provider = Column(String(32), nullable=False, server_default="maishapay")
     provider_reference = Column(String(255), nullable=True)
+    # Référence qu'ON envoie à MaishaPay (idempotence + matching callbacks v2/v3).
+    # MaishaPay retourne sa transactionId dans provider_reference ci-dessus.
+    transaction_reference = Column(String(128), nullable=True)
+    # Lien réutilisable MaishaPay pour la carte (v3) — renvoyé dans l'email.
+    payment_page_url = Column(Text, nullable=True)
+    # Payloads bruts reçus/renvoyés (carte : donnes jamais PAN/CVV).
+    raw_request = Column(JSONB(none_as_null=True), nullable=True)
+    raw_response = Column(JSONB(none_as_null=True), nullable=True)
     phone_number = Column(String(20), nullable=True)
     operator = Column(String(32), nullable=True)
     expires_at = Column(DateTime(timezone=True), nullable=True)

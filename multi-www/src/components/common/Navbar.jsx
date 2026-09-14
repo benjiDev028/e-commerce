@@ -10,6 +10,8 @@ import { useCartDrawerStore } from "../../store/cartDrawerStore";
 import { ROUTES } from "../../constants/routes";
 import { authApi } from "../../lib/api/auth.api";
 import { categoryApi } from "../../lib/api/category.api";
+import SearchSuggestions from "./SearchSuggestions";
+import { NavbarBrand } from "./Brand";
 
 const ANNOUNCEMENTS = [
   "Livraison gratuite dès 75\u00a0$",
@@ -24,7 +26,7 @@ function navClass(variant) {
     "fixed top-0 left-0 right-0 z-50 w-full transition-all duration-300";
   if (variant === "transparent")
     return `${base} bg-transparent border-transparent`;
-  return `${base} bg-white border-b border-stone-100`;
+  return `${base} bg-white/80 backdrop-blur-xl backdrop-saturate-150 border-b border-stone-100/70`;
 }
 
 function AnnouncementBar() {
@@ -162,6 +164,12 @@ export function Navbar({ variant = "default", className }) {
     navigate(`${ROUTES.SEARCH}?q=${encodeURIComponent(q)}`);
   };
 
+  // Sélection d'une suggestion → ferme le panneau et vide le champ
+  const handleSearchPick = () => {
+    setSearchOpen(false);
+    setSearchQuery("");
+  };
+
   const handleLogout = async () => {
     const rt = localStorage.getItem("refresh_token");
     if (rt) await authApi.logout(rt).catch(() => {});
@@ -203,7 +211,7 @@ export function Navbar({ variant = "default", className }) {
                 textClass(variant)
               )}
             >
-              MultiShop
+              <NavbarBrand />
             </Link>
           </div>
 
@@ -453,6 +461,14 @@ export function Navbar({ variant = "default", className }) {
             </button>
           </form>
         </div>
+
+        {/* ── Suggestions live (produits + boutiques) ──────────────────────── */}
+        <SearchSuggestions
+          open={searchOpen}
+          query={searchQuery}
+          inputRef={searchInputRef}
+          onPick={handleSearchPick}
+        />
       </header>
 
       {/* ════════════════════════ DRAWER MOBILE ════════════════════════════ */}
@@ -477,9 +493,9 @@ export function Navbar({ variant = "default", className }) {
         <div className="flex items-center justify-between px-5 h-16 border-b border-stone-100">
           <Link
             to={ROUTES.HOME}
-            className="text-sm font-semibold tracking-[0.12em] uppercase text-stone-900"
+            className="text-sm font-semibold tracking-[0.12em] uppercase text-stone-900 flex items-center"
           >
-            MultiShop
+            <NavbarBrand />
           </Link>
           <button
             onClick={() => setMobileOpen(false)}

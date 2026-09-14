@@ -1,8 +1,6 @@
-import json
 from uuid import UUID
 
-from sqlalchemy import cast, func, select
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -74,24 +72,18 @@ class TenantRepository:
 
 
 
-    async def get_all_active(self, limit: int, offset: int, category: str | None = None) -> tuple[list[Tenant], int]:
+    async def get_all_active(self, limit: int, offset: int) -> tuple[list[Tenant], int]:
         try:
-            filters = [Tenant.status == AccountStatus.active]
-            if category:
-                filters.append(
-                    Tenant.categories.op("@>")(cast(json.dumps([category]), JSONB))
-                )
-
             count_stmt = (
                 select(func.count())
                 .select_from(Tenant)
-                .where(*filters)
+                .where(Tenant.status == AccountStatus.active)
             )
             total = int((await self.db.execute(count_stmt)).scalar_one())
 
             stmt = (
                 select(Tenant)
-                .where(*filters)
+                .where(Tenant.status == AccountStatus.active)
                 .order_by(Tenant.name)
                 .limit(limit)
                 .offset(offset)

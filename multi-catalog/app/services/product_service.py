@@ -493,6 +493,9 @@ class ProductService:
     async def get_tenant_ids_by_category(self, category_name: str | None) -> list[int]:
         return await self.repo.get_tenant_ids_by_category(category_name)
 
+    async def count_products_by_tenant_ids(self, tenant_ids: list[int]) -> list[dict]:
+        return await self.repo.count_products_by_tenant_ids(tenant_ids)
+
     async def _resolve_tenants(self, tenant_ids: list[int]) -> dict[int, dict]:
         """Retourne un mapping tenant_id → {id, name, status} pour les tenants actifs."""
         result: dict[int, dict] = {}

@@ -6,6 +6,7 @@ import { useAddToCart } from "../../../hooks/useCart";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
+import { toSlug } from "../../../utils/toSlug";
 import WishlistButton from "../../../components/ui/WishlistButton";
 
 export default function WishlistPage() {
@@ -42,7 +43,7 @@ export default function WishlistPage() {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
         {items.map((product) => {
-          const shopSlug = product.tenant_id;
+          const shopSlug = product.tenant_name ? toSlug(product.tenant_name) : "boutique";
           const productUrl = ROUTES.PRODUCT(shopSlug, product.id);
           const isLowStock = product.stock > 0 && product.stock <= 5;
           const hasVariants = product.attributes?.length > 0;

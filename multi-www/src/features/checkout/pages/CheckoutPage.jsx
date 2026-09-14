@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Package, CheckCircle, ShoppingBag,
-  CreditCard, Smartphone, Shield, Clock, XCircle, Mail,
+  CreditCard, Smartphone, Shield, XCircle, Mail,
   ArrowRight, Zap, Truck,
 } from "lucide-react";
 import Stepper from "../../../components/ui/Stepper";
@@ -18,6 +18,7 @@ import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
+import { CheckoutBrand } from "../../../components/common/Brand";
 import logoMpesa  from "../../../assets/logo/m-pesa.png";
 import logoAirtel from "../../../assets/logo/airtel-money.png";
 import logoOrange from "../../../assets/logo/orange-money.png";
@@ -117,59 +118,6 @@ function MastercardLogo({ size = "md" }) {
         <circle cx="17" cy="15" r="11" fill="#EB001B" />
         <circle cx="29" cy="15" r="11" fill="#F79E1B" opacity="0.9" />
       </svg>
-    </div>
-  );
-}
-
-// ─── Overlay attente PIN MaishaPay ────────────────────────────────────────────
-
-function PinWaitingOverlay({ phone, prefix, operatorId }) {
-  const op = OPERATORS_MAP[operatorId];
-  const [isLate, setIsLate] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-
-  useEffect(() => {
-    const late   = setTimeout(() => setIsLate(true), 130_000);
-    const ticker = setInterval(() => setElapsed((s) => s + 1), 1000);
-    return () => { clearTimeout(late); clearInterval(ticker); };
-  }, []);
-
-  const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
-  const ss = String(elapsed % 60).padStart(2, "0");
-
-  return (
-    <div className="absolute inset-0 bg-white/97 flex flex-col items-center justify-center z-20 p-8 backdrop-blur-sm">
-      <div className="w-12 h-12 border-2 border-stone-100 border-t-stone-800 rounded-full animate-spin mb-6" />
-      {op && (
-        <div className="mb-4">
-          <OperatorLogo op={op} />
-        </div>
-      )}
-      <h3 className="text-sm font-semibold text-stone-900 mb-2 text-center">
-        Notification envoyée sur votre téléphone
-      </h3>
-      <p className="text-xs text-stone-500 text-center mb-1">
-        Entrez votre code PIN {op?.name ?? "Mobile Money"} pour valider le paiement
-      </p>
-      <p className="text-xs font-mono text-stone-700 mt-2 bg-stone-50 border border-stone-200 px-3 py-1.5">
-        {prefix}{phone}
-      </p>
-
-      {/* Timer */}
-      <div className="flex items-center gap-1.5 text-[11px] text-stone-400 mt-5 font-mono">
-        <Clock size={11} strokeWidth={1.5} />
-        <span className={elapsed >= 90 ? "text-amber-500" : ""}>{mm}:{ss}</span>
-        <span className="text-stone-300">/ 2:00</span>
-      </div>
-
-      {isLate && (
-        <div className="mt-4 bg-amber-50 border border-amber-200 px-4 py-2.5 max-w-xs text-center">
-          <p className="text-[11px] text-amber-800 font-medium">La connexion prend du temps</p>
-          <p className="text-[10px] text-amber-700 mt-0.5">
-            Si vous avez saisi votre PIN, attendez encore quelques secondes.
-          </p>
-        </div>
-      )}
     </div>
   );
 }
@@ -565,7 +513,7 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
               id:   "PAY_NOW",
               Icon: Zap,
               label: "Maintenant",
-              desc:  "Paiement immédiat par mobile money ou carte",
+              desc:  "Paiement immédiat (mobile money ou carte)",
             },
             {
               id:   "PAY_ON_DELIVERY",
@@ -573,15 +521,19 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
               label: "À la livraison",
               desc:  "Lien de paiement envoyé par email, valable 7 jours",
             },
-          ].map(({ id, label, desc, Icon }) => (
+          ].map(({ id, label, desc, Icon, disabled }) => (
             <button
               key={id}
+              type="button"
+              disabled={disabled}
               onClick={() => onChange({ ...payment, payment_timing: id })}
               className={cn(
                 "flex flex-col items-start gap-1.5 border-2 p-3.5 text-left transition-all",
-                payment.payment_timing === id
-                  ? "border-accent-500 bg-accent-50"
-                  : "border-stone-200 hover:border-stone-300"
+                disabled
+                  ? "border-stone-100 opacity-50 cursor-not-allowed"
+                  : payment.payment_timing === id
+                    ? "border-accent-500 bg-accent-50"
+                    : "border-stone-200 hover:border-stone-300"
               )}
             >
               <div className="flex items-center gap-2">
@@ -634,20 +586,33 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
           <div className="grid grid-cols-2 gap-2">
             {[
               { id: "mobile_money", label: "Mobile Money", Icon: Smartphone },
-              { id: "card",         label: "Carte bancaire",  Icon: CreditCard },
-            ].map(({ id, label, Icon }) => (
+              {
+                id: "card",
+                label: "Carte bancaire",
+                Icon: CreditCard,
+              },
+            ].map(({ id, label, Icon, disabled }) => (
               <button
                 key={id}
+                type="button"
+                disabled={disabled}
                 onClick={() => handleTabChange(id)}
                 className={cn(
                   "flex items-center justify-center gap-2 border-2 py-3.5 text-xs font-medium transition-all",
-                  tab === id
-                    ? "border-accent-500 bg-accent-50 text-accent-700"
-                    : "border-stone-200 text-stone-500 hover:border-stone-300"
+                  disabled
+                    ? "border-stone-100 text-stone-300 cursor-not-allowed"
+                    : tab === id
+                      ? "border-accent-500 bg-accent-50 text-accent-700"
+                      : "border-stone-200 text-stone-500 hover:border-stone-300"
                 )}
               >
                 <Icon size={14} strokeWidth={1.5} />
                 {label}
+                {disabled && (
+                  <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[9px] font-semibold text-stone-400">
+                    Bientôt
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -806,29 +771,12 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
                 </span>
               </div>
 
-              {/* Demo banner + bouton données de test */}
-              <div className="flex items-center justify-between bg-amber-50 border border-amber-200 px-3 py-2.5">
-                <div className="flex items-center gap-2">
-                  <div className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-                  <p className="text-[11px] text-amber-700">
-                    Mode démonstration — aucun débit réel
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onChange({
-                    ...payment,
-                    type:       "card",
-                    cardType:   "visa",
-                    cardHolder: "TEST UTILISATEUR",
-                    cardNumber: "4111 1111 1111 1111",
-                    cardExpiry: "12/26",
-                    cardCvv:    "123",
-                  })}
-                  className="text-[10px] text-amber-600 hover:text-amber-800 underline underline-offset-2 shrink-0 ml-3"
-                >
-                  Données de test
-                </button>
+              {/* Sécurité — le paiement se fait sur la page sécurisée MaishaPay v3 */}
+              <div className="flex items-center gap-2 bg-stone-50 border border-stone-100 px-3 py-2.5">
+                <div className="w-1.5 h-1.5 rounded-full bg-stone-400 shrink-0" />
+                <p className="text-[11px] text-stone-500">
+                  Vous serez redirigé vers la page de paiement sécurisée MaishaPay.
+                </p>
               </div>
 
               <div>
@@ -1030,6 +978,15 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onC
               <Smartphone size={13} strokeWidth={1.5} className="text-blue-500 mt-0.5 shrink-0" />
               <p className="text-[11px] text-blue-700">
                 Une notification push sera envoyée sur votre téléphone. Vous devrez entrer votre code PIN pour confirmer.
+              </p>
+            </div>
+          )}
+
+          {payment.payment_timing === "PAY_NOW" && payment.type === "card" && (
+            <div className="flex items-start gap-2 bg-blue-50 border border-blue-100 px-3 py-2.5 mt-2">
+              <CreditCard size={13} strokeWidth={1.5} className="text-blue-500 mt-0.5 shrink-0" />
+              <p className="text-[11px] text-blue-700">
+                Vous serez redirigé vers la page de paiement sécurisée MaishaPay pour valider.
               </p>
             </div>
           )}
@@ -1292,8 +1249,8 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     const titles = ["Adresse de livraison", "Mode de paiement", "Confirmation", "Commande confirmée"];
-    document.title = `${titles[step] ?? "Commande"} — MultiShop`;
-    return () => { document.title = "MultiShop"; };
+    document.title = `${titles[step] ?? "Commande"} — Zariha`;
+    return () => { document.title = "Zariha"; };
   }, [step]);
 
   const handleConfirm = async () => {
@@ -1334,29 +1291,48 @@ export default function CheckoutPage() {
         : user ? `${user.first_name ?? ""} ${user.last_name ?? ""}`.trim() : null;
 
       let finalStatus = null;
+      let cardPageUrl = null;
+      const isPayNow = payment.payment_timing === "PAY_NOW";
+      const isMobile = payment.type === "mobile_money";
+      const isCard   = payment.type === "card";
+      const [cardExpiryM = "", cardExpiryY = ""] = (payment.cardExpiry ?? "").split("/");
 
-      if (
-        payment.payment_timing === "PAY_NOW" &&
-        payment.type === "mobile_money" &&
-        checkoutRes.orders?.length > 0
-      ) {
+      if (isPayNow && checkoutRes.orders?.length > 0) {
+        // PAY_NOW :
+        // - Mobile Money v2 : asynchrone → PENDING, confirmé par callback POST
+        //   (polling du statut ci-dessous).
+        // - Carte v3 : PENDING + payment_page_url → redirection vers la page
+        //   sécurisée MaishaPay (callback GET + Transaction Lookup confirment).
         for (const order of checkoutRes.orders) {
           const payRes = await paymentApi.initiate({
-            order_id:       order.order_id,
-            user_id:        user?.id ?? null,
-            tenant_id:      order.tenant_id,
-            amount:         order.subtotal,
-            currency:       currency,
-            payment_method: "MOBILE_MONEY",
-            payment_timing: "PAY_NOW",
-            phone_number:   `${payment.prefix}${payment.phone}`,
-            operator:       payment.operator,
-            customer_email: customerEmail,
-            customer_name:  customerName,
-            order_code:     order.order_code,
+            order_id:          order.order_id,
+            user_id:           user?.id ?? null,
+            tenant_id:         order.tenant_id,
+            amount:            order.subtotal,
+            currency:          currency,
+            payment_method:    isMobile ? "MOBILE_MONEY" : "CARD",
+            payment_timing:    "PAY_NOW",
+            phone_number:      isMobile ? `${payment.prefix}${payment.phone}` : null,
+            operator:          isMobile ? payment.operator : null,
+            card_type:         isCard ? payment.cardType : null,
+            card_number:       isCard ? payment.cardNumber : null,
+            card_holder:       isCard ? payment.cardHolder : null,
+            card_expiry_month: isCard ? cardExpiryM : null,
+            card_expiry_year:  isCard ? cardExpiryY : null,
+            card_cvv:          isCard ? payment.cardCvv : null,
+            customer_email:    customerEmail,
+            customer_name:     customerName,
+            customer_address:  `${address?.number ?? ""} ${address?.street ?? ""}`.trim() || null,
+            customer_city:     address?.city ?? null,
+            order_code:        order.order_code,
           });
           finalStatus = payRes.status;
-          if (payRes.status === "FAILED") break;
+          // Carte : on ouvre la première page sécurisée. Limite connue
+          // multi-boutiques — les autres commandes se paient via « Mes commandes ».
+          if (isCard && !cardPageUrl && payRes.payment_page_url) {
+            cardPageUrl = payRes.payment_page_url;
+          }
+          if (isMobile && payRes.status === "FAILED") break;
         }
       } else if (
         payment.payment_timing === "PAY_ON_DELIVERY" &&
@@ -1370,25 +1346,29 @@ export default function CheckoutPage() {
             tenant_id:      order.tenant_id,
             amount:         order.subtotal,
             currency:       currency,
-            payment_method: payment.type === "mobile_money" ? "MOBILE_MONEY" : "CARD",
+            payment_method: isMobile ? "MOBILE_MONEY" : "CARD",
             payment_timing: "PAY_ON_DELIVERY",
-            phone_number:   payment.type === "mobile_money" ? `${payment.prefix}${payment.phone}` : null,
-            operator:       payment.type === "mobile_money" ? payment.operator : null,
+            phone_number:   isMobile ? `${payment.prefix}${payment.phone}` : null,
+            operator:       isMobile ? payment.operator : null,
             customer_email: customerEmail,
             customer_name:  customerName,
+            customer_address: `${address?.number ?? ""} ${address?.street ?? ""}`.trim() || null,
+            customer_city:  address?.city ?? null,
             order_code:     order.order_code,
           });
         }
         finalStatus = "PAY_ON_DELIVERY";
       } else {
-        finalStatus = payment.payment_timing === "PAY_NOW" && payment.type === "card"
-          ? "CARD_DEMO"
-          : "PAY_ON_DELIVERY";
+        // PAY_ON_DELIVERY sans email à notifier (guest sans email) ou aucune commande.
+        finalStatus = "PAY_ON_DELIVERY";
       }
 
       setPaymentStatus(finalStatus);
       queryClient.invalidateQueries({ queryKey: ["cart"] });
       setStep(3);
+
+      // Carte PAY_NOW : redirection immédiate vers la page de paiement sécurisée.
+      if (cardPageUrl) window.location.href = cardPageUrl;
     } catch (err) {
       if (err?.response?.status === 409 && !checkoutRes) {
         // 409 avant checkout = stock insuffisant → retour panier
@@ -1412,6 +1392,32 @@ export default function CheckoutPage() {
       setIsProcessing(false);
     }
   };
+
+  // PAY_NOW mobile money (v2 asynchrone) : on interroge le statut du paiement
+  // toutes les 5s jusqu'à confirmation (callback POST) ou échec — SuccessStep
+  // s'actualise alors (PENDING → "Paiement confirmé ✓").
+  const firstOrderId = Array.isArray(orderId) ? orderId?.[0] : orderId;
+  const pollPayNow =
+    paymentStatus === "PENDING" &&
+    payment.payment_timing === "PAY_NOW" &&
+    payment.type === "mobile_money" &&
+    firstOrderId &&
+    !isGuest;
+
+  useEffect(() => {
+    if (!pollPayNow) return undefined;
+    const timer = setInterval(async () => {
+      try {
+        const pay = await paymentApi.getByOrder(firstOrderId);
+        if (pay.status === "PAID" || pay.status === "FAILED") {
+          setPaymentStatus(pay.status);
+        }
+      } catch {
+        /* transitoire — on continue de poller */
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [pollPayNow, firstOrderId]);
 
   const cartGone = isError && error?.response?.status === 404;
 
@@ -1445,18 +1451,12 @@ export default function CheckoutPage() {
     );
   }
 
-  const showPinOverlay =
-    isProcessing &&
-    step === 2 &&
-    payment.payment_timing === "PAY_NOW" &&
-    payment.type === "mobile_money";
-
   return (
     <div className="min-h-screen bg-stone-50">
       {/* Header */}
       <header className="bg-white border-b border-stone-100 px-4 sm:px-6 h-16 flex items-center justify-between">
-        <Link to={ROUTES.HOME} className="text-sm font-semibold tracking-[0.12em] uppercase text-stone-900">
-          Multi
+        <Link to={ROUTES.HOME} className="text-sm font-semibold tracking-[0.12em] uppercase text-stone-900 flex items-center">
+          <CheckoutBrand />
         </Link>
         <span className="flex items-center gap-1.5 text-xs text-stone-400">
           <Shield size={12} strokeWidth={1.5} className="text-accent-500" />
@@ -1499,14 +1499,6 @@ export default function CheckoutPage() {
           key={step}
           className="bg-white border border-stone-100 p-8 relative overflow-hidden animate-step-enter"
         >
-          {showPinOverlay && (
-            <PinWaitingOverlay
-              phone={payment.phone}
-              prefix={payment.prefix}
-              operatorId={payment.operator}
-            />
-          )}
-
           {step === 0 && (
             <AddressStep
               userId={user?.id}

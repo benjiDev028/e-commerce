@@ -40,21 +40,6 @@ class UserClient:
             logger.warning("user contact lookup failed user_id=%s error=%s", user_id, exc)
             return None
 
-    async def promote_to_owner(self, user_id: UUID | str) -> bool:
-        try:
-            async with httpx.AsyncClient(timeout=5.0) as client:
-                response = await client.patch(
-                    f"{self.base_url}/admin/users/{user_id}",
-                    headers={"Authorization": f"Bearer {_create_admin_token()}"},
-                )
-            if response.status_code in (200, 400):  # 400 = already owner, acceptable
-                return True
-            response.raise_for_status()
-            return True
-        except Exception as exc:
-            logger.warning("promote_to_owner failed user_id=%s error=%s", user_id, exc)
-            return False
-
 
 def _create_admin_token() -> str:
     now = datetime.now(timezone.utc)

@@ -23,6 +23,7 @@ class NotificationClient:
         self.base_url = (base_url or settings.NOTIFICATION_URL).rstrip("/")
         self.enabled = settings.NOTIFICATION_ENABLED
         self.timeout = settings.NOTIFICATION_TIMEOUT_SECONDS
+        self._headers = {"X-API-Key": settings.NOTIFICATION_API_KEY} if settings.NOTIFICATION_API_KEY else None
 
     async def send_email(
         self,
@@ -97,7 +98,11 @@ class NotificationClient:
 
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                response = await client.post(f"{self.base_url}/notifications", json=payload)
+                response = await client.post(
+                    f"{self.base_url}/notifications",
+                    json=payload,
+                    headers=self._headers,
+                )
             response.raise_for_status()
         except Exception as exc:
             event_type = payload.get("event_type")

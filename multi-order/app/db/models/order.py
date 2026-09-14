@@ -65,6 +65,10 @@ class Order(Base):
 
     id = Column(String(length=36), primary_key=True, default=lambda: str(uuid.uuid4()))
     order_code = Column(String(length=8), unique=True, nullable=False)
+    # Idempotency : clé fournie par multi-cart (X-Idempotency-Key). Un retry du
+    # checkout réutilise la pile clé et retrouve la commande existante au lieu
+    # d'en créer une seconde (F5). Unicité globale sur nullable → plusieurs NULL OK.
+    idempotency_key = Column(String(length=128), nullable=True, unique=True)
     user_id = Column(String(length=36), nullable=True)
     tenant_id = Column(BigInteger, nullable=False)
     tenant_name_snapshot = Column(String(length=255), nullable=False)

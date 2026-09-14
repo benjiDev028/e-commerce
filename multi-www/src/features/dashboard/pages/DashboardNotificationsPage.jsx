@@ -1,60 +1,94 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import {
-  ShoppingBag, CreditCard, RefreshCw, Store, AlertOctagon, Bell,
+  Package,
+  CreditCard,
+  CheckCircle,
+  AlertTriangle,
+  XCircle,
+  Mail,
+  ArrowRight,
+  Bell,
 } from "lucide-react";
-import { toast } from "sonner";
 import { useNotificationStore } from "../../../store/notificationStore";
 import { cn } from "../../../utils/cn";
+import { ROUTES } from "../../../constants/routes";
 
-// ─── Config par type ──────────────────────────────────────────────────────────
-
-const TYPE_CONFIG = {
-  new_order: {
-    icon: ShoppingBag,
-    color: "text-blue-500",
-    bg:    "bg-blue-50",
-  },
-  payment_confirmed: {
-    icon: CreditCard,
-    color: "text-green-500",
-    bg:    "bg-green-50",
-  },
-  refund_requested: {
-    icon: RefreshCw,
-    color: "text-amber-500",
-    bg:    "bg-amber-50",
-  },
-  tenant_activated: {
-    icon: Store,
-    color: "text-green-500",
-    bg:    "bg-green-50",
-  },
-  tenant_suspended: {
-    icon: AlertOctagon,
-    color: "text-red-500",
-    bg:    "bg-red-50",
-  },
+/**
+ * Mapping des types de notification owner → icône + couleur + libellé
+ * (Sync avec NotificationDropdown.NOTIFICATION_CONFIG)
+ */
+const NOTIFICATION_CONFIG = {
+  new_order:         { icon: Package,        color: "bg-indigo-500", label: "Nouvelle commande",      bg: "bg-indigo-50",  border: "border-indigo-200", text: "text-indigo-900" },
+  order_confirmed:   { icon: CheckCircle,    color: "bg-green-500",  label: "Commande confirmée",     bg: "bg-green-50",   border: "border-green-200", text: "text-green-900" },
+  order_shipped:     { icon: CreditCard,     color: "bg-blue-500",   label: "Commande expédiée",      bg: "bg-blue-50",    border: "border-blue-200",  text: "text-blue-900" },
+  order_delivered:   { icon: CheckCircle,    color: "bg-green-500",  label: "Commande livrée",        bg: "bg-green-50",   border: "border-green-200", text: "text-green-900" },
+  order_cancelled:   { icon: XCircle,        color: "bg-red-500",    label: "Commande annulée",       bg: "bg-red-50",     border: "border-red-200",   text: "text-red-900" },
+  low_stock:         { icon: AlertTriangle,  color: "bg-amber-500",  label: "Stock faible",           bg: "bg-amber-50",   border: "border-amber-200", text: "text-amber-900" },
+  out_of_stock:      { icon: XCircle,        color: "bg-red-500",    label: "Rupture de stock",       bg: "bg-red-50",     border: "border-red-200",   text: "text-red-900" },
+  new_review:        { icon: Mail,           color: "bg-teal-500",   label: "Nouvel avis",            bg: "bg-teal-50",    border: "border-teal-200",  text: "text-teal-900" },
+  payout_ready:      { icon: CreditCard,     color: "bg-green-500",  label: "Paiement disponible",    bg: "bg-green-50",   border: "border-green-200", text: "text-green-900" },
+  payout_sent:       { icon: CheckCircle,    color: "bg-green-500",  label: "Paiement envoyé",        bg: "bg-green-50",   border: "border-green-200", text: "text-green-900" },
 };
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+/**
+ * Formate une date ISO en relatif (ex: "Il y a 2h", "Hier", "3 janv.")
+ */
+function formatRelativeDate(iso) {
+  if (!iso) return "Date inconnue";
+  const date = new Date(iso);
+  const now = new Date();
+  const diffMs = now - date;
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMs / 3600000);
+  const diffDays = Math.floor(diffMs / 86400000);
 
+  if (diffMins < 1) return "À l'instant";
+  if (diffMins < 60) return `Il y a ${diffMins}min`;
+  if (diffHours < 24) return `Il y a ${diffHours}h`;
+  if (diffDays === 1) return "Hier";
+  if (diffDays < 7) return `Il y a ${diffDays}j`;
+
+  return date.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}
+
+/**
+ * Format date complète pour l'affichage détaillé
+ */
 function formatFullDate(iso) {
+  if (!iso) return "Date inconnue";
   return new Date(iso).toLocaleString("fr-FR", {
     day: "numeric", month: "long", year: "numeric",
     hour: "2-digit", minute: "2-digit",
   });
 }
 
-function relativeDate(iso) {
-  const diff = Date.now() - new Date(iso).getTime();
-  const h = Math.floor(diff / 3_600_000);
-  if (h < 1) return "À l'instant";
-  if (h < 24) return `Il y a ${h}h`;
-  const d = Math.floor(h / 24);
-  return d === 1 ? "Hier" : `Il y a ${d} jours`;
-}
+/**
+ * Rendu de l'icône selon la config
+ */
+function NotificationIcon({ type, unread }) {
+  const config = NOTIFICATION_CONFIG[type] || {
+    icon: Bell,
+    color: "bg-stone-400",
+    bg: "bg-stone-100",
+    border: "border-stone-200",
+    text: "text-stone-700",
+    label: "Notification",
+  };
+  const Icon = config.icon;
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+  return (
+    <div
+      className={cn(
+        "flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center",
+        config.bg,
+        unread ? "" : "opacity-60"
+      )}
+      aria-hidden="true"
+    >
+      <Icon size={18} strokeWidth={2} className={config.color.replace("bg-", "text-")} />
+    </div>
+  );
+}
 
 export default function DashboardNotificationsPage() {
   const navigate = useNavigate();
@@ -64,16 +98,15 @@ export default function DashboardNotificationsPage() {
   const handleClick = (notif) => {
     if (!notif.read) {
       markAsRead(notif.id);
-      toast.success("Notification marquée comme lue");
     }
     if (notif.link) navigate(notif.link);
   };
 
   return (
-    <div className="flex flex-col gap-6 max-w-2xl">
+    <div className="flex flex-col gap-6 max-w-3xl">
 
-      {/* Titre */}
-      <div className="flex items-center justify-between">
+      {/* Titre + actions */}
+      <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-light text-stone-900 tracking-wide">Notifications</h1>
           <p className="text-sm text-stone-400 mt-1">
@@ -84,8 +117,8 @@ export default function DashboardNotificationsPage() {
         </div>
         {count > 0 && (
           <button
-            onClick={() => { markAllAsRead(); toast.success("Toutes les notifications ont été lues"); }}
-            className="text-xs text-stone-500 border border-stone-200 px-4 py-2.5 hover:bg-stone-50 hover:text-stone-900 transition-colors"
+            onClick={() => markAllAsRead()}
+            className="text-xs text-stone-500 border border-stone-200 px-4 py-2.5 hover:bg-stone-50 hover:text-stone-900 transition-colors shrink-0"
           >
             Tout marquer comme lu
           </button>
@@ -97,48 +130,49 @@ export default function DashboardNotificationsPage() {
         <div className="flex flex-col items-center justify-center py-20 bg-white border border-stone-100 text-center">
           <Bell size={36} strokeWidth={1} className="text-stone-200 mb-4" />
           <p className="text-sm font-medium text-stone-900 mb-1">Aucune notification</p>
-          <p className="text-xs text-stone-400">Vous serez notifié des nouvelles commandes et événements.</p>
+          <p className="text-xs text-stone-400">Vous serez notifié des nouvelles commandes et événements de votre boutique.</p>
         </div>
       ) : (
         <div className="bg-white border border-stone-100 divide-y divide-stone-50">
-          {notifications.slice(0, 30).map((n) => {
-            const cfg = TYPE_CONFIG[n.type] ?? {
-              icon: Bell, color: "text-stone-500", bg: "bg-stone-100",
-            };
-            const Icon = cfg.icon;
-
+          {notifications.map((n) => {
             return (
               <button
                 key={n.id}
                 onClick={() => handleClick(n)}
                 className={cn(
-                  "flex items-start gap-4 px-6 py-4 text-left w-full transition-colors group",
-                  n.read
-                    ? "hover:bg-stone-50/70"
-                    : "bg-blue-50/20 hover:bg-blue-50/40"
+                  "w-full flex items-start gap-4 px-6 py-4 text-left transition-colors group",
+                  "focus:outline-none focus:ring-2 focus:ring-accent-500 focus:ring-inset",
+                  !n.read ? "bg-blue-50/30 hover:bg-blue-50/50" : "hover:bg-stone-50/70"
                 )}
+                aria-label={`${n.title}${!n.read ? ", non lu" : ", lu"} - ${formatRelativeDate(n.date)}`}
               >
                 {/* Icône type */}
-                <div className={cn("w-9 h-9 flex items-center justify-center shrink-0 mt-0.5", cfg.bg)}>
-                  <Icon size={15} strokeWidth={1.5} className={cfg.color} />
-                </div>
+                <NotificationIcon type={n.type} unread={!n.read} />
 
                 {/* Contenu */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-3">
-                    <span className={cn(
-                      "text-sm font-medium leading-snug",
-                      n.read ? "text-stone-500" : "text-stone-900"
-                    )}>
-                      {n.title}
-                    </span>
-                    <span className="text-[11px] text-stone-400 shrink-0 mt-0.5">
-                      {relativeDate(n.date)}
-                    </span>
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                      <span className={cn(
+                        "text-sm font-medium leading-snug truncate",
+                        !n.read ? "text-stone-900" : "text-stone-600"
+                      )}>
+                        {n.title}
+                      </span>
+                      {!n.read && (
+                        <span className="w-2 h-2 rounded-full bg-accent-500 flex-shrink-0" aria-hidden="true" />
+                      )}
+                    </div>
+                    <time
+                      className="text-[11px] text-stone-400 shrink-0 whitespace-nowrap mt-0.5"
+                      dateTime={n.date}
+                    >
+                      {formatRelativeDate(n.date)}
+                    </time>
                   </div>
                   <p className={cn(
-                    "text-xs mt-1 leading-relaxed",
-                    n.read ? "text-stone-400" : "text-stone-600"
+                    "text-xs mt-1 leading-relaxed line-clamp-2",
+                    !n.read ? "text-stone-700" : "text-stone-500"
                   )}>
                     {n.desc}
                   </p>
@@ -146,17 +180,22 @@ export default function DashboardNotificationsPage() {
                     {formatFullDate(n.date)}
                   </p>
                 </div>
-
-                {/* Point non-lu */}
-                <div className="shrink-0 mt-2">
-                  {!n.read
-                    ? <span className="w-2 h-2 rounded-full bg-blue-500 block" />
-                    : <span className="w-2 h-2 rounded-full bg-stone-200 block" />
-                  }
-                </div>
               </button>
             );
           })}
+        </div>
+      )}
+
+      {/* Footer - lien vers page complète si besoin */}
+      {notifications.length > 0 && (
+        <div className="text-center">
+          <Link
+            to={ROUTES.DASHBOARD_NOTIFICATIONS}
+            className="text-sm font-medium text-accent-600 hover:text-accent-700 transition-colors inline-flex items-center gap-1.5 py-2 px-3 rounded-lg hover:bg-accent-50"
+          >
+            <span>Voir l'historique complet</span>
+            <ArrowRight size={14} strokeWidth={2} />
+          </Link>
         </div>
       )}
 

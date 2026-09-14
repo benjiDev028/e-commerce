@@ -1,5 +1,5 @@
 """
-Load test — MultiShop e-commerce
+Load test — Zariha e-commerce
 Services:
   9000 → identity-service  (auth/users)
   9001 → tenant-service

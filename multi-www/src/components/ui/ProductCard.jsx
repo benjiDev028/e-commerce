@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "../../utils/cn";
+import { toSlug } from "../../utils/toSlug";
 import { ROUTES } from "../../constants/routes";
 import { formatPrice } from "../../utils/formatPrice";
 import { resolveImageUrl } from "../../utils/resolveImageUrl";
@@ -19,11 +20,12 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
   const addToCart  = useAddToCart();
   const openQV     = useQuickViewStore((s) => s.open);
 
-  const shopSlug    = product.tenant_id;
+  const shopSlug    = product.tenant_name ? toSlug(product.tenant_name) : "boutique";
   const productUrl  = ROUTES.PRODUCT(shopSlug, product.id);
   const isLowStock  = product.stock > 0 && product.stock <= 5;
   const isOutOfStock = product.stock === 0;
   const hasVariants = product.attributes?.length > 0;
+  const isTopSeller = !isOutOfStock && (product.review_count ?? 0) >= 3;
 
   // Second image for hover cross-fade
   const images = product.images ?? [];
@@ -106,18 +108,23 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
 
         {/* Badges */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 pointer-events-none">
+          {isTopSeller && (
+            <span className="rounded-full bg-white/90 text-stone-900 text-[9px] tracking-[0.15em] uppercase px-3 py-1 font-semibold shadow-sm ring-1 ring-stone-900/5">
+              Top vente
+            </span>
+          )}
           {isNew && !isOutOfStock && (
-            <span className="bg-accent-500 text-white text-[9px] tracking-[0.2em] uppercase px-2.5 py-1 font-semibold">
+            <span className="rounded-full bg-accent-500 text-white text-[9px] tracking-[0.2em] uppercase px-3 py-1 font-semibold shadow-sm">
               Nouveau
             </span>
           )}
           {isLowStock && (
-            <span className="bg-stone-900 text-white text-[9px] tracking-[0.15em] uppercase px-2.5 py-1 font-semibold">
+            <span className="rounded-full bg-stone-900/85 backdrop-blur-sm text-white text-[9px] tracking-[0.15em] uppercase px-3 py-1 font-semibold shadow-sm">
               Dernières pièces
             </span>
           )}
           {isOutOfStock && (
-            <span className="bg-stone-400 text-white text-[9px] tracking-[0.15em] uppercase px-2.5 py-1 font-semibold">
+            <span className="rounded-full bg-stone-400 text-white text-[9px] tracking-[0.15em] uppercase px-3 py-1 font-semibold shadow-sm">
               Épuisé
             </span>
           )}

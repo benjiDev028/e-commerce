@@ -1,7 +1,7 @@
 from uuid import UUID
 from typing import Optional
 
-from sqlalchemy import delete, select, func
+from sqlalchemy import select, func
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -110,17 +110,6 @@ class AdminRepository:
         except SQLAlchemyError as e:
             logger.error(f"Erreur get_all_paginated: {e}")
             raise RuntimeError("Database error while fetching tenants") from e
-
-    async def delete(self, tenant_id: int) -> None:
-        try:
-            stmt = delete(Tenant).where(Tenant.id == tenant_id)
-            await self.db.execute(stmt)
-            await self.db.commit()
-            logger.info(f"Tenant id={tenant_id} supprimé définitivement")
-        except SQLAlchemyError as e:
-            await self.db.rollback()
-            logger.error(f"Erreur delete tenant: {e}")
-            raise RuntimeError("Database error while deleting tenant") from e
 
     async def update(self, tenant: Tenant) -> Tenant:
         try:

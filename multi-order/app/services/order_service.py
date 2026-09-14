@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.catalog_client import restore_stock
+from app.core.logging import get_logger
 from app.core.notification_client import NotificationClient
 from app.core.tenant_client import TenantClient
 from app.core.user_client import UserClient
@@ -44,6 +45,8 @@ from app.enums.user_role import UserRole
 from app.repositories.order_repository import OrderRepository
 from app.services.order_state_machine import EVENT_BY_STATUS, is_valid_transition, next_status
 
+logger = get_logger("order_service")
+
 
 class OrderService:
     def __init__(self, db: AsyncSession):
@@ -57,13 +60,27 @@ class OrderService:
         self,
         data: OrderCreateRequest,
         actor: dict[str, Any] | None = None,
+        idempotency_key: str | None = None,
     ) -> Order:
+        # Idempotency (F5) : si le checkout a déjà créé la commande pour cette
+        # clé (retry après timeout réseau), on renvoie l'existante au lieu de
+        # dupliquer une commande + un paiement.
+        if idempotency_key:
+            existing = await self.repository.get_by_idempotency(idempotency_key)
+            if existing is not None:
+                logger.info(
+                    "create_order réutilise commande existante idempotency_key=%s order_id=%s",
+                    idempotency_key, existing.id,
+                )
+                return existing
+
         self._check_forced_failure(data)
         self._validate_create_actor(data=data, actor=actor)
 
         order_code = secrets.token_hex(4).upper()
         order = Order(
             order_code=order_code,
+            idempotency_key=idempotency_key,
             user_id=str(data.user_id) if data.user_id else None,
             customer_snapshot=data.customer_snapshot,
             tenant_id=data.tenant_id,
@@ -106,10 +123,12 @@ class OrderService:
             )
         )
 
+        # Pas de session.begin() explicite : la session est déjà autobegun par le
+        # SELECT d'idempotency ci-dessus (SQLAlchemy 2.x). Un begin() explicite
+        # lèverait InvalidRequestError. On passe par repository.create() qui fait
+        # add + commit + refetch — le pattern utilisé partout ailleurs.
         try:
-            async with self.db.begin():
-                self.db.add(order)
-                await self.db.flush()
+            created = await self.repository.create(order)
         except SQLAlchemyError as exc:
             await self.db.rollback()
             raise HTTPException(
@@ -117,7 +136,6 @@ class OrderService:
                 detail="Order creation failed",
             ) from exc
 
-        created = await self.repository.get_by_id(str(order.id))
         if created is None:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -143,7 +161,7 @@ class OrderService:
                 detail="Order not found",
             )
 
-        self._validate_read_access(order=order, actor=actor)
+        await self._validate_read_access(order=order, actor=actor)
 
         full_order = await self.repository.get_by_id(str(order_id))
         if full_order is None:
@@ -152,6 +170,27 @@ class OrderService:
                 detail="Order not found",
             )
         return full_order
+
+    async def track_guest_order(self, order_code: str, email: str) -> Order:
+        """Suivi guest (F7) : retrouve une commande par order_code + email.
+        Endpoint public — aucun détail n'est divulgué si la paire ne matche pas
+        (même 404 « introuvable »). L'email du snapshot est comparé sans
+        tenir compte de la casse."""
+        order = await self.repository.get_by_order_code(order_code.upper())
+        if order is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Commande introuvable",
+            )
+
+        snapshot_email = (order.customer_snapshot or {}).get("email")
+        if not snapshot_email or snapshot_email.lower() != email.strip().lower():
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Commande introuvable",
+            )
+
+        return order
 
     async def list_customer_orders(
         self,
@@ -207,7 +246,7 @@ class OrderService:
         limit: int,
         sort: str,
     ) -> TenantOrderListResponse:
-        tenant_id = self._resolve_owner_tenant_id(actor)
+        tenant_id = await self._resolve_owner_tenant_id(actor)
         status_value = status_filter.value if status_filter else None
         offset = (page - 1) * limit
 
@@ -248,7 +287,7 @@ class OrderService:
         )
 
     async def get_tenant_order_stats(self, actor: dict[str, Any]) -> TenantOrderStatsResponse:
-        tenant_id = self._resolve_owner_tenant_id(actor)
+        tenant_id = await self._resolve_owner_tenant_id(actor)
 
         total = await self.repository.count_by_tenant(tenant_id=tenant_id)
         pending = await self.repository.count_by_tenant(tenant_id=tenant_id, status_filter="PENDING")
@@ -373,7 +412,7 @@ class OrderService:
 
         current_status = OrderStatus(order.status)
         target_status = data.status
-        role = self._validate_status_update_actor(order=order, actor=actor)
+        role = await self._validate_status_update_actor(order=order, actor=actor)
 
         if not is_valid_transition(current_status, target_status, role):
             raise HTTPException(
@@ -434,7 +473,7 @@ class OrderService:
                 detail="Order not found",
             )
 
-        role = self._validate_dedicated_cancel_actor(order=order, actor=actor)
+        role = await self._validate_dedicated_cancel_actor(order=order, actor=actor)
         current_status = OrderStatus(order.status)
         self._validate_dedicated_cancel_rule(current_status=current_status, role=role)
 
@@ -489,7 +528,7 @@ class OrderService:
         actor: dict[str, Any] | None = None,
     ) -> Order:
         order = await self.get_order(order_id)
-        self._validate_actor_for_action(order=order, action=data.action, actor=actor)
+        await self._validate_actor_for_action(order=order, action=data.action, actor=actor)
         target_status = next_status(order.status, data.action)
         triggered_by = data.triggered_by or self._actor_user_id(actor)
 
@@ -671,7 +710,7 @@ class OrderService:
             return None
         return actor.get("user_id")
 
-    def _validate_actor_for_action(
+    async def _validate_actor_for_action(
         self,
         *,
         order: Order,
@@ -685,7 +724,7 @@ class OrderService:
         if action in {OrderAction.CONFIRM, OrderAction.SHIP, OrderAction.DELIVER}:
             self._require_roles(role, {UserRole.admin.value, UserRole.owner.value})
             if role == UserRole.owner.value:
-                self._validate_owner_order_scope(order=order, actor=actor)
+                await self._validate_owner_order_scope(order=order, actor=actor)
             return
 
         if action != OrderAction.CANCEL:
@@ -704,13 +743,13 @@ class OrderService:
                     detail="Customers can only cancel their own pending orders",
                 )
             if role == UserRole.owner.value:
-                self._validate_owner_order_scope(order=order, actor=actor)
+                await self._validate_owner_order_scope(order=order, actor=actor)
             return
 
         if current_status == OrderStatus.CONFIRMED:
             self._require_roles(role, {UserRole.admin.value})
 
-    def _validate_status_update_actor(self, *, order: Order, actor: dict[str, Any]) -> str:
+    async def _validate_status_update_actor(self, *, order: Order, actor: dict[str, Any]) -> str:
         role = actor.get("role")
         actor_id = self._actor_user_id(actor)
 
@@ -718,7 +757,7 @@ class OrderService:
             return role
 
         if role == UserRole.owner.value:
-            self._validate_owner_order_scope(order=order, actor=actor)
+            await self._validate_owner_order_scope(order=order, actor=actor)
             return role
 
         if role == UserRole.customer.value:
@@ -734,15 +773,10 @@ class OrderService:
             detail="Insufficient permissions",
         )
 
-    def _validate_owner_order_scope(self, *, order: Order, actor: dict[str, Any]) -> None:
-        tenant_id = actor.get("tenant_id")
-        try:
-            actor_tenant_id = int(tenant_id)
-        except (TypeError, ValueError):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Owner tenant_id is required",
-            )
+    async def _validate_owner_order_scope(self, *, order: Order, actor: dict[str, Any]) -> None:
+        # Le tenant du owner est résolu côté serveur (service tenant, Bearer forwardé),
+        # jamais à partir du header X-Tenant-Id du client (IDOR C2).
+        actor_tenant_id = await self._resolve_owner_tenant_id(actor)
         if actor_tenant_id != order.tenant_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -761,7 +795,7 @@ class OrderService:
                 detail="Insufficient permissions",
             )
 
-    def _validate_read_access(self, *, order: Order, actor: dict[str, Any]) -> None:
+    async def _validate_read_access(self, *, order: Order, actor: dict[str, Any]) -> None:
         role = actor.get("role")
         actor_id = self._actor_user_id(actor)
 
@@ -781,14 +815,9 @@ class OrderService:
             if str(actor_id) == order.user_id:
                 return
 
-            tenant_id = actor.get("tenant_id")
-            try:
-                actor_tenant_id = int(tenant_id)
-            except (TypeError, ValueError):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Owner tenant_id is required",
-                )
+            # Tenant résolu côté serveur depuis le Bearer (IDOR C2) :
+            # le header X-Tenant-Id fourni par le client n'est plus une source de confiance.
+            actor_tenant_id = await self._resolve_owner_tenant_id(actor)
 
             if actor_tenant_id != order.tenant_id:
                 raise HTTPException(
@@ -814,14 +843,14 @@ class OrderService:
                 detail="Invalid authentication context",
             )
 
-    def _validate_dedicated_cancel_actor(self, *, order: Order, actor: dict[str, Any]) -> str:
+    async def _validate_dedicated_cancel_actor(self, *, order: Order, actor: dict[str, Any]) -> str:
         role = actor.get("role")
 
         if role == UserRole.admin.value:
             return role
 
         if role == UserRole.owner.value:
-            self._validate_owner_order_scope(order=order, actor=actor)
+            await self._validate_owner_order_scope(order=order, actor=actor)
             return role
 
         if role == UserRole.customer.value:
@@ -851,20 +880,37 @@ class OrderService:
             "previous_status": previous_status.value,
         }
 
-    def _resolve_owner_tenant_id(self, actor: dict[str, Any]) -> int:
+    async def _resolve_owner_tenant_id(self, actor: dict[str, Any]) -> int:
+        """
+        Résout le tenant du owner à PARTIR DU SERVEUR (service tenant, Bearer forwardé).
+        On ne fait plus confiance au header X-Tenant-Id du client (IDOR C2).
+        """
         if actor.get("role") != UserRole.owner.value:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Only owners can list tenant orders",
             )
 
-        tenant_id = actor.get("tenant_id")
-        try:
-            return int(tenant_id)
-        except (TypeError, ValueError):
+        token = actor.get("token")
+        if not token:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Missing auth token",
+            )
+
+        tenant = await TenantClient().get_owner_tenant(token)
+        if tenant is None:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Owner tenant_id is required",
+                detail="Aucune boutique associée à cet owner — accès refusé",
+            )
+        try:
+            return int(tenant["id"])
+        except (KeyError, TypeError, ValueError):
+            logger.error("SECURITY tenant/me response inattendue tenant=%s", tenant)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Résolution de boutique impossible",
             )
 
 

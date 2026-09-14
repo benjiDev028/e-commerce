@@ -1,3 +1,4 @@
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
@@ -29,6 +30,10 @@ class Settings(BaseSettings):
     MAISHAPAY_SECRET_KEY: str = ""
     MAISHAPAY_BASE_URL: str = "https://marchand.maishapay.online/api"
     MAISHAPAY_GATEWAY_MODE: int = 0  # 0=sandbox, 1=production
+    # Transaction Lookup — doc MaishaPay §3 : POST /transaction/rest/v2/check.
+    # Avec ?useRef=1, envoyez transactionId = NOTRE ref (originatingTransactionId).
+    # Si le lookup échoue, les callbacks GET carte ne marquent PAS PAID (sécurité).
+    MAISHAPAY_LOOKUP_PATH: str = "/transaction/rest/v2/check"
 
     # ----------------------
     # Payment settings
@@ -39,9 +44,11 @@ class Settings(BaseSettings):
     # ----------------------
     # Payment link (PAY_ON_DELIVERY)
     # ----------------------
-    MAISHAPAY_CHECKOUT_URL: str = "https://maishapay.online/payment/vers1.0/merchant/checkout"
     PAYMENT_LINK_BASE_URL: str = "http://localhost:9006"   # URL publique du service payment
     PAYMENT_LINK_EXPIRY_DAYS: int = 7
+    # Intervalle (s) entre deux Transaction Lookup d'un même paiement PENDING
+    # (réconciliation) — évite de marteler MaishaPay à chaque poll de 5s.
+    RECONCILE_INTERVAL_SECONDS: int = 20
 
     # ----------------------
     # Notification service (pour publier NotificationRequest)
@@ -60,9 +67,9 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: list[str] = ["*"]
 
     # ----------------------
-    # Environment
+    # Environment (accepte ENV ou ENVIRONMENT)
     # ----------------------
-    ENVIRONMENT: str = "development"
+    ENVIRONMENT: str = Field(default="development", validation_alias=AliasChoices("ENVIRONMENT", "ENV"))
 
     model_config = SettingsConfigDict(
         env_file=".env.payment.ci.example",
@@ -77,6 +84,24 @@ class Settings(BaseSettings):
                 raise RuntimeError("JWT_SECRET must be defined in production")
             if not self.DATABASE_URL:
                 raise RuntimeError("DATABASE_URL must be defined in production")
+            # Clés marchand obligatoires en production. Sans elles, le client
+            # MaishaPay bascule en demo-mode et marque TOUS les paiements
+            # MOBILE_MONEY "PAID" sans aucun transfert réel (is_demo_mode).
+            _placeholders = {
+                "",
+                "change_me",
+                "changeme",
+                "<remplacer-par-la-vraie-cle-publique>",
+                "<remplacer-par-la-vraie-cle-secrete>",
+            }
+            if self.MAISHAPAY_PUBLIC_KEY.strip() in _placeholders:
+                raise RuntimeError(
+                    "MAISHAPAY_PUBLIC_KEY must be set to a real key in production"
+                )
+            if self.MAISHAPAY_SECRET_KEY.strip() in _placeholders:
+                raise RuntimeError(
+                    "MAISHAPAY_SECRET_KEY must be set to a real key in production"
+                )
 
 
 settings = Settings()

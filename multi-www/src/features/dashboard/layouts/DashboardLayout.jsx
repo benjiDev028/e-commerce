@@ -18,10 +18,12 @@ import {
   Menu,
   ArrowLeft,
 } from "lucide-react";
+import { SidebarBrand } from "../../../components/common/Brand";
+import NotificationDropdown from "../../../components/common/NotificationDropdown";
+import { ROUTES } from "../../../constants/routes";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { authApi } from "../../../lib/api/auth.api";
 import { useAuthStore } from "../../../store/authStore";
-import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import SessionExpiredModal from "../../../components/ui/SessionExpiredModal";
 import { useInactivityTimer } from "../../../hooks/useInactivityTimer";
@@ -108,118 +110,7 @@ function StatusBanner({ status }) {
   );
 }
 
-// ─── Bell dropdown ───────────────────────────────────────────────────────────
-
-function relativeDate(iso) {
-  const diff = Date.now() - new Date(iso).getTime();
-  const h = Math.floor(diff / 3_600_000);
-  if (h < 1) return "À l'instant";
-  if (h < 24) return `Il y a ${h}h`;
-  return `Il y a ${Math.floor(h / 24)}j`;
-}
-
-
-function BellDropdown() {
-  const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotificationStore();
-  const count = unreadCount();
-  const preview = notifications.slice(0, 5);
-
-  useEffect(() => {
-    const onMouse = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", onMouse);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onMouse);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, []);
-
-  const handleClick = (notif) => {
-    markAsRead(notif.id);
-    setOpen(false);
-    if (notif.link) navigate(notif.link);
-  };
-
-  return (
-    <div ref={ref} className="relative shrink-0">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-label="Notifications"
-        aria-haspopup="true"
-        aria-expanded={open}
-        className="relative p-2 text-stone-400 hover:text-stone-900 transition-colors"
-      >
-        <Bell size={18} strokeWidth={1.5} />
-        {count > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 bg-red-500 text-white text-[9px] font-bold flex items-center justify-center rounded-full leading-none px-0.5">
-            {count > 9 ? "9+" : count}
-          </span>
-        )}
-      </button>
-
-      {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 bg-white border border-stone-100 shadow-lg z-50">
-          {/* Header dropdown */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-stone-100">
-            <span className="text-xs font-medium text-stone-900">Notifications</span>
-            {count > 0 && (
-              <button
-                onClick={() => { markAllAsRead(); }}
-                className="text-[10px] text-stone-400 hover:text-stone-900 transition-colors px-2 py-1.5"
-              >
-                Tout marquer comme lu
-              </button>
-            )}
-          </div>
-
-          {/* Liste */}
-          <div className="flex flex-col divide-y divide-stone-50">
-            {preview.map((n) => (
-              <button
-                key={n.id}
-                onClick={() => handleClick(n)}
-                className={cn(
-                  "flex items-start gap-3 px-4 py-3.5 text-left hover:bg-stone-50 transition-colors w-full",
-                  !n.read && "bg-blue-50/30"
-                )}
-              >
-                <span className={cn(
-                  "w-1.5 h-1.5 rounded-full mt-1.5 shrink-0",
-                  n.read ? "bg-stone-300" : "bg-blue-500"
-                )} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={cn("text-xs font-medium truncate", n.read ? "text-stone-500" : "text-stone-900")}>
-                      {n.title}
-                    </span>
-                    <span className="text-[10px] text-stone-400 shrink-0">{relativeDate(n.date)}</span>
-                  </div>
-                  <p className={cn("text-[11px] mt-0.5 line-clamp-2 leading-relaxed", n.read ? "text-stone-400" : "text-stone-600")}>
-                    {n.desc}
-                  </p>
-                </div>
-              </button>
-            ))}
-          </div>
-
-          {/* Footer */}
-          <div className="border-t border-stone-100 px-4 py-2.5">
-            <button
-              onClick={() => { setOpen(false); navigate(ROUTES.DASHBOARD_NOTIFICATIONS); }}
-              className="text-xs text-stone-500 hover:text-stone-900 transition-colors w-full text-center"
-            >
-              Voir toutes les notifications
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+// ─── Bell dropdown ────────────────────────────────────────────────────────────
 
 // ─── Layout ──────────────────────────────────────────────────────────────────
 
@@ -303,9 +194,7 @@ export default function DashboardLayout() {
         {/* Logo + retour site */}
         <div className="h-14 flex items-center justify-between px-5 border-b border-stone-100 shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold tracking-[0.15em] uppercase text-stone-900">
-              MultiShop
-            </span>
+            <SidebarBrand />
             <span className="text-[10px] text-stone-400 tracking-widest uppercase">
               seller
             </span>
@@ -410,7 +299,12 @@ export default function DashboardLayout() {
           </div>
 
           {/* Bell */}
-          <BellDropdown />
+          <NotificationDropdown
+            useStore={useNotificationStore}
+            allNotificationsRoute={ROUTES.DASHBOARD_NOTIFICATIONS}
+            title="Notifications boutique"
+            emptyMessage="Aucune notification pour votre boutique"
+          />
         </header>
 
         {/* Status banner */}

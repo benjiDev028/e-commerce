@@ -40,7 +40,7 @@ function ProductSkeleton() {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ProductPage() {
-  const { productId } = useParams();
+  const { shopSlug, productId } = useParams();
   const navigate = useNavigate();
   const addToCart = useAddToCart();
   const [qty, setQty] = useState(1);
@@ -61,8 +61,8 @@ export default function ProductPage() {
 
   // Document title
   useEffect(() => {
-    if (product?.title) document.title = `${product.title} — MultiShop`;
-    return () => { document.title = "MultiShop"; };
+    if (product?.title) document.title = `${product.title} — Zariha`;
+    return () => { document.title = "Zariha"; };
   }, [product?.title]);
 
   // Track recently viewed
@@ -227,7 +227,7 @@ export default function ProductPage() {
           {/* Boutique */}
           {product.tenant_name && (
             <Link
-              to={ROUTES.SHOP(product.tenant_id)}
+              to={ROUTES.SHOP(shopSlug)}
               className="text-[11px] uppercase tracking-widest text-stone-400 hover:text-stone-700 transition-colors mb-3"
             >
               {product.tenant_name}

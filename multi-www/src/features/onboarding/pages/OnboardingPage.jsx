@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Store, ArrowRight, ArrowLeft, CheckCircle, Clock } from "lucide-react";
 import { shopApplicationApi } from "../../../lib/api/shop_application.api";
@@ -8,6 +8,7 @@ import { useAuthStore } from "../../../store/authStore";
 import { ROUTES } from "../../../constants/routes";
 import { SHOP_CATEGORIES } from "../../../constants/shopCategories";
 import { cn } from "../../../utils/cn";
+import { OnboardingBrand } from "../../../components/common/Brand";
 
 const STEPS = ["Infos", "Catégories", "Business", "Récapitulatif"];
 
@@ -398,11 +399,10 @@ export default function OnboardingPage() {
     business_type: "", motivation: "", phone: "", website: "",
   });
 
-  // Si owner a déjà un tenant actif → rediriger (pas applicable aux customers)
+  // Si owner a déjà un tenant actif → rediriger
   const { data: existingTenant, isLoading: checkingTenant } = useQuery({
     queryKey: ["my-tenant"],
     queryFn: tenantApi.getMyTenant,
-    enabled: user?.role === "owner",
     retry: false,
     meta: { silentError: true },
   });
@@ -453,9 +453,7 @@ export default function OnboardingPage() {
     <div className="min-h-screen bg-stone-50 flex flex-col">
       {/* Header */}
       <header className="bg-white border-b border-stone-100 px-6 h-16 flex items-center justify-between">
-        <span className="text-sm font-semibold tracking-[0.12em] uppercase text-stone-900">
-          MultiShop
-        </span>
+        <OnboardingBrand />
         <span className="text-xs text-stone-400 tracking-wide">
           Candidature boutique
         </span>
@@ -492,16 +490,10 @@ export default function OnboardingPage() {
                 <CheckCircle size={48} strokeWidth={1.5} className="text-green-500" />
               </div>
               <h2 className="text-2xl font-light text-stone-900 mb-2">Demande envoyée !</h2>
-              <p className="text-sm text-stone-500 leading-relaxed mb-8">
+              <p className="text-sm text-stone-500 leading-relaxed">
                 L'équipe examinera votre dossier sous 48h.<br />
                 Vous recevrez un email de confirmation.
               </p>
-              <Link
-                to="/"
-                className="inline-flex items-center justify-center gap-2 bg-stone-900 text-white px-6 py-3 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors"
-              >
-                Retour à l'accueil
-              </Link>
             </div>
           ) : (
             /* Formulaire multi-étapes */

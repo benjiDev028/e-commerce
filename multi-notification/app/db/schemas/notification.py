@@ -5,6 +5,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.enums.notification import NotificationChannel
 
+# Plafond d'amplification : un appel API ne doit pas pouvoir declencher un envoi
+# massif a moindre cout. Au-dela, la requete est rejetee.
+MAX_RECIPIENTS_PER_NOTIFICATION = 100
+
 
 class NotificationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -35,8 +39,28 @@ class NotificationRequest(BaseModel):
     @field_validator("channels")
     @classmethod
     def channels_must_be_unique(cls, value: list[NotificationChannel]) -> list[NotificationChannel]:
+        if not value:
+            raise ValueError("channels must not be empty")
         if len(value) != len(set(value)):
             raise ValueError("channels must be unique")
+        return value
+
+    @field_validator("recipients")
+    @classmethod
+    def recipients_must_be_limited(cls, value: dict[NotificationChannel, list[str]]) -> dict[NotificationChannel, list[str]]:
+        total = 0
+        for channel, recipients in value.items():
+            if not recipients:
+                continue
+            if any(not recipient or not recipient.strip() for recipient in recipients):
+                raise ValueError(f"empty recipient in channel {channel.value}")
+            if len(set(recipients)) != len(recipients):
+                raise ValueError(f"duplicate recipient in channel {channel.value}")
+            total += len(recipients)
+        if total > MAX_RECIPIENTS_PER_NOTIFICATION:
+            raise ValueError(
+                f"too many recipients: {total} exceeds max {MAX_RECIPIENTS_PER_NOTIFICATION}"
+            )
         return value
 
     @model_validator(mode="after")

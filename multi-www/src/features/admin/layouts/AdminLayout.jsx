@@ -7,6 +7,7 @@ import {
   Wallet, Bell, User, LogOut, ChevronRight, ChevronDown, Search, X, Menu, ArrowLeft, FileText,
 } from "lucide-react";
 import { adminApplicationApi } from "../../../lib/api/admin.api";
+import { SidebarBrand } from "../../../components/common/Brand";
 import { authApi } from "../../../lib/api/auth.api";
 import { useAuthStore } from "../../../store/authStore";
 import { useAdminNotificationStore } from "../../../store/adminNotificationStore";
@@ -14,6 +15,7 @@ import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import SessionExpiredModal from "../../../components/ui/SessionExpiredModal";
 import { useInactivityTimer } from "../../../hooks/useInactivityTimer";
+import NotificationDropdown from "../../../components/common/NotificationDropdown";
 
 // ─── Breadcrumb map ───────────────────────────────────────────────────────────
 
@@ -34,120 +36,6 @@ const CRUMB_MAP = {
 };
 
 // ─── Bell dropdown ────────────────────────────────────────────────────────────
-
-function relativeDate(iso) {
-  const diff = Date.now() - new Date(iso).getTime();
-  const h = Math.floor(diff / 3_600_000);
-  if (h < 1) return "À l'instant";
-  if (h < 24) return `Il y a ${h}h`;
-  return `Il y a ${Math.floor(h / 24)}j`;
-}
-
-function BellDropdown() {
-  const navigate  = useNavigate();
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  const { notifications, unreadCount, markAsRead, markAllAsRead } =
-    useAdminNotificationStore();
-  const count   = unreadCount();
-  const preview = notifications.slice(0, 5);
-
-  useEffect(() => {
-    const onMouse = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", onMouse);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onMouse);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, []);
-
-  const handleClick = (n) => {
-    markAsRead(n.id);
-    setOpen(false);
-    if (n.link) navigate(n.link);
-  };
-
-  return (
-    <div ref={ref} className="relative shrink-0">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-label="Notifications"
-        aria-haspopup="true"
-        aria-expanded={open}
-        className="relative p-2 text-stone-400 hover:text-stone-900 transition-colors"
-      >
-        <Bell size={18} strokeWidth={1.5} />
-        {count > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 bg-red-500 text-white text-[9px] font-bold flex items-center justify-center rounded-full px-0.5">
-            {count > 9 ? "9+" : count}
-          </span>
-        )}
-      </button>
-
-      {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 bg-white border border-stone-100 shadow-lg z-50">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-stone-100">
-            <span className="text-xs font-medium text-stone-900">Notifications</span>
-            {count > 0 && (
-              <button
-                onClick={markAllAsRead}
-                className="text-[10px] text-stone-400 hover:text-stone-900 transition-colors px-2 py-1.5"
-              >
-                Tout marquer comme lu
-              </button>
-            )}
-          </div>
-          <div className="flex flex-col divide-y divide-stone-50">
-            {preview.map((n) => (
-              <button
-                key={n.id}
-                onClick={() => handleClick(n)}
-                className={cn(
-                  "flex items-start gap-3 px-4 py-3.5 text-left hover:bg-stone-50 transition-colors w-full",
-                  !n.read && "bg-red-50/20"
-                )}
-              >
-                <span className={cn(
-                  "w-1.5 h-1.5 rounded-full mt-1.5 shrink-0",
-                  n.read ? "bg-stone-300" : n.priority === "high" ? "bg-red-500" : "bg-blue-400"
-                )} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={cn(
-                      "text-xs font-medium truncate",
-                      n.read ? "text-stone-500" : "text-stone-900"
-                    )}>
-                      {n.title}
-                    </span>
-                    <span className="text-[10px] text-stone-400 shrink-0">
-                      {relativeDate(n.date)}
-                    </span>
-                  </div>
-                  <p className={cn(
-                    "text-[11px] mt-0.5 line-clamp-2 leading-relaxed",
-                    n.read ? "text-stone-400" : "text-stone-600"
-                  )}>
-                    {n.desc}
-                  </p>
-                </div>
-              </button>
-            ))}
-          </div>
-          <div className="border-t border-stone-100 px-4 py-2.5">
-            <button
-              onClick={() => { setOpen(false); navigate(ROUTES.ADMIN_NOTIFICATIONS); }}
-              className="text-xs text-stone-500 hover:text-stone-900 transition-colors w-full text-center"
-            >
-              Voir toutes les notifications
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ─── Sidebar badge ────────────────────────────────────────────────────────────
 
@@ -298,9 +186,7 @@ export default function AdminLayout() {
         {/* Logo + badge admin + retour site */}
         <div className="h-14 flex items-center justify-between px-5 shrink-0 border-b border-stone-100">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-semibold tracking-[0.15em] uppercase text-stone-900">
-              MultiShop
-            </span>
+            <SidebarBrand />
             <span className="text-[10px] font-bold tracking-wider uppercase px-1.5 py-0.5 bg-red-500 text-white">
               Admin
             </span>
@@ -488,7 +374,12 @@ export default function AdminLayout() {
           </div>
 
           {/* Bell */}
-          <BellDropdown />
+          <NotificationDropdown
+            useStore={useAdminNotificationStore}
+            allNotificationsRoute={ROUTES.ADMIN_NOTIFICATIONS}
+            title="Notifications admin"
+            emptyMessage="Aucune notification admin"
+          />
         </header>
 
         {/* Page content */}

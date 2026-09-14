@@ -21,13 +21,25 @@ class NotificationService:
         self.repository = NotificationRepository(db)
         self.renderer = renderer or TemplateRenderer()
 
-    async def create_tracking_record(self, request: NotificationRequest) -> Notification:
+    async def create_tracking_record(
+        self,
+        request: NotificationRequest,
+        *,
+        status: str = NotificationStatus.PENDING.value,
+        last_error: str | None = None,
+    ) -> Notification:
         locale = request.locale or settings.default_locale
-        notification = await self.repository.create_or_get(request, locale)
+        notification = await self.repository.create_or_get(request, locale, status=status, last_error=last_error)
         await self.db.commit()
         return notification
 
-    async def process(self, request: NotificationRequest, attempt: int) -> NotificationStatus:
+    async def process(
+        self,
+        request: NotificationRequest,
+        attempt: int,
+        *,
+        force: bool = False,
+    ) -> NotificationStatus:
         locale = request.locale or settings.default_locale
         notification = await self.repository.create_or_get(request, locale)
 
@@ -35,7 +47,19 @@ class NotificationService:
             logger.info("notification already sent event_id=%s", request.event_id)
             return NotificationStatus.SENT
 
-        await self.repository.mark_processing(notification, attempt)
+        # Claim atomique : seul le process qui passe la transition
+        # PENDING/PARTIAL/FAILED -> PROCESSING procede a l'envoi (force=True sur
+        # une redelivery apres crash d'un worker). Si un autre worker traite deja
+        # la notification, on ne renvoie rien et le consumer ne programme pas de
+        # retry (status SENT = "deja pris en charge").
+        claimed = await self.repository.claim_processing(notification, attempt, force=force)
+        if not claimed:
+            logger.info(
+                "notification already being processed or sent event_id=%s attempt=%s",
+                request.event_id,
+                attempt,
+            )
+            return NotificationStatus.SENT
         await self.db.commit()
 
         failures: list[str] = []
