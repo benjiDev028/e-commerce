@@ -46,7 +46,7 @@ export default function SearchSuggestions({ open, query, inputRef, onPick }) {
     retry: 1,
   });
 
-  const products = prodRes?.data ?? [];
+  const products = useMemo(() => prodRes?.data ?? [], [prodRes]);
   const shops = useMemo(() => {
     const list = shopsRes?.data ?? [];
     if (!debQ) return [];

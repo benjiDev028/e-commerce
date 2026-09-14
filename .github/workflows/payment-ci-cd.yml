@@ -30,9 +30,6 @@ jobs:
       - name: Cleanup previous runs
         run: docker compose down -v --remove-orphans || true
 
-      - name: Create CI env file
-        run: cp .env.payment.ci.example .env.payment.local
-
       - name: Build containers
         run: docker compose build postgres_payment multi_payment
 
