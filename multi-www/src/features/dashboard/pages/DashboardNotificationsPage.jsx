@@ -135,15 +135,6 @@ export default function DashboardNotificationsPage() {
       ) : (
         <div className="bg-white border border-stone-100 divide-y divide-stone-50">
           {notifications.map((n) => {
-            const config = NOTIFICATION_CONFIG[n.type] || {
-              icon: Bell,
-              color: "bg-stone-400",
-              bg: "bg-stone-100",
-              border: "border-stone-200",
-              text: "text-stone-700",
-              label: "Notification",
-            };
-
             return (
               <button
                 key={n.id}

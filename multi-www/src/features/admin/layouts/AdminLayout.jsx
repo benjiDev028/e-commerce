@@ -6,7 +6,7 @@ import {
   LayoutDashboard, Users, Store, Package, ShoppingBag,
   Wallet, Bell, User, LogOut, ChevronRight, ChevronDown, Search, X, Menu, ArrowLeft, FileText,
 } from "lucide-react";
-import { adminTenantApi, adminApplicationApi } from "../../../lib/api/admin.api";
+import { adminApplicationApi } from "../../../lib/api/admin.api";
 import { SidebarBrand } from "../../../components/common/Brand";
 import { authApi } from "../../../lib/api/auth.api";
 import { useAuthStore } from "../../../store/authStore";
@@ -93,13 +93,6 @@ export default function AdminLayout() {
 
   // Déconnexion après 20 min d'inactivité
   useInactivityTimer(20);
-
-  // Tenant stats (gardé pour compatibilité)
-  const { data: tenantStats } = useQuery({
-    queryKey: ["admin-tenant-stats"],
-    queryFn: adminTenantApi.getStats,
-    staleTime: 2 * 60 * 1000,
-  });
 
   // Application stats pour badge "Demandes"
   const { data: applicationStats } = useQuery({

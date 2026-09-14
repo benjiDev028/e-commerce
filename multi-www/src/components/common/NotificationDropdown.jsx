@@ -9,7 +9,6 @@ import {
   AlertTriangle,
   XCircle,
   CheckCircle,
-  Clock,
   Mail,
   ShieldCheck,
   ArrowRight,
@@ -191,13 +190,6 @@ export default function NotificationDropdown({
             ) : (
               <ul className="divide-y divide-stone-100" aria-label={title}>
                 {preview.map((n) => {
-                  const config = NOTIFICATION_CONFIG[n.type] || {
-                    label: "Notification",
-                    bg: "bg-stone-50",
-                    border: "border-stone-100",
-                    text: "text-stone-700",
-                  };
-
                   return (
                     <li key={n.id}>
                       <button
