@@ -1,4 +1,5 @@
 import secrets
+from decimal import ROUND_HALF_UP, Decimal
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -9,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.events import publish_event, publish_notification_request
+from app.core.order_client import fetch_order_payment_snapshot
 from app.core.logging import get_logger
 from app.db.models.payment import Payment
 from app.db.schemas.payment import (
@@ -77,6 +79,35 @@ def _customer_fields_from_payment(payment: Payment) -> dict:
     }
 
 
+def money(value) -> Decimal:
+    return Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def authorize_payment_initiation(snapshot: dict, actor: dict | None) -> None:
+    """Refuse d'initier le paiement d'une commande qui n'est pas payable par l'acteur.
+
+    - commande hors PENDING / déjà payée → 409
+    - commande d'un utilisateur → seul ce même utilisateur (ou un admin) peut payer
+      (une commande guest, sans user_id, reste payable via son order_id UUID).
+    """
+    if snapshot.get("status") != "PENDING" or snapshot.get("payment_status") not in ("UNPAID", None):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cette commande n'est plus payable",
+        )
+    owner_id = snapshot.get("user_id")
+    if not owner_id:
+        return
+    if actor and actor.get("role") == "admin":
+        return
+    if not actor or str(actor.get("user_id", "")) != str(owner_id):
+        logger.warning("SECURITY payment_initiation_not_owner order_id=%s", snapshot.get("order_id"))
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Accès refusé",
+        )
+
+
 class PaymentService:
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -98,19 +129,24 @@ class PaymentService:
                 detail="Un paiement existe déjà pour cette commande",
             )
 
-        # Anti-spoofing (fix LOW #1) : un utilisateur authentifié ne peut pas
-        # initier un paiement en attachant le user_id d'un tiers comme propriétaire
-        # (frontend envoie `user?.id ?? null` — seul cas légitime, id de l'acteur
-        # lui-même ou null pour le flux guest / lien de paiement).
-        if (
-            actor
-            and data.user_id is not None
-            and str(data.user_id) != str(actor.get("user_id", ""))
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="user_id ne correspond pas à l'utilisateur authentifié",
+        # CRITICAL (montant falsifié) : montant, devise, boutique et propriétaire
+        # viennent de la commande (service order), jamais de la requête — sinon
+        # un client paie 0,01 pour une commande de 500 et MaishaPay confirme
+        # bien « PAID ».
+        snapshot = await fetch_order_payment_snapshot(str(data.order_id))
+        authorize_payment_initiation(snapshot, actor)
+        if data.amount is not None and money(data.amount) != money(snapshot["total"]):
+            logger.warning(
+                "SECURITY payment_amount_ignored order_id=%s client=%s order=%s",
+                data.order_id, data.amount, snapshot["total"],
             )
+        data = data.model_copy(update={
+            "amount": snapshot["total"],
+            "currency": snapshot["currency"],
+            "tenant_id": snapshot["tenant_id"],
+            "user_id": snapshot["user_id"],
+            "order_code": snapshot.get("order_code") or data.order_code,
+        })
 
         payment_method = _METHOD_MAP.get(data.payment_method, "MOBILE_MONEY")
         payment_timing = (

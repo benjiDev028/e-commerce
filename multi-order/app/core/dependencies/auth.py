@@ -42,24 +42,35 @@ def get_current_user(request: Request) -> dict[str, Any]:
 
 
 def get_order_create_actor(request: Request) -> dict[str, Any]:
+    """Création de commande réservée au service cart (token de service).
+
+    Un utilisateur ne doit jamais appeler POST /orders directement : prix,
+    totaux et statut de paiement y sont fournis par l'appelant — seul le
+    checkout cart (prix issus du catalogue) est une source de confiance.
+    """
     service = getattr(request.state, "service", None)
-    if service:
-        scopes = service.get("scopes") or []
-        if "orders:create" not in scopes and "*" not in scopes:
+    if not service:
+        if getattr(request.state, "user", None):
+            logger.warning("SECURITY order_create_by_user_rejected")
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Missing orders:create service scope",
+                detail="Order creation is reserved to the checkout service",
             )
-        return {
-            "actor_type": "service",
-            "service": service.get("service"),
-            "scopes": scopes,
-        }
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Order creation requires a service token",
+        )
 
-    user = get_current_user(request)
+    scopes = service.get("scopes") or []
+    if "orders:create" not in scopes and "*" not in scopes:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Missing orders:create service scope",
+        )
     return {
-        "actor_type": "user",
-        **user,
+        "actor_type": "service",
+        "service": service.get("service"),
+        "scopes": scopes,
     }
 
 

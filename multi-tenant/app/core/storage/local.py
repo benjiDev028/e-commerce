@@ -9,6 +9,7 @@ from fastapi import HTTPException, UploadFile, status
 
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.core.storage.image_type import detect_image_ext
 
 logger = get_logger("local_storage")
 
@@ -31,7 +32,13 @@ async def save_upload(file: UploadFile, tenant_id: int, subfolder: str) -> str:
             detail="Image trop lourde (max 5 Mo)",
         )
 
-    ext = file.filename.rsplit(".", 1)[-1].lower() if file.filename and "." in file.filename else "jpg"
+    # Extension déduite du contenu réel, jamais du nom/Content-Type client (XSS).
+    ext = detect_image_ext(content)
+    if ext is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Fichier invalide : seules les images jpg, png, webp sont acceptées",
+        )
     filename = f"{uuid_lib.uuid4()}.{ext}"
 
     dir_path = Path(settings.UPLOAD_DIR) / "tenants" / str(tenant_id) / subfolder

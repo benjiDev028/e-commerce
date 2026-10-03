@@ -8,12 +8,32 @@ laisser la commande en attente d'une confirmation manuelle de l'owner (F6).
 import asyncio
 import json
 import logging
+from decimal import Decimal, InvalidOperation
 
 from app.core.config import settings
 
 logger = logging.getLogger("order.events")
 
 _consumer_task: asyncio.Task | None = None
+
+
+def payment_covers_order(
+    amount: object, currency: object, order_total: Decimal, order_currency: str,
+) -> bool:
+    """Le paiement encaissé correspond-il exactement à la commande ?
+
+    Defense-in-depth : payment-service tire déjà le montant de la commande, mais
+    un payment.completed d'un montant/devise différent ne doit jamais confirmer
+    une commande (paiement de 0,01 pour une commande de 500).
+    """
+    try:
+        paid = Decimal(str(amount)).quantize(Decimal("0.01"))
+    except (InvalidOperation, TypeError, ValueError):
+        return False
+    return (
+        paid == Decimal(order_total).quantize(Decimal("0.01"))
+        and str(currency or "").upper() == str(order_currency or "").upper()
+    )
 
 
 async def _consume_payment_events() -> None:
@@ -111,6 +131,20 @@ async def _consume_payment_events() -> None:
                                                 "payment.completed order_id=%s status=%s — ignoré (déjà traité)",
                                                 order_id, order.status,
                                             )
+                                        continue
+
+                                    if not payment_covers_order(
+                                        data.get("amount"), data.get("currency"),
+                                        order.total, order.currency,
+                                    ):
+                                        # Montant/devise ≠ commande : on ne marque ni
+                                        # PAID ni CONFIRMED — vérification manuelle.
+                                        logger.error(
+                                            "SECURITY payment_amount_mismatch order_id=%s "
+                                            "paid=%s %s expected=%s %s — commande NON confirmée",
+                                            order_id, data.get("amount"), data.get("currency"),
+                                            order.total, order.currency,
+                                        )
                                         continue
 
                                     order.payment_status = "PAID"

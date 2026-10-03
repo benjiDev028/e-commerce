@@ -28,7 +28,7 @@ services:
     image: rabbitmq:3-management-alpine
     container_name: multi_rabbitmq
     ports:
-      - "15674:15672"
+      - "127.0.0.1:15674:15672"
     environment:
       RABBITMQ_DEFAULT_USER: guest
       RABBITMQ_DEFAULT_PASS: guest
@@ -386,7 +386,7 @@ services:
       RABBIT_WAIT_SECONDS: "60"
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
-      - "9007:9005"
+      - "127.0.0.1:9007:9005"
     depends_on:
       postgres_notification:
         condition: service_healthy

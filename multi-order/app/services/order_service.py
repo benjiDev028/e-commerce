@@ -95,7 +95,8 @@ class OrderService:
             currency=data.currency,
             payment_method=data.payment_method,
             payment_timing=data.payment_timing,
-            payment_status=data.payment_status,
+            # Jamais repris de la requête : seul payment.completed passe PAID.
+            payment_status="UNPAID",
         )
 
         for item in data.items_snapshot:
@@ -683,26 +684,12 @@ class OrderService:
         data: OrderCreateRequest,
         actor: dict[str, Any] | None,
     ) -> None:
-        if not actor:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Order creation requires a bearer token",
-            )
-
-        if actor.get("actor_type") == "service":
-            return
-
-        role = actor.get("role")
-        actor_id = self._actor_user_id(actor)
-        if role not in {UserRole.customer.value, UserRole.admin.value}:
+        # Defense-in-depth (la dépendance router filtre déjà) : seul le checkout
+        # cart, authentifié par token de service, peut créer une commande.
+        if not actor or actor.get("actor_type") != "service":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions",
-            )
-        if role == UserRole.customer.value and data.user_id and actor_id != data.user_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Customers can only create their own orders",
+                detail="Order creation is reserved to the checkout service",
             )
 
     def _actor_user_id(self, actor: dict[str, Any] | None) -> UUID | None:
