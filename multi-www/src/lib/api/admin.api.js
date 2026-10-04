@@ -134,6 +134,12 @@ export const adminApplicationApi = {
 
   review: (id, data) =>
     tenantClient.patch(`/v1/admin/shop-applications/${id}/review`, data).then((r) => r.data),
+
+  // Pièce d'identité (stockage privé) : lue avec le token admin, renvoyée en Blob.
+  getDocument: (id, side) =>
+    tenantClient
+      .get(`/v1/admin/shop-applications/${id}/documents/${side}`, { responseType: "blob" })
+      .then((r) => r.data),
 };
 
 // ─── Orders ───────────────────────────────────────────────────────────────────

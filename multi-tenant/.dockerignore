@@ -5,3 +5,4 @@ __pycache__/
 .git
 tests/
 .env.user.local
+private_uploads/

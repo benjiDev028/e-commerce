@@ -31,7 +31,6 @@ import GuestOrderTrackingPage from "../features/orders/pages/GuestOrderTrackingP
 import ProfilePage from "../features/account/pages/ProfilePage";
 import AddressesPage from "../features/account/pages/AddressesPage";
 import CustomerRegisterPage from "../features/auth/pages/CustomerRegisterPage";
-import BecomeSellerPage from "../features/account/pages/BecomeSellerPage";
 import WishlistPage from "../features/account/pages/WishlistPage";
 import OnboardingPage from "../features/onboarding/pages/OnboardingPage";
 
@@ -77,11 +76,13 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
-function CustomerOnlyRoute({ children }) {
+// Candidature vendeur : un client candidate ; un owner sans boutique (ancien
+// parcours) y voit l'état de sa demande. L'admin n'a rien à y faire.
+function SellerApplicantRoute({ children }) {
   const { token, user } = useAuthStore();
   const location = useLocation();
   if (!token) return <Navigate to="/login" state={{ from: location }} replace />;
-  if (user && user.role !== "customer") return <Navigate to="/" replace />;
+  if (user && !["customer", "owner"].includes(user.role)) return <Navigate to="/" replace />;
   return children;
 }
 
@@ -137,14 +138,14 @@ export const router = createBrowserRouter([
     element: <PaymentLinkPage />,
   },
 
-  // Onboarding owner — page full-screen hors AppLayout
+  // Candidature vendeur — page full-screen hors AppLayout
   {
     path: "/onboarding",
     errorElement: <ErrorPage />,
     element: (
-      <OwnerOnlyRoute>
+      <SellerApplicantRoute>
         <OnboardingPage />
-      </OwnerOnlyRoute>
+      </SellerApplicantRoute>
     ),
   },
 
@@ -254,11 +255,8 @@ export const router = createBrowserRouter([
           { path: "wishlist", element: <WishlistPage /> },
           {
             path: "become-seller",
-            element: (
-              <CustomerOnlyRoute>
-                <BecomeSellerPage />
-              </CustomerOnlyRoute>
-            ),
+            // Ancienne URL (liens footer, accueil) → candidature unique.
+            element: <Navigate to="/onboarding" replace />,
           },
         ],
       },

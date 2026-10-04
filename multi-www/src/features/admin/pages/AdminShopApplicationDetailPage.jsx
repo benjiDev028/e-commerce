@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, CheckCircle, XCircle, User, Building2, Globe, Phone } from "lucide-react";
+import { ArrowLeft, CheckCircle, XCircle, User, Building2, Globe, Phone, ShieldCheck, FileText } from "lucide-react";
 import { adminApplicationApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
@@ -30,6 +30,55 @@ const BUSINESS_TYPE_LABEL = {
   individual: "Particulier",
   company: "Entreprise",
 };
+
+const ID_DOCUMENT_LABEL = {
+  voter_card: "Carte d'électeur",
+  national_id: "Carte d'identité",
+  passport: "Passeport",
+  driver_license: "Permis de conduire",
+};
+
+const SIDE_LABEL = { front: "Recto", back: "Verso" };
+
+// Charge une face de la pièce (endpoint admin authentifié) en URL locale.
+function DocumentPreview({ appId, side }) {
+  const { data: blob, isLoading, isError } = useQuery({
+    queryKey: ["admin-application-document", appId, side],
+    queryFn: () => adminApplicationApi.getDocument(appId, side),
+    staleTime: Infinity,
+    retry: false,
+  });
+  const [url, setUrl] = useState(null);
+
+  useEffect(() => {
+    if (!blob) return undefined;
+    const objectUrl = URL.createObjectURL(blob);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [blob]);
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[10px] uppercase tracking-wide text-stone-400">{SIDE_LABEL[side]}</span>
+      {isLoading ? (
+        <div className="h-40 bg-stone-50 animate-pulse" />
+      ) : isError || !url ? (
+        <p className="text-xs text-red-600 h-40 flex items-center justify-center bg-red-50">Document indisponible</p>
+      ) : blob.type === "application/pdf" ? (
+        <a href={url} target="_blank" rel="noopener noreferrer"
+          className="h-40 flex flex-col items-center justify-center gap-2 border border-stone-100 text-xs text-stone-600 hover:bg-stone-50">
+          <FileText size={22} strokeWidth={1.5} className="text-stone-400" />
+          Ouvrir le PDF
+        </a>
+      ) : (
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          <img src={url} alt={`Pièce d'identité — ${SIDE_LABEL[side]}`}
+            className="h-40 w-full object-contain bg-stone-50 border border-stone-100" />
+        </a>
+      )}
+    </div>
+  );
+}
 
 function InfoRow({ label, value }) {
   if (!value) return null;
@@ -94,6 +143,7 @@ export default function AdminShopApplicationDetailPage() {
   const { id } = useParams();
   const queryClient = useQueryClient();
   const [showRejectModal, setShowRejectModal] = useState(false);
+  const [identityChecked, setIdentityChecked] = useState(false);
 
   const { data: app, isLoading } = useQuery({
     queryKey: ["admin-application", id],
@@ -101,8 +151,8 @@ export default function AdminShopApplicationDetailPage() {
   });
 
   const { mutate: review, isPending: reviewing } = useMutation({
-    mutationFn: ({ status, admin_notes }) =>
-      adminApplicationApi.review(Number(id), { status, admin_notes }),
+    mutationFn: ({ status, admin_notes, identity_verified = false }) =>
+      adminApplicationApi.review(Number(id), { status, admin_notes, identity_verified }),
     onSuccess: (updated) => {
       queryClient.setQueryData(["admin-application", id], updated);
       queryClient.invalidateQueries({ queryKey: ["admin-applications"] });
@@ -120,8 +170,8 @@ export default function AdminShopApplicationDetailPage() {
   });
 
   const handleApprove = () => {
-    if (!window.confirm("Approuver cette demande et créer la boutique ?")) return;
-    review({ status: "approved", admin_notes: null });
+    if (!window.confirm("Approuver cette demande, créer la boutique et donner le rôle vendeur ?")) return;
+    review({ status: "approved", admin_notes: null, identity_verified: true });
   };
 
   const handleReject = (notes) => {
@@ -249,6 +299,47 @@ export default function AdminShopApplicationDetailPage() {
         </div>
       </div>
 
+      {/* Pièce d'identité */}
+      <div className="bg-white border border-stone-100">
+        <div className="flex items-center gap-2 px-6 py-4 border-b border-stone-100">
+          <ShieldCheck size={14} strokeWidth={1.5} className="text-stone-400" />
+          <h2 className="text-sm font-medium text-stone-900">Identité</h2>
+          {app.identity_verified && (
+            <span className="ml-auto text-[10px] font-medium bg-green-50 text-green-700 px-2 py-0.5">Vérifiée</span>
+          )}
+        </div>
+        <div className="px-6 py-4 flex flex-col gap-4">
+          <div className="text-sm text-stone-800">
+            {ID_DOCUMENT_LABEL[app.id_document_type] ?? "Aucune pièce fournie"}
+            {app.rccm_number && <span className="text-xs text-stone-500 ml-3">RCCM : {app.rccm_number}</span>}
+          </div>
+          {app.id_document_sides?.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {app.id_document_sides.map((side) => (
+                <DocumentPreview key={side} appId={app.id} side={side} />
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-stone-400">
+              {app.status === "rejected"
+                ? "Pièce supprimée après le refus."
+                : "Candidature déposée avant l'obligation de pièce d'identité : refusez-la pour que le candidat en dépose une."}
+            </p>
+          )}
+          {app.status === "pending" && app.id_document_sides?.length > 0 && (
+            <label className="flex items-start gap-2.5 text-xs text-stone-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={identityChecked}
+                onChange={(e) => setIdentityChecked(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-stone-900"
+              />
+              J'ai vérifié que la pièce est lisible, valide et au nom du titulaire du compte.
+            </label>
+          )}
+        </div>
+      </div>
+
       {/* Décision (si traitée) */}
       {app.status !== "pending" && (
         <div className="bg-white border border-stone-100">
@@ -282,7 +373,8 @@ export default function AdminShopApplicationDetailPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={handleApprove}
-            disabled={reviewing}
+            disabled={reviewing || !identityChecked}
+            title={!identityChecked ? "Vérifiez d'abord la pièce d'identité" : undefined}
             className="flex items-center gap-2 bg-stone-900 text-white px-6 py-2.5 text-xs font-medium tracking-wide hover:bg-stone-800 transition-colors disabled:opacity-40"
           >
             {reviewing

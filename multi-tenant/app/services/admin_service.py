@@ -17,6 +17,7 @@ from app.enums.application_status import ApplicationStatus
 from app.db.models.tenant import Tenant
 from app.core.notification_client import NotificationClient
 from app.core.user_client import UserClient
+from app.core.storage.private import delete_document, resolve_document
 from app.repositories.admin_repository import AdminRepository
 from app.repositories.shop_application_repository import ShopApplicationRepository
 from app.core.logging import get_logger
@@ -119,6 +120,17 @@ class AdminService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
         return ShopApplicationRead.model_validate(application)
 
+    async def get_identity_document(self, app_id: int, side: str, admin_user: dict):
+        """Chemin + media type d'une face de la pièce d'identité (admin seulement)."""
+        application = await self.app_repo.get_by_id(app_id)
+        if not application:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+        key = application.id_document_front if side == "front" else application.id_document_back
+        if not key:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document introuvable")
+        logger.info(f"AUDIT identity_document_read app_id={app_id} side={side} admin={admin_user['user_id']}")
+        return resolve_document(key)
+
     async def review_shop_application(
         self,
         app_id: int,
@@ -143,8 +155,28 @@ class AdminService:
                 detail="Les notes admin sont obligatoires pour un refus",
             )
 
+        approving = review_data.status == ApplicationStatus.approved
+        if approving:
+            # KYC : pas de boutique (donc pas de versements) sans pièce contrôlée.
+            if not application.id_document_front:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="Candidature sans pièce d'identité : refusez-la pour que le candidat en dépose une nouvelle",
+                )
+            if not review_data.identity_verified:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="Confirmez avoir vérifié la pièce d'identité avant d'approuver",
+                )
+            if await self.repo.get_active_by_user_id(application.user_id):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ce candidat a déjà une boutique",
+                )
+
         application.status = review_data.status
         application.admin_notes = review_data.admin_notes
+        application.identity_verified = approving and review_data.identity_verified
         application.reviewed_by = admin_user["user_id"]
         application.reviewed_at = datetime.now(timezone.utc)
 
@@ -168,12 +200,28 @@ class AdminService:
             await self.app_repo.db.flush()
             application.tenant_id = tenant.id
 
+            # Rôle owner donné ici, et seulement ici. Avant le commit : si la
+            # promotion échoue, la boutique n'est pas créée (rollback).
+            try:
+                await self.users.promote_to_owner(application.user_id)
+            except Exception as exc:  # noqa: BLE001
+                logger.error(f"promotion owner échouée user_id={application.user_id} error={exc}")
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail="Impossible d'attribuer le rôle vendeur, réessayez",
+                )
+
             await self.notifications.send_application_approved(
                 application=application,
                 owner_email=owner_email,
                 owner_name=owner_name,
             )
         else:
+            # Refus : la pièce n'a plus de raison d'être conservée (fichiers
+            # supprimés après le commit).
+            purged_documents = [application.id_document_front, application.id_document_back]
+            application.id_document_front = None
+            application.id_document_back = None
             await self.notifications.send_application_rejected(
                 application=application,
                 owner_email=owner_email,
@@ -181,4 +229,7 @@ class AdminService:
             )
 
         updated = await self.app_repo.update(application)
+        if not approving:
+            for key in purged_documents:
+                delete_document(key)
         return ShopApplicationRead.model_validate(updated)

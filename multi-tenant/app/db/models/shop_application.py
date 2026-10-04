@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Column, String, Text, DateTime, Enum, Integer, ForeignKey, func
+from sqlalchemy import Boolean, Column, String, Text, DateTime, Enum, Integer, ForeignKey, func, false
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 
 from app.db.base import Base
@@ -24,6 +24,13 @@ class ShopApplication(Base):
     motivation = Column(Text, nullable=False)
     phone = Column(String(20), nullable=True)
     website = Column(String(255), nullable=True)
+
+    # Pièce d'identité : clés relatives dans PRIVATE_UPLOAD_DIR (aucune URL publique).
+    id_document_type = Column(String(32), nullable=True)
+    id_document_front = Column(String(255), nullable=True)
+    id_document_back = Column(String(255), nullable=True)
+    rccm_number = Column(String(64), nullable=True)
+    identity_verified = Column(Boolean, nullable=False, default=False, server_default=false())
 
     status = Column(
         Enum(ApplicationStatus),

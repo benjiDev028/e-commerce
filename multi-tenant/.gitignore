@@ -4,3 +4,5 @@
 .env
 logs/
 *.log
+# Pièces d'identité vendeurs (données personnelles)
+private_uploads/

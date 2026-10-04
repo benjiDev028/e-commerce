@@ -199,6 +199,8 @@ services:
       start_period: 60s
     volumes:
       - tenant_uploads:/app/uploads
+      # Pièces d'identité vendeurs : jamais servies publiquement
+      - tenant_private_uploads:/app/private_uploads
     restart: unless-stopped
     networks:
       - multi_network
@@ -440,6 +442,8 @@ volumes:
   pg_tenant_data:
     driver: local
   tenant_uploads:
+    driver: local
+  tenant_private_uploads:
     driver: local
   catalog_uploads:
     driver: local

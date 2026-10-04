@@ -228,9 +228,19 @@ class AuthService:
         # 🔥 rotation (invalidate old token)
         await self.tokens.revoke(token)
 
+        # Rôle relu en base : un changement (ex. promotion owner à l'approbation
+        # d'une boutique) est pris en compte au prochain refresh. Un compte
+        # désactivé ou supprimé ne peut plus rafraîchir.
+        user = await self.users.get_by_id(token.user_id)
+        if not user or not user.is_active:
+            logger.warning(f"SECURITY refresh_inactive_user user_id={token.user_id}")
+            raise TokenError("User inactive")
+
         # 🔐 nouveau access token
         access_token = create_access_token({
-            "sub": str(token.user_id)
+            "sub": str(user.id),
+            "role": user.role,
+            "email": user.email,
         })
 
         # 🔁 nouveau refresh token
@@ -252,7 +262,8 @@ class AuthService:
         return {
             "access_token": access_token,
             "refresh_token": new_refresh_raw,
-            "token_type": "bearer"
+            "token_type": "bearer",
+            "user": user,
         }
 
     # =========================================================

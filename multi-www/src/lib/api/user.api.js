@@ -22,8 +22,4 @@ export const userApi = {
 
   setDefaultAddress: ({ userId, addressId }) =>
     client.patch(`/v1/addresses/${userId}/${addressId}/default`).then((r) => r.data),
-
-  // Auto-promotion en owner
-  becomeOwner: () =>
-    client.patch("/v1/users/me/become-owner").then((r) => r.data),
 };

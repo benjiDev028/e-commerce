@@ -35,7 +35,7 @@ export const ROUTES = {
   ACCOUNT_WISHLIST: "/account/wishlist",
 
   // Vendeur
-  BECOME_SELLER: "/account/become-seller",
+  BECOME_SELLER: "/onboarding", // ancienne URL /account/become-seller redirigée
   ONBOARDING: "/onboarding",
 
   // Dashboard owner

@@ -5,8 +5,9 @@ set -eu
 # root par d'anciennes images), l'application tourne en utilisateur "app".
 if [ "$(id -u)" = "0" ] && id app >/dev/null 2>&1; then
   # Le code peut être monté par-dessus /app (dev/CI) : on recrée les dossiers.
-  mkdir -p /app/logs /app/uploads
-  chown -R app:app /app/logs /app/uploads 2>/dev/null || true
+  mkdir -p /app/logs /app/uploads /app/private_uploads
+  chown -R app:app /app/logs /app/uploads /app/private_uploads 2>/dev/null || true
+  chmod 700 /app/private_uploads 2>/dev/null || true
   # HOME hors /root : asyncpg y cherche ~/.postgresql/* (Permission denied).
   export HOME=/tmp
   RUN_AS="setpriv --reuid=app --regid=app --init-groups"

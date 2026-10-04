@@ -131,11 +131,18 @@ export default function DashboardLayout() {
   // Déconnexion après 20 min d'inactivité
   useInactivityTimer(20);
 
-  const { data: tenant } = useQuery({
+  const { data: tenant, error: tenantError } = useQuery({
     queryKey: ["my-tenant"],
     queryFn: tenantApi.getMyTenant,
     staleTime: 5 * 60 * 1000,
+    retry: false,
   });
+
+  // Owner sans boutique (ancien parcours, candidature non approuvée) →
+  // la candidature, plutôt qu'un dashboard vide.
+  useEffect(() => {
+    if (tenantError?.response?.status === 404) navigate(ROUTES.ONBOARDING, { replace: true });
+  }, [tenantError, navigate]);
 
   // Persiste tenantId en mémoire/localStorage dès qu'on le reçoit
   useEffect(() => {

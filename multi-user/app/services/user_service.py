@@ -161,38 +161,6 @@ class UserService:
         """Statistiques globales utilisateurs pour le dashboard admin."""
         return await self.repo.get_stats()
 
-    async def become_owner_self(self, user_id: UUID) -> User:
-        """
-        Auto-promotion en owner — réservé aux customers authentifiés.
-        """
-        user = await self.repo.get_by_id(user_id)
-
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Utilisateur introuvable"
-            )
-
-        if user.role != UserRole.customer:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Seuls les customers peuvent devenir owner"
-            )
-
-        user.role = UserRole.owner
-        logger.info(f"Auto-promotion owner user_id={user_id}")
-        updated = await self.repo.update(user)
-
-        await self.notifications.send_email(
-            event_id=notification_event_id("user-owner-enabled", updated.id, "self"),
-            event_type="user.owner_enabled",
-            user=updated,
-            template_key="user_owner_enabled",
-            variables={"promotion_source": "self"},
-        )
-
-        return updated
-
     async def update_self(self, user_id: UUID, data: UserSelfUpdate) -> User:
         """Mise à jour du profil par l'utilisateur lui-même (champs safe uniquement)."""
         user = await self.repo.get_by_id(user_id)
@@ -281,6 +249,12 @@ class UserService:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="L'utilisateur est déjà owner"
+            )
+
+        if user.role == UserRole.admin:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Un administrateur ne peut pas être rétrogradé en owner"
             )
 
         user.role = UserRole.owner

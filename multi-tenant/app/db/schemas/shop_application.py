@@ -1,10 +1,11 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 from typing import Optional
 from datetime import datetime
 import uuid
 
 from app.enums.application_status import ApplicationStatus
 from app.enums.business_type import BusinessType
+from app.enums.id_document_type import IdDocumentType
 from app.constants.categories import SHOP_CATEGORIES
 
 
@@ -16,6 +17,16 @@ class ShopApplicationCreate(BaseModel):
     motivation: str = Field(..., min_length=30)
     phone: Optional[str] = Field(None, max_length=20)
     website: Optional[str] = Field(None, max_length=255)
+    id_document_type: IdDocumentType
+    # Registre du commerce : obligatoire pour une société.
+    rccm_number: Optional[str] = Field(None, max_length=64)
+
+    @model_validator(mode="after")
+    def rccm_required_for_company(self):
+        self.rccm_number = (self.rccm_number or "").strip() or None
+        if self.business_type == BusinessType.company and not self.rccm_number:
+            raise ValueError("Le numéro RCCM est obligatoire pour une société")
+        return self
 
     @field_validator("categories")
     @classmethod
@@ -40,6 +51,12 @@ class ShopApplicationRead(BaseModel):
     motivation: str
     phone: Optional[str] = None
     website: Optional[str] = None
+    id_document_type: Optional[IdDocumentType] = None
+    rccm_number: Optional[str] = None
+    identity_verified: bool = False
+    # Clés de stockage privées : jamais renvoyées au client.
+    id_document_front: Optional[str] = Field(None, exclude=True)
+    id_document_back: Optional[str] = Field(None, exclude=True)
     status: ApplicationStatus
     admin_notes: Optional[str] = None
     reviewed_by: Optional[uuid.UUID] = None
@@ -50,10 +67,18 @@ class ShopApplicationRead(BaseModel):
 
     model_config = {"from_attributes": True}
 
+    @computed_field
+    @property
+    def id_document_sides(self) -> list[str]:
+        """Faces disponibles ("front", "back"), à lire via l'endpoint admin."""
+        return [side for side, key in (("front", self.id_document_front), ("back", self.id_document_back)) if key]
+
 
 class ShopApplicationReview(BaseModel):
     status: ApplicationStatus
     admin_notes: Optional[str] = None
+    # L'admin confirme avoir contrôlé la pièce (nom = titulaire du compte).
+    identity_verified: bool = False
 
     @field_validator("status")
     @classmethod

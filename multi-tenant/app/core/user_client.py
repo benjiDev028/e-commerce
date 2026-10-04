@@ -19,6 +19,8 @@ class UserContact(BaseModel):
     email: EmailStr
     first_name: str | None = None
     last_name: str | None = None
+    role: str | None = None
+    email_verified: bool = False
 
 
 class UserClient:
@@ -41,6 +43,21 @@ class UserClient:
             return None
 
 
+    async def promote_to_owner(self, user_id: UUID | str) -> None:
+        """Donne le rôle owner (approbation d'une boutique). Lève en cas d'échec.
+
+        "déjà owner" est accepté : comptes promus par l'ancien parcours.
+        """
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.patch(
+                f"{self.base_url}/admin/users/{user_id}",
+                headers={"Authorization": f"Bearer {_create_admin_token()}"},
+            )
+        if response.status_code == 400 and "déjà owner" in str(_detail(response)):
+            return
+        response.raise_for_status()
+
+
 def _create_admin_token() -> str:
     now = datetime.now(timezone.utc)
     payload = {
@@ -54,3 +71,10 @@ def _create_admin_token() -> str:
         "aud": settings.USER_SERVICE_JWT_AUDIENCE,
     }
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.ALGORITHM)
+
+
+def _detail(response: httpx.Response):
+    try:
+        return response.json().get("detail")
+    except Exception:  # noqa: BLE001
+        return response.text
