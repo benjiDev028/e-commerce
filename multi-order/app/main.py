@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.api.v1.admin_order_router import router as admin_order_router
+from app.api.v1.internal_router import router as internal_router
 from app.api.v1.order_router import router as order_router
 from app.core.auth_middleware import AuthMiddleware
 from app.core.config import settings
@@ -54,6 +55,7 @@ def create_app() -> FastAPI:
 
     app.include_router(order_router)
     app.include_router(admin_order_router)
+    app.include_router(internal_router)
     return app
 
 

@@ -237,8 +237,9 @@ class PresignRequest(BaseModel):
     @field_validator("content_type")
     @classmethod
     def must_be_image(cls, v: str) -> str:
-        if not v.startswith("image/"):
-            raise ValueError("content_type must be an image MIME type")
+        # Liste fermée : image/svg+xml (scriptable) et autres types refusés.
+        if v not in ("image/jpeg", "image/png", "image/webp"):
+            raise ValueError("content_type must be image/jpeg, image/png or image/webp")
         return v
 
 

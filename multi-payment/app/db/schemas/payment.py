@@ -8,10 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class PaymentInitiateRequest(BaseModel):
     order_id: UUID
+    # Ignorés : montant, devise, boutique et propriétaire sont relus chez order
+    # (source de vérité). Conservés optionnels pour compatibilité frontend.
     user_id: Optional[UUID] = None
-    tenant_id: int
-    amount: Decimal = Field(gt=0)
-    currency: str = Field(min_length=3, max_length=3)
+    tenant_id: Optional[int] = None
+    amount: Optional[Decimal] = Field(default=None, gt=0)
+    currency: Optional[str] = Field(default=None, min_length=3, max_length=3)
     payment_method: str  # "MOBILE_MONEY" | "CARD" (ou "mobile_money" | "card")
     payment_timing: str = "PAY_ON_DELIVERY"  # "PAY_NOW" | "PAY_ON_DELIVERY"
     phone_number: Optional[str] = None

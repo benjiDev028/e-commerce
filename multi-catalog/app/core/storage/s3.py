@@ -6,6 +6,7 @@ from fastapi import HTTPException, status
 
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.core.storage.image_type import EXT_BY_CONTENT_TYPE
 
 logger = get_logger("s3")
 
@@ -38,7 +39,8 @@ def generate_presigned_upload(product_id: str, filename: str, content_type: str)
             detail="Storage not configured",
         )
 
-    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "jpg"
+    # Extension imposée par le type déclaré (signé dans l'URL), jamais par le nom.
+    ext = EXT_BY_CONTENT_TYPE[content_type]
     key = f"products/{product_id}/{uuid_lib.uuid4()}.{ext}"
 
     try:
