@@ -26,6 +26,8 @@ export const useAuthStore = create((set) => ({
   setSessionExpired: (val) => set({ sessionExpired: val }),
 
   logout: () => {
+    // Évite la reconnexion automatique Google juste après une déconnexion.
+    window.google?.accounts?.id?.disableAutoSelect?.();
     localStorage.removeItem("access_token");
     localStorage.removeItem("refresh_token");
     localStorage.removeItem("tenant_id");

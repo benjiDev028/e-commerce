@@ -1,5 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 
 from app.db.models.refresh_token import RefreshToken
@@ -67,3 +67,20 @@ class RefreshTokenRepository:
             await self.db.rollback()
             logger.error(f"Error revoke token: {e}")
             raise RuntimeError("Database error while revoking token") from e
+
+    # -------------------------
+    # REVOKE ALL (toutes les sessions d'un utilisateur)
+    # -------------------------
+    async def revoke_all_for_user(self, user_id) -> None:
+        try:
+            await self.db.execute(
+                update(RefreshToken)
+                .where(RefreshToken.user_id == user_id, RefreshToken.is_revoked == False)  # noqa: E712
+                .values(is_revoked=True)
+            )
+            await self.db.commit()
+            logger.info(f"All refresh tokens revoked user_id={user_id}")
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Error revoke_all_for_user: {e}")
+            raise RuntimeError("Database error while revoking tokens") from e

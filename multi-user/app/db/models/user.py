@@ -35,9 +35,11 @@ class User(Base):
         index=True,
     )
 
+    # NULL pour un compte créé via un fournisseur externe (Google) :
+    # verify_password() renvoie alors False → connexion par mot de passe refusée.
     password_hash = Column(
         String(255),
-        nullable=False,
+        nullable=True,
     )
 
     role = Column(

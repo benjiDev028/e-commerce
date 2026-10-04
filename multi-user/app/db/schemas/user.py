@@ -36,6 +36,13 @@ class UserRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class MeRead(UserRead):
+    """Profil de l'utilisateur connecté (/users/me) + méthodes de connexion."""
+    has_password: bool = True       # False pour un compte créé via Google
+    auth_providers: list[str] = []  # ex. ["google"]
+
+
+
 # -------------------------
 # CREATE MODEL (signup)
 # -------------------------

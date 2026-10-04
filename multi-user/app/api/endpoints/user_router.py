@@ -6,7 +6,7 @@ from typing import Dict, Any
 from app.core.rate_limit import limiter
 
 from app.db.database import get_db
-from app.db.schemas.user import UserCreate, UserListResponse, UserRead, UserSelfUpdate, UserChangePassword
+from app.db.schemas.user import MeRead, UserCreate, UserListResponse, UserRead, UserSelfUpdate, UserChangePassword
 from app.services.user_service import UserService
 
 from app.core.dependencies.auth import get_current_user, admin_only
@@ -43,7 +43,7 @@ async def signup(
 # =========================
 # 👤 ME
 # =========================
-@router.get("/me", response_model=UserRead)
+@router.get("/me", response_model=MeRead)
 async def me(
     user: Dict[str, Any] = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
@@ -53,7 +53,7 @@ async def me(
     logger.debug(f"Fetching current user user_id={user_id}")
 
     service = UserService(db)
-    result = await service.get_by_id(user_id)
+    result = await service.get_me(user_id)
 
     if not result:
         logger.warning(f"User not found user_id={user_id}")
