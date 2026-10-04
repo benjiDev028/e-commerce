@@ -4,6 +4,8 @@ set -eu
 # Privilèges : root uniquement pour réparer les droits des volumes (créés
 # root par d'anciennes images), l'application tourne en utilisateur "app".
 if [ "$(id -u)" = "0" ] && id app >/dev/null 2>&1; then
+  # Le code peut être monté par-dessus /app (dev/CI) : on recrée les dossiers.
+  mkdir -p /app/logs /app/uploads
   chown -R app:app /app/logs /app/uploads 2>/dev/null || true
   RUN_AS="setpriv --reuid=app --regid=app --init-groups"
 else
