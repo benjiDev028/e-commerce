@@ -6,6 +6,7 @@ import {
   Truck, XCircle, Store, AlertCircle,
 } from "lucide-react";
 import { orderApi } from "../../../lib/api/order.api";
+import { paymentApi } from "../../../lib/api/payment.api";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
@@ -106,6 +107,21 @@ export default function OrderDetailPage() {
     onError: () => toast.error("Impossible d'annuler cette commande"),
   });
 
+  // « Payer maintenant » non abouti : nouvelle tentative (carte → page MaishaPay,
+  // Mobile Money → nouvelle demande de validation sur le téléphone).
+  const { mutate: retryPayment, isPending: retrying } = useMutation({
+    mutationFn: () => paymentApi.retryByOrder(id),
+    onSuccess: (res) => {
+      if (res.payment_page_url) {
+        window.location.href = res.payment_page_url;
+        return;
+      }
+      toast.success(res.status === "PAID" ? "Paiement confirmé" : "Validez le paiement sur votre téléphone");
+      queryClient.invalidateQueries({ queryKey: ["my-order", id] });
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail ?? "Nouvelle tentative impossible"),
+  });
+
   if (isLoading) {
     return (
       <div className="space-y-4 animate-pulse">
@@ -136,6 +152,8 @@ export default function OrderDetailPage() {
   const events = [...(order.events ?? [])].reverse();
   const isCancelled = order.status === "CANCELLED";
   const canCancel = order.status === "PENDING";
+  const awaitingPayment =
+    order.status === "PENDING" && order.payment_timing === "PAY_NOW" && order.payment_status !== "PAID";
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -164,6 +182,21 @@ export default function OrderDetailPage() {
             {s.label}
           </div>
         </div>
+
+        {awaitingPayment && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 bg-amber-50 border border-amber-200 px-4 py-3">
+            <p className="text-xs text-amber-800">
+              Paiement non confirmé. Sans paiement, la commande est annulée automatiquement au bout d'une heure.
+            </p>
+            <button
+              onClick={() => retryPayment()}
+              disabled={retrying}
+              className="text-xs text-white bg-stone-900 px-4 py-2 hover:bg-stone-800 transition-colors disabled:opacity-50"
+            >
+              {retrying ? "Envoi…" : "Payer la commande"}
+            </button>
+          </div>
+        )}
 
         {/* Progress bar — not shown if cancelled */}
         {!isCancelled && (

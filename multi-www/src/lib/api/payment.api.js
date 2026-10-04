@@ -5,6 +5,16 @@ function getPaiement(token) {
 }
 
 export const paymentApi = {
+  /**
+   * Nouvelle tentative d'un paiement immédiat non abouti (connecté ou invité).
+   * Carte : renvoie une nouvelle `payment_page_url` à ouvrir.
+   * @param {Object} body - { phone_number?, operator?, card_type? }
+   */
+  retry: (paymentId, body = {}) =>
+    paymentClient.post(`/v1/payments/${paymentId}/retry`, body).then((r) => r.data),
+  retryByOrder: (orderId, body = {}) =>
+    paymentClient.post(`/v1/payments/order/${orderId}/retry`, body).then((r) => r.data),
+
   /** Statut au retour de MaishaPay (sans compte requis). */
   getReturnStatus: (paymentId) =>
     paymentClient.get(`/v1/payments/return/${paymentId}`).then((r) => r.data),
