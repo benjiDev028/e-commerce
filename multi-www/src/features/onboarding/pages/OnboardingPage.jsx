@@ -1,16 +1,71 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Store, ArrowRight, ArrowLeft, CheckCircle, Clock } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Store, ArrowRight, ArrowLeft, CheckCircle, Clock, XCircle, Mail, ShieldCheck, FileText } from "lucide-react";
 import { shopApplicationApi } from "../../../lib/api/shop_application.api";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { useAuthStore } from "../../../store/authStore";
+import { authApi } from "../../../lib/api/auth.api";
 import { ROUTES } from "../../../constants/routes";
 import { SHOP_CATEGORIES } from "../../../constants/shopCategories";
 import { cn } from "../../../utils/cn";
 import { OnboardingBrand } from "../../../components/common/Brand";
 
 const STEPS = ["Infos", "Catégories", "Business", "Récapitulatif"];
+
+const ID_DOCUMENTS = [
+  { value: "voter_card",     label: "Carte d'électeur",   twoSided: true },
+  { value: "national_id",    label: "Carte d'identité",   twoSided: true },
+  { value: "passport",       label: "Passeport",          twoSided: false },
+  { value: "driver_license", label: "Permis de conduire", twoSided: true },
+];
+const ID_ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
+const ID_MAX_SIZE = 5 * 1024 * 1024;
+
+function isTwoSided(type) {
+  return ID_DOCUMENTS.find((d) => d.value === type)?.twoSided ?? false;
+}
+
+function fileError(file) {
+  if (!file) return "Fichier requis";
+  if (!ID_ACCEPT.split(",").includes(file.type)) return "Formats acceptés : jpg, png, webp ou pdf";
+  if (file.size > ID_MAX_SIZE) return "5 Mo maximum";
+  return null;
+}
+
+// FastAPI renvoie une chaîne ou, en 422, une liste d'erreurs de validation.
+function errorMessage(err) {
+  const detail = err?.response?.data?.detail;
+  if (Array.isArray(detail)) return detail.map((d) => d.msg?.replace(/^Value error, /, "")).join(" · ");
+  return detail ?? "Une erreur est survenue. Veuillez réessayer.";
+}
+
+function FilePicker({ id, label, file, error, onChange }) {
+  return (
+    <Field label={label} id={id} error={error} required>
+      <label
+        htmlFor={id}
+        className={cn(
+          "flex items-center gap-3 border border-dashed px-4 py-3 text-sm cursor-pointer transition-colors",
+          error ? "border-red-400" : file ? "border-stone-400 bg-stone-50" : "border-stone-200 hover:border-stone-500"
+        )}
+      >
+        <FileText size={16} strokeWidth={1.5} className="text-stone-400 shrink-0" />
+        <span className={cn("truncate", file ? "text-stone-900" : "text-stone-400")}>
+          {file ? file.name : "Choisir une photo ou un PDF"}
+        </span>
+      </label>
+      <input
+        id={id}
+        type="file"
+        accept={ID_ACCEPT}
+        className="sr-only"
+        onChange={(e) => onChange(e.target.files?.[0] ?? null)}
+      />
+    </Field>
+  );
+}
 
 function Field({ label, id, error, hint, required, children }) {
   return (
@@ -210,6 +265,16 @@ function Step3({ data, onChange, onNext, onBack }) {
     if (data.website && !/^https?:\/\//i.test(data.website)) {
       e.website = "URL invalide (commencer par http:// ou https://)";
     }
+    if (data.business_type === "company" && !data.rccm_number?.trim()) {
+      e.rccm_number = "Le numéro RCCM est obligatoire pour une entreprise";
+    }
+    if (!data.id_document_type) e.id_document_type = "Sélectionnez une pièce";
+    const front = fileError(data.id_front);
+    if (front) e.id_front = front;
+    if (isTwoSided(data.id_document_type)) {
+      const back = fileError(data.id_back);
+      if (back) e.id_back = back;
+    }
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -242,6 +307,21 @@ function Step3({ data, onChange, onNext, onBack }) {
         {errors.business_type && <p className="text-xs text-red-500">{errors.business_type}</p>}
       </Field>
 
+      {data.business_type === "company" && (
+        <Field label="Numéro RCCM" id="rccm_number" error={errors.rccm_number} required hint="Registre du commerce de votre entreprise.">
+          <input
+            id="rccm_number"
+            type="text"
+            value={data.rccm_number ?? ""}
+            onChange={(e) => onChange("rccm_number", e.target.value)}
+            placeholder="CD/KIN/RCCM/24-B-01234"
+            className={`w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors ${
+              errors.rccm_number ? "border-red-400" : "border-stone-200"
+            }`}
+          />
+        </Field>
+      )}
+
       <Field label="Votre motivation" id="motivation" error={errors.motivation} required hint="Pourquoi souhaitez-vous ouvrir une boutique ? (min. 30 caractères)">
         <div className="relative">
           <textarea
@@ -260,13 +340,59 @@ function Step3({ data, onChange, onNext, onBack }) {
         </div>
       </Field>
 
+      {/* Pièce d'identité */}
+      <div className="border border-stone-100 bg-stone-50/60 p-4 flex flex-col gap-4">
+        <div className="flex items-start gap-2.5">
+          <ShieldCheck size={16} strokeWidth={1.5} className="text-stone-500 mt-0.5 shrink-0" />
+          <p className="text-xs text-stone-500 leading-relaxed">
+            <span className="font-medium text-stone-700">Pièce d'identité du responsable.</span>{" "}
+            Elle sert uniquement à vérifier votre identité avant d'activer la boutique et les versements.
+            Elle n'est visible que par notre équipe et supprimée si la demande est refusée.
+          </p>
+        </div>
+        <Field label="Type de pièce" id="id_document_type" error={errors.id_document_type} required>
+          <select
+            id="id_document_type"
+            value={data.id_document_type ?? ""}
+            onChange={(e) => {
+              onChange("id_document_type", e.target.value);
+              if (!isTwoSided(e.target.value)) onChange("id_back", null);
+            }}
+            className={`w-full border px-4 py-3 text-sm text-stone-900 bg-white focus:outline-none focus:border-stone-500 transition-colors ${
+              errors.id_document_type ? "border-red-400" : "border-stone-200"
+            }`}
+          >
+            <option value="" disabled>Sélectionnez…</option>
+            {ID_DOCUMENTS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+          </select>
+        </Field>
+        {data.id_document_type && (
+          <FilePicker
+            id="id_front"
+            label={isTwoSided(data.id_document_type) ? "Recto" : "Page d'identité"}
+            file={data.id_front}
+            error={errors.id_front}
+            onChange={(f) => onChange("id_front", f)}
+          />
+        )}
+        {isTwoSided(data.id_document_type) && (
+          <FilePicker
+            id="id_back"
+            label="Verso"
+            file={data.id_back}
+            error={errors.id_back}
+            onChange={(f) => onChange("id_back", f)}
+          />
+        )}
+      </div>
+
       <Field label="Téléphone" id="phone" hint="Optionnel">
         <input
           id="phone"
           type="tel"
           value={data.phone ?? ""}
           onChange={(e) => onChange("phone", e.target.value)}
-          placeholder="+33 6 12 34 56 78"
+          placeholder="+243 81 234 5678"
           className="w-full border border-stone-200 px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors"
         />
       </Field>
@@ -333,6 +459,16 @@ function Step4({ data, onBack, onSubmit, isPending, submitError }) {
           <p className="text-[10px] tracking-[0.2em] uppercase text-stone-400 mb-0.5">Motivation</p>
           <p className="text-sm text-stone-700 leading-relaxed">{data.motivation}</p>
         </div>
+        <div className="px-5 py-4">
+          <p className="text-[10px] tracking-[0.2em] uppercase text-stone-400 mb-0.5">Pièce d'identité</p>
+          <p className="text-sm text-stone-700">
+            {ID_DOCUMENTS.find((d) => d.value === data.id_document_type)?.label}
+          </p>
+          <p className="text-xs text-stone-400 mt-0.5 truncate">
+            {[data.id_front?.name, data.id_back?.name].filter(Boolean).join(" · ")}
+          </p>
+          {data.rccm_number && <p className="text-xs text-stone-500 mt-1">RCCM : {data.rccm_number}</p>}
+        </div>
         {(data.phone || data.website) && (
           <div className="px-5 py-4 flex gap-6">
             {data.phone && (
@@ -353,7 +489,7 @@ function Step4({ data, onBack, onSubmit, isPending, submitError }) {
 
       {submitError && (
         <p className="text-xs text-red-500 bg-red-50 border border-red-100 px-4 py-3">
-          {submitError.response?.data?.detail ?? "Une erreur est survenue. Veuillez réessayer."}
+          {errorMessage(submitError)}
         </p>
       )}
 
@@ -392,17 +528,23 @@ function Step4({ data, onBack, onSubmit, isPending, submitError }) {
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
+  const { setTokens, setUser } = useAuthStore();
   const [step, setStep] = useState(0);
+  const [reapply, setReapply] = useState(false);
+  const [activating, setActivating] = useState(false);
   const [formData, setFormData] = useState({
     shop_name: "", description: "", categories: [],
     business_type: "", motivation: "", phone: "", website: "",
+    rccm_number: "", id_document_type: "", id_front: null, id_back: null,
   });
 
-  // Si owner a déjà un tenant actif → rediriger
+  // Owner ayant déjà une boutique → dashboard. Un client n'a pas accès à /tenants/me.
   const { data: existingTenant, isLoading: checkingTenant } = useQuery({
     queryKey: ["my-tenant"],
     queryFn: tenantApi.getMyTenant,
+    enabled: user?.role === "owner",
     retry: false,
     meta: { silentError: true },
   });
@@ -411,7 +553,6 @@ export default function OnboardingPage() {
     if (existingTenant) navigate(ROUTES.DASHBOARD, { replace: true });
   }, [existingTenant, navigate]);
 
-  // Vérifier si une demande est déjà en cours
   const { data: myApplications, isLoading: checkingApplications } = useQuery({
     queryKey: ["my-applications"],
     queryFn: shopApplicationApi.getMyApplications,
@@ -419,7 +560,13 @@ export default function OnboardingPage() {
     meta: { silentError: true },
   });
 
-  const pendingApplication = myApplications?.find((a) => a.status === "pending");
+  // Dernière candidature : c'est elle qui décide de l'écran affiché.
+  const latest = [...(myApplications ?? [])].sort(
+    (a, b) => new Date(b.created_at) - new Date(a.created_at)
+  )[0];
+  const pendingApplication = latest?.status === "pending" ? latest : null;
+  const rejectedApplication = latest?.status === "rejected" && !reapply ? latest : null;
+  const approvedApplication = latest?.status === "approved" ? latest : null;
 
   const onChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -427,10 +574,12 @@ export default function OnboardingPage() {
 
   const { mutate: submitApplication, isPending, isSuccess, error } = useMutation({
     mutationFn: shopApplicationApi.submitApplication,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["my-applications"] }),
   });
 
   const handleSubmit = () => {
-    submitApplication({
+    const fd = new FormData();
+    fd.append("data", JSON.stringify({
       shop_name: formData.shop_name.trim(),
       description: formData.description?.trim() || null,
       categories: formData.categories,
@@ -438,7 +587,28 @@ export default function OnboardingPage() {
       motivation: formData.motivation.trim(),
       phone: formData.phone?.trim() || null,
       website: formData.website?.trim() || null,
-    });
+      id_document_type: formData.id_document_type,
+      rccm_number: formData.business_type === "company" ? formData.rccm_number.trim() : null,
+    }));
+    fd.append("id_front", formData.id_front);
+    if (isTwoSided(formData.id_document_type) && formData.id_back) fd.append("id_back", formData.id_back);
+    submitApplication(fd);
+  };
+
+  // Candidature approuvée : le rôle owner est en base, on rafraîchit le token
+  // pour qu'il le porte avant d'entrer dans le dashboard.
+  const activateSellerSpace = async () => {
+    setActivating(true);
+    try {
+      const tokens = await authApi.refresh(localStorage.getItem("refresh_token"));
+      setTokens(tokens.access_token, tokens.refresh_token);
+      setUser(tokens.user ?? (await authApi.me()));
+      await queryClient.invalidateQueries({ queryKey: ["my-tenant"] });
+      navigate(ROUTES.DASHBOARD, { replace: true });
+    } catch {
+      toast.error("Reconnectez-vous pour accéder à votre espace vendeur.");
+      setActivating(false);
+    }
   };
 
   if (checkingTenant || checkingApplications) {
@@ -448,6 +618,9 @@ export default function OnboardingPage() {
       </div>
     );
   }
+
+  const emailUnverified = user && !user.email_verified;
+  const showForm = !isSuccess && !pendingApplication && !rejectedApplication && !approvedApplication && !emailUnverified;
 
   return (
     <div className="min-h-screen bg-stone-50 flex flex-col">
@@ -460,7 +633,7 @@ export default function OnboardingPage() {
       </header>
 
       {/* Stepper */}
-      {!isSuccess && !pendingApplication && (
+      {showForm && (
         <div className="bg-white border-b border-stone-100 px-6 py-4 flex justify-center">
           <StepIndicator current={step} />
         </div>
@@ -470,8 +643,25 @@ export default function OnboardingPage() {
       <div className="flex-1 flex items-center justify-center px-4 py-16">
         <div className="w-full max-w-md">
 
-          {/* Demande déjà en cours */}
-          {pendingApplication && !isSuccess ? (
+          {approvedApplication ? (
+            <div className="bg-white border border-stone-100 p-10 text-center">
+              <div className="flex items-center justify-center mb-6">
+                <CheckCircle size={48} strokeWidth={1.5} className="text-green-500" />
+              </div>
+              <h2 className="text-2xl font-light text-stone-900 mb-2">Boutique approuvée</h2>
+              <p className="text-sm text-stone-500 leading-relaxed mb-8">
+                <span className="font-medium text-stone-700">"{approvedApplication.shop_name}"</span>{" "}
+                est validée. Vous pouvez configurer votre boutique et ajouter vos produits.
+              </p>
+              <button
+                onClick={activateSellerSpace}
+                disabled={activating}
+                className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-50 flex items-center justify-center gap-3"
+              >
+                Accéder à mon espace vendeur <ArrowRight size={14} strokeWidth={1.5} />
+              </button>
+            </div>
+          ) : pendingApplication && !isSuccess ? (
             <div className="bg-white border border-stone-100 p-10 text-center">
               <div className="flex items-center justify-center mb-6">
                 <Clock size={48} strokeWidth={1.5} className="text-amber-500" />
@@ -483,6 +673,29 @@ export default function OnboardingPage() {
                 est en cours d'examen. Nous vous contacterons sous 48h.
               </p>
             </div>
+          ) : rejectedApplication && !isSuccess ? (
+            <div className="bg-white border border-stone-100 p-10 text-center">
+              <div className="flex items-center justify-center mb-6">
+                <XCircle size={48} strokeWidth={1.5} className="text-red-500" />
+              </div>
+              <h2 className="text-2xl font-light text-stone-900 mb-2">Demande refusée</h2>
+              <p className="text-sm text-stone-500 leading-relaxed mb-4">
+                Votre demande pour{" "}
+                <span className="font-medium text-stone-700">"{rejectedApplication.shop_name}"</span>{" "}
+                n'a pas été acceptée.
+              </p>
+              {rejectedApplication.admin_notes && (
+                <p className="text-sm text-stone-700 bg-stone-50 border border-stone-100 px-4 py-3 text-left mb-8">
+                  {rejectedApplication.admin_notes}
+                </p>
+              )}
+              <button
+                onClick={() => { setReapply(true); setStep(0); }}
+                className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors"
+              >
+                Refaire une demande
+              </button>
+            </div>
           ) : isSuccess ? (
             /* Succès */
             <div className="bg-white border border-stone-100 p-10 text-center">
@@ -492,8 +705,25 @@ export default function OnboardingPage() {
               <h2 className="text-2xl font-light text-stone-900 mb-2">Demande envoyée !</h2>
               <p className="text-sm text-stone-500 leading-relaxed">
                 L'équipe examinera votre dossier sous 48h.<br />
-                Vous recevrez un email de confirmation.
+                Vous recevrez un email dès qu'il sera traité.
               </p>
+            </div>
+          ) : emailUnverified ? (
+            <div className="bg-white border border-stone-100 p-10 text-center">
+              <div className="flex items-center justify-center mb-6">
+                <Mail size={48} strokeWidth={1.5} className="text-stone-400" />
+              </div>
+              <h2 className="text-2xl font-light text-stone-900 mb-2">Vérifiez votre email</h2>
+              <p className="text-sm text-stone-500 leading-relaxed mb-8">
+                Pour ouvrir une boutique, confirmez d'abord votre adresse{" "}
+                <span className="font-medium text-stone-700">{user.email}</span>.
+              </p>
+              <button
+                onClick={() => navigate(ROUTES.VERIFY_EMAIL, { state: { email: user.email } })}
+                className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors"
+              >
+                Recevoir mon code de vérification
+              </button>
             </div>
           ) : (
             /* Formulaire multi-étapes */
