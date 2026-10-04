@@ -25,6 +25,7 @@ import ProductPage from "../features/products/pages/ProductPage";
 import CartPage from "../features/cart/pages/CartPage";
 import CheckoutPage from "../features/checkout/pages/CheckoutPage";
 import PaymentLinkPage from "../features/checkout/pages/PaymentLinkPage";
+import PaymentReturnPage from "../features/checkout/pages/PaymentReturnPage";
 import OrdersPage from "../features/orders/pages/OrdersPage";
 import OrderDetailPage from "../features/orders/pages/OrderDetailPage";
 import GuestOrderTrackingPage from "../features/orders/pages/GuestOrderTrackingPage";
@@ -229,6 +230,8 @@ export const router = createBrowserRouter([
       { path: "/cart", element: <CartPage /> },
       // Suivi de commande guest (F7) — accessible sans compte
       { path: "/orders/track", element: <GuestOrderTrackingPage /> },
+      // Retour de MaishaPay après paiement carte — client connecté ou invité
+      { path: "/paiement/retour/:paymentId", element: <PaymentReturnPage /> },
       {
         path: "/checkout",
         element: (

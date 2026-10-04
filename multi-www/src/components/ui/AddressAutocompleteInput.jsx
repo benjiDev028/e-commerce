@@ -93,6 +93,11 @@ export default function AddressAutocompleteInput({
   const inputRef   = useRef(null);
   const acRef      = useRef(null);
   const listenerRef = useRef(null);
+  // Le listener Google est posé une seule fois : il lit les callbacks via ces
+  // refs pour toujours appeler les versions du dernier rendu (sinon il garde
+  // celles du montage, avec un formulaire encore vide).
+  const callbacksRef = useRef({ onChange, onPlaceSelect, value });
+  callbacksRef.current = { onChange, onPlaceSelect, value };
 
   const [loading,     setLoading]     = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -118,8 +123,9 @@ export default function AddressAutocompleteInput({
           if (!place?.address_components) return;
 
           const parsed = parseGooglePlace(place);
-          onChange(place.formatted_address ?? value);
-          onPlaceSelect?.(parsed);
+          const latest = callbacksRef.current;
+          latest.onChange(place.formatted_address ?? latest.value);
+          latest.onPlaceSelect?.(parsed);
         });
       })
       .catch(() => {

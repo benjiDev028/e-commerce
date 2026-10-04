@@ -8,6 +8,7 @@ import {
   ArrowRight, Zap, Truck,
 } from "lucide-react";
 import Stepper from "../../../components/ui/Stepper";
+import { savePendingCardPayments } from "../pendingCardPayments";
 import AddressAutocompleteInput from "../../../components/ui/AddressAutocompleteInput";
 import { useCartQuery } from "../../../hooks/useCart";
 import { useAuthStore } from "../../../store/authStore";
@@ -24,32 +25,6 @@ import logoAirtel from "../../../assets/logo/airtel-money.png";
 import logoOrange from "../../../assets/logo/orange-money.png";
 
 const STEPS = ["Adresse", "Paiement", "Confirmation", "Terminé"];
-
-// ─── Validateurs carte ────────────────────────────────────────────────────────
-
-function isValidLuhn(number) {
-  const digits = number.replace(/\D/g, "");
-  if (digits.length < 13 || digits.length > 19) return false;
-  let sum = 0;
-  let isEven = false;
-  for (let i = digits.length - 1; i >= 0; i--) {
-    let d = parseInt(digits[i], 10);
-    if (isEven) { d *= 2; if (d > 9) d -= 9; }
-    sum += d;
-    isEven = !isEven;
-  }
-  return sum % 10 === 0;
-}
-
-function isValidExpiry(expiry) {
-  const match = expiry.match(/^(\d{2})\/(\d{2})$/);
-  if (!match) return false;
-  const month = parseInt(match[1], 10);
-  const year  = parseInt(match[2], 10) + 2000;
-  if (month < 1 || month > 12) return false;
-  const expiryDate = new Date(year, month, 1);
-  return expiryDate > new Date();
-}
 
 // ─── Données pays & opérateurs ───────────────────────────────────────────────
 
@@ -150,7 +125,10 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
           type={type}
           placeholder={placeholder}
           value={info[key]}
-          onChange={(e) => onChange({ ...info, [key]: e.target.value })}
+          onChange={(e) => {
+            const v = e.target.value;
+            onChange((prev) => ({ ...prev, [key]: v }));
+          }}
           onBlur={() => touch(key)}
           className={cn(
             "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
@@ -187,15 +165,17 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
           </label>
           <AddressAutocompleteInput
             value={info.street}
-            onChange={(val) => onChange({ ...info, street: val })}
+            // Mises à jour fonctionnelles : ne jamais repartir d'une copie
+            // figée du formulaire (effaçait nom, prénom et email).
+            onChange={(val) => onChange((prev) => ({ ...prev, street: val }))}
             onPlaceSelect={(parsed) => {
-              onChange({
-                ...info,
-                street:      [parsed.number, parsed.street].filter(Boolean).join(" ") || info.street,
-                city:        parsed.city        || info.city,
-                province:    parsed.province    || info.province,
-                postal_code: parsed.postal_code || info.postal_code,
-              });
+              onChange((prev) => ({
+                ...prev,
+                street:      [parsed.number, parsed.street].filter(Boolean).join(" ") || prev.street,
+                city:        parsed.city        || prev.city,
+                province:    parsed.province    || prev.province,
+                postal_code: parsed.postal_code || prev.postal_code,
+              }));
               touch("street");
               if (parsed.city) touch("city");
             }}
@@ -444,7 +424,6 @@ function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, o
 
 function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
   const [tab, setTab] = useState(payment.type ?? "mobile_money");
-  const [touched, setTouched] = useState({});
   const [showOtherCountries, setShowOtherCountries] = useState(false);
 
   const selectedCountry = COUNTRIES.find((c) => c.code === payment.country) ?? COUNTRIES[0];
@@ -452,7 +431,6 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
 
   const handleTabChange = (type) => {
     setTab(type);
-    setTouched({});
     onChange({ ...payment, type, operator: null, cardType: type === "card" ? "visa" : null });
   };
 
@@ -467,35 +445,12 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
     });
   };
 
-  const formatCardNumber = (v) =>
-    v.replace(/\D/g, "").slice(0, 16).replace(/(\d{4})(?=\d)/g, "$1 ");
-
-  const formatExpiry = (v) => {
-    const d = v.replace(/\D/g, "").slice(0, 4);
-    return d.length >= 2 ? d.slice(0, 2) + "/" + d.slice(2) : d;
-  };
-
-  const cardErrors = {
-    cardNumber: payment.cardNumber && !isValidLuhn(payment.cardNumber)
-      ? "Numéro de carte invalide" : null,
-    cardExpiry: payment.cardExpiry.length === 5 && !isValidExpiry(payment.cardExpiry)
-      ? "Date expirée ou invalide" : null,
-    cardCvv: payment.cardCvv.length > 0 && payment.cardCvv.length < 3
-      ? "CVV invalide (3 chiffres minimum)" : null,
-  };
-
-  const cardValid =
-    payment.cardHolder.trim().length > 0 &&
-    isValidLuhn(payment.cardNumber) &&
-    isValidExpiry(payment.cardExpiry) &&
-    payment.cardCvv.length >= 3;
-
   const isPayOnDelivery = payment.payment_timing === "PAY_ON_DELIVERY";
 
   const canContinue = isPayOnDelivery || (
     tab === "mobile_money"
       ? !!(payment.operator && payment.phone.length >= 8)
-      : cardValid
+      : !!payment.cardType
   );
 
   return (
@@ -775,103 +730,11 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
               <div className="flex items-center gap-2 bg-stone-50 border border-stone-100 px-3 py-2.5">
                 <div className="w-1.5 h-1.5 rounded-full bg-stone-400 shrink-0" />
                 <p className="text-[11px] text-stone-500">
-                  Vous serez redirigé vers la page de paiement sécurisée MaishaPay.
+                  Après confirmation, vous serez redirigé vers la page de paiement sécurisée
+                  MaishaPay pour saisir votre carte. Ses informations ne transitent jamais par Zariha.
                 </p>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
-                  Nom sur la carte
-                </label>
-                <input
-                  type="text"
-                  placeholder="JEAN DUPONT"
-                  value={payment.cardHolder}
-                  onChange={(e) => onChange({ ...payment, cardHolder: e.target.value.toUpperCase() })}
-                  className="w-full border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300 uppercase tracking-widest"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
-                  Numéro de carte
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="1234 5678 9012 3456"
-                    value={payment.cardNumber}
-                    onChange={(e) =>
-                      onChange({ ...payment, cardNumber: formatCardNumber(e.target.value) })
-                    }
-                    onBlur={() => setTouched((t) => ({ ...t, cardNumber: true }))}
-                    className={cn(
-                      "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300 pr-16 tracking-widest",
-                      touched.cardNumber && cardErrors.cardNumber
-                        ? "border-red-400 focus:border-red-500"
-                        : "border-stone-200 focus:border-stone-400"
-                    )}
-                  />
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                    {payment.cardType === "visa" ? <VisaLogo size="sm" /> : <MastercardLogo size="sm" />}
-                  </div>
-                </div>
-                {touched.cardNumber && cardErrors.cardNumber && (
-                  <p className="text-[11px] text-red-500 mt-1">{cardErrors.cardNumber}</p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
-                    Expiration
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="MM/AA"
-                    value={payment.cardExpiry}
-                    onChange={(e) =>
-                      onChange({ ...payment, cardExpiry: formatExpiry(e.target.value) })
-                    }
-                    onBlur={() => setTouched((t) => ({ ...t, cardExpiry: true }))}
-                    className={cn(
-                      "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300 tracking-widest",
-                      touched.cardExpiry && cardErrors.cardExpiry
-                        ? "border-red-400 focus:border-red-500"
-                        : "border-stone-200 focus:border-stone-400"
-                    )}
-                  />
-                  {touched.cardExpiry && cardErrors.cardExpiry && (
-                    <p className="text-[11px] text-red-500 mt-1">{cardErrors.cardExpiry}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
-                    CVV
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="123"
-                    value={payment.cardCvv}
-                    onChange={(e) =>
-                      onChange({ ...payment, cardCvv: e.target.value.replace(/\D/g, "").slice(0, 4) })
-                    }
-                    onBlur={() => setTouched((t) => ({ ...t, cardCvv: true }))}
-                    className={cn(
-                      "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
-                      touched.cardCvv && cardErrors.cardCvv
-                        ? "border-red-400 focus:border-red-500"
-                        : "border-stone-200 focus:border-stone-400"
-                    )}
-                  />
-                  {touched.cardCvv && cardErrors.cardCvv && (
-                    <p className="text-[11px] text-red-500 mt-1">{cardErrors.cardCvv}</p>
-                  )}
-                </div>
-              </div>
             </div>
           )}
         </>
@@ -897,9 +760,6 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
 
 function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onConfirm, isProcessing, hasOutOfStock }) {
   const op = OPERATORS_MAP[payment.operator];
-  const maskedCard = payment.cardNumber
-    ? `•••• •••• •••• ${payment.cardNumber.replace(/\s/g, "").slice(-4)}`
-    : "••••";
   const isPayNowMobile = payment.payment_timing === "PAY_NOW" && payment.type === "mobile_money";
 
   return (
@@ -966,7 +826,7 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onC
                   {payment.cardType === "visa" ? <VisaLogo size="sm" /> : <MastercardLogo size="sm" />}
                   <div>
                     <p className="text-xs font-medium text-stone-900 capitalize">{payment.cardType}</p>
-                    <p className="text-xs text-stone-500 tracking-widest">{maskedCard}</p>
+                    <p className="text-xs text-stone-500">Carte saisie sur la page sécurisée MaishaPay</p>
                   </div>
                 </>
               ) : null}
@@ -1170,12 +1030,6 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
         </div>
       )}
 
-      {payment?.type === "card" && (
-        <div className="inline-flex items-center gap-2 bg-stone-50 border border-stone-100 px-4 py-2 mb-6">
-          {payment.cardType === "visa" ? <VisaLogo size="sm" /> : <MastercardLogo size="sm" />}
-          <p className="text-xs text-stone-600 capitalize">{payment.cardType} (démonstration)</p>
-        </div>
-      )}
 
       <div className="flex items-center justify-center gap-3 mt-4">
         {isGuest ? (
@@ -1229,10 +1083,6 @@ export default function CheckoutPage() {
     prefix:         "+243",
     operator:       null,
     phone:          "",
-    cardHolder:     "",
-    cardNumber:     "",
-    cardExpiry:     "",
-    cardCvv:        "",
     cardType:       "visa",
     payment_timing: "PAY_ON_DELIVERY",
   });
@@ -1292,10 +1142,10 @@ export default function CheckoutPage() {
 
       let finalStatus = null;
       let cardPageUrl = null;
+      const cardPayments = [];
       const isPayNow = payment.payment_timing === "PAY_NOW";
       const isMobile = payment.type === "mobile_money";
       const isCard   = payment.type === "card";
-      const [cardExpiryM = "", cardExpiryY = ""] = (payment.cardExpiry ?? "").split("/");
 
       if (isPayNow && checkoutRes.orders?.length > 0) {
         // PAY_NOW :
@@ -1315,11 +1165,6 @@ export default function CheckoutPage() {
             phone_number:      isMobile ? `${payment.prefix}${payment.phone}` : null,
             operator:          isMobile ? payment.operator : null,
             card_type:         isCard ? payment.cardType : null,
-            card_number:       isCard ? payment.cardNumber : null,
-            card_holder:       isCard ? payment.cardHolder : null,
-            card_expiry_month: isCard ? cardExpiryM : null,
-            card_expiry_year:  isCard ? cardExpiryY : null,
-            card_cvv:          isCard ? payment.cardCvv : null,
             customer_email:    customerEmail,
             customer_name:     customerName,
             customer_address:  `${address?.number ?? ""} ${address?.street ?? ""}`.trim() || null,
@@ -1327,10 +1172,15 @@ export default function CheckoutPage() {
             order_code:        order.order_code,
           });
           finalStatus = payRes.status;
-          // Carte : on ouvre la première page sécurisée. Limite connue
-          // multi-boutiques — les autres commandes se paient via « Mes commandes ».
-          if (isCard && !cardPageUrl && payRes.payment_page_url) {
-            cardPageUrl = payRes.payment_page_url;
+          // Carte : une page MaishaPay par commande (une par boutique). On ouvre
+          // la première ; la page de retour propose de payer les suivantes.
+          if (isCard && payRes.payment_page_url) {
+            if (!cardPageUrl) cardPageUrl = payRes.payment_page_url;
+            cardPayments.push({
+              payment_id: payRes.id,
+              order_code: order.order_code,
+              url: payRes.payment_page_url,
+            });
           }
           if (isMobile && payRes.status === "FAILED") break;
         }
@@ -1368,7 +1218,10 @@ export default function CheckoutPage() {
       setStep(3);
 
       // Carte PAY_NOW : redirection immédiate vers la page de paiement sécurisée.
-      if (cardPageUrl) window.location.href = cardPageUrl;
+      if (cardPageUrl) {
+        savePendingCardPayments(cardPayments);
+        window.location.href = cardPageUrl;
+      }
     } catch (err) {
       if (err?.response?.status === 409 && !checkoutRes) {
         // 409 avant checkout = stock insuffisant → retour panier
