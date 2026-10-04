@@ -1,4 +1,5 @@
-from typing import Optional
+from datetime import date
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +21,14 @@ from app.db.schemas.finance import (
 )
 from app.core.dependencies.auth import require_owner_tenant, require_roles, get_current_user
 from app.services.finance_service import FinanceService
+from app.core.tabular_export import export_response
+from app.services.finance_export_service import (
+    BALANCE_COLUMNS,
+    PAYOUT_COLUMNS,
+    TRANSACTION_COLUMNS,
+    FinanceExportService,
+    filename,
+)
 
 router = APIRouter(tags=["finance"])
 
@@ -109,6 +118,26 @@ async def admin_update_settings(
     return await FinanceService(db).update_settings(data, admin_user_id=str(current_user["user_id"]))
 
 
+@router.get("/v1/admin/finances/export/{dataset}")
+async def admin_export(
+    dataset: Literal["transactions", "payouts", "balances"],
+    format: Literal["csv", "xlsx"] = Query("xlsx"),
+    date_from: Optional[date] = Query(None),
+    date_to: Optional[date] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(require_roles("admin")),
+):
+    """Export complet (toutes boutiques) sur une période, pour l'équipe."""
+    service = FinanceExportService(db)
+    if dataset == "transactions":
+        rows, columns, title = await service.transactions(date_from, date_to), TRANSACTION_COLUMNS, "Transactions"
+    elif dataset == "payouts":
+        rows, columns, title = await service.payouts(date_from, date_to), PAYOUT_COLUMNS, "Versements"
+    else:
+        rows, columns, title = await service.balances(), BALANCE_COLUMNS, "Soldes boutiques"
+    return export_response(format, filename(dataset, date_from, date_to), columns, rows, title)
+
+
 # ─── Owner ────────────────────────────────────────────────────────────────────
 
 @router.get("/v1/finances/commission", response_model=CommissionRead)
@@ -165,3 +194,22 @@ async def owner_request_payout(
     _: int = Depends(require_owner_tenant()),
 ):
     return await FinanceService(db).request_payout(tenant_id, data)
+
+
+@router.get("/v1/finances/me/export/{dataset}")
+async def owner_export(
+    dataset: Literal["transactions", "payouts"],
+    tenant_id: int = Query(...),
+    format: Literal["csv", "xlsx"] = Query("xlsx"),
+    date_from: Optional[date] = Query(None),
+    date_to: Optional[date] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    _: int = Depends(require_owner_tenant()),
+):
+    """Export des paiements reçus ou des versements de SA boutique."""
+    service = FinanceExportService(db)
+    if dataset == "transactions":
+        rows, columns, title = await service.transactions(date_from, date_to, tenant_id), TRANSACTION_COLUMNS, "Paiements reçus"
+    else:
+        rows, columns, title = await service.payouts(date_from, date_to, tenant_id), PAYOUT_COLUMNS, "Versements"
+    return export_response(format, filename(f"boutique-{tenant_id}-{dataset}", date_from, date_to), columns, rows, title)
