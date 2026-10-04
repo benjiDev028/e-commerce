@@ -346,6 +346,12 @@ services:
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
       ALLOWED_ORIGINS: '["http://localhost:9005"]'
+      # Service boutique (nom du service compose + préfixe /v1) : sans lui, la
+      # page Finances des boutiques et l'email « lien de paiement » échouent.
+      TENANT_URL: http://tenant_api:9001/v1
+      # Adresse publique du service : base des callbacks MaishaPay (sinon
+      # localhost, injoignable). À passer en https://<domaine> avec le HTTPS.
+      PAYMENT_LINK_BASE_URL: http://217.77.6.90:9006
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9006:9006"
