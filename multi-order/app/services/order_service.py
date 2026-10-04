@@ -611,16 +611,26 @@ class OrderService:
         order.cancelled_by = str(cancelled_by)
 
     async def _notify_order_created(self, order: Order) -> None:
+        # PAY_NOW : ni le client ni la boutique ne sont prévenus à la création.
+        # Le client reçoit l'email de paiement confirmé (payment service) et la
+        # boutique est prévenue à ce moment-là (notify_paid_order_to_tenant) :
+        # une commande abandonnée sur MaishaPay ne doit pas l'alerter.
+        if order.payment_timing == "PAY_NOW":
+            return
         contact, owner = await self._get_tenant_owner_contact(order)
-        # PAY_NOW : l'email client est envoyé par le payment service après confirmation du paiement
-        if order.payment_timing != "PAY_NOW":
-            await self.notifications.send_order_email(
-                order=order,
-                event_type="order.created",
-                template_key="order_created",
-                variables=_shop_contact_variables(owner),
-            )
+        await self.notifications.send_order_email(
+            order=order,
+            event_type="order.created",
+            template_key="order_created",
+            variables=_shop_contact_variables(owner),
+        )
         await self._notify_tenant_order_received(order, contact=contact, owner=owner)
+
+    async def notify_paid_order_to_tenant(self, order_id: str) -> None:
+        """Commande PAY_NOW tout juste payée : la boutique peut la préparer."""
+        order = await self.repository.get_by_id(str(order_id))
+        if order is not None:
+            await self._notify_tenant_order_received(order)
 
     async def _notify_tenant_order_received(
         self,

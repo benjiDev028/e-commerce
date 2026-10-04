@@ -151,10 +151,25 @@ async def _consume_payment_events() -> None:
                                             "payment.completed order_id=%s introuvable", order_id
                                         )
                                         continue
+                                    was_pending = order.status == "PENDING"
                                     event = apply_payment_completed(order, data)
                                     if event is not None:
                                         db.add(event)
                                     await db.commit()
+
+                                    # PAY_NOW : la boutique n'est prévenue qu'une fois payée.
+                                    if (
+                                        was_pending
+                                        and order.status == "CONFIRMED"
+                                        and order.payment_timing == "PAY_NOW"
+                                    ):
+                                        try:
+                                            from app.services.order_service import OrderService
+                                            await OrderService(db).notify_paid_order_to_tenant(order_id)
+                                        except Exception as exc:
+                                            logger.warning(
+                                                "notification boutique échouée order_id=%s: %s", order_id, exc
+                                            )
 
                             except Exception as exc:
                                 logger.error(
