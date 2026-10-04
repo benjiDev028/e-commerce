@@ -7,6 +7,9 @@ Ce sondage se rattrape tout seul après une panne, contrairement à un événeme
 perdu.
 
 Cycle :
+0. Paiements en attente : statut réel demandé à MaishaPay (le callback peut
+   ne jamais arriver) ; paiements payés mais non comptabilisés ou dont la
+   commande n'a pas été prévenue (événement perdu) : rattrapés.
 1. Paiements en ligne bloqués : commande livrée → déblocage prévu à
    livraison + délai ; commande annulée → fonds retirés du solde bloqué.
 2. Déblocages arrivés à échéance → solde disponible (après remboursement des
@@ -21,9 +24,11 @@ from pydantic import TypeAdapter
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.logging import get_logger
 from app.core.order_client import fetch_order_payment_snapshot
 from app.db.models.payment import Payment
+from app.db.models.platform_transaction import PlatformTransaction
 from app.repositories.finance_repository import FinanceRepository
 from app.services.finance_service import FinanceService
 
@@ -32,6 +37,9 @@ logger = get_logger("settlement")
 # Verrou applicatif : un seul worker uvicorn exécute le cycle à la fois.
 _LOCK_ID = 7_402_611
 _CASH_LOOKBACK_DAYS = 60
+_RECONCILE_LOOKBACK = timedelta(days=2)
+_ORDER_SYNC_MAX_ATTEMPTS = 5
+_HEAL_GRACE = timedelta(minutes=2)
 _datetime = TypeAdapter(datetime)
 
 
@@ -55,6 +63,8 @@ class SettlementService:
         if not locked:
             return
         try:
+            await self.reconcile_pending_payments()
+            await self.heal_paid_payments()
             await self.sync_deliveries()
             await self.release_due()
             await self.collect_cash_on_delivery()
@@ -68,6 +78,83 @@ class SettlementService:
         except Exception as exc:  # noqa: BLE001 — on réessaiera au prochain cycle
             logger.warning("règlement : commande %s illisible : %s", order_id, exc)
             return None
+
+    async def reconcile_pending_payments(self) -> None:
+        """Point 1 : sans callback, un paiement n'était confirmé que si quelqu'un
+        ouvrait une page. On interroge MaishaPay en arrière-plan."""
+        from app.services.payment_service import PaymentService  # import tardif (cycle)
+
+        since = datetime.now(timezone.utc) - _RECONCILE_LOOKBACK
+        rows = await self.db.execute(
+            select(Payment)
+            .where(
+                Payment.status == "PENDING",
+                Payment.transaction_reference.is_not(None),
+                Payment.created_at >= since,
+            )
+            .limit(100)
+        )
+        service = PaymentService(self.db)
+        for payment in list(rows.scalars().all()):
+            try:
+                await service._maybe_reconcile(payment)  # throttlé, commit inclus
+            except Exception as exc:  # noqa: BLE001
+                await self.db.rollback()
+                logger.warning("règlement : vérification paiement %s échouée : %s", payment.id, exc)
+
+    async def heal_paid_payments(self) -> None:
+        """Point 5 : payment.completed peut se perdre (RabbitMQ indisponible).
+        - payé sans transaction finance → transaction créée ;
+        - payé mais commande pas marquée payée → événement republié (5 fois max).
+        Jamais avant FINANCE_HEAL_SINCE (paiements sandbox de juillet exclus)."""
+        from app.core.events import publish_event  # import tardif (cycle)
+
+        since = max(
+            _parse_dt(settings.FINANCE_HEAL_SINCE) or datetime.now(timezone.utc),
+            datetime.now(timezone.utc) - timedelta(days=3),
+        )
+        rows = await self.db.execute(
+            select(Payment, PlatformTransaction.id)
+            .outerjoin(PlatformTransaction, PlatformTransaction.payment_id == Payment.id)
+            # Délai de grâce : laisser le consumer normal traiter d'abord.
+            .where(
+                Payment.status == "PAID",
+                Payment.paid_at >= since,
+                Payment.paid_at <= datetime.now(timezone.utc) - _HEAL_GRACE,
+            )
+            .limit(200)
+        )
+        for payment, tx_id in list(rows.all()):
+            meta = dict(payment.metadata_ or {})
+            if tx_id is None:
+                await FinanceService(self.db).handle_payment_completed(
+                    payment_id=str(payment.id),
+                    order_id=str(payment.order_id),
+                    tenant_id=payment.tenant_id,
+                    gross_amount=Decimal(str(payment.amount)),
+                    currency=payment.currency,
+                    collection="cash" if meta.get("collected") == "cash" else "online",
+                )
+                logger.warning("règlement : paiement %s comptabilisé en rattrapage", payment.id)
+
+            if meta.get("order_synced") or meta.get("order_sync_attempts", 0) >= _ORDER_SYNC_MAX_ATTEMPTS:
+                continue
+            order = await self._order(payment.order_id)
+            if not order:
+                continue
+            if order.get("payment_status") == "PAID":
+                meta["order_synced"] = True
+            else:
+                meta["order_sync_attempts"] = meta.get("order_sync_attempts", 0) + 1
+                await publish_event("payment.completed", {
+                    "order_id": str(payment.order_id),
+                    "payment_id": str(payment.id),
+                    "amount": str(payment.amount),
+                    "currency": payment.currency,
+                })
+                logger.warning("règlement : commande %s pas encore marquée payée — événement republié", payment.order_id)
+            await self.db.execute(update(Payment).where(Payment.id == payment.id).values(metadata_=meta))
+            await self.db.commit()
 
     async def sync_deliveries(self) -> None:
         hold_days = (await FinanceService(self.db).get_settings()).payout_hold_days

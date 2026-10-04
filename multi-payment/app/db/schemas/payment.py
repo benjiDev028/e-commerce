@@ -38,6 +38,19 @@ class PaymentInitiateRequest(BaseModel):
         return data
 
 
+class PaymentRetryRequest(BaseModel):
+    """Nouvelle tentative : permet de changer de numéro Mobile Money ou de carte."""
+    phone_number: Optional[str] = None
+    operator: Optional[str] = None
+    card_type: Optional[str] = None
+
+
+class PaymentRetryResponse(BaseModel):
+    status: str
+    # Carte : nouvelle page MaishaPay à ouvrir.
+    payment_page_url: Optional[str] = None
+
+
 class PaymentReturnStatus(BaseModel):
     """Statut minimal affiché au retour de MaishaPay (accès sans compte)."""
     payment_id: UUID
