@@ -189,8 +189,8 @@ class NotificationClient:
 
 def _tenant_status_label(status: str) -> str:
     return {
-        "active": "activee",
+        "active": "activée",
         "pending": "en attente",
         "suspended": "suspendue",
-        "deleted": "supprimee",
+        "deleted": "supprimée",
     }.get(status, status)

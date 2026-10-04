@@ -1,2 +1,34 @@
-<!doctype html>
-<html><body style="margin:0;background:#f6f7f9;font-family:Arial,Helvetica,sans-serif;color:#1f2937;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f7f9;padding:28px 0;"><tr><td align="center"><table role="presentation" width="640" cellspacing="0" cellpadding="0" style="width:640px;max-width:94%;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;"><tr><td style="background:#111827;padding:22px 28px;color:#ffffff;"><div style="font-size:22px;font-weight:700;">Multi</div><div style="font-size:13px;color:#d1d5db;margin-top:4px;">Role du compte</div></td></tr><tr><td style="padding:34px 28px 30px;"><h1 style="margin:0 0 10px;font-size:24px;color:#111827;">Votre role a ete mis a jour</h1><p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#4b5563;">Bonjour {{first_name}}, votre compte dispose maintenant du role suivant.</p><div style="display:inline-block;padding:9px 14px;border-radius:999px;background:#ecfdf5;color:#166534;font-size:14px;font-weight:700;">{{role}}</div></td></tr><tr><td style="padding:18px 28px;background:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">Cette notification est envoyee pour votre securite.</td></tr></table></td></tr></table></body></html>
+{{> layout_start}}
+                  <tr>
+                    <td style="padding:0;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F5F1EB;font-size:1px;line-height:1px;">Votre compte {{brand_name}} a un nouveau rôle.</div>
+
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:36px 40px 18px;">
+<div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#C26840;font-weight:600;margin:0 0 10px;">Votre compte</div>
+<h1 class="z-h1" style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:500;color:#1C1917;">Le rôle de votre compte a changé</h1>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;">Bonjour {{first_name}}, le rôle de votre compte vient d'être mis à jour.</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:4px 40px 22px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #EAE4DC;"><tr><td colspan="2" style="padding:12px 18px;background:#FAF7F3;border-bottom:1px solid #EAE4DC;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#78716C;font-weight:600;">Votre compte</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Nouveau rôle</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">{{#is_admin}}Administrateur{{/is_admin}}{{#is_owner}}Vendeur{{/is_owner}}{{^is_admin}}{{^is_owner}}Client{{/is_owner}}{{/is_admin}}</td></tr></table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;"><span style="font-size:13px;color:#78716C;">Reconnectez-vous pour que le changement soit pris en compte. Vous n'êtes pas à l'origine de ce changement ? Contactez-nous.</span></p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:6px 40px 22px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#C26840" style="background:#C26840;"><a href="{{site_url}}/login" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Me reconnecter</a></td></tr></table>
+                    </td>
+                  </tr>
+{{> layout_end}}

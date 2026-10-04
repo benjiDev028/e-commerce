@@ -1,15 +1,24 @@
-<!doctype html>
-<html>
-  <body style="margin:0;background:#f6f7f9;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f7f9;padding:28px 0;">
-      <tr><td align="center">
-        <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="width:640px;max-width:94%;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;">
-          <tr><td style="background:#111827;padding:22px 28px;color:#ffffff;"><div style="font-size:22px;font-weight:700;">Multi</div><div style="font-size:13px;color:#d1d5db;margin-top:4px;">Demande vendeur recue</div></td></tr>
-          <tr><td style="padding:34px 28px 12px;"><h1 style="margin:0 0 10px;font-size:24px;color:#111827;">Votre demande de devenir vendeur a ete recue</h1><p style="margin:0;font-size:15px;line-height:1.6;color:#4b5563;">Bonjour {{first_name}}, votre compte peut maintenant continuer le parcours vendeur.</p></td></tr>
-          <tr><td style="padding:18px 28px 32px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #e5e7eb;border-radius:8px;"><tr><td style="padding:16px 18px;background:#f9fafb;border-bottom:1px solid #e5e7eb;font-weight:700;font-size:14px;">Prochaine etape</td></tr><tr><td style="padding:18px;font-size:14px;line-height:1.7;color:#4b5563;">Veuillez vous reconnecter, puis continuez vers l'ajout de votre boutique. Une fois la boutique creee, elle sera verifiee avant activation.</td></tr></table></td></tr>
-          <tr><td style="padding:18px 28px;background:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">Compte associe a {{email}}</td></tr>
-        </table>
-      </td></tr>
-    </table>
-  </body>
-</html>
+{{> layout_start}}
+                  <tr>
+                    <td style="padding:0;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F5F1EB;font-size:1px;line-height:1px;">Votre espace vendeur {{brand_name}} est prêt.</div>
+
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:36px 40px 18px;">
+<div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#C26840;font-weight:600;margin:0 0 10px;">Espace vendeur</div>
+<h1 class="z-h1" style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:500;color:#1C1917;">Votre espace vendeur est activé</h1>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;">Bonjour {{first_name}}, votre compte dispose désormais d'un accès vendeur. Reconnectez-vous pour accéder à votre espace et gérer votre boutique.</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:6px 40px 22px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#C26840" style="background:#C26840;"><a href="{{site_url}}/dashboard" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Accéder à mon espace vendeur</a></td></tr></table>
+                    </td>
+                  </tr>
+{{> layout_end}}

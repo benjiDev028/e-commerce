@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from pathlib import Path
 
 import chevron
@@ -33,13 +34,34 @@ class TemplateRenderer:
 
     def _render(self, template_key: str, locale: str, suffix: str, variables: dict) -> str:
         path = self._find_template(template_key, locale, suffix)
-        return chevron.render(path.read_text(encoding="utf-8"), variables)
+        return self._render_file(path, variables)
 
     def _render_optional(self, template_key: str, locale: str, suffix: str, variables: dict) -> str | None:
         path = self._find_template(template_key, locale, suffix, required=False)
         if not path:
             return None
-        return chevron.render(path.read_text(encoding="utf-8"), variables)
+        return self._render_file(path, variables)
+
+    def _render_file(self, path: Path, variables: dict) -> str:
+        # Mise en page commune ({{> layout_start}}, {{> layout_end}}…) dans
+        # <locale>/partials ; variables communes (marque, liens) surchargeables.
+        context = {**self._common_variables(), **(variables or {})}
+        return chevron.render(
+            path.read_text(encoding="utf-8"),
+            context,
+            partials_path=str(path.parent / "partials"),
+            partials_ext="mustache",
+        )
+
+    @staticmethod
+    def _common_variables() -> dict:
+        site_url = settings.site_url.rstrip("/")
+        return {
+            "brand_name": settings.brand_name,
+            "site_url": site_url,
+            "support_email": settings.support_email,
+            "year": datetime.now(timezone.utc).year,
+        }
 
     def _find_template(self, template_key: str, locale: str, suffix: str, required: bool = True) -> Path | None:
         candidates = [

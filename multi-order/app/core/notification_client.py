@@ -178,7 +178,7 @@ def _variant_options(selected_attributes: dict | None) -> list[dict[str, str]]:
 
 def _delivery_method_label(method: str) -> str:
     labels = {
-        "HOME": "Livraison a domicile",
+        "HOME": "Livraison à domicile",
         "PICKUP": "Retrait en boutique",
     }
     return labels.get(method, method)
@@ -208,9 +208,9 @@ def _delivery_summary(order: Order) -> str:
 def _status_label(status: str) -> str:
     labels = {
         "PENDING": "en attente",
-        "CONFIRMED": "confirmee",
-        "SHIPPED": "expediee",
-        "DELIVERED": "livree",
-        "CANCELLED": "annulee",
+        "CONFIRMED": "confirmée",
+        "SHIPPED": "expédiée",
+        "DELIVERED": "livrée",
+        "CANCELLED": "annulée",
     }
     return labels.get(status, status.lower())

@@ -1,82 +1,39 @@
-<!doctype html>
-<html>
-  <body style="margin:0;background:#f6f7f9;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f7f9;padding:28px 0;">
-      <tr>
-        <td align="center">
-          <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="width:640px;max-width:94%;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;">
-            <tr>
-              <td style="background:#111827;padding:22px 28px;color:#ffffff;">
-                <div style="font-size:22px;font-weight:700;">Multi</div>
-                <div style="font-size:13px;color:#d1d5db;margin-top:4px;">Lien de paiement</div>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:32px 28px 14px;">
-                <h1 style="margin:0 0 10px;font-size:22px;line-height:1.3;color:#111827;">Bonjour {{customer_name}},</h1>
-                <p style="margin:0;font-size:15px;line-height:1.6;color:#4b5563;">
-                  Votre commande <strong>#{{order_number}}</strong> a bien ete enregistree.<br>
-                  Vous avez choisi de payer a la livraison via MaishaPay.
-                </p>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:10px 28px 22px;">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #e5e7eb;border-radius:8px;">
-                  <tr><td style="padding:16px 18px;border-bottom:1px solid #e5e7eb;background:#f9fafb;font-size:14px;font-weight:700;color:#111827;">Details de la commande</td></tr>
+{{> layout_start}}
                   <tr>
-                    <td style="padding:18px;">
-                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-                        <tr>
-                          <td style="padding:6px 0;font-size:14px;color:#6b7280;">Commande</td>
-                          <td align="right" style="padding:6px 0;font-size:14px;color:#111827;font-weight:700;">#{{order_number}}</td>
-                        </tr>
-                        <tr>
-                          <td style="padding:6px 0;font-size:14px;color:#6b7280;">Montant</td>
-                          <td align="right" style="padding:6px 0;font-size:18px;color:#111827;font-weight:700;">{{amount}} {{currency}}</td>
-                        </tr>
-                        <tr>
-                          <td style="padding:6px 0;font-size:14px;color:#6b7280;">Mode de paiement</td>
-                          <td align="right" style="padding:6px 0;font-size:14px;color:#111827;">Lien MaishaPay</td>
-                        </tr>
-                        <tr>
-                          <td style="padding:6px 0;font-size:14px;color:#6b7280;">Validite du lien</td>
-                          <td align="right" style="padding:6px 0;font-size:14px;color:#111827;">{{expires_days}} jour(s)</td>
-                        </tr>
-                      </table>
+                    <td style="padding:0;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F5F1EB;font-size:1px;line-height:1px;">Réglez votre commande #{{order_number}} en ligne, en toute sécurité.</div>
+
                     </td>
                   </tr>
-                </table>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:0 28px 32px;text-align:center;">
-                <a href="{{payment_link}}"
-                   style="display:inline-block;background:#111827;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;padding:16px 36px;border-radius:6px;letter-spacing:0.04em;">
-                  Payer ma commande
-                </a>
-                <p style="margin:16px 0 0;font-size:12px;color:#9ca3af;">
-                  Ou copiez ce lien dans votre navigateur :<br>
-                  <span style="color:#4b5563;font-size:11px;">{{payment_link}}</span>
-                </p>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:0 28px 20px;">
-                <p style="margin:0;padding:14px 16px;background:#fef3c7;border:1px solid #fde68a;border-radius:8px;font-size:13px;line-height:1.5;color:#92400e;">
-                  Ce lien est personnel et securise. Ne le partagez pas.
-                  Il expirera dans {{expires_days}} jour(s).
-                </p>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:20px 28px;background:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;line-height:1.5;color:#6b7280;">
-                Si vous n'etes pas a l'origine de cette commande, ignorez cet email.
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>
+                  <tr>
+                    <td class="z-pad" style="padding:36px 40px 18px;">
+<div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#C26840;font-weight:600;margin:0 0 10px;">Paiement à la livraison</div>
+<h1 class="z-h1" style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:500;color:#1C1917;">Réglez votre commande en ligne</h1>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;">Bonjour {{customer_name}}, votre commande <strong>#{{order_number}}</strong> est enregistrée. Vous pouvez la régler en ligne, par Mobile Money ou par carte, via notre partenaire sécurisé MaishaPay.</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:4px 40px 22px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #EAE4DC;"><tr><td colspan="2" style="padding:12px 18px;background:#FAF7F3;border-bottom:1px solid #EAE4DC;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#78716C;font-weight:600;">Paiement</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Commande</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">#{{order_number}}</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Montant</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">{{amount}} {{currency}}</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Lien valable</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">{{expires_days}} jour(s)</td></tr></table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:6px 40px 22px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#C26840" style="background:#C26840;"><a href="{{payment_link}}" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Payer ma commande</a></td></tr></table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;"><span style="font-size:13px;color:#78716C;">Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br><a href="{{payment_link}}" style="color:#A55330;word-break:break-all;">{{payment_link}}</a></span></p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 22px;">
+<div style="padding:14px 16px;background:#FDF7F3;border:1px solid #F0DDD1;font-size:13px;line-height:1.6;color:#A55330;">Vous n'êtes pas à l'origine de cette commande ? Ignorez simplement cet email.</div>
+                    </td>
+                  </tr>
+{{> layout_end}}
