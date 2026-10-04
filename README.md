@@ -182,14 +182,12 @@ POST /v1/users/signup
 POST /v1/auth/login
 POST /v1/auth/refresh
 GET  /v1/users/me
-PATCH /v1/users/me/become-owner
 ```
 
 ### Tenant
 
 ```text
 GET  /v1/health
-POST /v1/tenants/create
 GET  /v1/tenants/me
 GET  /v1/tenants/{tenant_id}/public
 GET  /v1/admin/tenants
