@@ -1,7 +1,10 @@
 Bonjour {{customer_name}},
 
-Votre paiement pour la commande #{{order_number}} n'a pas abouti.
+Le paiement de votre commande #{{order_number}} ({{amount}} {{currency}}) n'a pas pu être finalisé. Aucun montant n'a été débité.
 
-Montant : {{amount}} {{currency}}
+Vous pouvez réessayer depuis le détail de votre commande. Sans paiement, elle est annulée automatiquement au bout d'une heure.
 
-Vous pouvez reessayer depuis votre espace commandes ou contacter le support.
+Voir ma commande : {{site_url}}/orders/track?code={{order_number}}
+
+L'équipe {{brand_name}}
+{{site_url}}

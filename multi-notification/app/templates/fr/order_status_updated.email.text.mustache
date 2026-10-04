@@ -1,7 +1,10 @@
 Bonjour {{first_name}},
 
-Le statut de votre commande {{order_id}} a ete mis a jour.
+Le statut de votre commande #{{order_number}} chez {{tenant_name}} a été mis à jour : {{status_label}}.
 
-Statut actuel: {{status_label}}
-Boutique: {{tenant_name}}
-Total: {{total}} {{currency}}
+Total : {{total}} {{currency}}
+
+Suivre ma commande : {{site_url}}/orders/track?code={{order_number}}
+
+L'équipe {{brand_name}}
+{{site_url}}

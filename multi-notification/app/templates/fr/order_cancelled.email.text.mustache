@@ -1,7 +1,10 @@
 Bonjour {{first_name}},
 
-Votre commande {{order_id}} a ete annulee.
+Votre commande #{{order_number}} chez {{tenant_name}} a été annulée.
+{{#cancellation_reason}}Motif : {{cancellation_reason}}{{/cancellation_reason}}
+Total : {{total}} {{currency}}
 
-Raison: {{cancellation_reason}}
-Boutique: {{tenant_name}}
-Total: {{total}} {{currency}}
+Si vous aviez déjà payé cette commande, vous serez remboursé(e).
+
+L'équipe {{brand_name}}
+{{site_url}}

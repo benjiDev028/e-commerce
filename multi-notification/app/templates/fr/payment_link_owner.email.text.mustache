@@ -1,16 +1,13 @@
 Bonjour,
 
-Un client vient de passer une commande sur votre boutique.
+Un client vient de passer la commande #{{order_number}} en paiement à la livraison.
 
 Client : {{customer_name}}
-Commande : #{{order_number}}
 Montant : {{amount}} {{currency}}
 
-Le client a choisi de payer via un lien MaishaPay. Un email lui a ete envoye avec ce lien.
+Le client a reçu un lien de paiement en ligne valable {{expires_days}} jour(s). S'il règle à la réception, la commission de la plateforme est déduite de vos prochains paiements en ligne.
 
-Lien de paiement (valable {{expires_days}} jour(s)) :
-{{payment_link}}
+Voir la commande : {{site_url}}/dashboard/orders
 
-Vous recevrez une confirmation des que le paiement sera effectue.
-
-L'equipe Multi
+L'équipe {{brand_name}}
+{{site_url}}

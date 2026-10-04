@@ -28,6 +28,10 @@ class Settings(BaseSettings):
 
     template_dir: Path = Field(default=BASE_DIR / "app" / "templates")
     default_locale: str = "fr"
+    # Variables communes à tous les emails (liens, pied de page)
+    brand_name: str = "Zariha"
+    site_url: str = "http://localhost:3000"
+    support_email: str = ""
 
     email_provider: str = "log"
     smtp_host: str | None = None

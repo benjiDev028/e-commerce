@@ -1,16 +1,34 @@
-<!doctype html>
-<html>
-  <body style="margin:0;background:#f6f7f9;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f7f9;padding:28px 0;">
-      <tr><td align="center">
-        <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="width:640px;max-width:94%;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;">
-          <tr><td style="background:#111827;padding:22px 28px;color:#ffffff;"><div style="font-size:22px;font-weight:700;">Multi</div><div style="font-size:13px;color:#d1d5db;margin-top:4px;">Demande de boutique</div></td></tr>
-          <tr><td style="padding:34px 28px 12px;"><h1 style="margin:0 0 10px;font-size:24px;color:#111827;">Votre demande de boutique a ete refusee</h1><p style="margin:0;font-size:15px;line-height:1.6;color:#4b5563;">Bonjour {{owner_name}}, votre demande d'ouverture de la boutique {{shop_name}} n'a pas ete approuvee.</p></td></tr>
-          {{#admin_notes}}<tr><td style="padding:0 28px 32px;"><p style="margin:0;padding:14px 16px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:14px;line-height:1.5;color:#991b1b;">Motif: {{admin_notes}}</p></td></tr>{{/admin_notes}}
-          {{^admin_notes}}<tr><td style="padding:0 28px 32px;"><p style="margin:0;padding:14px 16px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:14px;line-height:1.5;color:#991b1b;">Votre demande n'a pas pu etre acceptee. Vous pouvez l'amender et soumettre une nouvelle demande.</p></td></tr>{{/admin_notes}}
-          <tr><td style="padding:18px 28px;background:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">Boutique: {{shop_name}}</td></tr>
-        </table>
-      </td></tr>
-    </table>
-  </body>
-</html>
+{{> layout_start}}
+                  <tr>
+                    <td style="padding:0;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F5F1EB;font-size:1px;line-height:1px;">Votre candidature pour {{shop_name}} n'a pas été retenue.</div>
+
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:36px 40px 18px;">
+<div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#C26840;font-weight:600;margin:0 0 10px;">Candidature</div>
+<h1 class="z-h1" style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:500;color:#1C1917;">Votre candidature n'a pas été retenue</h1>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;">Bonjour {{owner_name}}, après examen, nous ne pouvons pas valider la boutique <strong>{{shop_name}}</strong> pour le moment.</p>
+                    </td>
+                  </tr>
+{{#admin_notes}}                  <tr>
+                    <td class="z-pad" style="padding:4px 40px 22px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #EAE4DC;"><tr><td colspan="2" style="padding:12px 18px;background:#FAF7F3;border-bottom:1px solid #EAE4DC;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#78716C;font-weight:600;">Motif</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Commentaire de l'équipe</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">{{admin_notes}}</td></tr></table>
+                    </td>
+                  </tr>
+{{/admin_notes}}                  <tr>
+                    <td class="z-pad" style="padding:0 40px 22px;">
+<div style="padding:14px 16px;background:#FDF7F3;border:1px solid #F0DDD1;font-size:13px;line-height:1.6;color:#A55330;">Vous pouvez corriger votre dossier et déposer une nouvelle candidature à tout moment. Votre pièce d'identité a été supprimée de nos systèmes.</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:6px 40px 22px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#C26840" style="background:#C26840;"><a href="{{site_url}}/onboarding" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Déposer une nouvelle candidature</a></td></tr></table>
+                    </td>
+                  </tr>
+{{> layout_end}}

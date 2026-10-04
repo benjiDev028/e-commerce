@@ -406,6 +406,9 @@ services:
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
+      # Emails : nom d'expéditeur et liens des boutons (à passer en https://<domaine>)
+      SMTP_FROM_NAME: Zariha
+      SITE_URL: http://217.77.6.90:9005
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "127.0.0.1:9007:9005"

@@ -1,17 +1,34 @@
-<!doctype html>
-<html>
-  <body style="margin:0;background:#f6f7f9;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f7f9;padding:28px 0;">
-      <tr><td align="center">
-        <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="width:640px;max-width:94%;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;">
-          <tr><td style="background:#111827;padding:22px 28px;color:#ffffff;"><div style="font-size:22px;font-weight:700;">Multi</div><div style="font-size:13px;color:#d1d5db;margin-top:4px;">Statut du compte</div></td></tr>
-          <tr><td style="padding:34px 28px 18px;"><h1 style="margin:0 0 10px;font-size:24px;color:#111827;">Statut de votre compte mis a jour</h1><p style="margin:0;font-size:15px;line-height:1.6;color:#4b5563;">Bonjour {{first_name}}, une modification vient d'etre appliquee a votre compte.</p></td></tr>
-          <tr><td style="padding:0 28px 20px;"><div style="display:inline-block;padding:9px 14px;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:14px;font-weight:700;">{{status_label}}</div></td></tr>
-          {{#is_active}}<tr><td style="padding:0 28px 32px;"><p style="margin:0;padding:14px 16px;background:#ecfdf5;border:1px solid #bbf7d0;border-radius:8px;font-size:14px;line-height:1.5;color:#166534;">Votre compte est active. Vous pouvez maintenant vous connecter et utiliser votre espace.</p></td></tr>{{/is_active}}
-          {{^is_active}}<tr><td style="padding:0 28px 32px;"><p style="margin:0;padding:14px 16px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;font-size:14px;line-height:1.5;color:#9a3412;">Votre compte est desactive. Certaines fonctionnalites peuvent etre indisponibles.</p></td></tr>{{/is_active}}
-          <tr><td style="padding:18px 28px;background:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">Si vous n'attendiez pas cette modification, contactez le support.</td></tr>
-        </table>
-      </td></tr>
-    </table>
-  </body>
-</html>
+{{> layout_start}}
+                  <tr>
+                    <td style="padding:0;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F5F1EB;font-size:1px;line-height:1px;">Le statut de votre compte {{brand_name}} a changé.</div>
+
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:36px 40px 18px;">
+<div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#C26840;font-weight:600;margin:0 0 10px;">Votre compte</div>
+<h1 class="z-h1" style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:500;color:#1C1917;">{{#is_active}}Votre compte est actif{{/is_active}}{{^is_active}}Votre compte est désactivé{{/is_active}}</h1>
+                    </td>
+                  </tr>
+{{#is_active}}                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;">Bonjour {{first_name}}, votre compte est de nouveau actif. Vous pouvez vous connecter et utiliser votre espace normalement.</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:6px 40px 22px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#C26840" style="background:#C26840;"><a href="{{site_url}}/login" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Me connecter</a></td></tr></table>
+                    </td>
+                  </tr>
+{{/is_active}}{{^is_active}}                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;">Bonjour {{first_name}}, votre compte a été désactivé. Vous ne pouvez plus vous connecter pour le moment.</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 22px;">
+<div style="padding:14px 16px;background:#FDF6E9;border:1px solid #F1DDB5;font-size:13px;line-height:1.6;color:#8A5A12;">Si vous pensez qu'il s'agit d'une erreur, contactez le support{{#support_email}} à {{support_email}}{{/support_email}} en indiquant l'adresse de votre compte.</div>
+                    </td>
+                  </tr>
+{{/is_active}}{{> layout_end}}

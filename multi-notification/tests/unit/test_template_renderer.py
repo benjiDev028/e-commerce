@@ -67,12 +67,12 @@ def test_renders_order_created_with_items():
 
     assert "ABC123" in subject
     assert "T-shirt - Noir / M" in text
-    assert "Couleur: Noir" in text
+    assert "Couleur : Noir" in text
     assert "vendeur@example.com" in text
     assert "+1 514 555 0101" in text
     assert html is not None
     assert "T-shirt - Noir / M" in html
-    assert "Couleur: Noir" in html
+    assert "Couleur : Noir" in html
     assert "vendeur@example.com" in html
     assert "http://localhost:9002/uploads/tshirt.jpg" in html
 

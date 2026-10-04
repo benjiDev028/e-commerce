@@ -1,5 +1,7 @@
 Bonjour {{first_name}},
 
-Le role de votre compte a ete mis a jour.
+Le rôle de votre compte vient d'être mis à jour : {{#is_admin}}Administrateur{{/is_admin}}{{#is_owner}}Vendeur{{/is_owner}}{{^is_admin}}{{^is_owner}}Client{{/is_owner}}{{/is_admin}}.
+Reconnectez-vous pour que le changement soit pris en compte.
 
-Role actuel: {{role}}
+L'équipe {{brand_name}}
+{{site_url}}
