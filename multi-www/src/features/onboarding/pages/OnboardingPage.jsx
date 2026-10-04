@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Store, ArrowRight, ArrowLeft, CheckCircle, Clock, XCircle, Mail, ShieldCheck, FileText } from "lucide-react";
+import { Store, ArrowRight, ArrowLeft, CheckCircle, Clock, XCircle, Mail, ShieldCheck, FileText, X } from "lucide-react";
 import { shopApplicationApi } from "../../../lib/api/shop_application.api";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { useAuthStore } from "../../../store/authStore";
@@ -622,14 +622,34 @@ export default function OnboardingPage() {
   const emailUnverified = user && !user.email_verified;
   const showForm = !isSuccess && !pendingApplication && !rejectedApplication && !approvedApplication && !emailUnverified;
 
+  // Saisie en cours (pièces d'identité comprises) : perdue si on quitte.
+  const hasDraft = Object.values(formData).some((v) => (Array.isArray(v) ? v.length > 0 : Boolean(v)));
+
+  const leave = () => {
+    if (showForm && hasDraft && !window.confirm("Quitter la candidature ? Les informations saisies seront perdues.")) return;
+    navigate(ROUTES.HOME);
+  };
+
   return (
     <div className="min-h-screen bg-stone-50 flex flex-col">
       {/* Header */}
-      <header className="bg-white border-b border-stone-100 px-6 h-16 flex items-center justify-between">
-        <OnboardingBrand />
-        <span className="text-xs text-stone-400 tracking-wide">
-          Candidature boutique
-        </span>
+      <header className="bg-white border-b border-stone-100 px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <Link to={ROUTES.HOME} onClick={(e) => { e.preventDefault(); leave(); }} aria-label="Retour à l'accueil">
+          <OnboardingBrand />
+        </Link>
+        <div className="flex items-center gap-4">
+          <span className="text-xs text-stone-400 tracking-wide hidden sm:inline">
+            Candidature boutique
+          </span>
+          <button
+            type="button"
+            onClick={leave}
+            className="flex items-center gap-1.5 text-xs text-stone-500 hover:text-stone-900 border border-stone-200 hover:border-stone-400 px-3 py-1.5 transition-colors"
+          >
+            <X size={13} strokeWidth={1.5} />
+            Quitter
+          </button>
+        </div>
       </header>
 
       {/* Stepper */}
@@ -672,6 +692,9 @@ export default function OnboardingPage() {
                 <span className="font-medium text-stone-700">"{pendingApplication.shop_name}"</span>{" "}
                 est en cours d'examen. Nous vous contacterons sous 48h.
               </p>
+              <Link to={ROUTES.HOME} className="inline-block mt-6 text-xs text-stone-500 hover:text-stone-900 underline underline-offset-2">
+                Retour à l'accueil
+              </Link>
             </div>
           ) : rejectedApplication && !isSuccess ? (
             <div className="bg-white border border-stone-100 p-10 text-center">
@@ -695,6 +718,9 @@ export default function OnboardingPage() {
               >
                 Refaire une demande
               </button>
+              <Link to={ROUTES.HOME} className="inline-block mt-6 text-xs text-stone-500 hover:text-stone-900 underline underline-offset-2">
+                Retour à l'accueil
+              </Link>
             </div>
           ) : isSuccess ? (
             /* Succès */
@@ -707,6 +733,9 @@ export default function OnboardingPage() {
                 L'équipe examinera votre dossier sous 48h.<br />
                 Vous recevrez un email dès qu'il sera traité.
               </p>
+              <Link to={ROUTES.HOME} className="inline-block mt-6 text-xs text-stone-500 hover:text-stone-900 underline underline-offset-2">
+                Retour à l'accueil
+              </Link>
             </div>
           ) : emailUnverified ? (
             <div className="bg-white border border-stone-100 p-10 text-center">
@@ -724,6 +753,9 @@ export default function OnboardingPage() {
               >
                 Recevoir mon code de vérification
               </button>
+              <Link to={ROUTES.HOME} className="inline-block mt-6 text-xs text-stone-500 hover:text-stone-900 underline underline-offset-2">
+                Retour à l'accueil
+              </Link>
             </div>
           ) : (
             /* Formulaire multi-étapes */

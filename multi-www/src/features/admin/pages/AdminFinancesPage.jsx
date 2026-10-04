@@ -17,6 +17,13 @@ import Modal from "../../../components/ui/Modal";
 const CURRENCY = "USD";
 const LIMIT = 20;
 
+const TX_STATUS_LABEL = {
+  pending: "Bloqué",
+  available: "Disponible",
+  cancelled: "Annulé (à rembourser)",
+  cash: "Espèces",
+};
+
 // ─── Composants ───────────────────────────────────────────────────────────────
 
 function KpiCard({ icon: Icon, label, value, sub, highlight, alert }) {
@@ -101,49 +108,63 @@ function ReviewModal({ payout, decision, onConfirm, onCancel, isPending }) {
   );
 }
 
+const SETTING_FIELDS = [
+  { key: "platform_commission_pct", label: "Commission plateforme (%)", max: 50, step: "0.01",
+    hint: "Payée par la boutique. 0 % possible pour attirer des vendeurs." },
+  { key: "maishapay_fee_pct", label: "Frais de paiement MaishaPay (%)", max: 20, step: "0.01",
+    hint: "Selon votre contrat MaishaPay ; déduits du net de la boutique." },
+  { key: "payout_hold_days", label: "Blocage après livraison (jours)", max: 60, step: "1",
+    hint: "Délai de réclamation avant que l'argent soit retirable." },
+  { key: "min_payout_amount", label: "Retrait minimum ($)", max: 10000, step: "0.01",
+    hint: "Montant minimum d'une demande de versement." },
+];
+
 function SettingsModal({ current, onConfirm, onCancel, isPending }) {
-  const [commission, setCommission] = useState(String(Number(current.platform_commission_pct)));
-  const [fee, setFee] = useState(String(Number(current.maishapay_fee_pct)));
-  const c = Number(commission);
-  const f = Number(fee);
-  const error =
-    commission === "" || fee === "" || Number.isNaN(c) || Number.isNaN(f) ? "Valeurs requises"
-    : c < 0 || c > 50 || f < 0 || f > 50 ? "Les taux doivent être entre 0 et 50 %"
-    : f > c ? "Les frais MaishaPay ne peuvent pas dépasser la commission"
-    : null;
-  const unchanged = c === Number(current.platform_commission_pct) && f === Number(current.maishapay_fee_pct);
+  const [form, setForm] = useState(() =>
+    Object.fromEntries(SETTING_FIELDS.map((f) => [f.key, String(Number(current[f.key]))]))
+  );
+  const values = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, Number(v)]));
+  const error = SETTING_FIELDS.map((f) => {
+    const raw = form[f.key];
+    const v = values[f.key];
+    if (raw === "" || Number.isNaN(v)) return `${f.label} : valeur requise`;
+    if (v < 0 || v > f.max) return `${f.label} : entre 0 et ${f.max}`;
+    if (f.key === "payout_hold_days" && !Number.isInteger(v)) return "Le blocage se compte en jours entiers";
+    return null;
+  }).find(Boolean) ?? null;
+  const unchanged = SETTING_FIELDS.every((f) => values[f.key] === Number(current[f.key]));
+  const c = values.platform_commission_pct;
+  const fee = values.maishapay_fee_pct;
 
   return (
-    <Modal title="Modifier les taux" onClose={onCancel} size="sm">
+    <Modal title="Modifier les réglages" onClose={onCancel} size="sm">
       <div className="p-6 flex flex-col gap-4">
-        <h3 className="text-sm font-semibold text-stone-900">Modifier les taux</h3>
+        <h3 className="text-sm font-semibold text-stone-900">Modifier les réglages</h3>
         <p className="text-xs text-stone-500">
-          S'applique uniquement aux <strong>prochains paiements</strong>. Les transactions passées gardent leur taux.
+          Les taux s'appliquent aux <strong>prochains paiements</strong> ; les transactions passées gardent les leurs.
         </p>
-        {[
-          ["Commission plateforme (%)", commission, setCommission],
-          ["Frais MaishaPay (%)", fee, setFee],
-        ].map(([label, value, set]) => (
-          <label key={label} className="flex flex-col gap-1.5 text-xs text-stone-600">
-            {label}
+        {SETTING_FIELDS.map((f) => (
+          <label key={f.key} className="flex flex-col gap-1 text-xs text-stone-600">
+            {f.label}
             <input
-              type="number" min="0" max="50" step="0.01"
-              value={value}
-              onChange={(e) => set(e.target.value)}
+              type="number" min="0" max={f.max} step={f.step}
+              value={form[f.key]}
+              onChange={(e) => setForm((p) => ({ ...p, [f.key]: e.target.value }))}
               className="border border-stone-200 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:border-stone-400"
             />
+            <span className="text-[11px] text-stone-400">{f.hint}</span>
           </label>
         ))}
         {!error && (
           <p className="text-xs text-stone-500">
-            Sur 100 $ : la boutique reçoit <strong className="text-stone-900">{(100 - c).toFixed(2)} $</strong>,
-            la plateforme garde <strong className="text-stone-900">{(c - f).toFixed(2)} $</strong> net.
+            Paiement en ligne de 100 $ : la boutique reçoit <strong className="text-stone-900">{(100 - c - fee).toFixed(2)} $</strong>,
+            la plateforme garde <strong className="text-stone-900">{c.toFixed(2)} $</strong>, MaishaPay {fee.toFixed(2)} $.
           </p>
         )}
         {error && <p className="text-xs text-red-600">{error}</p>}
         <div className="flex items-center gap-3">
           <button
-            onClick={() => onConfirm({ platform_commission_pct: c, maishapay_fee_pct: f })}
+            onClick={() => onConfirm(values)}
             disabled={!!error || unchanged || isPending}
             className="bg-stone-900 text-white text-xs px-4 py-2 hover:bg-stone-700 transition-colors disabled:opacity-40"
           >
@@ -196,7 +217,7 @@ export default function AdminFinancesPage() {
   const settingsMutation = useMutation({
     mutationFn: adminFinanceApi.updateSettings,
     onSuccess: () => {
-      toast.success("Taux mis à jour");
+      toast.success("Réglages mis à jour");
       setEditSettings(false);
       qc.invalidateQueries({ queryKey: ["admin-finance-settings"] });
     },
@@ -292,11 +313,13 @@ export default function AdminFinancesPage() {
             <Percent size={14} strokeWidth={1.5} className="text-stone-500" />
           </div>
           <div>
-            <h2 className="text-sm font-medium text-stone-900">Commission plateforme</h2>
+            <h2 className="text-sm font-medium text-stone-900">Réglages financiers</h2>
             <p className="text-xs text-stone-400 mt-0.5">
               {rates
                 ? <>Commission <strong className="text-stone-900">{Number(rates.platform_commission_pct)} %</strong>
-                    {" · "}frais MaishaPay <strong className="text-stone-900">{Number(rates.maishapay_fee_pct)} %</strong>
+                    {" · "}frais de paiement <strong className="text-stone-900">{Number(rates.maishapay_fee_pct)} %</strong>
+                    {" · "}blocage <strong className="text-stone-900">{rates.payout_hold_days} j</strong>
+                    {" · "}retrait min. <strong className="text-stone-900">{fmt(rates.min_payout_amount)}</strong>
                     {rates.updated_at && <> · modifié le {formatShortDate(rates.updated_at)}</>}</>
                 : "Chargement…"}
             </p>
@@ -390,14 +413,14 @@ export default function AdminFinancesPage() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-stone-100 bg-stone-50">
-              {["Date", "Boutique", "Commande", "Montant brut", "Taux · Commission", "Net owner"].map((h) => (
+              {["Date", "Boutique", "Commande", "Montant brut", "Taux · Commission", "Net owner", "Statut"].map((h) => (
                 <th key={h} className="text-left text-xs font-medium text-stone-500 px-5 py-3">{h}</th>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-50">
             {txLoading ? (
-              <TableSkeleton rows={5} cols={6} />
+              <TableSkeleton rows={5} cols={7} />
             ) : transactions.map((t) => (
               <tr key={t.id} className="hover:bg-stone-50 transition-colors">
                 <td className="px-5 py-3.5 text-xs text-stone-500">{formatShortDate(t.created_at)}</td>
@@ -418,7 +441,15 @@ export default function AdminFinancesPage() {
                 <td className="px-5 py-3.5 text-xs text-stone-500">
                   {Number(t.platform_fee_pct)}% · <span className="text-red-600">−{formatPrice(Number(t.platform_fee_amount), t.currency)}</span>
                 </td>
-                <td className="px-5 py-3.5 text-xs font-medium text-green-700">{formatPrice(Number(t.tenant_net_amount), t.currency)}</td>
+                <td className="px-5 py-3.5 text-xs font-medium text-green-700">
+                  {t.collection === "cash" ? "—" : formatPrice(Number(t.tenant_net_amount), t.currency)}
+                </td>
+                <td className="px-5 py-3.5 text-xs text-stone-600">
+                  {TX_STATUS_LABEL[t.status] ?? t.status}
+                  {t.status === "pending" && t.release_at && (
+                    <span className="block text-[10px] text-stone-400">→ {formatShortDate(t.release_at)}</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

@@ -69,6 +69,8 @@ class Settings(BaseSettings):
     # ----------------------
     PLATFORM_COMMISSION_PCT: float = 8.0
     MAISHAPAY_FEE_PCT: float = 3.0
+    # Fréquence du règlement (déblocage des fonds, paiements en espèces)
+    SETTLEMENT_INTERVAL_SECONDS: int = 600
 
     # ----------------------
     # CORS

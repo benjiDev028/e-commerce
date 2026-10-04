@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class PaymentInitiateRequest(BaseModel):
@@ -19,18 +19,33 @@ class PaymentInitiateRequest(BaseModel):
     phone_number: Optional[str] = None
     operator: Optional[str] = None   # "mpesa", "mtn", "orange"...
     card_type: Optional[str] = None  # "visa" | "mastercard"
-    # Données carte PAY_NOW (v3) — jamais persistées en DB.
-    card_number: Optional[str] = None
-    card_holder: Optional[str] = None
-    card_expiry_month: Optional[str] = None
-    card_expiry_year: Optional[str] = None
-    card_cvv: Optional[str] = None
     customer_email: Optional[str] = None  # pour envoyer le lien par email (PAY_ON_DELIVERY)
     customer_name: Optional[str] = None
     # Adresse du client — requise par la v3 (carte) dans `order`.
     customer_address: Optional[str] = None
     customer_city: Optional[str] = None
     order_code: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_card_data(cls, data):
+        # La carte se saisit uniquement sur la page MaishaPay (v3) : un PAN, un
+        # CVV ou une date d'expiration ne doivent jamais transiter par nos API.
+        if isinstance(data, dict):
+            forbidden = {"card_number", "card_cvv", "card_holder", "card_expiry_month", "card_expiry_year"}
+            if forbidden & {k for k, v in data.items() if v not in (None, "")}:
+                raise ValueError("Les données de carte se saisissent uniquement sur la page MaishaPay")
+        return data
+
+
+class PaymentReturnStatus(BaseModel):
+    """Statut minimal affiché au retour de MaishaPay (accès sans compte)."""
+    payment_id: UUID
+    status: str
+    payment_method: str
+    order_code: Optional[str] = None
+    amount: Decimal
+    currency: str
 
 
 class PaymentRead(BaseModel):

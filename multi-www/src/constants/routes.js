@@ -25,6 +25,8 @@ export const ROUTES = {
   CART: "/cart",
   CHECKOUT: "/checkout",
   PAYMENT: (token) => `/paiement/${token}`,
+  PAYMENT_RETURN: (paymentId) => `/paiement/retour/${paymentId}`,
+  GUEST_ORDER_TRACKING: "/orders/track",
 
   // Espace personnel
   ACCOUNT: "/account",

@@ -2,9 +2,8 @@
 Events RabbitMQ pour multi-payment.
 
 Publisher : publie payment.completed / payment.failed / payment.expired
-Consumers :
-  - order.delivered → marque les paiements PAY_ON_DELIVERY comme PAID
-  - payment.completed → alimente la finance (PlatformTransaction + solde tenant)
+Consumer : payment.completed → alimente la finance (PlatformTransaction + solde tenant)
+Tâche de fond : règlement des boutiques (voir services/settlement_service.py)
 """
 import asyncio
 import json
@@ -106,101 +105,24 @@ async def publish_event(event_type: str, payload: dict) -> None:
         _publisher_connection = None
 
 
-# ─── Consumer ────────────────────────────────────────────────────────────────
+# ─── Règlement des boutiques (sondage) ───────────────────────────────────────
+# Order ne publie pas order.delivered sur RabbitMQ : l'ancien consumer ne
+# recevait rien. Le règlement interroge l'état des commandes à intervalle fixe.
 
-async def _consume_order_events() -> None:
-    """
-    Consomme les events order.delivered depuis RabbitMQ.
-    Pour les paiements PAY_ON_DELIVERY, marque automatiquement PAID à la livraison.
-    Reconnexion automatique toutes les 5s si RabbitMQ est indisponible.
-    """
-    if not settings.RABBITMQ_URL:
-        logger.warning("RABBITMQ_URL non défini — consumer order.delivered désactivé")
-        return
+async def _settlement_loop() -> None:
+    from app.db.database import async_session
+    from app.services.settlement_service import SettlementService
 
     while True:
         try:
-            import aio_pika
-            from sqlalchemy.ext.asyncio import AsyncSession
-            from app.db.database import async_session
-            from app.services.payment_service import PaymentService
-
-            connection = await aio_pika.connect_robust(settings.RABBITMQ_URL)
-            logger.info("Consumer order.delivered connecté à RabbitMQ")
-
-            async with connection:
-                channel = await connection.channel()
-                await channel.set_qos(prefetch_count=10)
-
-                exchange = await channel.declare_exchange(
-                    "notifications",
-                    aio_pika.ExchangeType.TOPIC,
-                    durable=True,
-                )
-
-                queue = await channel.declare_queue(
-                    "payment_order_delivered",
-                    durable=True,
-                )
-                await queue.bind(exchange, routing_key="order.delivered")
-
-                async with queue.iterator() as messages:
-                    async for message in messages:
-                        async with message.process():
-                            try:
-                                data = json.loads(message.body)
-                                await _handle_order_delivered(data, async_session, PaymentService)
-                            except Exception as e:
-                                logger.error(f"Erreur traitement message order.delivered: {e}")
-
+            async with async_session() as db:
+                await SettlementService(db).run_cycle()
         except asyncio.CancelledError:
-            logger.info("Consumer order.delivered arrêté")
+            logger.info("Règlement arrêté")
             return
         except Exception as e:
-            logger.warning(f"Consumer order.delivered déconnecté: {e} — reconnexion dans 5s")
-            await asyncio.sleep(5)
-
-
-async def _handle_order_delivered(
-    data: dict,
-    session_factory,
-    service_cls,
-) -> None:
-    """
-    Quand une commande PAY_ON_DELIVERY est livrée :
-    - Marque le paiement comme PAID (collecte cash présumée)
-    - Publie payment.completed
-    """
-    order_id = data.get("order_id") or data.get("payload", {}).get("order_id")
-    if not order_id:
-        logger.warning(f"order.delivered sans order_id: {data}")
-        return
-
-    async with session_factory() as db:
-        service = service_cls(db)
-        payment = await service.repository.get_by_order_id(str(order_id))
-        if not payment:
-            logger.info(f"Aucun paiement trouvé pour order_id={order_id} — ignoré")
-            return
-
-        if payment.payment_timing != "PAY_ON_DELIVERY":
-            return
-
-        if payment.status in ("PAID", "FAILED", "EXPIRED"):
-            return
-
-        await service.repository.update_status(payment, "PAID")
-        logger.info(f"Paiement PAY_ON_DELIVERY marqué PAID order_id={order_id}")
-
-        await publish_event(
-            "payment.completed",
-            {
-                "order_id": str(order_id),
-                "payment_id": str(payment.id),
-                "amount": str(payment.amount),
-                "currency": payment.currency,
-            },
-        )
+            logger.error(f"Cycle de règlement en échec: {e}")
+        await asyncio.sleep(settings.SETTLEMENT_INTERVAL_SECONDS)
 
 
 # ─── Consumer finance: payment.completed ─────────────────────────────────────
@@ -294,9 +216,9 @@ async def _consume_payment_completed_events() -> None:
 
 def start_consumer() -> None:
     global _consumer_task, _finance_consumer_task
-    _consumer_task = asyncio.create_task(_consume_order_events())
+    _consumer_task = asyncio.create_task(_settlement_loop())
     _finance_consumer_task = asyncio.create_task(_consume_payment_completed_events())
-    logger.info("Consumers order.delivered + finance démarrés")
+    logger.info("Règlement + consumer finance démarrés")
 
 
 async def stop_consumer() -> None:
@@ -308,4 +230,4 @@ async def stop_consumer() -> None:
                 await task
             except asyncio.CancelledError:
                 pass
-    logger.info("Consumer order.delivered arrêté")
+    logger.info("Règlement + consumer finance arrêtés")

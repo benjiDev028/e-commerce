@@ -13,12 +13,17 @@ def utc_now() -> datetime:
 
 class PlatformTransaction(Base):
     """
-    Enregistre la décomposition financière de chaque paiement confirmé.
-    gross_amount = ce que le client a payé
-    platform_fee = 8% (commision plateforme brute)
-    maishapay_fee = 3.5% (frais absorbés par la plateforme)
-    platform_net  = 4.5% (bénéfice réel de la plateforme)
-    tenant_net    = 92% (montant reversé au tenant)
+    Décomposition financière d'un paiement confirmé (taux figés au paiement).
+    gross_amount  = ce que le client a payé
+    platform_fee  = commission plateforme (à la charge de la boutique)
+    maishapay_fee = frais de paiement (à la charge de la boutique ; 0 en espèces)
+    platform_net  = platform_fee
+    tenant_net    = gross - platform_fee - maishapay_fee
+
+    collection : "online" (MaishaPay, fonds détenus par la plateforme) ou
+    "cash" (payé à la livraison, encaissé par la boutique → commission due).
+    status (online) : pending → available (livraison + délai) | cancelled.
+    status (cash)   : cash.
     """
     __tablename__ = "platform_transactions"
     __table_args__ = (
@@ -28,6 +33,7 @@ class PlatformTransaction(Base):
         # comptage si RabbitMQ re-livre le message (race sur redeliver).
         Index("ix_pt_payment_id", "payment_id", unique=True),
         Index("ix_pt_status_created", "status", "created_at"),
+        Index("ix_pt_status_release", "status", "release_at"),
     )
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -47,8 +53,10 @@ class PlatformTransaction(Base):
     platform_net_amount = Column(Numeric(12, 2), nullable=False)
     tenant_net_amount = Column(Numeric(12, 2), nullable=False)
 
-    # pending → available (après délai de sécurité) → settled (payout effectué) | refunded
-    status = Column(String(16), nullable=False, server_default="available")
+    status = Column(String(16), nullable=False, server_default="pending")
+    collection = Column(String(16), nullable=False, server_default="online")
+    # Déblocage prévu : livraison + délai (null tant que non livrée).
+    release_at = Column(DateTime(timezone=True), nullable=True)
 
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     settled_at = Column(DateTime(timezone=True), nullable=True)

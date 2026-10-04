@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { TrendingUp, Clock, Wallet, ArrowRight, ExternalLink, Send } from "lucide-react";
+import { TrendingUp, Clock, Wallet, ArrowRight, ExternalLink, Send, Lock, AlertTriangle } from "lucide-react";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
@@ -11,6 +11,13 @@ import { financeApi } from "../../../lib/api/finance.api";
 import Modal from "../../../components/ui/Modal";
 
 const LIMIT = 20;
+
+const TX_STATUS = {
+  pending:   { label: "Bloqué",     cls: "bg-amber-50 text-amber-700" },
+  available: { label: "Disponible", cls: "bg-green-50 text-green-700" },
+  cancelled: { label: "Annulé",     cls: "bg-red-50 text-red-700" },
+  cash:      { label: "Espèces",    cls: "bg-stone-100 text-stone-600" },
+};
 
 const PAYOUT_STATUS = {
   pending:   { label: "En attente", cls: "bg-amber-50 text-amber-700" },
@@ -45,11 +52,11 @@ function formatShortDate(iso) {
   });
 }
 
-function PayoutModal({ available, currency, onClose, onSubmit, isPending }) {
+function PayoutModal({ available, minimum, currency, onClose, onSubmit, isPending }) {
   const [amount, setAmount] = useState(String(available));
   const [phone, setPhone] = useState("");
   const value = Number(amount);
-  const valid = value > 0 && value <= available && phone.trim().length >= 8;
+  const valid = value >= minimum && value > 0 && value <= available && phone.trim().length >= 8;
 
   return (
     <Modal title="Demander un versement" onClose={onClose} size="sm">
@@ -57,7 +64,8 @@ function PayoutModal({ available, currency, onClose, onSubmit, isPending }) {
         <h3 className="text-sm font-semibold text-stone-900">Demander un versement</h3>
         <p className="text-xs text-stone-500">
           Disponible : <strong className="text-stone-900">{formatPrice(available, currency)}</strong>.
-          Le montant est réservé dès la demande, puis versé par Mobile Money après validation.
+          Minimum {formatPrice(minimum, currency)}. Le montant est réservé dès la demande, puis versé
+          par Mobile Money après validation.
         </p>
         <label className="flex flex-col gap-1.5 text-xs text-stone-600">
           Montant ({currency})
@@ -149,7 +157,10 @@ export default function DashboardFinancesPage() {
   const payouts      = payoutData?.data ?? [];
   const pending      = payouts.filter((p) => p.status === "pending");
   const pendingTotal = pending.reduce((sum, p) => sum + Number(p.amount), 0);
-  const commissionPct = commission ? Number(commission.platform_commission_pct) : null;
+  const blocked       = Number(balance?.pending_amount ?? 0);
+  const commissionDue = Number(balance?.commission_due ?? 0);
+  const minimum       = Number(commission?.min_payout_amount ?? 0);
+  const holdDays      = commission?.payout_hold_days;
   const fmt = (v) => (balanceLoading || !tenantId ? "—" : formatPrice(v, currency));
 
   return (
@@ -171,8 +182,12 @@ export default function DashboardFinancesPage() {
           </button>
           <button
             onClick={() => setShowPayout(true)}
-            disabled={available <= 0 || pending.length > 0}
-            title={pending.length > 0 ? "Une demande est déjà en attente" : undefined}
+            disabled={available < Math.max(minimum, 0.01) || pending.length > 0}
+            title={
+              pending.length > 0 ? "Une demande est déjà en attente"
+              : available < minimum ? `Minimum de retrait : ${formatPrice(minimum, currency)}`
+              : undefined
+            }
             className="flex items-center gap-2 bg-stone-900 text-white px-4 py-2.5 text-xs font-medium hover:bg-stone-700 transition-colors disabled:opacity-40"
           >
             <Send size={12} strokeWidth={1.5} />
@@ -182,22 +197,44 @@ export default function DashboardFinancesPage() {
       </div>
 
       {/* KPI cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <KpiCard icon={Wallet}     label="Solde disponible" value={fmt(available)}    sub="Versable" highlight />
-        <KpiCard icon={Clock}      label="En attente"       value={fmt(pendingTotal)} sub={pending.length ? "Versement en cours de validation" : "Aucune demande en cours"} />
-        <KpiCard icon={TrendingUp} label="Total gagné"      value={fmt(totalEarned)}  sub="Net de commission, depuis l'ouverture" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiCard icon={Wallet} label="Disponible" value={fmt(available)} sub="Retirable maintenant" highlight />
+        <KpiCard icon={Lock} label="Bloqué" value={fmt(blocked)}
+          sub={holdDays != null ? `Disponible ${holdDays} j après la livraison` : "Disponible après la livraison"} />
+        <KpiCard icon={Clock} label="Versement en cours" value={fmt(pendingTotal)}
+          sub={pending.length ? "En cours de validation" : "Aucune demande en cours"} />
+        <KpiCard icon={TrendingUp} label="Total gagné" value={fmt(totalEarned)} sub="Net, depuis l'ouverture" />
       </div>
 
-      {/* Commission */}
-      <div className="bg-white border border-stone-100 p-6 flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-sm font-medium text-stone-900">Commission plateforme</h2>
-          <p className="text-xs text-stone-400 mt-1">
-            Prélevée sur chaque paiement reçu. Le reste est crédité sur votre solde.
+      {commissionDue > 0 && (
+        <div className="flex items-start gap-3 border border-amber-200 bg-amber-50 px-5 py-4">
+          <AlertTriangle size={16} strokeWidth={1.5} className="text-amber-600 mt-0.5 shrink-0" />
+          <p className="text-sm text-amber-800">
+            <strong>{formatPrice(commissionDue, currency)}</strong> de commissions dues sur des commandes payées
+            en espèces à la livraison. Ce montant est déduit automatiquement de vos prochains paiements en ligne.
           </p>
         </div>
-        <p className="text-2xl font-light text-stone-900">
-          {commissionPct != null ? `${commissionPct} %` : "—"}
+      )}
+
+      {/* Conditions */}
+      <div className="bg-white border border-stone-100 p-6">
+        <h2 className="text-sm font-medium text-stone-900 mb-4">Vos conditions</h2>
+        {commission ? (
+          <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+            <div><dt className="text-xs text-stone-400">Commission plateforme</dt>
+              <dd className="text-xl font-light text-stone-900">{Number(commission.platform_commission_pct)} %</dd></div>
+            <div><dt className="text-xs text-stone-400">Frais de paiement en ligne</dt>
+              <dd className="text-xl font-light text-stone-900">{Number(commission.maishapay_fee_pct)} %</dd></div>
+            <div><dt className="text-xs text-stone-400">Délai après livraison</dt>
+              <dd className="text-xl font-light text-stone-900">{commission.payout_hold_days} j</dd></div>
+            <div><dt className="text-xs text-stone-400">Retrait minimum</dt>
+              <dd className="text-xl font-light text-stone-900">{formatPrice(minimum, currency)}</dd></div>
+          </dl>
+        ) : <p className="text-xs text-stone-400">Chargement…</p>}
+        <p className="text-xs text-stone-400 mt-4 leading-relaxed">
+          Paiement en ligne : vous recevez le prix moins la commission et les frais de paiement ; l'argent est
+          bloqué jusqu'à la livraison puis {holdDays ?? "quelques"} jours (réclamations client).
+          Paiement en espèces à la livraison : vous encaissez directement, seule la commission est due.
         </p>
       </div>
 
@@ -241,7 +278,7 @@ export default function DashboardFinancesPage() {
         <table className="w-full">
           <thead>
             <tr className="border-b border-stone-50">
-              {["Date", "Commande", "Montant brut", "Commission", "Net reçu"].map((h) => (
+              {["Date", "Commande", "Montant brut", "Commission + frais", "Net", "Statut"].map((h) => (
                 <th key={h} className="text-left text-[10px] font-medium text-stone-400 uppercase tracking-wide px-6 py-3.5">{h}</th>
               ))}
             </tr>
@@ -261,9 +298,21 @@ export default function DashboardFinancesPage() {
                 </td>
                 <td className="px-6 py-3.5 text-sm text-stone-700">{formatPrice(Number(t.gross_amount), t.currency)}</td>
                 <td className="px-6 py-3.5 text-xs text-stone-500">
-                  {Number(t.platform_fee_pct)}% — {formatPrice(Number(t.platform_fee_amount), t.currency)}
+                  −{formatPrice(Number(t.platform_fee_amount) + Number(t.maishapay_fee_amount), t.currency)}
                 </td>
-                <td className="px-6 py-3.5 text-sm font-medium text-green-700">{formatPrice(Number(t.tenant_net_amount), t.currency)}</td>
+                <td className="px-6 py-3.5 text-sm font-medium text-stone-900">
+                  {t.collection === "cash" ? "—" : formatPrice(Number(t.tenant_net_amount), t.currency)}
+                </td>
+                <td className="px-6 py-3.5">
+                  <span className={cn("text-xs px-2.5 py-1 font-medium", (TX_STATUS[t.status] ?? TX_STATUS.cash).cls)}>
+                    {(TX_STATUS[t.status] ?? { label: t.status }).label}
+                  </span>
+                  {t.status === "pending" && (
+                    <p className="text-[10px] text-stone-400 mt-1">
+                      {t.release_at ? `jusqu'au ${formatShortDate(t.release_at)}` : "en attente de livraison"}
+                    </p>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -276,6 +325,7 @@ export default function DashboardFinancesPage() {
       {showPayout && (
         <PayoutModal
           available={available}
+          minimum={minimum}
           currency={currency}
           onClose={() => setShowPayout(false)}
           onSubmit={(data) => payoutMutation.mutate(data)}

@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # ─── PlatformTransaction ──────────────────────────────────────────────────────
@@ -23,7 +23,9 @@ class PlatformTransactionRead(BaseModel):
     maishapay_fee_amount: Decimal
     platform_net_amount: Decimal
     tenant_net_amount: Decimal
-    status: str
+    status: str  # pending | available | cancelled | cash
+    collection: str = "online"  # online | cash
+    release_at: Optional[datetime] = None
     created_at: datetime
     settled_at: Optional[datetime] = None
 
@@ -44,6 +46,8 @@ class TenantBalanceRead(BaseModel):
     tenant_id: int
     available_amount: Decimal
     total_earned: Decimal
+    pending_amount: Decimal = Decimal("0")
+    commission_due: Decimal = Decimal("0")
     currency: str
     updated_at: datetime
 
@@ -118,23 +122,26 @@ class DailyRevenue(BaseModel):
 # ─── PlatformSettings ─────────────────────────────────────────────────────────
 
 class CommissionRead(BaseModel):
+    """Conditions affichées à la boutique."""
     platform_commission_pct: Decimal
+    maishapay_fee_pct: Decimal
+    payout_hold_days: int
+    min_payout_amount: Decimal
 
 
 class PlatformSettingsRead(BaseModel):
     platform_commission_pct: Decimal
     maishapay_fee_pct: Decimal
+    payout_hold_days: int = 7
+    min_payout_amount: Decimal = Decimal("10")
     updated_by: Optional[str] = None
     updated_at: Optional[datetime] = None
 
 
 class PlatformSettingsUpdate(BaseModel):
+    # Commission 0 % autorisée : les frais de paiement sont à la charge de la
+    # boutique (déduits de son net), la plateforme ne perd jamais d'argent.
     platform_commission_pct: Decimal = Field(ge=0, le=50, decimal_places=2)
-    maishapay_fee_pct: Decimal = Field(ge=0, le=50, decimal_places=2)
-
-    @model_validator(mode="after")
-    def fee_not_above_commission(self):
-        # Sinon la plateforme perd de l'argent sur chaque vente.
-        if self.maishapay_fee_pct > self.platform_commission_pct:
-            raise ValueError("Les frais MaishaPay ne peuvent pas dépasser la commission plateforme")
-        return self
+    maishapay_fee_pct: Decimal = Field(ge=0, le=20, decimal_places=2)
+    payout_hold_days: int = Field(ge=0, le=60)
+    min_payout_amount: Decimal = Field(ge=0, le=10000, decimal_places=2)

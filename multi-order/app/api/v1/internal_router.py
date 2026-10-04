@@ -1,5 +1,6 @@
 """Internal endpoints — service-to-service only (clé X-Internal-Api-Key)."""
 import hmac
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -42,6 +43,8 @@ class OrderPaymentSnapshot(BaseModel):
     currency: str
     status: str
     payment_status: str
+    # Date de livraison : point de départ du délai de blocage des fonds (payment).
+    delivered_at: datetime | None = None
 
 
 @router.get("/orders/{order_id}/payment-snapshot", response_model=OrderPaymentSnapshot)
@@ -61,4 +64,13 @@ async def get_order_payment_snapshot(
         currency=order.currency,
         status=order.status,
         payment_status=order.payment_status,
+        delivered_at=_delivered_at(order),
     )
+
+
+def _delivered_at(order) -> datetime | None:
+    """Date de l'événement DELIVERED (repli : dernière mise à jour si livrée)."""
+    dates = [e.created_at for e in (order.events or []) if e.event_type == "DELIVERED" and e.created_at]
+    if dates:
+        return max(dates)
+    return order.updated_at if order.status == "DELIVERED" else None

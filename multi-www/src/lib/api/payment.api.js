@@ -5,6 +5,10 @@ function getPaiement(token) {
 }
 
 export const paymentApi = {
+  /** Statut au retour de MaishaPay (sans compte requis). */
+  getReturnStatus: (paymentId) =>
+    paymentClient.get(`/v1/payments/return/${paymentId}`).then((r) => r.data),
+
   /**
    * Initie un paiement pour une commande.
    * v2/v3 sont asynchrones : retourne status PENDING (bientôt PAYED via callback).

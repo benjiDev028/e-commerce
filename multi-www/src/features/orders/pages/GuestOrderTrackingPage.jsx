@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { Search, PackageSearch } from "lucide-react";
 import { orderApi } from "../../../lib/api/order.api";
 import { formatPrice } from "../../../utils/formatPrice";
@@ -34,7 +35,9 @@ function fmtDate(iso) {
 // order_code reçu au checkout + son email.
 
 export default function GuestOrderTrackingPage() {
-  const [orderCode, setOrderCode] = useState("");
+  const [searchParams] = useSearchParams();
+  // ?code= : pré-rempli depuis la page de retour de paiement.
+  const [orderCode, setOrderCode] = useState(searchParams.get("code") ?? "");
   const [email, setEmail] = useState("");
   const [searched, setSearched] = useState(false);
 

@@ -23,5 +23,8 @@ class PlatformSettings(Base):
     id = Column(Integer, primary_key=True)
     platform_commission_pct = Column(Numeric(5, 2), nullable=False)
     maishapay_fee_pct = Column(Numeric(5, 2), nullable=False)
+    # Jours de blocage des fonds après livraison (réclamations client).
+    payout_hold_days = Column(Integer, nullable=False, server_default="7")
+    min_payout_amount = Column(Numeric(12, 2), nullable=False, server_default="10")
     updated_by = Column(String(64), nullable=True)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
