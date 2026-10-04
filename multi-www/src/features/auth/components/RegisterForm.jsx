@@ -19,6 +19,7 @@ import {
 import { useRegister } from "../hooks/useRegister";
 import { ROUTES } from "../../../constants/routes";
 import PasswordStrength from "../../../components/Passwordstrength";
+import GoogleSignInButton from "./GoogleSignInButton";
 
 // ─── Validation Schema ────────────────────────────────────────────────────────
 const registerSchema = z
@@ -209,6 +210,8 @@ export default function RegisterForm() {
           </>
         )}
       </motion.button>
+
+      <GoogleSignInButton text="signup_with" />
 
       {/* Lien connexion */}
       <p className="auth-footer">

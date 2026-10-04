@@ -45,6 +45,7 @@ jobs:
           REACT_APP_ORDER_URL: ${{ secrets.REACT_APP_ORDER_URL }}
           REACT_APP_PAYMENT_URL: ${{ secrets.REACT_APP_PAYMENT_URL }}
           REACT_APP_GOOGLE_MAPS_API_KEY: ${{ secrets.REACT_APP_GOOGLE_MAPS_API_KEY }}
+          REACT_APP_GOOGLE_CLIENT_ID: ${{ secrets.REACT_APP_GOOGLE_CLIENT_ID }}
 
   build_and_push:
     if: github.ref == 'refs/heads/master'
@@ -81,6 +82,7 @@ jobs:
             REACT_APP_ORDER_URL=${{ secrets.REACT_APP_ORDER_URL }}
             REACT_APP_PAYMENT_URL=${{ secrets.REACT_APP_PAYMENT_URL }}
             REACT_APP_GOOGLE_MAPS_API_KEY=${{ secrets.REACT_APP_GOOGLE_MAPS_API_KEY }}
+            REACT_APP_GOOGLE_CLIENT_ID=${{ secrets.REACT_APP_GOOGLE_CLIENT_ID }}
 
   deploy:
     if: github.ref == 'refs/heads/master'

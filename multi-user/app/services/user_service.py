@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models.user import User, UserRole
 from app.repositories.user_repository import UserRepository
 from app.db.schemas.user import UserCreate
+from app.repositories.user_identity_repository import UserIdentityRepository
 from app.core.security import hash_password, verify_password
 from app.core.logging import get_logger
 from app.core.notification_client import NotificationClient, notification_event_id
@@ -19,6 +20,7 @@ logger = get_logger("user_service")
 class UserService:
     def __init__(self, db: AsyncSession):
         self.repo = UserRepository(db)
+        self.identities = UserIdentityRepository(db)
         self.notifications = NotificationClient()
 
     async def create_user(self, user_data: UserCreate) -> User:
@@ -87,6 +89,17 @@ class UserService:
 
         return created
 
+    async def get_me(self, user_id: UUID) -> dict | None:
+        """Profil + méthodes de connexion (mot de passe défini ? Google lié ?)."""
+        user = await self.repo.get_by_id(user_id)
+        if not user:
+            return None
+        return {
+            **UserRead.model_validate(user).model_dump(),
+            "has_password": bool(user.password_hash),
+            "auth_providers": await self.identities.list_providers(user.id),
+        }
+
     async def get_by_id(self, user_id: UUID) -> User | None:
         return await self.repo.get_by_id(user_id)
 
@@ -122,6 +135,12 @@ class UserService:
         user = await self.repo.get_by_id(user_id)
         if not user:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
+        if not user.password_hash:
+            # Compte créé via Google : pas d'ancien mot de passe à vérifier.
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Ce compte se connecte avec Google : utilisez « Mot de passe oublié » pour définir un mot de passe.",
+            )
         if not verify_password(data.current_password, user.password_hash):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mot de passe actuel incorrect")
         user.password_hash = hash_password(data.new_password)

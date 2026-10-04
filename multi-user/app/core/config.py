@@ -58,6 +58,12 @@ class Settings(BaseSettings):
     # Environment
     # ----------------------
     # Accepte ENVIRONMENT ou ENV (les .env de prod utilisent ENV=production)
+    # Connexion Google (Client ID OAuth « Application Web ») — vide = désactivée
+    GOOGLE_CLIENT_ID: str = ""
+    # Tolérance d'horloge (s) sur iat/exp du token Google. Garder petit en prod
+    # (serveur synchronisé NTP) ; à augmenter en dev si l'horloge Docker/WSL dérive.
+    GOOGLE_CLOCK_SKEW_SECONDS: int = 10
+
     ENVIRONMENT: str = Field(default="development", validation_alias=AliasChoices("ENVIRONMENT", "ENV"))
 
     # ----------------------

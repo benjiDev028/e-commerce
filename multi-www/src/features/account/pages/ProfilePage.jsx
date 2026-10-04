@@ -1,9 +1,12 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { User, Mail, Phone, Shield } from "lucide-react";
+import { User, Mail, Phone, Shield, KeyRound } from "lucide-react";
+import { Link } from "react-router-dom";
 import { userApi } from "../../../lib/api/user.api";
 import { useAuthStore } from "../../../store/authStore";
+import GoogleLogo from "../../../components/ui/GoogleLogo";
+import { ROUTES } from "../../../constants/routes";
 
 const ROLE_LABEL = {
   customer: "Client",
@@ -135,6 +138,30 @@ export default function ProfilePage() {
             <Mail size={13} strokeWidth={1.5} className="text-gray-400 shrink-0" />
             <span className="text-sm text-gray-500">{profile?.email}</span>
             <span className="text-[10px] text-gray-400 ml-1">(non modifiable)</span>
+          </div>
+        </Field>
+
+        <Field label="Connexion">
+          <div className="flex flex-wrap items-center gap-2">
+            {profile?.auth_providers?.includes("google") && (
+              <span className="inline-flex items-center gap-1.5 text-xs text-gray-700 border border-gray-200 px-2.5 py-1 rounded-full">
+                <GoogleLogo size={13} />
+                Connecté avec Google
+              </span>
+            )}
+            {profile?.has_password === false ? (
+              <span className="text-xs text-gray-500">
+                Aucun mot de passe —{" "}
+                <Link to={ROUTES.FORGOT_PASSWORD} className="font-medium text-gray-900 underline underline-offset-2">
+                  définir un mot de passe
+                </Link>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs text-gray-500">
+                <KeyRound size={12} strokeWidth={1.5} />
+                Email et mot de passe
+              </span>
+            )}
           </div>
         </Field>
       </div>
