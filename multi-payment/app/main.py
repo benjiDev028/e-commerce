@@ -11,6 +11,9 @@ from app.core.config import settings
 from app.core.events import start_consumer, stop_consumer
 from app.core.logging import setup_logging
 
+# Swagger / OpenAPI désactivés en production (surface d'attaque, cartographie des routes).
+_IS_PROD = str(settings.ENVIRONMENT).lower() in ("production", "prod")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -21,7 +24,12 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     setup_logging()
-    app = FastAPI(title="multi-payment service", lifespan=lifespan)
+    app = FastAPI(
+        title="multi-payment service", lifespan=lifespan,
+        docs_url=None if _IS_PROD else "/docs",
+        redoc_url=None if _IS_PROD else "/redoc",
+        openapi_url=None if _IS_PROD else "/openapi.json",
+    )
 
     class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         async def dispatch(self, request, call_next):

@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     # Environment
     # ----------------------
     ENVIRONMENT: str = "development"
+    # Clé partagée pour les appels service-to-service (/notification-contact)
+    INTERNAL_API_KEY: str = ""
     PROJECT_NAME: str = "multi-tenant"
     NOTIFICATION_URL: str = "http://multi_notification:9005/v1"
     NOTIFICATION_ENABLED: bool = True

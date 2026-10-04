@@ -8,11 +8,24 @@ from app.api.v1.cart_router import router as cart_router
 from app.core.config import settings
 from app.core.logging import configure_logging
 
+# Swagger / OpenAPI désactivés en production (surface d'attaque, cartographie des routes).
+_IS_PROD = str(settings.environment).lower() in ("production", "prod")
+
 
 def create_app() -> FastAPI:
     configure_logging()
 
-    app = FastAPI(title="multi-cart service")
+    app = FastAPI(
+
+        title="multi-cart service",
+
+        docs_url=None if _IS_PROD else "/docs",
+
+        redoc_url=None if _IS_PROD else "/redoc",
+
+        openapi_url=None if _IS_PROD else "/openapi.json",
+
+    )
 
     class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         async def dispatch(self, request, call_next):

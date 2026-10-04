@@ -5,6 +5,7 @@ from app.db.database import get_db
 from app.db.schemas.tenant import TenantCreate, TenantNotificationContact, TenantPublicListResponse, TenantRead, TenantPublicRead, TenantUpdateOwner
 from app.services.tenant_service import TenantService
 from app.core.dependencies.auth import require_roles
+from app.core.dependencies.internal import require_internal_key
 from app.enums.user_role import UserRole
 
 router = APIRouter(prefix="/tenants", tags=["tenants"])
@@ -29,11 +30,17 @@ async def get_public_tenant(
     return await service.get_public_tenant(tenant_id)
 
 
-@router.get("/{tenant_id}/notification-contact", response_model=TenantNotificationContact)
+@router.get(
+    "/{tenant_id}/notification-contact",
+    response_model=TenantNotificationContact,
+    include_in_schema=False,
+)
 async def get_notification_contact(
     tenant_id: int,
+    _: None = Depends(require_internal_key),
     db: AsyncSession = Depends(get_db),
 ):
+    """Service-to-service uniquement (order, payment) : expose l'email de l'owner."""
     service = TenantService(db)
     return await service.get_notification_contact(tenant_id)
 

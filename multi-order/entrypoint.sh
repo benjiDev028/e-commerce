@@ -1,6 +1,15 @@
 #!/usr/bin/env sh
 set -eu
 
+# Privilèges : root uniquement pour réparer les droits des volumes (créés
+# root par d'anciennes images), l'application tourne en utilisateur "app".
+if [ "$(id -u)" = "0" ] && id app >/dev/null 2>&1; then
+  chown -R app:app /app/logs /app/uploads 2>/dev/null || true
+  RUN_AS="setpriv --reuid=app --regid=app --init-groups"
+else
+  RUN_AS=""
+fi
+
 echo "✅ Starting Multi-order Service..."
 
 # --- Required environment variables ---
@@ -146,7 +155,7 @@ fi
 # ---------------------------
 echo "🚀 Starting order API on port $API_PORT..."
 if [ "${UVICORN_RELOAD:-0}" = "1" ]; then
-  exec uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT" --reload
+  exec $RUN_AS uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT" --reload
 else
-  exec uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT" --workers "${UVICORN_WORKERS:-4}"
+  exec $RUN_AS uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT" --workers "${UVICORN_WORKERS:-4}"
 fi

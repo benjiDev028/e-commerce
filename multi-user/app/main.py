@@ -18,6 +18,9 @@ from app.api.endpoints.user_router import router as user_router
 from app.api.endpoints.auth_router import router as auth_router
 from app.api.endpoints.address_router import router as address_router
 
+# Swagger / OpenAPI désactivés en production (surface d'attaque, cartographie des routes).
+_IS_PROD = str(settings.ENVIRONMENT).lower() in ("production", "prod")
+
 # -------------------------
 # Logging
 # -------------------------
@@ -41,7 +44,10 @@ app = FastAPI(
     title="Identity Service",
     version="1.0.0",
     description="Microservice gérant l'authentification et les utilisateurs",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url=None if _IS_PROD else "/docs",
+    redoc_url=None if _IS_PROD else "/redoc",
+    openapi_url=None if _IS_PROD else "/openapi.json",
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
