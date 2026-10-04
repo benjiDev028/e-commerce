@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # ─── PlatformTransaction ──────────────────────────────────────────────────────
@@ -113,3 +113,28 @@ class DailyRevenue(BaseModel):
     gmv: Decimal
     platform_net: Decimal
     tenant_net: Decimal
+
+
+# ─── PlatformSettings ─────────────────────────────────────────────────────────
+
+class CommissionRead(BaseModel):
+    platform_commission_pct: Decimal
+
+
+class PlatformSettingsRead(BaseModel):
+    platform_commission_pct: Decimal
+    maishapay_fee_pct: Decimal
+    updated_by: Optional[str] = None
+    updated_at: Optional[datetime] = None
+
+
+class PlatformSettingsUpdate(BaseModel):
+    platform_commission_pct: Decimal = Field(ge=0, le=50, decimal_places=2)
+    maishapay_fee_pct: Decimal = Field(ge=0, le=50, decimal_places=2)
+
+    @model_validator(mode="after")
+    def fee_not_above_commission(self):
+        # Sinon la plateforme perd de l'argent sur chaque vente.
+        if self.maishapay_fee_pct > self.platform_commission_pct:
+            raise ValueError("Les frais MaishaPay ne peuvent pas dépasser la commission plateforme")
+        return self

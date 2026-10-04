@@ -65,6 +65,12 @@ class Settings(BaseSettings):
     INTERNAL_API_KEY: str = ""
 
     # ----------------------
+    # Commissions (en %, ex. 8 = 8 %)
+    # ----------------------
+    PLATFORM_COMMISSION_PCT: float = 8.0
+    MAISHAPAY_FEE_PCT: float = 3.0
+
+    # ----------------------
     # CORS
     # ----------------------
     ALLOWED_ORIGINS: list[str] = ["*"]

@@ -6,11 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.database import get_db
 from app.db.schemas.finance import (
     AdminFinanceOverview,
+    CommissionRead,
     DailyRevenue,
     PayoutRequestCreate,
     PayoutRequestListResponse,
     PayoutRequestRead,
     PayoutReview,
+    PlatformSettingsRead,
+    PlatformSettingsUpdate,
     PlatformTransactionListResponse,
     TenantBalanceListResponse,
     TenantBalanceRead,
@@ -89,7 +92,33 @@ async def admin_review_payout(
     )
 
 
+@router.get("/v1/admin/finances/settings", response_model=PlatformSettingsRead)
+async def admin_get_settings(
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(require_roles("admin")),
+):
+    return await FinanceService(db).get_settings()
+
+
+@router.patch("/v1/admin/finances/settings", response_model=PlatformSettingsRead)
+async def admin_update_settings(
+    data: PlatformSettingsUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(require_roles("admin")),
+):
+    return await FinanceService(db).update_settings(data, admin_user_id=str(current_user["user_id"]))
+
+
 # ─── Owner ────────────────────────────────────────────────────────────────────
+
+@router.get("/v1/finances/commission", response_model=CommissionRead)
+async def current_commission(
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(get_current_user),
+):
+    rates = await FinanceService(db).get_settings()
+    return CommissionRead(platform_commission_pct=rates.platform_commission_pct)
+
 # tenant_id est passé explicitement par le frontend (le JWT ne le contient pas).
 
 @router.get("/v1/finances/me/balance", response_model=TenantBalanceRead)
