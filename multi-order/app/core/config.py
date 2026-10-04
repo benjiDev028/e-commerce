@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     notification_locale: str = "fr"
     notification_api_key: str = Field(default="", alias="NOTIFICATION_API_KEY")
     catalog_public_url: str = "http://localhost:9002"
+    # Site public : QR code et lien de vérification imprimés sur les factures
+    site_url: str = Field(default="http://localhost:3000", alias="SITE_URL")
     tenant_url: str = "http://multi_tenant:9001/v1"
     user_url: str = "http://multi_user:9000/v1"
     user_service_jwt_issuer: str = "identity-service"
