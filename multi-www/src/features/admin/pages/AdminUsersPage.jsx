@@ -159,13 +159,13 @@ function EditModal({ user, onClose, onSave, isPending }) {
           </div>
           <div>
             <label className="block text-xs font-medium text-stone-700 mb-1">Email</label>
-            <input type="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-              className="w-full border border-stone-200 text-sm px-3 py-2.5 outline-none focus:border-stone-900 bg-white" />
+            <input type="email" value={form.email} readOnly
+              className="w-full border border-stone-100 text-sm px-3 py-2.5 outline-none bg-stone-50 text-stone-500" />
+            <p className="text-[11px] text-stone-400 mt-1">L'email ne peut pas être modifié.</p>
           </div>
-          <p className="text-[11px] text-amber-600">⏳ Modification non disponible côté backend pour l'instant.</p>
         </div>
         <div className="flex items-center gap-3 mt-5">
-          <button onClick={() => onSave(form)} disabled={isPending}
+          <button onClick={() => onSave({ first_name: form.first_name.trim(), last_name: form.last_name.trim() })} disabled={isPending}
             className="bg-stone-900 text-white text-xs px-4 py-2 hover:bg-stone-700 transition-colors disabled:opacity-50">
             {isPending ? "Enregistrement…" : "Enregistrer"}
           </button>
@@ -242,8 +242,7 @@ export default function AdminUsersPage() {
     mutationFn: ({ userId, data }) => adminUserApi.update(userId, data),
     onSuccess: () => { toast.success("Modifié"); qc.invalidateQueries({ queryKey: ["admin-users"] }); setModal(null); },
     onError: (err) => {
-      if (err.message === "not_implemented") toast.error("Non disponible — backend en cours de développement");
-      else toast.error("Échec");
+      toast.error(err.response?.data?.detail || "Échec de la modification");
     },
   });
 

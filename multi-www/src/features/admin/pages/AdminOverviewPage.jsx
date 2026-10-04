@@ -8,7 +8,7 @@ import {
   Users, Store, Package, ShoppingBag, Wallet,
   TrendingUp, TrendingDown, CheckCircle, AlertCircle, ChevronRight,
 } from "lucide-react";
-import { adminTenantApi, adminOrderApi, adminUserApi } from "../../../lib/api/admin.api";
+import { adminTenantApi, adminOrderApi, adminUserApi, adminProductApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 
@@ -122,6 +122,13 @@ export default function AdminOverviewPage() {
     staleTime: 2 * 60 * 1000,
   });
 
+  // ── API réelle : nombre de produits actifs (total de la liste filtrée) ─────
+  const { data: activeProductsData } = useQuery({
+    queryKey: ["admin-products-active-count"],
+    queryFn:  () => adminProductApi.getAll({ status: "ACTIVE", limit: 1 }),
+    staleTime: 5 * 60 * 1000,
+  });
+
   const pending          = tenantStats?.pending   ?? 0;
   const activeShops      = tenantStats?.active    ?? 0;
   const suspendedShops   = tenantStats?.suspended ?? 0;
@@ -158,7 +165,7 @@ export default function AdminOverviewPage() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard icon={Package}     label="Produits actifs"       value="—" sub="" />
+        <KpiCard icon={Package}     label="Produits actifs"       value={activeProductsData?.total ?? "—"} sub="" />
         <KpiCard icon={AlertCircle} label="Boutiques suspendues"  value={suspendedShops} accent={suspendedShops > 0 ? "red" : "stone"} />
         <KpiCard icon={CheckCircle} label="Commandes livrées"     value={orderStats?.counts?.delivered ?? "—"} />
         <KpiCard icon={TrendingUp}  label="Total boutiques"       value={totalShops} />

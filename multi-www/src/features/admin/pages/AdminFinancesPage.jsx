@@ -1,5 +1,8 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { TrendingUp, Clock, Wallet, RefreshCw, ExternalLink, Download } from "lucide-react";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { TrendingUp, Clock, Wallet, Send, ExternalLink, Download, Percent } from "lucide-react";
 import { KpiCardSkeleton, TableSkeleton } from "../../../components/ui/Skeleton";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -7,6 +10,12 @@ import {
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
+import { adminFinanceApi } from "../../../lib/api/finance.api";
+import Modal from "../../../components/ui/Modal";
+
+// L'overview agrège sans devise : la plateforme encaisse en USD.
+const CURRENCY = "USD";
+const LIMIT = 20;
 
 // ─── Composants ───────────────────────────────────────────────────────────────
 
@@ -36,32 +45,208 @@ function formatShortDate(iso) {
   return new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+function ReviewModal({ payout, decision, onConfirm, onCancel, isPending }) {
+  const [reference, setReference] = useState("");
+  const [notes, setNotes] = useState("");
+  const isComplete = decision === "completed";
+  const valid = isComplete ? reference.trim().length > 0 : notes.trim().length > 0;
 
-function exportCSV(settlements) {
-  const headers = ["Date", "Boutique", "Commande", "Montant brut", "Taux %", "Commission", "Net owner", "Devise"];
-  const rows = settlements.map((s) => [
-    new Date(s.date).toLocaleDateString("fr-CA"),
-    `"${s.tenant_name}"`,
-    s.order_id,
-    s.gross,
-    s.rate,
-    s.commission,
-    s.net,
-    s.currency,
+  return (
+    <Modal title={isComplete ? "Marquer comme versé" : "Refuser le versement"} onClose={onCancel} size="sm">
+      <div className="p-6 flex flex-col gap-4">
+        <h3 className="text-sm font-semibold text-stone-900">
+          {isComplete ? "Marquer comme versé" : "Refuser le versement"}
+        </h3>
+        <p className="text-xs text-stone-500">
+          Boutique #{payout.tenant_id} · {formatPrice(Number(payout.amount), payout.currency)} vers{" "}
+          <span className="font-mono">{payout.phone_number ?? "—"}</span>.{" "}
+          {isComplete
+            ? "Effectuez d'abord le transfert Mobile Money, puis saisissez sa référence."
+            : "Le montant sera recrédité sur le solde de la boutique."}
+        </p>
+        {isComplete && (
+          <input
+            value={reference}
+            onChange={(e) => setReference(e.target.value)}
+            placeholder="Référence du transfert (obligatoire)"
+            className="border border-stone-200 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-400"
+          />
+        )}
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={3}
+          placeholder={isComplete ? "Note interne (optionnelle)" : "Motif du refus (obligatoire)"}
+          className="border border-stone-200 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-400 resize-none"
+        />
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => onConfirm({
+              status: decision,
+              provider_reference: reference.trim() || null,
+              admin_notes: notes.trim() || null,
+            })}
+            disabled={!valid || isPending}
+            className={cn(
+              "text-white text-xs px-4 py-2 transition-colors disabled:opacity-40",
+              isComplete ? "bg-green-700 hover:bg-green-800" : "bg-red-600 hover:bg-red-700"
+            )}
+          >
+            Confirmer
+          </button>
+          <button onClick={onCancel} className="text-xs text-stone-500 hover:text-stone-900">Annuler</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function SettingsModal({ current, onConfirm, onCancel, isPending }) {
+  const [commission, setCommission] = useState(String(Number(current.platform_commission_pct)));
+  const [fee, setFee] = useState(String(Number(current.maishapay_fee_pct)));
+  const c = Number(commission);
+  const f = Number(fee);
+  const error =
+    commission === "" || fee === "" || Number.isNaN(c) || Number.isNaN(f) ? "Valeurs requises"
+    : c < 0 || c > 50 || f < 0 || f > 50 ? "Les taux doivent être entre 0 et 50 %"
+    : f > c ? "Les frais MaishaPay ne peuvent pas dépasser la commission"
+    : null;
+  const unchanged = c === Number(current.platform_commission_pct) && f === Number(current.maishapay_fee_pct);
+
+  return (
+    <Modal title="Modifier les taux" onClose={onCancel} size="sm">
+      <div className="p-6 flex flex-col gap-4">
+        <h3 className="text-sm font-semibold text-stone-900">Modifier les taux</h3>
+        <p className="text-xs text-stone-500">
+          S'applique uniquement aux <strong>prochains paiements</strong>. Les transactions passées gardent leur taux.
+        </p>
+        {[
+          ["Commission plateforme (%)", commission, setCommission],
+          ["Frais MaishaPay (%)", fee, setFee],
+        ].map(([label, value, set]) => (
+          <label key={label} className="flex flex-col gap-1.5 text-xs text-stone-600">
+            {label}
+            <input
+              type="number" min="0" max="50" step="0.01"
+              value={value}
+              onChange={(e) => set(e.target.value)}
+              className="border border-stone-200 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:border-stone-400"
+            />
+          </label>
+        ))}
+        {!error && (
+          <p className="text-xs text-stone-500">
+            Sur 100 $ : la boutique reçoit <strong className="text-stone-900">{(100 - c).toFixed(2)} $</strong>,
+            la plateforme garde <strong className="text-stone-900">{(c - f).toFixed(2)} $</strong> net.
+          </p>
+        )}
+        {error && <p className="text-xs text-red-600">{error}</p>}
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => onConfirm({ platform_commission_pct: c, maishapay_fee_pct: f })}
+            disabled={!!error || unchanged || isPending}
+            className="bg-stone-900 text-white text-xs px-4 py-2 hover:bg-stone-700 transition-colors disabled:opacity-40"
+          >
+            Enregistrer
+          </button>
+          <button onClick={onCancel} className="text-xs text-stone-500 hover:text-stone-900">Annuler</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function exportCSV(transactions) {
+  const headers = ["Date", "Boutique", "Commande", "Montant brut", "Taux %", "Commission", "Frais MaishaPay", "Net plateforme", "Net owner", "Devise"];
+  const rows = transactions.map((t) => [
+    new Date(t.created_at).toLocaleDateString("fr-CA"),
+    t.tenant_id,
+    t.order_id,
+    t.gross_amount,
+    t.platform_fee_pct,
+    t.platform_fee_amount,
+    t.maishapay_fee_amount,
+    t.platform_net_amount,
+    t.tenant_net_amount,
+    t.currency,
   ]);
   const csv = [headers, ...rows].map((r) => r.join(",")).join("\n");
-  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `versements-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `transactions-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
 
+// ─── Page ─────────────────────────────────────────────────────────────────────
+
 export default function AdminFinancesPage() {
-  const isLoading = false;
+  const qc = useQueryClient();
+  const [review, setReview] = useState(null); // { payout, decision }
+  const [txPage, setTxPage] = useState(1);
+  const [editSettings, setEditSettings] = useState(false);
+
+  const { data: rates } = useQuery({
+    queryKey: ["admin-finance-settings"],
+    queryFn: adminFinanceApi.getSettings,
+  });
+
+  const settingsMutation = useMutation({
+    mutationFn: adminFinanceApi.updateSettings,
+    onSuccess: () => {
+      toast.success("Taux mis à jour");
+      setEditSettings(false);
+      qc.invalidateQueries({ queryKey: ["admin-finance-settings"] });
+    },
+    onError: (err) => {
+      const detail = err.response?.data?.detail;
+      toast.error(Array.isArray(detail) ? detail[0]?.msg : detail || "Mise à jour impossible");
+    },
+  });
+
+  const { data: overview, isLoading: overviewLoading } = useQuery({
+    queryKey: ["admin-finance-overview"],
+    queryFn: adminFinanceApi.getOverview,
+  });
+
+  const { data: revenue = [] } = useQuery({
+    queryKey: ["admin-finance-revenue", 30],
+    queryFn: () => adminFinanceApi.getRevenue(30),
+  });
+
+  const { data: payoutData } = useQuery({
+    queryKey: ["admin-finance-payouts", "pending"],
+    queryFn: () => adminFinanceApi.getPayouts({ status: "pending", limit: 100 }),
+  });
+
+  const { data: txData, isLoading: txLoading } = useQuery({
+    queryKey: ["admin-finance-transactions", txPage],
+    queryFn: () => adminFinanceApi.getTransactions({ page: txPage, limit: LIMIT }),
+    placeholderData: keepPreviousData,
+  });
+
+  const reviewMutation = useMutation({
+    mutationFn: ({ id, data }) => adminFinanceApi.reviewPayout(id, data),
+    onSuccess: (_, { data }) => {
+      toast.success(data.status === "completed" ? "Versement marqué comme effectué" : "Versement refusé");
+      setReview(null);
+      qc.invalidateQueries({ queryKey: ["admin-finance-payouts"] });
+      qc.invalidateQueries({ queryKey: ["admin-finance-overview"] });
+    },
+    onError: (err) => toast.error(err.response?.data?.detail || "Action impossible, réessayez."),
+  });
+
+  const fmt = (v) => formatPrice(Number(v ?? 0), CURRENCY);
+  const chartData = revenue.map((r) => ({
+    day: new Date(r.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }),
+    commission: Number(r.platform_net),
+  }));
+  const payouts = payoutData?.data ?? [];
+  const transactions = txData?.data ?? [];
+  const txTotal = txData?.total ?? 0;
+  const txPages = Math.max(1, Math.ceil(txTotal / LIMIT));
 
   return (
     <div className="space-y-6">
@@ -84,23 +269,53 @@ export default function AdminFinancesPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {isLoading ? (
+        {overviewLoading ? (
           Array.from({ length: 4 }).map((_, i) => <KpiCardSkeleton key={i} />)
         ) : (
           <>
-            <KpiCard icon={TrendingUp} label="Revenus plateforme (mois)" value="—" sub="Depuis le 1er du mois" highlight />
-            <KpiCard icon={Wallet}     label="Volume total transactions"  value="—" sub="Toutes boutiques" />
-            <KpiCard icon={Clock}      label="Remboursements en attente"  value="—" sub="À traiter" />
-            <KpiCard icon={RefreshCw}  label="Prochains versements"       value="—" sub="Période à venir" />
+            <KpiCard icon={TrendingUp} label="Revenus plateforme (30 j)" value={fmt(overview?.platform_revenue_30d)}
+              sub={`Total : ${fmt(overview?.platform_revenue_total)}`} highlight />
+            <KpiCard icon={Wallet} label="Volume transactions (30 j)" value={fmt(overview?.gmv_30d)}
+              sub={`${overview?.transactions_count_30d ?? 0} paiements · total ${fmt(overview?.gmv_total)}`} />
+            <KpiCard icon={Clock} label="Versements à traiter" value={overview?.pending_payouts ?? 0}
+              sub={fmt(overview?.pending_payouts_amount)} alert={(overview?.pending_payouts ?? 0) > 0} />
+            <KpiCard icon={Send} label="Déjà versé aux boutiques" value={fmt(overview?.tenant_payouts_total)}
+              sub={`Frais MaishaPay (30 j) : ${fmt(overview?.maishapay_fees_30d)}`} />
           </>
         )}
       </div>
 
+      {/* Taux de commission */}
+      <div className="bg-white border border-stone-100 p-6 flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-4">
+          <div className="w-9 h-9 bg-stone-100 flex items-center justify-center">
+            <Percent size={14} strokeWidth={1.5} className="text-stone-500" />
+          </div>
+          <div>
+            <h2 className="text-sm font-medium text-stone-900">Commission plateforme</h2>
+            <p className="text-xs text-stone-400 mt-0.5">
+              {rates
+                ? <>Commission <strong className="text-stone-900">{Number(rates.platform_commission_pct)} %</strong>
+                    {" · "}frais MaishaPay <strong className="text-stone-900">{Number(rates.maishapay_fee_pct)} %</strong>
+                    {rates.updated_at && <> · modifié le {formatShortDate(rates.updated_at)}</>}</>
+                : "Chargement…"}
+            </p>
+          </div>
+        </div>
+        <button
+          onClick={() => setEditSettings(true)}
+          disabled={!rates}
+          className="border border-stone-200 text-stone-600 px-4 py-2 text-xs font-medium hover:bg-stone-50 transition-colors disabled:opacity-40"
+        >
+          Modifier
+        </button>
+      </div>
+
       {/* Graphe commissions */}
       <div className="bg-white border border-stone-100 p-6">
-        <h2 className="text-sm font-medium text-stone-900 mb-5">Commissions perçues (30 derniers jours)</h2>
+        <h2 className="text-sm font-medium text-stone-900 mb-5">Revenus nets plateforme (30 derniers jours)</h2>
         <ResponsiveContainer width="100%" height={200}>
-          <AreaChart data={[]} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+          <AreaChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id="adminCommGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#1c1917" stopOpacity={0.12} />
@@ -112,20 +327,61 @@ export default function AdminFinancesPage() {
             <YAxis tick={{ fontSize: 10, fill: "#a8a29e" }} axisLine={false} tickLine={false} unit=" $" />
             <Tooltip
               contentStyle={{ fontSize: 11, border: "1px solid #e7e5e4", borderRadius: 0 }}
-              formatter={(v) => [`${v} $ CAD`, "Commission"]}
+              formatter={(v) => [fmt(v), "Revenu net"]}
             />
             <Area type="monotone" dataKey="commission" stroke="#1c1917" strokeWidth={1.5} fill="url(#adminCommGrad)" dot={false} />
           </AreaChart>
         </ResponsiveContainer>
       </div>
 
-      {/* Settlements récents */}
+      {/* Versements à traiter */}
+      <div className="bg-white border border-stone-100 overflow-x-auto">
+        <div className="px-6 py-4 border-b border-stone-100">
+          <h2 className="text-sm font-medium text-stone-900">Demandes de versement en attente</h2>
+        </div>
+        {payouts.length === 0 ? (
+          <p className="text-xs text-stone-400 text-center py-8">Aucune demande en attente.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-stone-100 bg-stone-50">
+                {["Date", "Boutique", "Montant", "Numéro", ""].map((h) => (
+                  <th key={h} className="text-left text-xs font-medium text-stone-500 px-5 py-3">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-50">
+              {payouts.map((p) => (
+                <tr key={p.id}>
+                  <td className="px-5 py-3.5 text-xs text-stone-500">{formatShortDate(p.requested_at)}</td>
+                  <td className="px-5 py-3.5">
+                    <Link to={ROUTES.ADMIN_TENANT_DETAIL(p.tenant_id)} className="text-xs text-stone-700 hover:underline">
+                      Boutique #{p.tenant_id}
+                    </Link>
+                  </td>
+                  <td className="px-5 py-3.5 text-xs font-medium text-stone-900">{formatPrice(Number(p.amount), p.currency)}</td>
+                  <td className="px-5 py-3.5 text-xs font-mono text-stone-600">{p.phone_number ?? "—"}</td>
+                  <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                    <button onClick={() => setReview({ payout: p, decision: "completed" })}
+                      className="text-xs text-green-700 hover:text-green-900 mr-4">Marquer versé</button>
+                    <button onClick={() => setReview({ payout: p, decision: "rejected" })}
+                      className="text-xs text-red-600 hover:text-red-800">Refuser</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* Transactions */}
       <div className="bg-white border border-stone-100 overflow-x-auto">
         <div className="px-6 py-4 border-b border-stone-100 flex items-center justify-between">
-          <h2 className="text-sm font-medium text-stone-900">Versements récents</h2>
+          <h2 className="text-sm font-medium text-stone-900">Transactions</h2>
           <button
-            onClick={() => exportCSV([])}
-            className="flex items-center gap-1.5 text-xs text-stone-500 hover:text-stone-900 border border-stone-200 px-3 py-1.5 hover:bg-stone-50 transition-colors"
+            onClick={() => exportCSV(transactions)}
+            disabled={transactions.length === 0}
+            className="flex items-center gap-1.5 text-xs text-stone-500 hover:text-stone-900 border border-stone-200 px-3 py-1.5 hover:bg-stone-50 transition-colors disabled:opacity-40"
           >
             <Download size={11} strokeWidth={1.5} />
             Exporter CSV
@@ -140,39 +396,68 @@ export default function AdminFinancesPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-50">
-            {isLoading ? (
+            {txLoading ? (
               <TableSkeleton rows={5} cols={6} />
-            ) : null}
-            {!isLoading && [].map((s) => (
-              <tr key={s.id} className="hover:bg-stone-50 transition-colors">
-                <td className="px-5 py-3.5 text-xs text-stone-500">{formatShortDate(s.date)}</td>
+            ) : transactions.map((t) => (
+              <tr key={t.id} className="hover:bg-stone-50 transition-colors">
+                <td className="px-5 py-3.5 text-xs text-stone-500">{formatShortDate(t.created_at)}</td>
                 <td className="px-5 py-3.5">
-                  <Link
-                    to={ROUTES.ADMIN_TENANT_DETAIL(s.tenant_id)}
-                    className="text-xs text-stone-700 hover:text-stone-900 hover:underline transition-colors"
-                  >
-                    {s.tenant_name}
+                  <Link to={ROUTES.ADMIN_TENANT_DETAIL(t.tenant_id)}
+                    className="text-xs text-stone-700 hover:text-stone-900 hover:underline transition-colors">
+                    Boutique #{t.tenant_id}
                   </Link>
                 </td>
                 <td className="px-5 py-3.5">
-                  <Link
-                    to={ROUTES.ADMIN_ORDER_DETAIL(s.order_id)}
-                    className="flex items-center gap-1 text-xs font-mono text-stone-600 hover:text-stone-900 hover:underline transition-colors"
-                  >
-                    #{s.order_id.slice(-8).toUpperCase()}
+                  <Link to={ROUTES.ADMIN_ORDER_DETAIL(t.order_id)}
+                    className="flex items-center gap-1 text-xs font-mono text-stone-600 hover:text-stone-900 hover:underline transition-colors">
+                    #{t.order_id.slice(-8).toUpperCase()}
                     <ExternalLink size={9} strokeWidth={1.5} />
                   </Link>
                 </td>
-                <td className="px-5 py-3.5 text-xs text-stone-700">{formatPrice(s.gross, s.currency)}</td>
+                <td className="px-5 py-3.5 text-xs text-stone-700">{formatPrice(Number(t.gross_amount), t.currency)}</td>
                 <td className="px-5 py-3.5 text-xs text-stone-500">
-                  {s.rate}% · <span className="text-red-600">−{formatPrice(s.commission, s.currency)}</span>
+                  {Number(t.platform_fee_pct)}% · <span className="text-red-600">−{formatPrice(Number(t.platform_fee_amount), t.currency)}</span>
                 </td>
-                <td className="px-5 py-3.5 text-xs font-medium text-green-700">{formatPrice(s.net, s.currency)}</td>
+                <td className="px-5 py-3.5 text-xs font-medium text-green-700">{formatPrice(Number(t.tenant_net_amount), t.currency)}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        {!txLoading && transactions.length === 0 && (
+          <p className="text-xs text-stone-400 text-center py-8">Aucune transaction.</p>
+        )}
+        {txPages > 1 && (
+          <div className="flex items-center justify-between px-6 py-3 border-t border-stone-100 text-xs text-stone-500">
+            <span>{txTotal} transactions</span>
+            <div className="flex items-center gap-3">
+              <button onClick={() => setTxPage((p) => Math.max(1, p - 1))} disabled={txPage === 1}
+                className="hover:text-stone-900 disabled:opacity-30">← Précédent</button>
+              <span>{txPage} / {txPages}</span>
+              <button onClick={() => setTxPage((p) => Math.min(txPages, p + 1))} disabled={txPage >= txPages}
+                className="hover:text-stone-900 disabled:opacity-30">Suivant →</button>
+            </div>
+          </div>
+        )}
       </div>
+
+      {editSettings && rates && (
+        <SettingsModal
+          current={rates}
+          onCancel={() => setEditSettings(false)}
+          onConfirm={(data) => settingsMutation.mutate(data)}
+          isPending={settingsMutation.isPending}
+        />
+      )}
+
+      {review && (
+        <ReviewModal
+          payout={review.payout}
+          decision={review.decision}
+          onCancel={() => setReview(null)}
+          onConfirm={(data) => reviewMutation.mutate({ id: review.payout.id, data })}
+          isPending={reviewMutation.isPending}
+        />
+      )}
     </div>
   );
 }
