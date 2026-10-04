@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.schemas.tenant import TenantNotificationContact, TenantPublicListItem, TenantPublicListResponse, TenantRead, TenantPublicRead, TenantUpdateOwner
+from app.db.schemas.tenant import TenantInvoiceProfile, TenantNotificationContact, TenantPublicListItem, TenantPublicListResponse, TenantRead, TenantPublicRead, TenantUpdateOwner
 from app.enums.account_status import AccountStatus
 from app.db.models.tenant import Tenant
 from app.repositories.tenant_repository import TenantRepository
@@ -65,6 +65,36 @@ class TenantService:
             owner_user_id=tenant.user_id,
             owner_email=user.email if user else None,
             status=tenant.status,
+        )
+
+    async def get_invoice_profile(self, tenant_id: int) -> TenantInvoiceProfile:
+        """Vendeur pour les factures : boutique + candidature approuvée (téléphone,
+        RCCM, site) + nom et email du propriétaire."""
+        from sqlalchemy import select
+        from app.db.models.shop_application import ShopApplication
+        from app.enums.application_status import ApplicationStatus
+
+        tenant = await self.repo.get_by_id(tenant_id)
+        if not tenant or tenant.status == AccountStatus.deleted:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+        application = (await self.repo.db.execute(
+            select(ShopApplication)
+            .where(ShopApplication.tenant_id == tenant_id, ShopApplication.status == ApplicationStatus.approved)
+            .order_by(ShopApplication.reviewed_at.desc())
+            .limit(1)
+        )).scalar_one_or_none()
+        user = await self.user_client.get_user_contact(tenant.user_id)
+        owner_name = " ".join(p for p in [user.first_name, user.last_name] if p) if user else None
+        business_type = getattr(application, "business_type", None)
+        return TenantInvoiceProfile(
+            tenant_id=tenant.id,
+            name=tenant.name,
+            owner_name=owner_name or None,
+            email=str(user.email) if user else None,
+            phone=getattr(application, "phone", None),
+            website=getattr(application, "website", None),
+            rccm_number=getattr(application, "rccm_number", None),
+            business_type=business_type.value if hasattr(business_type, "value") else business_type,
         )
 
     async def list_public_tenants(self, page: int, limit: int) -> TenantPublicListResponse:

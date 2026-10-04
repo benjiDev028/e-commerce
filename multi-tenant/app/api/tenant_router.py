@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
-from app.db.schemas.tenant import TenantNotificationContact, TenantPublicListResponse, TenantRead, TenantPublicRead, TenantUpdateOwner
+from app.db.schemas.tenant import TenantInvoiceProfile, TenantNotificationContact, TenantPublicListResponse, TenantRead, TenantPublicRead, TenantUpdateOwner
 from app.services.tenant_service import TenantService
 from app.core.dependencies.auth import require_roles
 from app.core.dependencies.internal import require_internal_key
@@ -43,6 +43,16 @@ async def get_notification_contact(
     """Service-to-service uniquement (order, payment) : expose l'email de l'owner."""
     service = TenantService(db)
     return await service.get_notification_contact(tenant_id)
+
+
+@router.get("/{tenant_id}/invoice-profile", response_model=TenantInvoiceProfile)
+async def get_invoice_profile(
+    tenant_id: int,
+    _: None = Depends(require_internal_key),
+    db: AsyncSession = Depends(get_db),
+):
+    """Service-to-service uniquement (order) : identité du vendeur pour les factures."""
+    return await TenantService(db).get_invoice_profile(tenant_id)
 
 
 @router.get("/me", response_model=TenantRead)

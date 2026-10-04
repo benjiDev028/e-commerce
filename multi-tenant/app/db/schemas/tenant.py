@@ -32,6 +32,18 @@ class TenantNotificationContact(BaseModel):
     status: AccountStatus
 
 
+class TenantInvoiceProfile(BaseModel):
+    """Identité du vendeur imprimée sur les factures (service order)."""
+    tenant_id: int
+    name: str
+    owner_name: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    website: Optional[str] = None
+    rccm_number: Optional[str] = None
+    business_type: Optional[str] = None
+
+
 class TenantRead(BaseModel):
     id: int
     name: str
