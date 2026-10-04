@@ -9,6 +9,8 @@ import { cn } from "../../../utils/cn";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { financeApi } from "../../../lib/api/finance.api";
 import Modal from "../../../components/ui/Modal";
+import ExportPanel from "../../../components/ui/ExportPanel";
+import { exportApi } from "../../../lib/api/export.api";
 
 const LIMIT = 20;
 
@@ -321,6 +323,23 @@ export default function DashboardFinancesPage() {
           <p className="text-xs text-stone-400 text-center py-10">Aucun paiement reçu pour l'instant.</p>
         )}
       </div>
+
+      {tenantId && (
+        <ExportPanel
+          title="Exports de ma boutique"
+          subtitle="Pour votre comptabilité et le suivi de vos ventes."
+          datasets={[
+            { key: "orders", label: "Commandes", description: "Statut, client, montants, délais de livraison",
+              filename: "commandes", download: (p) => exportApi.shopOrders("orders", p) },
+            { key: "items", label: "Articles vendus", description: "Produit par produit : quantités et chiffre d'affaires",
+              filename: "articles", download: (p) => exportApi.shopOrders("items", p) },
+            { key: "transactions", label: "Paiements reçus", description: "Brut, commission, frais, net, statut (bloqué / disponible)",
+              filename: "paiements", download: (p) => exportApi.shopFinance(tenantId, "transactions", p) },
+            { key: "payouts", label: "Versements", description: "Demandes de versement et références",
+              filename: "versements", download: (p) => exportApi.shopFinance(tenantId, "payouts", p) },
+          ]}
+        />
+      )}
 
       {showPayout && (
         <PayoutModal

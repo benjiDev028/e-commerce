@@ -1,3 +1,5 @@
+from datetime import date
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Header, Query, Response, status
@@ -23,6 +25,9 @@ from app.db.schemas.order import (
 )
 from app.enums.order_action import OrderAction
 from app.enums.order_status import OrderStatus
+from app.core.tabular_export import export_response
+from app.services.order_export_service import ITEM_COLUMNS, ORDER_COLUMNS, OrderExportService, export_filename
+from app.services.invoice_service import InvoiceService
 from app.services.order_service import OrderService
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -64,6 +69,25 @@ async def get_tenant_order_stats(
     return await OrderService(db).get_tenant_order_stats(actor=current_user)
 
 
+@router.get("/tenant/export/{dataset}")
+async def export_tenant_orders(
+    dataset: Literal["orders", "items"],
+    format: Literal["csv", "xlsx"] = Query("xlsx"),
+    from_date: date | None = Query(default=None, alias="from"),
+    to_date: date | None = Query(default=None, alias="to"),
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Commandes ou articles vendus de SA boutique (owner)."""
+    tenant_id = await OrderService(db)._resolve_owner_tenant_id(current_user)
+    service = OrderExportService(db)
+    if dataset == "orders":
+        rows, columns, title = await service.orders(from_date, to_date, tenant_id), ORDER_COLUMNS, "Commandes"
+    else:
+        rows, columns, title = await service.items(from_date, to_date, tenant_id), ITEM_COLUMNS, "Articles vendus"
+    return export_response(format, export_filename(f"boutique-{tenant_id}-{dataset}", from_date, to_date), columns, rows, title)
+
+
 @router.get("/tenant", response_model=TenantOrderListResponse)
 async def list_tenant_orders(
     status_filter: OrderStatus | None = Query(default=None, alias="status"),
@@ -91,6 +115,43 @@ async def track_guest_order(
     """Suivi guest (F7) : commande retrouvée par order_code + email du client.
     Endpoint public — 404 générique si la paire ne matche pas."""
     return await OrderService(db).track_guest_order(order_code=order_code, email=email)
+
+
+def _pdf_response(number: str, pdf: bytes) -> Response:
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="facture-{number}.pdf"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.get("/guest/invoice")
+async def guest_invoice(
+    order_code: str = Query(..., min_length=8, max_length=8),
+    email: str = Query(..., min_length=3),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Facture d'une commande sans compte (même vérification que le suivi)."""
+    order = await OrderService(db).track_guest_order(order_code, email)
+    number, pdf = await InvoiceService(db).render_pdf(order)
+    return _pdf_response(number, pdf)
+
+
+@router.get("/{order_id}/invoice")
+async def order_invoice(
+    order_id: UUID,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Facture PDF : client de la commande, vendeur ou admin. Commande payée uniquement."""
+    service = OrderService(db)
+    order = await service.get_order(order_id)
+    await service._validate_read_access(order=order, actor=current_user)
+    number, pdf = await InvoiceService(db).render_pdf(order)
+    return _pdf_response(number, pdf)
 
 
 @router.get("/{order_id}", response_model=OrderRead)

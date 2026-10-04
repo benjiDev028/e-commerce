@@ -1,0 +1,84 @@
+@font-face { font-family: "Inter"; src: url("fonts/inter-latin-400-normal.woff"); font-weight: 400; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-latin-500-normal.woff"); font-weight: 500; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-latin-600-normal.woff"); font-weight: 600; }
+@font-face { font-family: "Cormorant"; src: url("fonts/cormorant-garamond-latin-500-normal.woff"); font-weight: 500; }
+@font-face { font-family: "Cormorant"; src: url("fonts/cormorant-garamond-latin-600-normal.woff"); font-weight: 600; }
+
+@page {
+  size: A4;
+  margin: 16mm 16mm 34mm;
+  @bottom-center {
+    content: "Page " counter(page) " / " counter(pages);
+    font-family: "Inter"; font-size: 7pt; color: #A8A29E;
+    vertical-align: bottom; padding-bottom: 4mm;
+  }
+}
+
+* { box-sizing: border-box; }
+body { font-family: "Inter", sans-serif; font-size: 9pt; color: #1C1917; line-height: 1.45; margin: 0; }
+p { margin: 0; }
+.muted { color: #A8A29E; }
+.right { text-align: right; }
+.strong { font-weight: 600; }
+
+/* En-tête */
+.top { display: flex; justify-content: space-between; align-items: flex-end;
+       padding-bottom: 14pt; border-bottom: 2pt solid #C26840; }
+.brand { font-family: "Cormorant", serif; font-size: 30pt; font-weight: 500; letter-spacing: 1.5pt; line-height: 1; }
+.tagline { font-size: 6.5pt; letter-spacing: 2pt; text-transform: uppercase; color: #A8A29E; margin-top: 4pt; }
+.doc { text-align: right; }
+.doc-title { font-family: "Cormorant", serif; font-size: 26pt; font-weight: 600; letter-spacing: 3pt;
+             text-transform: uppercase; line-height: 1; }
+.doc-number { font-size: 9.5pt; font-weight: 600; color: #A55330; margin-top: 5pt; letter-spacing: .5pt; }
+
+/* Références */
+.meta { display: flex; margin: 14pt 0 18pt; border: 0.75pt solid #E7E0D6; background: #FAF7F3; }
+.meta div { flex: 1; padding: 8pt 10pt; border-right: 0.75pt solid #E7E0D6; font-weight: 500; }
+.meta div:last-child { border-right: 0; }
+.meta span { display: block; font-size: 6.5pt; letter-spacing: 1.2pt; text-transform: uppercase;
+             color: #78716C; font-weight: 600; margin-bottom: 2pt; }
+
+/* Parties */
+.parties { display: flex; gap: 14pt; margin-bottom: 20pt; }
+.party { flex: 1; }
+.party h3, .payment h3 { font-size: 6.5pt; letter-spacing: 1.5pt; text-transform: uppercase; color: #C26840;
+                          margin: 0 0 6pt; padding-bottom: 4pt; border-bottom: 0.75pt solid #E7E0D6; }
+.party p { color: #44403C; }
+.party .party-name { font-weight: 600; color: #1C1917; font-size: 10pt; margin-bottom: 2pt; }
+
+/* Articles */
+table.items { width: 100%; border-collapse: collapse; }
+table.items thead th { background: #1C1917; color: #FFFFFF; font-size: 6.5pt; letter-spacing: 1.2pt;
+                       text-transform: uppercase; font-weight: 600; padding: 7pt 8pt; text-align: left; }
+table.items thead th.right { text-align: right; }
+table.items td { padding: 8pt; border-bottom: 0.75pt solid #EDE7DF; vertical-align: top; }
+table.items tbody tr:nth-child(even) td { background: #FCFAF7; }
+table.items tbody tr { page-break-inside: avoid; }
+.num { width: 18pt; color: #A8A29E; }
+.item-name { font-weight: 500; }
+.item-opt { font-size: 7.5pt; color: #78716C; }
+.item-ref { font-size: 7pt; color: #A8A29E; letter-spacing: .3pt; }
+
+/* Bas de facture */
+.bottom { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 16pt;
+          page-break-inside: avoid; }
+.payment { width: 46%; }
+.payment p { display: flex; justify-content: space-between; padding: 3pt 0; color: #44403C; }
+.payment p span { color: #78716C; }
+.stamp { display: inline-block; margin: 14pt 0 0 4pt; transform: rotate(-8deg);
+         border: 2pt solid #C26840; color: #C26840; padding: 4pt 14pt; font-size: 15pt; font-weight: 600;
+         letter-spacing: 4pt; text-transform: uppercase; opacity: .85; border-radius: 3pt; }
+table.totals { width: 44%; border-collapse: collapse; }
+table.totals td { padding: 5pt 8pt; color: #44403C; }
+table.totals tr.grand td { border-top: 1.5pt solid #1C1917; border-bottom: 1.5pt solid #1C1917;
+                           font-size: 12pt; font-weight: 600; color: #1C1917; padding: 8pt; }
+table.totals tr.due td { background: #F1F6EE; color: #3F6B2E; font-weight: 600; }
+
+.thanks { margin-top: 26pt; font-family: "Cormorant", serif; font-size: 13pt; color: #57534E; }
+
+/* Pied de page (répété sur chaque page) */
+table.footer { position: fixed; bottom: -24mm; left: 0; width: 100%; border-collapse: collapse;
+               border-top: 0.75pt solid #E7E0D6; }
+.footer-text { font-size: 6.8pt; color: #78716C; line-height: 1.5; padding: 7pt 12pt 0 0; vertical-align: middle; }
+.footer-qr { width: 17mm; padding-top: 7pt; text-align: right; vertical-align: middle; }
+.qr { width: 15mm; height: 15mm; }

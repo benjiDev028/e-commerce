@@ -293,6 +293,8 @@ services:
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
       ALLOWED_ORIGINS: '["http://localhost:9005"]'
+      # Factures : lien et QR code de vérification (à passer en https://<domaine>)
+      SITE_URL: http://217.77.6.90:9005
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9004:9004"

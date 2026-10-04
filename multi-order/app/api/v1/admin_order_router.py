@@ -1,16 +1,43 @@
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies.auth import get_current_user
 from app.db.database import get_db
 from app.db.schemas.order import AdminOrderListResponse, AdminOrderStatsResponse
 from app.enums.order_status import OrderStatus
+from app.core.tabular_export import export_response
+from app.services.order_export_service import ITEM_COLUMNS, ORDER_COLUMNS, OrderExportService, export_filename
 from app.services.order_service import OrderService
 
 router = APIRouter(prefix="/admin/orders", tags=["admin-orders"])
+
+
+@router.get("/export/{dataset}")
+async def export_admin_orders(
+    dataset: Literal["orders", "items"],
+    format: Literal["csv", "xlsx"] = Query("xlsx"),
+    tenant_id: int | None = Query(default=None),
+    status_filter: OrderStatus | None = Query(default=None, alias="status"),
+    from_date: date | None = Query(default=None, alias="from"),
+    to_date: date | None = Query(default=None, alias="to"),
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Commandes ou articles vendus, toutes boutiques, sur une période."""
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
+    service = OrderExportService(db)
+    status_value = status_filter.value if status_filter else None
+    if dataset == "orders":
+        rows, columns, title = await service.orders(from_date, to_date, tenant_id, status_value), ORDER_COLUMNS, "Commandes"
+    else:
+        rows, columns, title = await service.items(from_date, to_date, tenant_id, status_value), ITEM_COLUMNS, "Articles vendus"
+    return export_response(format, export_filename(dataset, from_date, to_date), columns, rows, title)
 
 
 @router.get("/stats", response_model=AdminOrderStatsResponse)
