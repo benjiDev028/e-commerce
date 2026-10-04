@@ -1,6 +1,15 @@
 import orderClient from "./orderClient";
 
 export const orderApi = {
+  // Facture PDF (commande payée) : client, vendeur ou admin.
+  invoice: (id) =>
+    orderClient.get(`/orders/${id}/invoice`, { responseType: "blob" }).then((r) => r.data),
+  // Facture d'une commande sans compte : même vérification que le suivi.
+  guestInvoice: ({ order_code, email }) =>
+    orderClient
+      .get("/orders/guest/invoice", { params: { order_code, email }, responseType: "blob" })
+      .then((r) => r.data),
+
   create: (data) =>
     orderClient.post("/orders", data).then((r) => r.data),
 

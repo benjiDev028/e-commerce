@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Copy, Check, Package, MapPin, User, Store, Clock } from "lucide-react";
 import { adminOrderApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
+import InvoiceButton from "../../../components/ui/InvoiceButton";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
@@ -258,6 +259,7 @@ export default function AdminOrderDetailPage() {
                 : <Copy size={14} strokeWidth={1.5} />}
             </button>
             <StatusBadge type="order" status={order.status} />
+            <InvoiceButton order={order} className="ml-auto" />
           </div>
           <p className="text-xs text-stone-400 mt-1.5">
             Passée le {formatFullDate(order.created_at)}

@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { orderApi } from "../../../lib/api/order.api";
 import { ROUTES } from "../../../constants/routes";
+import InvoiceButton from "../../../components/ui/InvoiceButton";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
 import { ORDER_STATUS } from "./DashboardOrdersPage";
@@ -260,6 +261,7 @@ export default function DashboardOrderDetailPage() {
               }
             </button>
             <StatusPill status={order.status} />
+            <InvoiceButton order={order} className="ml-auto" />
           </div>
           <p className="text-xs text-stone-400 mt-1.5">
             Passée le {formatFullDate(order.created_at)}

@@ -8,6 +8,7 @@ import {
 import { orderApi } from "../../../lib/api/order.api";
 import { paymentApi } from "../../../lib/api/payment.api";
 import { ROUTES } from "../../../constants/routes";
+import InvoiceButton from "../../../components/ui/InvoiceButton";
 import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
@@ -176,6 +177,7 @@ export default function OrderDetailPage() {
             {order.created_at && (
               <p className="text-xs text-stone-400 mt-1">Passée le {fmtDate(order.created_at)}</p>
             )}
+            <InvoiceButton order={order} className="mt-3" />
           </div>
           <div className={cn("flex items-center gap-1.5 text-xs px-3 py-1.5 border font-medium shrink-0", s.cls)}>
             <StatusIcon size={12} strokeWidth={2} />

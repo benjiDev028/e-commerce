@@ -12,6 +12,8 @@ import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
 import { adminFinanceApi } from "../../../lib/api/finance.api";
 import Modal from "../../../components/ui/Modal";
+import ExportPanel from "../../../components/ui/ExportPanel";
+import { exportApi } from "../../../lib/api/export.api";
 
 // L'overview agrège sans devise : la plateforme encaisse en USD.
 const CURRENCY = "USD";
@@ -470,6 +472,23 @@ export default function AdminFinancesPage() {
           </div>
         )}
       </div>
+
+      <ExportPanel
+        title="Exports pour l'équipe"
+        subtitle="Fichiers complets, toutes boutiques, à analyser dans Excel ou Google Sheets."
+        datasets={[
+          { key: "transactions", label: "Transactions", description: "Chaque paiement : brut, commission, frais, net boutique, statut",
+            download: (p) => exportApi.adminFinance("transactions", p) },
+          { key: "orders", label: "Commandes", description: "Statut, paiement, client, ville, montants, délais de livraison", filename: "commandes",
+            download: (p) => exportApi.adminOrders("orders", p) },
+          { key: "items", label: "Articles vendus", description: "Produit par produit : quantités, prix, boutique",
+            filename: "articles", download: (p) => exportApi.adminOrders("items", p) },
+          { key: "payouts", label: "Versements aux boutiques", description: "Demandés, versés, refusés, avec référence et délai",
+            filename: "versements", download: (p) => exportApi.adminFinance("payouts", p) },
+          { key: "balances", label: "Soldes des boutiques", description: "Disponible, bloqué, commissions dues", periodic: false,
+            filename: "soldes", download: (p) => exportApi.adminFinance("balances", p) },
+        ]}
+      />
 
       {editSettings && rates && (
         <SettingsModal

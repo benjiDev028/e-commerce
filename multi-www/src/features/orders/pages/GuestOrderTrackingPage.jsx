@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Search, PackageSearch } from "lucide-react";
 import { orderApi } from "../../../lib/api/order.api";
+import InvoiceButton from "../../../components/ui/InvoiceButton";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
 
@@ -126,6 +127,7 @@ export default function GuestOrderTrackingPage() {
             <div className="text-right">
               <p className="text-xs text-stone-400 uppercase tracking-wide">Passée le</p>
               <p className="text-sm text-stone-600">{fmtDate(order.created_at)}</p>
+              <InvoiceButton order={order} guest={{ email }} className="mt-2" />
             </div>
           </div>
 
