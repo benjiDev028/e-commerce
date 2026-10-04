@@ -70,14 +70,23 @@ function ContextualActions({ order, onStatusChange, isMutating }) {
     );
   }
 
+  // « Payer maintenant » non payé : le backend refuse de traiter la commande.
+  const awaitingPayment = order.payment_timing === "PAY_NOW" && order.payment_status !== "PAID";
+
   return (
     <div className="flex flex-col gap-4">
+      {awaitingPayment && (
+        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-4 py-3">
+          En attente du paiement du client. Ne préparez pas la commande avant sa confirmation :
+          elle sera confirmée automatiquement dès que le paiement aboutit.
+        </p>
+      )}
       <div className="flex items-center gap-3">
         {order.status === "PENDING" && (
           <>
             <button
               onClick={() => onStatusChange("CONFIRM")}
-              disabled={isMutating}
+              disabled={isMutating || awaitingPayment}
               className="bg-stone-900 text-white px-5 py-2.5 text-xs font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-50"
             >
               {isMutating ? "En cours…" : "Confirmer la commande"}
@@ -94,7 +103,7 @@ function ContextualActions({ order, onStatusChange, isMutating }) {
         {order.status === "CONFIRMED" && (
           <button
             onClick={() => onStatusChange("SHIP")}
-            disabled={isMutating}
+            disabled={isMutating || awaitingPayment}
             className="bg-stone-900 text-white px-5 py-2.5 text-xs font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-50"
           >
             {isMutating ? "En cours…" : "Marquer comme expédiée"}
@@ -103,7 +112,7 @@ function ContextualActions({ order, onStatusChange, isMutating }) {
         {order.status === "SHIPPED" && (
           <button
             onClick={() => onStatusChange("DELIVER")}
-            disabled={isMutating}
+            disabled={isMutating || awaitingPayment}
             className="bg-stone-900 text-white px-5 py-2.5 text-xs font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-50"
           >
             {isMutating ? "En cours…" : "Confirmer la livraison"}

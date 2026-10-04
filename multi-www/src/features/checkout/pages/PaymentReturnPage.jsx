@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { CheckCircle, Clock, XCircle, CreditCard, ArrowRight } from "lucide-react";
 import { paymentApi } from "../../../lib/api/payment.api";
 import { useAuthStore } from "../../../store/authStore";
@@ -35,6 +36,14 @@ export default function PaymentReturnPage() {
     meta: { silentError: true },
   });
 
+  const { mutate: retry, isPending: retrying } = useMutation({
+    mutationFn: () => paymentApi.retry(paymentId),
+    onSuccess: (res) => {
+      if (res.payment_page_url) window.location.href = res.payment_page_url;
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail ?? "Nouvelle tentative impossible"),
+  });
+
   const status = data?.status;
   const isPaid = status === "PAID";
   const isFailed = status === "FAILED" || status === "EXPIRED";
@@ -61,7 +70,7 @@ export default function PaymentReturnPage() {
   } else if (isFailed) {
     icon = <XCircle size={48} strokeWidth={1.5} className="text-red-500" />;
     title = "Paiement refusé";
-    text = "Le paiement n'a pas abouti et rien n'a été débité. Vous pouvez réessayer.";
+    text = "Le paiement n'a pas abouti et rien n'a été débité. Vous pouvez réessayer ; sans paiement, la commande est annulée au bout d'une heure.";
   } else if (timedOut) {
     icon = <Clock size={48} strokeWidth={1.5} className="text-amber-500" />;
     title = "Confirmation en cours";
@@ -122,12 +131,13 @@ export default function PaymentReturnPage() {
 
         <div className="flex flex-col gap-3 mt-8">
           {isFailed && (
-            <Link
-              to={ordersLink}
-              className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors"
+            <button
+              onClick={() => retry()}
+              disabled={retrying}
+              className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-50"
             >
-              Réessayer depuis mes commandes
-            </Link>
+              {retrying ? "Ouverture…" : "Réessayer le paiement"}
+            </button>
           )}
           {!isFailed && (
             <Link

@@ -15,6 +15,7 @@ from app.core.logging import get_logger
 from app.db.models.payment import Payment
 from app.db.schemas.payment import (
     PaymentInitiateRequest,
+    PaymentRetryRequest,
     PaymentListItem,
     PaymentListResponse,
 )
@@ -188,7 +189,8 @@ class PaymentService:
                 "customer_name": data.customer_name,
                 "customer_address": data.customer_address,
                 "customer_city": data.customer_city,
-            } if (data.customer_email or data.customer_name or data.customer_address) else None,
+                "card_type": data.card_type,
+            },
         )
 
         try:
@@ -335,6 +337,109 @@ class PaymentService:
                 "amount": str(payment.amount),
                 "currency": payment.currency,
             })
+
+    # ─── Nouvelle tentative (PAY_NOW refusé, abandonné ou jamais initié) ──────
+
+    async def retry_payment(
+        self, payment_id: UUID, data: PaymentRetryRequest, actor: dict | None
+    ) -> dict:
+        """Relance un paiement PAY_NOW non abouti sur le même Payment, avec une
+        nouvelle référence MaishaPay (exigée à chaque tentative).
+
+        Anti double-débit : une tentative PENDING récente n'est pas relancée ;
+        on vérifie d'abord son statut réel chez MaishaPay."""
+        payment = await self.repository.get_by_id(str(payment_id))
+        if not payment:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Paiement introuvable")
+        if payment.user_id:
+            self._check_access(payment, actor or {})
+        if payment.payment_timing != "PAY_NOW":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Paiement à la livraison : utilisez le lien reçu par email",
+            )
+        if payment.status == PAID:
+            return {"status": PAID, "payment_page_url": None}
+
+        meta = dict(payment.metadata_ or {})
+        if payment.status == PENDING:
+            await self._maybe_reconcile(payment, force=True)
+            if payment.status == PAID:
+                return {"status": PAID, "payment_page_url": None}
+            last = meta.get("last_attempt_at") or payment.created_at.isoformat()
+            if payment.status == PENDING and datetime.now(timezone.utc) - datetime.fromisoformat(last) < timedelta(
+                minutes=settings.PAYMENT_RETRY_COOLDOWN_MINUTES
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Un paiement est en cours de validation. Réessayez dans quelques minutes.",
+                )
+
+        # La commande doit être encore payable (ni annulée, ni expirée).
+        snapshot = await fetch_order_payment_snapshot(payment.order_id)
+        if snapshot.get("status") != "PENDING":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cette commande n'est plus payable (annulée ou expirée)",
+            )
+
+        if payment.payment_method == "MOBILE_MONEY":
+            phone = data.phone_number or payment.phone_number
+            operator = data.operator or payment.operator
+            if not phone:
+                raise HTTPException(status_code=400, detail="Numéro Mobile Money requis")
+            payment.phone_number, payment.operator = phone, operator
+
+        attempt = int(meta.get("txn_attempt", 2))
+        reference = _make_transaction_reference(payment.id, attempt)
+        customer = _customer_fields_from_payment(payment)
+        description = f"Commande {payment.order_code or payment.order_id[-8:]}"
+        try:
+            if payment.payment_method == "MOBILE_MONEY":
+                result = await self.mobile_money.initiate(
+                    amount=payment.amount,
+                    currency=payment.currency,
+                    phone=payment.phone_number,
+                    operator=payment.operator or "mpesa",
+                    transaction_reference=reference,
+                    description=description,
+                    customer_name=f"{customer['customer_firstname']} {customer['customer_lastname']}".strip(),
+                    customer_email=customer["customer_email"],
+                )
+            else:
+                result = await self.card.initiate(
+                    amount=payment.amount,
+                    currency=payment.currency,
+                    transaction_reference=reference,
+                    description=description,
+                    card_type=data.card_type or meta.get("card_type") or "visa",
+                    return_url=_return_url(payment.id),
+                    **customer,
+                )
+        except Exception as exc:
+            logger.error("Nouvelle tentative échouée order_id=%s: %s", payment.order_id, exc)
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Le fournisseur de paiement a refusé ou est indisponible : {exc}",
+            ) from exc
+
+        meta["txn_attempt"] = attempt + 1
+        meta["last_attempt_at"] = datetime.now(timezone.utc).isoformat()
+        meta.pop("last_reconcile_at", None)
+        payment.transaction_reference = reference
+        payment.provider_reference = result.provider_reference
+        payment.payment_page_url = result.payment_page_url
+        payment.raw_response = result.raw_response
+        payment.metadata_ = meta
+        # Single-writer : `_confirm_payment` est l'unique autrice de PAID.
+        payment.status = PENDING if result.status == PAID else result.status
+        await self.repository.save(payment)
+        await self.repository.add_event(payment.id, "payment.retry", {"attempt": attempt})
+        await self.db.commit()
+
+        if result.status == PAID:
+            await self._confirm_payment(payment, result.provider_reference)
+        return {"status": payment.status, "payment_page_url": payment.payment_page_url}
 
     # ─── PAY_ON_DELIVERY — lien interne /paiement/{token} ─────────────────────
 
@@ -652,7 +757,7 @@ class PaymentService:
 
     # ─── Réconciliation par Transaction Lookup ────────────────────────────────
 
-    async def _maybe_reconcile(self, payment: Payment) -> None:
+    async def _maybe_reconcile(self, payment: Payment, force: bool = False) -> None:
         """Vérifie le statut réel d'un paiement PENDING via Transaction Lookup.
 
         Le callback MaishaPay peut ne jamais arriver (callbackUrl placeholder en
@@ -666,7 +771,7 @@ class PaymentService:
 
         meta = payment.metadata_ or {}
         last = meta.get("last_reconcile_at")
-        if last:
+        if last and not force:
             try:
                 last_dt = datetime.fromisoformat(last)
                 if datetime.now(timezone.utc) - last_dt < timedelta(

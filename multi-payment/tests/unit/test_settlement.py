@@ -114,3 +114,39 @@ async def test_unpaid_delivered_pay_on_delivery_is_cash(monkeypatch):
     kwargs = finance.handle_payment_completed.await_args.kwargs
     assert kwargs["collection"] == "cash" and kwargs["payment_id"] == "p1"
     publish.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_paid_payment_without_transaction_is_healed(monkeypatch):
+    svc, finance = _service(monkeypatch, {"payment_status": "PAID"})
+    payment = SimpleNamespace(
+        id="p1", order_id="o1", tenant_id=7, amount=Decimal("100.00"), currency="USD", metadata_={},
+    )
+    rows = MagicMock()
+    rows.all.return_value = [(payment, None)]  # pas de transaction finance
+    svc.db.execute = AsyncMock(side_effect=[rows, MagicMock()])
+    publish = AsyncMock()
+    monkeypatch.setattr("app.core.events.publish_event", publish)
+
+    await svc.heal_paid_payments()
+
+    assert finance.handle_payment_completed.await_args.kwargs["collection"] == "online"
+    publish.assert_not_awaited()  # la commande est déjà marquée payée
+
+
+@pytest.mark.asyncio
+async def test_order_not_marked_paid_gets_event_again(monkeypatch):
+    svc, finance = _service(monkeypatch, {"payment_status": "UNPAID", "status": "DELIVERED"})
+    payment = SimpleNamespace(
+        id="p1", order_id="o1", tenant_id=7, amount=Decimal("135.00"), currency="USD", metadata_={},
+    )
+    rows = MagicMock()
+    rows.all.return_value = [(payment, "tx1")]
+    svc.db.execute = AsyncMock(side_effect=[rows, MagicMock()])
+    publish = AsyncMock()
+    monkeypatch.setattr("app.core.events.publish_event", publish)
+
+    await svc.heal_paid_payments()
+
+    finance.handle_payment_completed.assert_not_awaited()
+    assert publish.await_args.args[0] == "payment.completed"

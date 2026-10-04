@@ -899,7 +899,7 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onC
 
 // ─── Step 3 — Résultat ───────────────────────────────────────────────────────
 
-function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest }) {
+function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest, onRetry, retrying }) {
   const op = OPERATORS_MAP[payment?.operator];
 
   const isPaid       = paymentStatus === "PAID";
@@ -931,12 +931,21 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
         <div className="mx-auto max-w-xs bg-red-50 border border-red-100 px-4 py-3 mb-6 text-left">
           <p className="text-[11px] text-red-800 font-medium mb-1.5">Que faire ?</p>
           <ul className="text-[10px] text-red-700 space-y-1 list-disc list-inside leading-relaxed">
-            <li>Vérifiez votre numéro et le solde de votre compte</li>
-            <li>Retrouvez votre commande dans "Mes commandes"</li>
+            <li>Vérifiez votre numéro et le solde de votre compte, puis réessayez</li>
+            <li>Sans paiement, la commande est annulée automatiquement au bout d'une heure</li>
             <li>Contactez le support si le problème persiste</li>
           </ul>
         </div>
         <div className="flex items-center justify-center gap-3">
+          {onRetry && payment?.payment_timing === "PAY_NOW" && (
+            <button
+              onClick={onRetry}
+              disabled={retrying}
+              className="text-xs text-white bg-stone-900 px-5 py-2.5 hover:bg-stone-800 transition-colors disabled:opacity-50"
+            >
+              {retrying ? "Envoi…" : "Réessayer le paiement"}
+            </button>
+          )}
           {!isGuest && (
             <Link
               to={ROUTES.ACCOUNT_ORDERS}
@@ -1055,6 +1064,15 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
   );
 }
 
+// Statut global d'un checkout multi-boutiques : payé si tout est payé, refusé
+// si un paiement a échoué (relançable), sinon en attente.
+function aggregateStatus(payments) {
+  if (payments.length === 0) return "FAILED";
+  if (payments.every((p) => p.status === "PAID")) return "PAID";
+  if (payments.some((p) => p.status === "FAILED" || p.status === "UNPAID")) return "FAILED";
+  return "PENDING";
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function CheckoutPage() {
@@ -1070,6 +1088,9 @@ export default function CheckoutPage() {
   const [orderId, setOrderId] = useState(null);
   const [orderCodes, setOrderCodes] = useState({});
   const [paymentStatus, setPaymentStatus] = useState(null);
+  // PAY_NOW : un paiement par commande (une par boutique) — { order_id, payment_id, status }
+  const [payNowPayments, setPayNowPayments] = useState([]);
+  const [retrying, setRetrying] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
   const [guestInfo, setGuestInfo] = useState({
@@ -1143,6 +1164,7 @@ export default function CheckoutPage() {
       let finalStatus = null;
       let cardPageUrl = null;
       const cardPayments = [];
+      const payNowList = [];
       const isPayNow = payment.payment_timing === "PAY_NOW";
       const isMobile = payment.type === "mobile_money";
       const isCard   = payment.type === "card";
@@ -1154,24 +1176,31 @@ export default function CheckoutPage() {
         // - Carte v3 : PENDING + payment_page_url → redirection vers la page
         //   sécurisée MaishaPay (callback GET + Transaction Lookup confirment).
         for (const order of checkoutRes.orders) {
-          const payRes = await paymentApi.initiate({
-            order_id:          order.order_id,
-            user_id:           user?.id ?? null,
-            tenant_id:         order.tenant_id,
-            amount:            order.subtotal,
-            currency:          currency,
-            payment_method:    isMobile ? "MOBILE_MONEY" : "CARD",
-            payment_timing:    "PAY_NOW",
-            phone_number:      isMobile ? `${payment.prefix}${payment.phone}` : null,
-            operator:          isMobile ? payment.operator : null,
-            card_type:         isCard ? payment.cardType : null,
-            customer_email:    customerEmail,
-            customer_name:     customerName,
-            customer_address:  `${address?.number ?? ""} ${address?.street ?? ""}`.trim() || null,
-            customer_city:     address?.city ?? null,
-            order_code:        order.order_code,
-          });
-          finalStatus = payRes.status;
+          let payRes;
+          try {
+            payRes = await paymentApi.initiate({
+              order_id:          order.order_id,
+              user_id:           user?.id ?? null,
+              tenant_id:         order.tenant_id,
+              amount:            order.subtotal,
+              currency:          currency,
+              payment_method:    isMobile ? "MOBILE_MONEY" : "CARD",
+              payment_timing:    "PAY_NOW",
+              phone_number:      isMobile ? `${payment.prefix}${payment.phone}` : null,
+              operator:          isMobile ? payment.operator : null,
+              card_type:         isCard ? payment.cardType : null,
+              customer_email:    customerEmail,
+              customer_name:     customerName,
+              customer_address:  `${address?.number ?? ""} ${address?.street ?? ""}`.trim() || null,
+              customer_city:     address?.city ?? null,
+              order_code:        order.order_code,
+            });
+          } catch {
+            // Fournisseur indisponible pour cette commande : relançable ensuite.
+            payNowList.push({ order_id: order.order_id, payment_id: null, status: "FAILED" });
+            continue;
+          }
+          payNowList.push({ order_id: order.order_id, payment_id: payRes.id, status: payRes.status });
           // Carte : une page MaishaPay par commande (une par boutique). On ouvre
           // la première ; la page de retour propose de payer les suivantes.
           if (isCard && payRes.payment_page_url) {
@@ -1182,8 +1211,9 @@ export default function CheckoutPage() {
               url: payRes.payment_page_url,
             });
           }
-          if (isMobile && payRes.status === "FAILED") break;
         }
+        setPayNowPayments(payNowList);
+        finalStatus = aggregateStatus(payNowList);
       } else if (
         payment.payment_timing === "PAY_ON_DELIVERY" &&
         checkoutRes.orders?.length > 0 &&
@@ -1246,31 +1276,52 @@ export default function CheckoutPage() {
     }
   };
 
-  // PAY_NOW mobile money (v2 asynchrone) : on interroge le statut du paiement
-  // toutes les 5s jusqu'à confirmation (callback POST) ou échec — SuccessStep
-  // s'actualise alors (PENDING → "Paiement confirmé ✓").
-  const firstOrderId = Array.isArray(orderId) ? orderId?.[0] : orderId;
+  // PAY_NOW mobile money (v2 asynchrone) : statut de CHAQUE paiement interrogé
+  // toutes les 5s via l'endpoint public (invités compris), qui vérifie aussi
+  // chez MaishaPay si le callback n'est pas arrivé.
   const pollPayNow =
-    paymentStatus === "PENDING" &&
     payment.payment_timing === "PAY_NOW" &&
     payment.type === "mobile_money" &&
-    firstOrderId &&
-    !isGuest;
+    payNowPayments.some((p) => p.payment_id && p.status === "PENDING");
 
   useEffect(() => {
     if (!pollPayNow) return undefined;
     const timer = setInterval(async () => {
-      try {
-        const pay = await paymentApi.getByOrder(firstOrderId);
-        if (pay.status === "PAID" || pay.status === "FAILED") {
-          setPaymentStatus(pay.status);
+      const updated = await Promise.all(payNowPayments.map(async (p) => {
+        if (!p.payment_id || p.status !== "PENDING") return p;
+        try {
+          const res = await paymentApi.getReturnStatus(p.payment_id);
+          return { ...p, status: res.status };
+        } catch {
+          return p; // transitoire — on continue de poller
         }
-      } catch {
-        /* transitoire — on continue de poller */
-      }
+      }));
+      setPayNowPayments(updated);
+      setPaymentStatus(aggregateStatus(updated));
     }, 5000);
     return () => clearInterval(timer);
-  }, [pollPayNow, firstOrderId]);
+  }, [pollPayNow, payNowPayments]);
+
+  // Nouvelle tentative des paiements refusés (même numéro / même carte).
+  const retryFailedPayments = async () => {
+    setRetrying(true);
+    let nextCardUrl = null;
+    const updated = await Promise.all(payNowPayments.map(async (p) => {
+      if (p.status !== "FAILED" && p.status !== "UNPAID") return p;
+      try {
+        const res = await paymentApi.retryByOrder(p.order_id);
+        if (res.payment_page_url && !nextCardUrl) nextCardUrl = res.payment_page_url;
+        return { ...p, status: res.status };
+      } catch (err) {
+        toast.error(err?.response?.data?.detail ?? "Nouvelle tentative impossible");
+        return p;
+      }
+    }));
+    setRetrying(false);
+    setPayNowPayments(updated);
+    setPaymentStatus(aggregateStatus(updated));
+    if (payment.type === "card" && nextCardUrl) window.location.href = nextCardUrl;
+  };
 
   const cartGone = isError && error?.response?.status === 404;
 
@@ -1391,6 +1442,8 @@ export default function CheckoutPage() {
               orderCodes={orderCodes}
               payment={payment}
               paymentStatus={paymentStatus}
+              onRetry={retryFailedPayments}
+              retrying={retrying}
               isGuest={isGuest}
             />
           )}

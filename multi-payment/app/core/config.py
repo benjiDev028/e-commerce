@@ -70,7 +70,12 @@ class Settings(BaseSettings):
     PLATFORM_COMMISSION_PCT: float = 8.0
     MAISHAPAY_FEE_PCT: float = 3.0
     # Fréquence du règlement (déblocage des fonds, paiements en espèces)
-    SETTLEMENT_INTERVAL_SECONDS: int = 600
+    SETTLEMENT_INTERVAL_SECONDS: int = 180
+    # Délai avant de pouvoir relancer une tentative encore « en cours » (anti double débit)
+    PAYMENT_RETRY_COOLDOWN_MINUTES: int = 5
+    # Rattrapage des paiements PAID non comptabilisés : jamais avant cette date
+    # (exclut les paiements sandbox de juillet 2026, volontairement non comptés).
+    FINANCE_HEAL_SINCE: str = "2026-10-04T00:00:00+00:00"
 
     # ----------------------
     # CORS

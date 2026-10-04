@@ -1,6 +1,6 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
@@ -12,6 +12,8 @@ from app.db.schemas.payment import (
     PaymentInitiateRequest,
     PaymentListResponse,
     PaymentRead,
+    PaymentRetryRequest,
+    PaymentRetryResponse,
     PaymentReturnStatus,
 )
 from app.services.payment_service import PaymentService
@@ -117,6 +119,33 @@ async def payment_return_status(payment_id: UUID, db: AsyncSession = Depends(get
         amount=payment.amount,
         currency=payment.currency,
     )
+
+
+@router.post("/order/{order_id}/retry", response_model=PaymentRetryResponse)
+async def retry_order_payment(
+    order_id: UUID,
+    data: PaymentRetryRequest | None = None,
+    actor: dict | None = Depends(get_optional_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Variante par commande : le checkout ne connaît pas toujours l'id du paiement
+    (échec du fournisseur au lancement)."""
+    service = PaymentService(db)
+    payment = await service.repository.get_by_order_id(str(order_id))
+    if not payment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Paiement introuvable")
+    return await service.retry_payment(payment.id, data or PaymentRetryRequest(), actor)
+
+
+@router.post("/{payment_id}/retry", response_model=PaymentRetryResponse)
+async def retry_payment(
+    payment_id: UUID,
+    data: PaymentRetryRequest | None = None,
+    actor: dict | None = Depends(get_optional_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Nouvelle tentative d'un paiement immédiat (client connecté ou invité)."""
+    return await PaymentService(db).retry_payment(payment_id, data or PaymentRetryRequest(), actor)
 
 
 @router.get("/{payment_id}", response_model=PaymentRead)

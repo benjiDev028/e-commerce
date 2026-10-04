@@ -1,9 +1,9 @@
 """
 Consumer RabbitMQ pour multi-order.
 
-payment.completed → met payment_status=PAID et auto-confirme la commande
-(PENDING → CONFIRMED). L'argent est reçu (mobile money/lien) : aucun intérêt à
-laisser la commande en attente d'une confirmation manuelle de l'owner (F6).
+payment.completed → met payment_status=PAID (voir apply_payment_completed) et
+auto-confirme la commande en attente (PENDING → CONFIRMED). L'argent est reçu :
+aucun intérêt à laisser la commande en attente d'une confirmation manuelle (F6).
 """
 import asyncio
 import json
@@ -36,6 +36,68 @@ def payment_covers_order(
     )
 
 
+def apply_payment_completed(order, data: dict):
+    """Applique un payment.completed à la commande (idempotent).
+
+    Retourne l'OrderEvent à enregistrer, ou None. Le paiement est toujours
+    reflété (payment_status=PAID) dès que le montant correspond, quel que soit
+    l'état de la commande :
+    - PENDING → CONFIRMED (auto-confirmation F6) ;
+    - CONFIRMED / SHIPPED / DELIVERED (paiement à la livraison réglé en ligne,
+      confirmation tardive) → statut inchangé ;
+    - CANCELLED (payée après expiration ou annulation) → PAID + événement
+      « remboursement requis ».
+    """
+    from app.db.models.order_event import OrderEvent
+    from app.enums.order_event_type import OrderEventType
+    from app.enums.order_status import OrderStatus
+
+    order_id = data.get("order_id")
+    if order.payment_status == "PAID":
+        logger.info("payment.completed order_id=%s — déjà payée, ignoré", order_id)
+        return None
+
+    if not payment_covers_order(data.get("amount"), data.get("currency"), order.total, order.currency):
+        # Montant/devise ≠ commande : ni PAID ni CONFIRMED — vérification manuelle.
+        logger.error(
+            "SECURITY payment_amount_mismatch order_id=%s paid=%s %s expected=%s %s — non marquée payée",
+            order_id, data.get("amount"), data.get("currency"), order.total, order.currency,
+        )
+        return None
+
+    order.payment_status = "PAID"
+
+    if order.status == OrderStatus.CANCELLED.value:
+        logger.warning(
+            "payment.completed APRES annulation order_id=%s (par %s) — remboursement manuel requis",
+            order_id, order.cancelled_by,
+        )
+        return OrderEvent(
+            order_id=str(order.id),
+            event_type=OrderEventType.CANCELLED.value,
+            triggered_by="payment-service",
+            metadata_={
+                "late_payment_after_cancellation": True,
+                "cancelled_by": order.cancelled_by,
+                "action": "refund_required",
+                "order_status": "CANCELLED",
+            },
+        )
+
+    if order.status == OrderStatus.PENDING.value:
+        order.status = OrderStatus.CONFIRMED.value
+        logger.info("Paiement confirmé order_id=%s — commande auto-confirmée", order_id)
+        return OrderEvent(
+            order_id=str(order.id),
+            event_type=OrderEventType.CONFIRMED.value,
+            triggered_by="payment-service",
+            metadata_={"payment_event": "payment.completed"},
+        )
+
+    logger.info("payment.completed order_id=%s status=%s — marquée payée", order_id, order.status)
+    return None
+
+
 async def _consume_payment_events() -> None:
     """
     Consomme payment.completed depuis RabbitMQ.
@@ -50,9 +112,6 @@ async def _consume_payment_events() -> None:
             import aio_pika
             from app.db.database import AsyncSessionLocal
             from app.db.models.order import Order
-            from app.db.models.order_event import OrderEvent
-            from app.enums.order_event_type import OrderEventType
-            from app.enums.order_status import OrderStatus
             from sqlalchemy import select
 
             connection = await aio_pika.connect_robust(settings.rabbitmq_url)
@@ -87,82 +146,15 @@ async def _consume_payment_events() -> None:
                                         select(Order).where(Order.id == str(order_id))
                                     )
                                     order = result.scalar_one_or_none()
-
                                     if order is None:
                                         logger.warning(
                                             "payment.completed order_id=%s introuvable", order_id
                                         )
                                         continue
-
-                                    if order.status != OrderStatus.PENDING.value:
-                                        # Fix LOW #4 : paiement reçu APRÈS l'expiration.
-                                        # La commande a été CANCELLED par le worker
-                                        # d'expiration (cancelled_by="system:order-expiry"),
-                                        # qui a restauré le stock ; l'argent, lui, est bien
-                                        # capté. On reflète la réalité (payment_status PAID),
-                                        # on pose un événement d'audit et on alerte : un
-                                        # remboursement manuel est requis — au lieu
-                                        # d'ignorer le paiement en silence.
-                                        if (
-                                            order.status == OrderStatus.CANCELLED.value
-                                            and order.cancelled_by == "system:order-expiry"
-                                            and order.payment_status != "PAID"  # idempotence redelivery
-                                        ):
-                                            order.payment_status = "PAID"
-                                            db.add(OrderEvent(
-                                                order_id=str(order.id),
-                                                event_type=OrderEventType.CANCELLED.value,
-                                                triggered_by="payment-service",
-                                                metadata_={
-                                                    "late_payment_after_expiry": True,
-                                                    "action": "refund_required",
-                                                    "previous_payment_status": "EXPIRED",
-                                                    "order_status": "CANCELLED",
-                                                },
-                                            ))
-                                            await db.commit()
-                                            logger.warning(
-                                                "payment.completed APRES expiration order_id=%s — "
-                                                "commande CANCELLED, remboursement manuel requis",
-                                                order_id,
-                                            )
-                                        else:
-                                            logger.info(
-                                                "payment.completed order_id=%s status=%s — ignoré (déjà traité)",
-                                                order_id, order.status,
-                                            )
-                                        continue
-
-                                    if not payment_covers_order(
-                                        data.get("amount"), data.get("currency"),
-                                        order.total, order.currency,
-                                    ):
-                                        # Montant/devise ≠ commande : on ne marque ni
-                                        # PAID ni CONFIRMED — vérification manuelle.
-                                        logger.error(
-                                            "SECURITY payment_amount_mismatch order_id=%s "
-                                            "paid=%s %s expected=%s %s — commande NON confirmée",
-                                            order_id, data.get("amount"), data.get("currency"),
-                                            order.total, order.currency,
-                                        )
-                                        continue
-
-                                    order.payment_status = "PAID"
-                                    # Auto-confirmation (F6) : le paiement est reçu,
-                                    # la commande passe PENDING → CONFIRMED. L'OrderEvent
-                                    # CONFIRMED est posé juste en dessous.
-                                    order.status = OrderStatus.CONFIRMED.value
-                                    db.add(OrderEvent(
-                                        order_id=str(order.id),
-                                        event_type=OrderEventType.CONFIRMED.value,
-                                        triggered_by="payment-service",
-                                        metadata_={"payment_event": "payment.completed"},
-                                    ))
+                                    event = apply_payment_completed(order, data)
+                                    if event is not None:
+                                        db.add(event)
                                     await db.commit()
-                                    logger.info(
-                                        "Paiement confirmé order_id=%s — commande auto-confirmée",
-                                        order_id,
-                                    )
 
                             except Exception as exc:
                                 logger.error(

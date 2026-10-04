@@ -423,6 +423,7 @@ class OrderService:
                     f"{target_status.value} non autorisee"
                 ),
             )
+        self._ensure_paid_before_fulfillment(order, target_status)
 
         triggered_by = self._actor_user_id(actor)
         if target_status == OrderStatus.CANCELLED:
@@ -531,6 +532,7 @@ class OrderService:
         order = await self.get_order(order_id)
         await self._validate_actor_for_action(order=order, action=data.action, actor=actor)
         target_status = next_status(order.status, data.action)
+        self._ensure_paid_before_fulfillment(order, target_status)
         triggered_by = data.triggered_by or self._actor_user_id(actor)
 
         if target_status == OrderStatus.CANCELLED:
@@ -696,6 +698,22 @@ class OrderService:
         if not actor:
             return None
         return actor.get("user_id")
+
+    @staticmethod
+    def _ensure_paid_before_fulfillment(order: Order, target_status: OrderStatus) -> None:
+        """« Payer maintenant » : pas de confirmation, d'expédition ni de
+        livraison tant que le paiement n'est pas confirmé (sinon la boutique
+        livre gratuitement). « À la livraison » : le client paie à la réception."""
+        fulfillment = {OrderStatus.CONFIRMED, OrderStatus.SHIPPED, OrderStatus.DELIVERED}
+        if (
+            target_status in fulfillment
+            and order.payment_timing == "PAY_NOW"
+            and order.payment_status != "PAID"
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Paiement non confirmé : la commande ne peut pas encore être traitée",
+            )
 
     async def _validate_actor_for_action(
         self,
