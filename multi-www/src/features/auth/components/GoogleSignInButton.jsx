@@ -86,7 +86,7 @@ export default function GoogleSignInButton({ text = "signin_with" }) {
       </div>
 
       <div className="relative flex justify-center">
-        <div ref={containerRef} className={`w-full flex justify-center${isPending ? " opacity-40 pointer-events-none" : ""}`} />
+        <div ref={containerRef} translate="no" className={`w-full flex justify-center${isPending ? " opacity-40 pointer-events-none" : ""}`} />
         {isPending && (
           <Loader2 size={18} strokeWidth={2} className="absolute top-1/2 -translate-y-1/2 animate-spin text-stone-500" />
         )}
