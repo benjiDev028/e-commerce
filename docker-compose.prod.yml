@@ -51,6 +51,8 @@ services:
     env_file:
       - .env.user
     environment:
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
       # Override reload for production
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
@@ -118,6 +120,8 @@ services:
     env_file:
       - .env.catalog
     environment:
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
@@ -172,6 +176,8 @@ services:
     env_file:
       - .env.tenant
     environment:
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
@@ -224,6 +230,8 @@ services:
     env_file:
       - .env.cart
     environment:
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
@@ -276,6 +284,8 @@ services:
     env_file:
       - .env.order
     environment:
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
@@ -327,6 +337,8 @@ services:
     env_file:
       - .env.payment
     environment:
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
@@ -379,6 +391,8 @@ services:
     env_file:
       - .env.notification
     environment:
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
       SERVICE_MODE: "all"
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
