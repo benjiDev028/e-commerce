@@ -117,7 +117,12 @@ async def current_commission(
     _: dict = Depends(get_current_user),
 ):
     rates = await FinanceService(db).get_settings()
-    return CommissionRead(platform_commission_pct=rates.platform_commission_pct)
+    return CommissionRead(
+        platform_commission_pct=rates.platform_commission_pct,
+        maishapay_fee_pct=rates.maishapay_fee_pct,
+        payout_hold_days=rates.payout_hold_days,
+        min_payout_amount=rates.min_payout_amount,
+    )
 
 # tenant_id est passé explicitement par le frontend (le JWT ne le contient pas).
 

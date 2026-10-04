@@ -49,6 +49,7 @@ class FinanceService:
         tenant_id: int,
         gross_amount: Decimal,
         currency: str,
+        collection: str = "online",
     ) -> None:
         """
         Appelé depuis le consumer RabbitMQ quand payment.completed est reçu.
@@ -63,13 +64,16 @@ class FinanceService:
             return
 
         rates = await self.get_settings()
+        cash = collection == "cash"
         platform_fee_pct = rates.platform_commission_pct
-        maishapay_fee_pct = rates.maishapay_fee_pct
+        # Espèces : pas de frais de paiement, l'argent n'est pas passé par MaishaPay.
+        maishapay_fee_pct = Decimal("0") if cash else rates.maishapay_fee_pct
 
+        # Option A : commission ET frais de paiement à la charge de la boutique.
         platform_fee_amount = _round(gross_amount * platform_fee_pct / 100)
         maishapay_fee_amount = _round(gross_amount * maishapay_fee_pct / 100)
-        platform_net_amount = _round(platform_fee_amount - maishapay_fee_amount)
-        tenant_net_amount = _round(gross_amount - platform_fee_amount)
+        platform_net_amount = platform_fee_amount
+        tenant_net_amount = _round(gross_amount - platform_fee_amount - maishapay_fee_amount)
 
         tx = PlatformTransaction(
             payment_id=payment_id,
@@ -83,7 +87,10 @@ class FinanceService:
             maishapay_fee_amount=maishapay_fee_amount,
             platform_net_amount=platform_net_amount,
             tenant_net_amount=tenant_net_amount,
-            status="available",
+            collection=collection,
+            # En ligne : bloqué jusqu'à livraison + délai. Espèces : la boutique a
+            # déjà l'argent, seule la commission compte (dette).
+            status="cash" if cash else "pending",
         )
         try:
             await self.repo.create_transaction(tx)
@@ -96,7 +103,10 @@ class FinanceService:
             )
             return
 
-        await self.repo.upsert_balance(tenant_id, tenant_net_amount, currency.upper())
+        if cash:
+            await self.repo.add_commission_due(tenant_id, platform_fee_amount, currency.upper())
+        else:
+            await self.repo.add_pending(tenant_id, tenant_net_amount, currency.upper())
         await self.db.commit()
 
         logger.info(
@@ -117,20 +127,19 @@ class FinanceService:
         return PlatformSettingsRead(
             platform_commission_pct=Decimal(str(row.platform_commission_pct)),
             maishapay_fee_pct=Decimal(str(row.maishapay_fee_pct)),
+            payout_hold_days=row.payout_hold_days,
+            min_payout_amount=Decimal(str(row.min_payout_amount)),
             updated_by=row.updated_by,
             updated_at=row.updated_at,
         )
 
     async def update_settings(self, data: PlatformSettingsUpdate, admin_user_id: str) -> PlatformSettingsRead:
-        row = await self.repo.save_settings(
-            platform_commission_pct=data.platform_commission_pct,
-            maishapay_fee_pct=data.maishapay_fee_pct,
-            updated_by=admin_user_id,
-        )
+        row = await self.repo.save_settings(data.model_dump(), updated_by=admin_user_id)
         await self.db.commit()
         logger.info(
-            "finance: taux modifiés par admin=%s commission=%s%% maishapay=%s%%",
+            "finance: réglages modifiés par admin=%s commission=%s%% frais=%s%% blocage=%sj min=%s",
             admin_user_id, row.platform_commission_pct, row.maishapay_fee_pct,
+            row.payout_hold_days, row.min_payout_amount,
         )
         return await self.get_settings()
 
@@ -250,6 +259,8 @@ class FinanceService:
                 tenant_id=tenant_id,
                 available_amount=Decimal("0"),
                 total_earned=Decimal("0"),
+                pending_amount=Decimal("0"),
+                commission_due=Decimal("0"),
                 currency="USD",
                 updated_at=datetime.now(timezone.utc),
             )
@@ -304,6 +315,13 @@ class FinanceService:
                     f"Le payout doit être demandé dans la devise du solde "
                     f"({balance_currency}), reçu {data.currency.upper()}."
                 ),
+            )
+
+        minimum = (await self.get_settings()).min_payout_amount
+        if data.amount < minimum:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Montant minimum de retrait : {minimum} {balance_currency}",
             )
 
         if data.amount > available:

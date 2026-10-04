@@ -12,6 +12,7 @@ from app.db.schemas.payment import (
     PaymentInitiateRequest,
     PaymentListResponse,
     PaymentRead,
+    PaymentReturnStatus,
 )
 from app.services.payment_service import PaymentService
 
@@ -102,6 +103,20 @@ async def card_callback(request: Request, db: AsyncSession = Depends(get_db)) ->
     service = PaymentService(db)
     await service.handle_card_callback(params)
     return HTMLResponse(content="OK", status_code=200)
+
+
+@router.get("/return/{payment_id}", response_model=PaymentReturnStatus)
+async def payment_return_status(payment_id: UUID, db: AsyncSession = Depends(get_db)):
+    """Page de retour après MaishaPay (client connecté ou invité)."""
+    payment = await PaymentService(db).get_return_status(payment_id)
+    return PaymentReturnStatus(
+        payment_id=payment.id,
+        status=payment.status,
+        payment_method=payment.payment_method,
+        order_code=payment.order_code,
+        amount=payment.amount,
+        currency=payment.currency,
+    )
 
 
 @router.get("/{payment_id}", response_model=PaymentRead)

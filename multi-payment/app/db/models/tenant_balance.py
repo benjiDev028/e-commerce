@@ -24,5 +24,10 @@ class TenantBalance(Base):
     tenant_id = Column(BigInteger, nullable=False, unique=True)
     available_amount = Column(Numeric(12, 2), nullable=False, server_default="0")
     total_earned = Column(Numeric(12, 2), nullable=False, server_default="0")
+    # Payé en ligne mais pas encore livré (+ délai) : visible, non retirable.
+    pending_amount = Column(Numeric(12, 2), nullable=False, server_default="0")
+    # Commissions dues sur les commandes payées en espèces à la boutique ;
+    # déduites des prochains crédits. Invariant : > 0 seulement si available = 0.
+    commission_due = Column(Numeric(12, 2), nullable=False, server_default="0")
     currency = Column(String(3), nullable=False, server_default="USD")
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)

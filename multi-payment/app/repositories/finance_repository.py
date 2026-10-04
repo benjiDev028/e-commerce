@@ -24,18 +24,13 @@ class FinanceRepository:
     async def get_settings(self) -> PlatformSettings | None:
         return await self.db.get(PlatformSettings, SETTINGS_ROW_ID)
 
-    async def save_settings(
-        self,
-        platform_commission_pct: Decimal,
-        maishapay_fee_pct: Decimal,
-        updated_by: str,
-    ) -> PlatformSettings:
+    async def save_settings(self, values: dict, updated_by: str) -> PlatformSettings:
         row = await self.get_settings()
         if row is None:
             row = PlatformSettings(id=SETTINGS_ROW_ID)
             self.db.add(row)
-        row.platform_commission_pct = platform_commission_pct
-        row.maishapay_fee_pct = maishapay_fee_pct
+        for key, value in values.items():
+            setattr(row, key, value)
         row.updated_by = updated_by
         await self.db.flush()
         await self.db.refresh(row)
@@ -155,67 +150,126 @@ class FinanceRepository:
         )
         return result.scalar_one_or_none()
 
-    async def upsert_balance(self, tenant_id: int, amount: Decimal, currency: str = "USD") -> TenantBalance:
-        """
-        Ajoute `amount` au solde disponible et au total gagné.
-        Atomique : le crédit est fait dans une seule requête
-        INSERT ... ON CONFLICT DO UPDATE, afin que deux paiements du même
-        tenant traités en parallèle (plusieurs workers uvicorn) ne se
-        marchent pas dessus — la lecture-modification-écriture en Python
-        perdait la mise à jour (perte d'argent définitive, fix MEDIUM).
-        `currency` n'entre en jeu que lors de la création de la ligne :
-        la devise du solde est celle du premier revenu (fix MEDIUM devise).
-        """
-        result = await self.db.execute(
-            pg_insert(TenantBalance)
-            .values(
-                tenant_id=tenant_id,
-                available_amount=amount,
-                total_earned=amount,
-                currency=currency,
-            )
-            .on_conflict_do_update(
-                index_elements=[TenantBalance.tenant_id],
-                set_={
-                    TenantBalance.available_amount: TenantBalance.available_amount + amount,
-                    TenantBalance.total_earned: TenantBalance.total_earned + amount,
-                    TenantBalance.updated_at: datetime.now(timezone.utc),
-                },
-            )
-            .returning(TenantBalance)
-        )
-        balance = result.scalar_one()
-        await self.db.refresh(balance)
-        return balance
+    # Tous les mouvements sont des UPDATE atomiques (plusieurs workers uvicorn
+    # traitent les paiements en parallèle) : jamais de lecture-modification-
+    # écriture en Python. Dans un même UPDATE, chaque expression lit les
+    # valeurs d'AVANT la mise à jour.
 
-    async def restore_available_balance(self, tenant_id: int, amount: Decimal) -> TenantBalance:
-        """
-        Recrédite UNIQUEMENT le solde disponible (rejet de payout).
-        Contrairement à upsert_balance, ne touche PAS total_earned : un montant
-        rejeté n'est pas un revenu supplémentaire (fix #2).
-        Atomique aussi : même raison que upsert_balance — un recrédit doit
-        ajouter au montant courant, pas écraser une lecture périmée.
-        """
-        result = await self.db.execute(
+    async def add_pending(self, tenant_id: int, amount: Decimal, currency: str = "USD") -> None:
+        """Paiement en ligne confirmé : fonds bloqués jusqu'à livraison + délai.
+        `currency` ne sert qu'à la création de la ligne (devise du 1er revenu)."""
+        await self.db.execute(
             pg_insert(TenantBalance)
-            .values(
-                tenant_id=tenant_id,
-                available_amount=amount,
-                total_earned=Decimal("0"),
-                currency="USD",
-            )
+            .values(tenant_id=tenant_id, pending_amount=amount, currency=currency)
             .on_conflict_do_update(
                 index_elements=[TenantBalance.tenant_id],
                 set_={
-                    TenantBalance.available_amount: TenantBalance.available_amount + amount,
+                    TenantBalance.pending_amount: TenantBalance.pending_amount + amount,
                     TenantBalance.updated_at: datetime.now(timezone.utc),
                 },
             )
-            .returning(TenantBalance)
         )
-        balance = result.scalar_one()
-        await self.db.refresh(balance)
-        return balance
+
+    async def release_pending(self, tenant_id: int, amount: Decimal) -> None:
+        """Déblocage : bloqué → disponible, après remboursement des commissions dues."""
+        offset = func.least(amount, TenantBalance.commission_due)
+        await self.db.execute(
+            update(TenantBalance)
+            .where(TenantBalance.tenant_id == tenant_id)
+            .values(
+                pending_amount=TenantBalance.pending_amount - amount,
+                available_amount=TenantBalance.available_amount + amount - offset,
+                commission_due=TenantBalance.commission_due - offset,
+                total_earned=TenantBalance.total_earned + amount,
+                updated_at=datetime.now(timezone.utc),
+            )
+        )
+
+    async def cancel_pending(self, tenant_id: int, amount: Decimal) -> None:
+        """Commande annulée avant déblocage : les fonds ne reviennent pas à la boutique."""
+        await self.db.execute(
+            update(TenantBalance)
+            .where(TenantBalance.tenant_id == tenant_id)
+            .values(
+                pending_amount=TenantBalance.pending_amount - amount,
+                updated_at=datetime.now(timezone.utc),
+            )
+        )
+
+    async def add_commission_due(self, tenant_id: int, amount: Decimal, currency: str = "USD") -> None:
+        """Commande payée en espèces à la boutique : la commission est prise sur
+        le disponible s'il y en a, le reste devient une dette."""
+        taken = func.least(TenantBalance.available_amount, amount)
+        await self.db.execute(
+            pg_insert(TenantBalance)
+            .values(tenant_id=tenant_id, commission_due=amount, currency=currency)
+            .on_conflict_do_update(
+                index_elements=[TenantBalance.tenant_id],
+                set_={
+                    TenantBalance.available_amount: TenantBalance.available_amount - taken,
+                    TenantBalance.commission_due: TenantBalance.commission_due + amount - taken,
+                    TenantBalance.updated_at: datetime.now(timezone.utc),
+                },
+            )
+        )
+
+    async def restore_available_balance(self, tenant_id: int, amount: Decimal) -> None:
+        """Versement refusé : le montant revient au disponible (après remboursement
+        des commissions dues). Ne touche pas total_earned : ce n'est pas un revenu."""
+        offset = func.least(amount, TenantBalance.commission_due)
+        await self.db.execute(
+            update(TenantBalance)
+            .where(TenantBalance.tenant_id == tenant_id)
+            .values(
+                available_amount=TenantBalance.available_amount + amount - offset,
+                commission_due=TenantBalance.commission_due - offset,
+                updated_at=datetime.now(timezone.utc),
+            )
+        )
+
+    # ── Déblocage (worker) ────────────────────────────────────────────────────
+
+    async def list_awaiting_delivery(self, limit: int = 200) -> list[PlatformTransaction]:
+        rows = await self.db.execute(
+            select(PlatformTransaction)
+            .where(
+                PlatformTransaction.status == "pending",
+                PlatformTransaction.release_at.is_(None),
+            )
+            .order_by(PlatformTransaction.created_at)
+            .limit(limit)
+        )
+        return list(rows.scalars().all())
+
+    async def list_due_for_release(self, now: datetime, limit: int = 200) -> list[PlatformTransaction]:
+        rows = await self.db.execute(
+            select(PlatformTransaction)
+            .where(
+                PlatformTransaction.status == "pending",
+                PlatformTransaction.release_at.is_not(None),
+                PlatformTransaction.release_at <= now,
+            )
+            .limit(limit)
+        )
+        return list(rows.scalars().all())
+
+    async def set_release_at(self, tx_id: str, release_at: datetime) -> None:
+        await self.db.execute(
+            update(PlatformTransaction)
+            .where(PlatformTransaction.id == tx_id, PlatformTransaction.release_at.is_(None))
+            .values(release_at=release_at)
+        )
+
+    async def transition_pending(self, tx_id: str, new_status: str) -> PlatformTransaction | None:
+        """pending → available | cancelled, une seule fois (garde contre les
+        workers concurrents). None si déjà traitée."""
+        result = await self.db.execute(
+            update(PlatformTransaction)
+            .where(PlatformTransaction.id == tx_id, PlatformTransaction.status == "pending")
+            .values(status=new_status, settled_at=datetime.now(timezone.utc))
+            .returning(PlatformTransaction)
+        )
+        return result.scalar_one_or_none()
 
     async def deduct_balance(self, tenant_id: int, amount: Decimal) -> TenantBalance:
         """

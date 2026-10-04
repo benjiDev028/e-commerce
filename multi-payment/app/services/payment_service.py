@@ -44,6 +44,11 @@ def _make_transaction_reference(payment_id: str, attempt: int = 1) -> str:
     return f"pay-{payment_id}" if attempt <= 1 else f"pay-{payment_id}-{attempt}"
 
 
+def _return_url(payment_id) -> str:
+    """Page où MaishaPay renvoie le client après la saisie de sa carte."""
+    return f"{settings.FRONTEND_URL}/paiement/retour/{payment_id}"
+
+
 def _split_full_name(full_name: str | None) -> tuple[str, str]:
     """« Jean Dupont » → ("Jean", "Dupont") ; vide → ("Client", "")."""
     parts = (full_name or "").strip().split(maxsplit=1)
@@ -214,6 +219,16 @@ class PaymentService:
         self._check_access(payment, actor)
         return payment
 
+    async def get_return_status(self, payment_id: UUID) -> Payment:
+        """Retour de MaishaPay : sans authentification (l'id est un UUID v4 non
+        devinable, la réponse est minimale). Interroge MaishaPay si le paiement
+        est encore PENDING, le callback pouvant arriver après le client."""
+        payment = await self.repository.get_by_id(str(payment_id))
+        if not payment:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Paiement introuvable")
+        await self._maybe_reconcile(payment)
+        return payment
+
     async def get_payment_by_order(self, order_id: UUID, actor: dict) -> Payment:
         payment = await self.repository.get_by_order_id(str(order_id))
         if not payment:
@@ -267,7 +282,7 @@ class PaymentService:
                     transaction_reference=_make_transaction_reference(payment.id),
                     description=f"Commande {payment.order_code or payment.order_id[-8:]}",
                     card_type=data.card_type or "visa",
-                    return_url=f"{settings.FRONTEND_URL}/orders",
+                    return_url=_return_url(payment.id),
                     **customer,
                 )
             else:
@@ -351,7 +366,7 @@ class PaymentService:
                     transaction_reference=payment.transaction_reference,
                     description=f"Commande {payment.order_code or payment.order_id[-8:]}",
                     card_type=data.card_type or "visa",
-                    return_url=f"{settings.FRONTEND_URL}/orders",
+                    return_url=_return_url(payment.id),
                     **customer,
                 )
                 payment.provider_reference = result.provider_reference
