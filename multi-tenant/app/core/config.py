@@ -1,3 +1,4 @@
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
@@ -40,7 +41,8 @@ class Settings(BaseSettings):
     # ----------------------
     # Environment
     # ----------------------
-    ENVIRONMENT: str = "development"
+    # Accepte ENVIRONMENT ou ENV (les .env de prod utilisent ENV=production)
+    ENVIRONMENT: str = Field(default="development", validation_alias=AliasChoices("ENVIRONMENT", "ENV"))
     # Clé partagée pour les appels service-to-service (/notification-contact)
     INTERNAL_API_KEY: str = ""
     PROJECT_NAME: str = "multi-tenant"
