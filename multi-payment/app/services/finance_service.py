@@ -18,6 +18,8 @@ from app.db.schemas.finance import (
     PayoutRequestListResponse,
     PayoutRequestRead,
     PlatformTransactionListResponse,
+    PlatformSettingsRead,
+    PlatformSettingsUpdate,
     PlatformTransactionRead,
     TenantBalanceListResponse,
     TenantBalanceRead,
@@ -60,8 +62,9 @@ class FinanceService:
             logger.info("handle_payment_completed déjà traité payment_id=%s", payment_id)
             return
 
-        platform_fee_pct = Decimal(str(settings.PLATFORM_COMMISSION_PCT))
-        maishapay_fee_pct = Decimal(str(settings.MAISHAPAY_FEE_PCT))
+        rates = await self.get_settings()
+        platform_fee_pct = rates.platform_commission_pct
+        maishapay_fee_pct = rates.maishapay_fee_pct
 
         platform_fee_amount = _round(gross_amount * platform_fee_pct / 100)
         maishapay_fee_amount = _round(gross_amount * maishapay_fee_pct / 100)
@@ -100,6 +103,36 @@ class FinanceService:
             "finance: tx créée payment_id=%s tenant_id=%s gross=%s tenant_net=%s",
             payment_id, tenant_id, gross_amount, tenant_net_amount,
         )
+
+    # ── Taux de commission ────────────────────────────────────────────────────
+
+    async def get_settings(self) -> PlatformSettingsRead:
+        """Taux en base ; repli sur la config si la ligne n'existe pas encore."""
+        row = await self.repo.get_settings()
+        if row is None:
+            return PlatformSettingsRead(
+                platform_commission_pct=Decimal(str(settings.PLATFORM_COMMISSION_PCT)),
+                maishapay_fee_pct=Decimal(str(settings.MAISHAPAY_FEE_PCT)),
+            )
+        return PlatformSettingsRead(
+            platform_commission_pct=Decimal(str(row.platform_commission_pct)),
+            maishapay_fee_pct=Decimal(str(row.maishapay_fee_pct)),
+            updated_by=row.updated_by,
+            updated_at=row.updated_at,
+        )
+
+    async def update_settings(self, data: PlatformSettingsUpdate, admin_user_id: str) -> PlatformSettingsRead:
+        row = await self.repo.save_settings(
+            platform_commission_pct=data.platform_commission_pct,
+            maishapay_fee_pct=data.maishapay_fee_pct,
+            updated_by=admin_user_id,
+        )
+        await self.db.commit()
+        logger.info(
+            "finance: taux modifiés par admin=%s commission=%s%% maishapay=%s%%",
+            admin_user_id, row.platform_commission_pct, row.maishapay_fee_pct,
+        )
+        return await self.get_settings()
 
     # ── Admin endpoints ───────────────────────────────────────────────────────
 

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models.platform_transaction import PlatformTransaction
 from app.db.models.tenant_balance import TenantBalance
 from app.db.models.payout_request import PayoutRequest
+from app.db.models.platform_settings import PlatformSettings, SETTINGS_ROW_ID
 from app.core.logging import get_logger
 
 logger = get_logger("finance_repository")
@@ -17,6 +18,28 @@ logger = get_logger("finance_repository")
 class FinanceRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
+
+    # ── PlatformSettings ──────────────────────────────────────────────────────
+
+    async def get_settings(self) -> PlatformSettings | None:
+        return await self.db.get(PlatformSettings, SETTINGS_ROW_ID)
+
+    async def save_settings(
+        self,
+        platform_commission_pct: Decimal,
+        maishapay_fee_pct: Decimal,
+        updated_by: str,
+    ) -> PlatformSettings:
+        row = await self.get_settings()
+        if row is None:
+            row = PlatformSettings(id=SETTINGS_ROW_ID)
+            self.db.add(row)
+        row.platform_commission_pct = platform_commission_pct
+        row.maishapay_fee_pct = maishapay_fee_pct
+        row.updated_by = updated_by
+        await self.db.flush()
+        await self.db.refresh(row)
+        return row
 
     # ── PlatformTransaction ───────────────────────────────────────────────────
 
