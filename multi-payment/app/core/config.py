@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     # ----------------------
     # Services internes
     # ----------------------
-    TENANT_URL: str = "http://multi_tenant:9001"
+    TENANT_URL: str = "http://multi_tenant:9001/v1"  # routes tenant sous /v1
     # Montant/devise d'un paiement lus chez order (/internal, clé partagée)
     ORDER_URL: str = "http://order_api:9004"
     INTERNAL_API_KEY: str = ""
