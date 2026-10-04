@@ -772,7 +772,8 @@ class PaymentService:
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
                 resp = await client.get(
-                    f"{settings.TENANT_URL}/tenants/{tenant_id}/notification-contact"
+                    f"{settings.TENANT_URL}/tenants/{tenant_id}/notification-contact",
+                    headers={"X-Internal-Api-Key": settings.INTERNAL_API_KEY},
                 )
                 if resp.status_code == 200:
                     return resp.json().get("owner_email")

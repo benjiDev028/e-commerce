@@ -18,6 +18,9 @@ from app.api.category_router import router as category_router
 from app.api.internal_router import router as internal_router
 from app.api.product_router import router as product_router
 
+# Swagger / OpenAPI désactivés en production (surface d'attaque, cartographie des routes).
+_IS_PROD = str(settings.ENVIRONMENT).lower() in ("production", "prod")
+
 setup_logging()
 logger = get_logger("main")
 
@@ -34,7 +37,10 @@ app = FastAPI(
     title="Catalog Service",
     version="1.0.0",
     description="Microservice gérant les produits et catégories du catalogue",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url=None if _IS_PROD else "/docs",
+    redoc_url=None if _IS_PROD else "/redoc",
+    openapi_url=None if _IS_PROD else "/openapi.json",
 )
 
 app.get("/v1/health", tags=["health"])(lambda: {"status": "ok"})

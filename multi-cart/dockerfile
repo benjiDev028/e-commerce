@@ -32,6 +32,12 @@ COPY . /app
 COPY entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh
 
+# Utilisateur non privilégié : l'entrypoint démarre en root uniquement pour
+# réparer les droits des volumes (logs/uploads), puis lance l'app en "app".
+RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app \
+  && mkdir -p /app/logs /app/uploads \
+  && chown -R app:app /app/logs /app/uploads
+
 # --------------------------
 # Commande de démarrage
 # --------------------------

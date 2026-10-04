@@ -21,7 +21,10 @@ class TenantClient:
     async def get_notification_contact(self, tenant_id: int) -> TenantNotificationContact | None:
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
-                response = await client.get(f"{self.base_url}/tenants/{tenant_id}/notification-contact")
+                response = await client.get(
+                    f"{self.base_url}/tenants/{tenant_id}/notification-contact",
+                    headers={"X-Internal-Api-Key": settings.internal_api_key},
+                )
             if response.status_code == 404:
                 return None
             response.raise_for_status()

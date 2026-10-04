@@ -81,11 +81,17 @@ def test_order_service_rejects_user_actor():
     assert exc.value.status_code == 403
 
 
-def test_internal_payment_snapshot_route_registered():
+def test_internal_payment_snapshot_route_registered(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.api.v1 import internal_router
     from app.main import create_app
 
-    paths = {r.path for r in create_app().routes}
-    assert "/internal/orders/{order_id}/payment-snapshot" in paths
+    monkeypatch.setattr(internal_router.settings, "internal_api_key", "secret-key")
+    resp = TestClient(create_app()).get(
+        "/internal/orders/00000000-0000-4000-8000-000000000000/payment-snapshot"
+    )
+    assert resp.status_code == 401  # route montée et protégée (404 sinon)
 
 
 def test_internal_key_required_when_configured(monkeypatch):

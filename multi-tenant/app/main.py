@@ -15,6 +15,9 @@ from app.api.shop_application_router import router as shop_application_router
 from app.api.admin_shop_application_router import router as admin_shop_application_router
 from app.core.auth_middleware import AuthMiddleware
 
+# Swagger / OpenAPI désactivés en production (surface d'attaque, cartographie des routes).
+_IS_PROD = str(settings.ENVIRONMENT).lower() in ("production", "prod")
+
 
 
 
@@ -39,7 +42,10 @@ app = FastAPI(
     title="Tenant Service",
     version="1.0.0",
     description="Microservice gérant l'la creation des boutiques et la gestion des tenants",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url=None if _IS_PROD else "/docs",
+    redoc_url=None if _IS_PROD else "/redoc",
+    openapi_url=None if _IS_PROD else "/openapi.json",
 )
 
 app.get("/v1/health", tags=["health"])(lambda: {"status": "ok"})

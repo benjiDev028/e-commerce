@@ -1,6 +1,15 @@
 #!/usr/bin/env sh
 set -eu
 
+# Privilèges : root uniquement pour réparer les droits des volumes (créés
+# root par d'anciennes images), l'application tourne en utilisateur "app".
+if [ "$(id -u)" = "0" ] && id app >/dev/null 2>&1; then
+  chown -R app:app /app/logs /app/uploads 2>/dev/null || true
+  RUN_AS="setpriv --reuid=app --regid=app --init-groups"
+else
+  RUN_AS=""
+fi
+
 MODE="${1:-${SERVICE_MODE:-api}}"
 
 echo "Starting Multi-notification Service in $MODE mode..."
@@ -101,18 +110,18 @@ case "$MODE" in
   api)
     echo "Starting notification API on port $API_PORT..."
     if [ "${UVICORN_RELOAD:-0}" = "1" ]; then
-      exec uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT" --reload
+      exec $RUN_AS uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT" --reload
     fi
-    exec uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT"
+    exec $RUN_AS uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT"
     ;;
   worker)
     echo "Starting notification worker..."
-    exec python -m app.queues.consumer
+    exec $RUN_AS python -m app.queues.consumer
     ;;
   all)
     echo "Starting API and worker in one container..."
-    python -m app.queues.consumer &
-    exec uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT"
+    $RUN_AS python -m app.queues.consumer &
+    exec $RUN_AS uvicorn app.main:app --host 0.0.0.0 --port "$API_PORT"
     ;;
   *)
     echo "Unknown mode: $MODE"
