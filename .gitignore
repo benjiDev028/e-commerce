@@ -41,3 +41,7 @@ htmlcov/
 !.env.*.ci.example
 # Copie locale du service portant des clés de test — re-ignorée (la CI utilise la version root)
 multi-payment/.env.payment.ci.example
+
+# Fichiers locaux d'assistant (non versionnés)
+CLAUDE.md
+.claude/
