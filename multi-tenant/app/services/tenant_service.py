@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.schemas.tenant import TenantCreate, TenantNotificationContact, TenantPublicListItem, TenantPublicListResponse, TenantRead, TenantPublicRead, TenantUpdateOwner
+from app.db.schemas.tenant import TenantNotificationContact, TenantPublicListItem, TenantPublicListResponse, TenantRead, TenantPublicRead, TenantUpdateOwner
 from app.enums.account_status import AccountStatus
 from app.db.models.tenant import Tenant
 from app.repositories.tenant_repository import TenantRepository
@@ -21,48 +21,6 @@ class TenantService:
         self.notifications = NotificationClient()
         self.user_client = UserClient()
 
-    async def create_tenant(self, tenant_data: TenantCreate, current_user: dict) -> TenantRead:
-        """
-        Création d'un tenant
-        """
-        logger.info(
-            f"Création tenant: name={tenant_data.name} user_id={current_user['user_id']}"
-        )
-
-        existing_tenant = await self.repo.get_active_by_user_id(current_user["user_id"])
-
-        if existing_tenant:
-            logger.warning(
-                f"User_id déjà associé à un tenant : user_id={current_user['user_id']}"
-            )
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="User already has an active tenant"
-            )
-
-        tenant = Tenant(
-            user_id=current_user["user_id"],
-            name=tenant_data.name,
-            description=tenant_data.description,
-            status=AccountStatus.pending,
-        )
-
-        try:
-            created = await self.repo.create(tenant)
-        except ValueError as e:
-            logger.warning(f"Conflict lors de la création du tenant: {e}")
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=str(e)
-            )
-
-        await self.notifications.send_tenant_created(
-            tenant=created,
-            owner_email=current_user.get("email"),
-        )
-
-        return TenantRead.model_validate(created)
-
     async  def get_tenant(self,user_id:UUID) -> TenantRead:
         """
         get d'un tenant
@@ -72,7 +30,7 @@ class TenantService:
         )
 
         tenant_existing = await self.repo.get_tenant_by_user_id(user_id)
-        
+
         if not tenant_existing :
             logger.warning(f"Aucun tenant trouvé pour user_id={user_id}")
             raise HTTPException(

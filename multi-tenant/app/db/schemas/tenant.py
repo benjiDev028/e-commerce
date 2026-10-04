@@ -50,11 +50,6 @@ class TenantRead(BaseModel):
 # -------------------------
 # CREATE MODEL 
 # -------------------------
-class TenantCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
-
-
 class TenantUpdateOwner(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None

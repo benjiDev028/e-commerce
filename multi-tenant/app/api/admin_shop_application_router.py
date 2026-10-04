@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import Optional
+from typing import Literal, Optional
 
 from app.db.database import get_db
 from app.db.schemas.shop_application import (
@@ -46,6 +47,26 @@ async def get_application(
 ):
     service = AdminService(db)
     return await service.get_shop_application_by_id(app_id)
+
+
+@router.get("/{app_id}/documents/{side}", response_class=FileResponse)
+async def get_identity_document(
+    app_id: int,
+    side: Literal["front", "back"],
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.admin)),
+):
+    service = AdminService(db)
+    path, media_type = await service.get_identity_document(app_id, side, current_user)
+    return FileResponse(
+        path,
+        media_type=media_type,
+        headers={
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f'inline; filename="piece-{app_id}-{side}{path.suffix}"',
+        },
+    )
 
 
 @router.patch("/{app_id}/review", response_model=ShopApplicationRead)

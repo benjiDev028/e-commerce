@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     # Upload
     # ----------------------
     UPLOAD_DIR: str = "/app/uploads"
+    # Pièces d'identité : hors de /uploads (servi publiquement), lues via endpoint admin
+    PRIVATE_UPLOAD_DIR: str = "/app/private_uploads"
 
     # ----------------------
     # CORS
