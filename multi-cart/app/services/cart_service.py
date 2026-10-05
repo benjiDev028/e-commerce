@@ -169,7 +169,7 @@ class CartService:
             qty=qty,
             unit_price_snapshot=unit_price,
             title_snapshot=title_snapshot,
-            image_snapshot=product.main_image,
+            image_snapshot=_variant_image(product, selection),
             currency=product.currency,
         )
         created = await self.item_repository.create(cart_item)
@@ -624,3 +624,14 @@ def _ordered_attribute_values(selected_attributes: dict[str, str], attributes: l
             values.append(value)
 
     return values
+
+
+def _variant_image(product, selection: dict | None) -> str | None:
+    """Photo de la variante choisie (ex. le sweater rose) : première photo dont
+    l'option figure dans la sélection, sinon la photo principale."""
+    chosen = {str(v) for v in (selection or {}).values() if v}
+    for image in sorted(product.images or [], key=lambda i: i.get("sort_order", 0)):
+        if image.get("option_value") and image["option_value"] in chosen:
+            return image.get("url") or product.main_image
+    return product.main_image
+
