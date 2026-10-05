@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.moderation_log import ModerationLog
 from app.db.models.product_image import ProductImage
+from app.services.variant_rules import MAX_PRODUCT_IMAGES
 from app.db.schemas.moderation import ProductAdminStatusResponse, ProductStatusUpdate
 from app.db.schemas.product import (
     CategoryRef,
@@ -182,10 +183,10 @@ class AdminProductService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
 
         existing_orders = await self.repo.get_existing_sort_orders(product_id)
-        if len(existing_orders) + len(files) > 4:
+        if len(existing_orders) + len(files) > MAX_PRODUCT_IMAGES:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Maximum 4 images par produit ({len(existing_orders)} existantes)",
+                detail=f"Maximum {MAX_PRODUCT_IMAGES} images par produit ({len(existing_orders)} existantes)",
             )
 
         next_order = max(existing_orders, default=0) + 1

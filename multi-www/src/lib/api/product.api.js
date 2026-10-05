@@ -25,11 +25,19 @@ export const productApi = {
   deleteProduct: (id) =>
     catalogClient.delete(`/v1/products/${id}`).then((r) => r.data),
 
-  uploadImages: (productId, files) => {
+  // optionValue : valeur illustrée par ces photos (ex. "Rose") ; vide = photos communes
+  uploadImages: (productId, files, optionValue) => {
     const form = new FormData();
     files.forEach((f) => form.append("files", f));
+    if (optionValue) form.append("option_value", optionValue);
     return catalogClient.post(`/v1/products/${productId}/images/upload`, form).then((r) => r.data);
   },
+
+  // Rattache une photo existante à une valeur d'option (null = photo commune)
+  setImageOption: (productId, imageId, optionValue) =>
+    catalogClient
+      .patch(`/v1/products/${productId}/images/${imageId}`, { option_value: optionValue || null })
+      .then((r) => r.data),
 
   deleteImage: (productId, imageId) =>
     catalogClient.delete(`/v1/products/${productId}/images/${imageId}`).then((r) => r.data),

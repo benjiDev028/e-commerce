@@ -59,6 +59,15 @@ export default function ProductPage() {
     retry: 1,
   });
 
+  // Couleur choisie → la galerie montre ses photos (+ les photos communes)
+  const colorAttrName = product?.attributes?.find((a) => a.type === "color")?.name ?? null;
+  const selectedColor = colorAttrName ? selectedAttrs[colorAttrName] : null;
+  useEffect(() => {
+    if (!selectedColor) return;
+    const first = (product?.images ?? []).find((img) => img.option_value === selectedColor);
+    if (first) setSelectedImage(first.url);
+  }, [selectedColor, product?.images]);
+
   // Document title
   useEffect(() => {
     if (product?.title) document.title = `${product.title} — Zariha`;
@@ -137,8 +146,12 @@ export default function ProductPage() {
   }
 
   const basePrice = parseFloat(product.price);
-  const allImages = product.images ?? [];
-  const displayImage = resolveImageUrl(selectedImage ?? product.main_image);
+  // Photos visibles : communes + celles de la couleur choisie (toutes si aucune couleur)
+  const allImages = (product.images ?? []).filter(
+    (img) => !selectedColor || !img.option_value || img.option_value === selectedColor
+  );
+  const currentImage = allImages.some((img) => img.url === selectedImage) ? selectedImage : allImages[0]?.url;
+  const displayImage = resolveImageUrl(currentImage ?? product.main_image);
   const hasVariants = product.attributes?.length > 0 && product.variants?.length > 0;
   const selectedVariant = hasVariants ? findVariant(product.variants, selectedAttrs) : null;
   const allAttrsSelected = hasVariants ? product.attributes.every((a) => selectedAttrs[a.name]) : true;
@@ -190,7 +203,7 @@ export default function ProductPage() {
             {!inStock && allAttrsSelected && (
               <div className="absolute inset-0 bg-white/60 flex items-center justify-center">
                 <span className="bg-stone-900 text-white text-[10px] tracking-[0.2em] uppercase px-3 py-1.5 font-semibold">
-                  Rupture de stock
+                  {hasVariants && !selectedVariant ? "Combinaison indisponible" : "Rupture de stock"}
                 </span>
               </div>
             )}

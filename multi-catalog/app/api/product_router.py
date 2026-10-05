@@ -2,7 +2,8 @@ import uuid
 from decimal import Decimal
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
@@ -149,11 +150,28 @@ async def delete_product_image(
 async def upload_product_images(
     product_id: uuid.UUID,
     files: list[UploadFile] = File(...),
+    option_value: str | None = Form(None, description="Valeur d'option illustrée, ex. Rose"),
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_roles(UserRole.owner)),
 ):
     service = ProductService(db)
-    return await service.upload_images(product_id, files, current_user)
+    return await service.upload_images(product_id, files, current_user, option_value)
+
+
+class ImageOptionUpdate(BaseModel):
+    option_value: str | None = None
+
+
+@router.patch("/{product_id}/images/{image_id}", response_model=ProductImageRead)
+async def set_product_image_option(
+    product_id: uuid.UUID,
+    image_id: uuid.UUID,
+    data: ImageOptionUpdate,
+    current_user=Depends(require_roles(UserRole.owner)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Rattache la photo à une couleur (ou autre option) du produit, ou la rend commune."""
+    return await ProductService(db).set_image_option(product_id, image_id, data.option_value, current_user)
 
 
 @router.post(

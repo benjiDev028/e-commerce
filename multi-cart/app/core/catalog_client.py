@@ -30,6 +30,8 @@ class CatalogProductSnapshot(BaseModel):
     stock: int
     status: str
     main_image: Optional[str] = None
+    # Photos avec leur valeur d'option (ex. "Rose") pour l'image de la variante
+    images: list[dict[str, Any]] = Field(default_factory=list)
     attributes: list[dict[str, Any]] = Field(default_factory=list)
     variants: list[CatalogProductVariantSnapshot] = Field(default_factory=list)
 

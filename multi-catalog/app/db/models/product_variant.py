@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Numeric, ForeignKey, text
+from sqlalchemy import Boolean, Column, Integer, Numeric, ForeignKey, String, text
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 
@@ -28,6 +28,10 @@ class ProductVariant(Base):
 
     # None = utilise le prix de base du produit
     price = Column(Numeric(12, 2), nullable=True)
+    # Référence interne du vendeur (optionnelle)
+    sku = Column(String(64), nullable=True)
+    # Retirée du produit : désactivée (paniers / commandes gardent la référence)
+    is_active = Column(Boolean, nullable=False, server_default=text("true"))
 
     product = relationship("Product", back_populates="variants")
 

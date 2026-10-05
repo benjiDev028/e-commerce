@@ -13,16 +13,47 @@ from app.enums.product_status import ProductStatus
 
 # ─── Variantes ────────────────────────────────────────────────────────────────
 
+HEX_COLOR = r"^#[0-9A-Fa-f]{6}$"
+
+
 class AttributeSchema(BaseModel):
     name: str = Field(min_length=1, max_length=50)
     type: str = Field(pattern="^(size|color|number|other)$")
     values: list[str] = Field(min_length=1)
+    # Couleurs : vraie teinte de chaque valeur, ex. {"Bleu nuit": "#1E2A4A"}
+    swatches: Optional[dict[str, str]] = None
+
+    @field_validator("values")
+    @classmethod
+    def unique_values(cls, v: list[str]) -> list[str]:
+        cleaned = [x.strip() for x in v if x and x.strip()]
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError("Valeurs en double")
+        return cleaned
+
+    @field_validator("swatches")
+    @classmethod
+    def valid_hex(cls, v: Optional[dict[str, str]]) -> Optional[dict[str, str]]:
+        import re
+        if v:
+            bad = [k for k, hx in v.items() if not re.match(HEX_COLOR, hx or "")]
+            if bad:
+                raise ValueError(f"Teinte invalide pour : {', '.join(bad)} (format #RRGGBB)")
+        return v or None
 
 
 class ProductVariantIn(BaseModel):
+    # Id d'une variante existante (mise à jour sur place) ; ignoré s'il est inconnu
+    id: Optional[str] = None
     attrs: dict[str, str]
     stock: int = Field(ge=0, default=0)
     price: Optional[Decimal] = Field(None, gt=0, decimal_places=2)
+    sku: Optional[str] = Field(None, max_length=64)
+
+    @field_validator("sku")
+    @classmethod
+    def clean_sku(cls, v: Optional[str]) -> Optional[str]:
+        return (v or "").strip() or None
 
 
 class ProductVariantRead(BaseModel):
@@ -30,6 +61,7 @@ class ProductVariantRead(BaseModel):
     attrs: dict[str, Any]
     stock: int
     price: Optional[Decimal]
+    sku: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
@@ -91,6 +123,8 @@ class ProductImageRead(BaseModel):
     id: uuid.UUID
     url: str
     sort_order: int
+    # Valeur d'option illustrée (ex. "Rose") ; None = photo commune
+    option_value: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
