@@ -17,6 +17,8 @@ const COLOR_MAP = {
   marron: "#92400e", brown: "#92400e",
   or: "#d97706", gold: "#d97706",
   argent: "#9ca3af", silver: "#9ca3af",
+  "bleu marine": "#1F2A44", "bleu ciel": "#8EC5E8", kaki: "#7A7445", bordeaux: "#6D1A2C",
+  violet: "#6D3B8E", "doré": "#C9A227", "argenté": "#B8BCC2",
 };
 
 export function getColor(val) {
