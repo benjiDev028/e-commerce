@@ -28,6 +28,7 @@ from app.enums.order_status import OrderStatus
 from app.core.tabular_export import export_response
 from app.services.order_export_service import ITEM_COLUMNS, ORDER_COLUMNS, OrderExportService, export_filename
 from app.services.invoice_service import InvoiceService
+from app.services.sales_analytics_service import SalesAnalyticsService
 from app.services.order_service import OrderService
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -67,6 +68,17 @@ async def get_tenant_order_stats(
     db: AsyncSession = Depends(get_db),
 ) -> TenantOrderStatsResponse:
     return await OrderService(db).get_tenant_order_stats(actor=current_user)
+
+
+@router.get("/tenant/analytics")
+async def tenant_sales_analytics(
+    days: int = Query(default=30, ge=7, le=365),
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Statistiques de vente de SA boutique, comparées à la période précédente."""
+    tenant_id = await OrderService(db)._resolve_owner_tenant_id(current_user)
+    return await SalesAnalyticsService(db).summary(tenant_id, days)
 
 
 @router.get("/tenant/export/{dataset}")

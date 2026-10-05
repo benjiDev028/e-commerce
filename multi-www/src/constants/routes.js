@@ -49,6 +49,7 @@ export const ROUTES = {
   DASHBOARD_ORDERS:       "/dashboard/orders",
   DASHBOARD_ORDER_DETAIL: (id) => `/dashboard/orders/${id}`,
   DASHBOARD_FINANCES:     "/dashboard/finances",
+  DASHBOARD_STATS:        "/dashboard/stats",
   DASHBOARD_REFUNDS:      "/dashboard/finances/refunds",
   DASHBOARD_NOTIFICATIONS:"/dashboard/notifications",
   DASHBOARD_PROFILE:      "/dashboard/profile",

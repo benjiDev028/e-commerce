@@ -42,6 +42,7 @@ import DashboardProductFormPage from "../features/dashboard/pages/DashboardProdu
 import DashboardOrdersPage from "../features/dashboard/pages/DashboardOrdersPage";
 import DashboardOrderDetailPage from "../features/dashboard/pages/DashboardOrderDetailPage";
 import DashboardFinancesPage from "../features/dashboard/pages/DashboardFinancesPage";
+import DashboardStatsPage from "../features/dashboard/pages/DashboardStatsPage";
 import DashboardRefundsPage from "../features/dashboard/pages/DashboardRefundsPage";
 import DashboardNotificationsPage from "../features/dashboard/pages/DashboardNotificationsPage";
 import DashboardProfilePage from "../features/dashboard/pages/DashboardProfilePage";
@@ -167,6 +168,7 @@ export const router = createBrowserRouter([
       { path: "catalog/products/:id/edit",          element: <DashboardProductFormPage /> },
       { path: "orders",                             element: <DashboardOrdersPage /> },
       { path: "orders/:id",                         element: <DashboardOrderDetailPage /> },
+      { path: "stats",                              element: <DashboardStatsPage /> },
       { path: "finances",                           element: <DashboardFinancesPage /> },
       { path: "finances/refunds",                   element: <DashboardRefundsPage /> },
       { path: "notifications",                      element: <DashboardNotificationsPage /> },

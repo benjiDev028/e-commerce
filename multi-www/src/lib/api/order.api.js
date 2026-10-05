@@ -23,6 +23,10 @@ export const orderApi = {
   trackGuest: (params) =>
     orderClient.get("/orders/guest/track", { params }).then((r) => r.data),
 
+  // Statistiques de vente de la boutique (owner), période en jours.
+  getTenantAnalytics: (days) =>
+    orderClient.get("/orders/tenant/analytics", { params: { days } }).then((r) => r.data),
+
   getTenantOrders: (params) =>
     orderClient.get("/orders/tenant", { params }).then((r) => r.data),
 
