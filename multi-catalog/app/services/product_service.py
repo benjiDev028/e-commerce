@@ -392,6 +392,7 @@ class ProductService:
 
         images = await self.repo.get_images(product_id)
         variants = await self.repo.get_variants(product_id)
+        size_guide = await self.repo.get_size_guide(row["category_id"])
 
         redis = await get_redis()
         tenant_info = await self._get_tenant_cached(row["tenant_id"], redis)
@@ -414,6 +415,7 @@ class ProductService:
             images=[ProductImageRead(**img) for img in images],
             attributes=row.get("attributes") or [],
             variants=[ProductVariantRead.model_validate(v) for v in variants],
+            size_guide=size_guide,
             created_at=row["created_at"],
         )
 
