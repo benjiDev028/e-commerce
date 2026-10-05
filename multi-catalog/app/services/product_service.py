@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 
 from app.db.models.product import Product
 from app.db.models.product_image import ProductImage
+from app.services.variant_rules import MAX_PRODUCT_IMAGES, check_image_option
 from app.db.schemas.product import (
     CategoryRef,
     ImageInput,
@@ -36,6 +37,7 @@ from app.core.cache import get_redis
 from app.core.config import settings
 from fastapi import UploadFile
 from app.core.storage.local import delete_file, save_upload
+from app.services.variant_rules import validate_variants
 from app.core.logging import get_logger
 
 logger = get_logger("product_service")
@@ -103,6 +105,14 @@ class ProductService:
                 if cat_attrs else None
             )
 
+        if has_variants:
+            cat_attrs = await self.repo.get_category_attributes(data.category_id)
+            validate_variants(
+                attrs_snapshot or [],
+                [v.model_dump() for v in data.variants],
+                [{"name": a.name, "values": a.values} for a in cat_attrs] if cat_attrs else None,
+            )
+
         product = Product(
             tenant_id=tenant_id,
             category_id=data.category_id,
@@ -166,6 +176,12 @@ class ProductService:
                 else []
             )
             variant_dicts = [v.model_dump() for v in data.variants]
+            cat_attrs = await self.repo.get_category_attributes(product.category_id)
+            validate_variants(
+                product.attributes or [],
+                variant_dicts,
+                [{"name": a.name, "values": a.values} for a in cat_attrs] if cat_attrs else None,
+            )
             try:
                 await self.repo.sync_variants(product.id, variant_dicts)
             except RuntimeError as e:
@@ -215,29 +231,52 @@ class ProductService:
         return ProductDeleteResponse.model_validate(deleted)
 
     # ------------------------------------------------------------------
+    # PATCH /products/{product_id}/images/{image_id}
+    # ------------------------------------------------------------------
+
+    async def set_image_option(
+        self, product_id: uuid.UUID, image_id: uuid.UUID, option_value: str | None, current_user: dict
+    ) -> ProductImageRead:
+        """Rattache une photo à une valeur d'option (ex. « Rose ») ou la rend commune."""
+        tenant = await self._get_verified_tenant(current_user)
+        product = await self.repo.get_for_owner(product_id, tenant["id"])
+        if not product:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+        image = await self.repo.get_image_by_id(image_id, product_id)
+        if not image:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+        image.option_value = check_image_option(product.attributes, option_value)
+        await self.repo.db.commit()
+        await self.repo.db.refresh(image)
+        return ProductImageRead.model_validate(image)
+
+    # ------------------------------------------------------------------
     # POST /products/{product_id}/images/upload
     # ------------------------------------------------------------------
 
     async def upload_images(
-        self, product_id: uuid.UUID, files: list[UploadFile], current_user: dict
+        self, product_id: uuid.UUID, files: list[UploadFile], current_user: dict,
+        option_value: str | None = None,
     ) -> list[ProductImageRead]:
         tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+        option_value = check_image_option(product.attributes, option_value)
 
         existing_orders = await self.repo.get_existing_sort_orders(product_id)
-        if len(existing_orders) + len(files) > 4:
+        if len(existing_orders) + len(files) > MAX_PRODUCT_IMAGES:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Maximum 4 images par produit ({len(existing_orders)} existantes)",
+                detail=f"Maximum {MAX_PRODUCT_IMAGES} images par produit ({len(existing_orders)} existantes)",
             )
 
         next_order = max(existing_orders, default=0) + 1
         images = []
         for i, file in enumerate(files):
             url = await save_upload(file, str(product_id))
-            images.append(ProductImage(product_id=product_id, url=url, sort_order=next_order + i))
+            images.append(ProductImage(product_id=product_id, url=url, sort_order=next_order + i,
+                                       option_value=option_value))
 
         try:
             created = await self.repo.bulk_insert_images(images)
@@ -264,10 +303,10 @@ class ProductService:
         existing_orders = await self.repo.get_existing_sort_orders(product_id)
         new_orders = [img.sort_order for img in data.images]
 
-        if len(existing_orders) + len(new_orders) > 4:
+        if len(existing_orders) + len(new_orders) > MAX_PRODUCT_IMAGES:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Maximum 4 images par produit ({len(existing_orders)} existantes)",
+                detail=f"Maximum {MAX_PRODUCT_IMAGES} images par produit ({len(existing_orders)} existantes)",
             )
 
         if len(new_orders) != len(set(new_orders)):

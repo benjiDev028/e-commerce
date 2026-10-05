@@ -132,7 +132,10 @@ class ProductRepository:
                 .order_by(asc(ProductImage.sort_order))
             )
             rows = (await self.db.execute(stmt)).scalars().all()
-            return [{"id": r.id, "url": r.url, "sort_order": r.sort_order} for r in rows]
+            return [
+                {"id": r.id, "url": r.url, "sort_order": r.sort_order, "option_value": r.option_value}
+                for r in rows
+            ]
         except SQLAlchemyError as e:
             logger.error(f"Erreur get_images product_id={product_id}: {e}")
             raise RuntimeError("Database error while fetching images") from e
@@ -400,6 +403,7 @@ class ProductRepository:
                         stmt = (
                             update(ProductVariant)
                             .where(ProductVariant.id == variant_id)
+                            .where(ProductVariant.is_active.is_(True))
                             .where(ProductVariant.stock >= qty)
                             .values(stock=ProductVariant.stock - qty)
                             .execution_options(synchronize_session="fetch")
@@ -448,13 +452,17 @@ class ProductRepository:
                     qty = item["qty"]
                     variant_id = item.get("variant_id")
                     if variant_id:
-                        # Restaure la variante
-                        await self.db.execute(
+                        # Restaure la variante (si elle est toujours proposée)
+                        restored = await self.db.execute(
                             update(ProductVariant)
                             .where(ProductVariant.id == variant_id)
+                            .where(ProductVariant.is_active.is_(True))
                             .values(stock=ProductVariant.stock + qty)
                             .execution_options(synchronize_session="fetch")
                         )
+                        if restored.rowcount == 0:
+                            logger.info(f"restore_stock variante retirée {variant_id} — stock non restauré")
+                            continue
                         # Synchronise le stock agrégé du produit parent
                         await self.db.execute(
                             update(Product)
@@ -503,7 +511,7 @@ class ProductRepository:
         try:
             stmt = (
                 select(ProductVariant)
-                .where(ProductVariant.product_id == product_id)
+                .where(ProductVariant.product_id == product_id, ProductVariant.is_active.is_(True))
                 .order_by(asc(ProductVariant.id))
             )
             return list((await self.db.execute(stmt)).scalars().all())
@@ -514,26 +522,47 @@ class ProductRepository:
     async def sync_variants(
         self, product_id: uuid.UUID, variants_data: list[dict]
     ) -> list[ProductVariant]:
-        """Supprime toutes les variantes existantes et insère les nouvelles."""
+        """Met à jour les variantes SUR PLACE (jamais supprimées : paniers et
+        commandes référencent leur id).
+
+        - variante reconnue par son id, sinon par sa combinaison d'attributs →
+          mise à jour (stock, prix, SKU, réactivée si besoin) ;
+        - nouvelle combinaison → créée ;
+        - variante absente du payload → désactivée, stock à 0.
+        """
+        def key(attrs: dict) -> tuple:
+            return tuple(sorted((str(k), str(v)) for k, v in (attrs or {}).items()))
+
         try:
-            await self.db.execute(
-                delete(ProductVariant).where(ProductVariant.product_id == product_id)
-            )
-            new_variants: list[ProductVariant] = []
+            existing = list((await self.db.execute(
+                select(ProductVariant).where(ProductVariant.product_id == product_id)
+            )).scalars().all())
+            by_id = {str(v.id): v for v in existing}
+            by_key = {key(v.attrs): v for v in existing}
+            kept: set[str] = set()
+            result: list[ProductVariant] = []
             for vd in variants_data:
-                variant = ProductVariant(
-                    product_id=product_id,
-                    attrs=vd["attrs"],
-                    stock=vd["stock"],
-                    price=vd.get("price"),
-                )
-                self.db.add(variant)
-                new_variants.append(variant)
+                variant = by_id.get(str(vd.get("id") or "")) or by_key.get(key(vd["attrs"]))
+                if variant is None or str(variant.id) in kept:
+                    variant = ProductVariant(product_id=product_id)
+                    self.db.add(variant)
+                variant.attrs = vd["attrs"]
+                variant.stock = vd["stock"]
+                variant.price = vd.get("price")
+                variant.sku = vd.get("sku")
+                variant.is_active = True
+                await self.db.flush()
+                kept.add(str(variant.id))
+                result.append(variant)
+            for variant in existing:
+                if str(variant.id) not in kept and variant.is_active:
+                    variant.is_active = False
+                    variant.stock = 0
             await self.db.commit()
-            for v in new_variants:
+            for v in result:
                 await self.db.refresh(v)
-            logger.info(f"sync_variants product_id={product_id} count={len(new_variants)}")
-            return new_variants
+            logger.info(f"sync_variants product_id={product_id} actives={len(result)} existantes={len(existing)}")
+            return result
         except SQLAlchemyError as e:
             await self.db.rollback()
             logger.error(f"Erreur sync_variants product_id={product_id}: {e}")

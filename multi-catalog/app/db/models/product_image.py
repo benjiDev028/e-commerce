@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Text, UniqueConstraint, ForeignKey, text
+from sqlalchemy import Column, Integer, String, Text, UniqueConstraint, ForeignKey, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
@@ -34,6 +34,9 @@ class ProductImage(Base):
         Integer,
         nullable=False,
     )
+
+    # Valeur d'option illustrée (ex. "Rose") ; None = photo commune à toutes
+    option_value = Column(String(100), nullable=True)
 
     product = relationship("Product", back_populates="images")
 
