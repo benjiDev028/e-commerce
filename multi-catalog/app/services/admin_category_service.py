@@ -121,6 +121,11 @@ class AdminCategoryService:
                 )
             category.is_active = data.is_active
 
+        # Guide des tailles : remplacé s'il est fourni, supprimé si null explicite
+        if "size_guide" in data.model_fields_set:
+            category.size_guide = data.size_guide.model_dump() if data.size_guide else None
+            logger.info(f"AUDIT category_size_guide id={category_id} {'mis à jour' if data.size_guide else 'supprimé'}")
+
         try:
             updated = await self.repo.update(category)
         except ValueError as e:

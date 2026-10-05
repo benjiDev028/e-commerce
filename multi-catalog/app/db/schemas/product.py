@@ -144,6 +144,8 @@ class ProductDetail(BaseModel):
     images: list[ProductImageRead]
     attributes: list[Any] = []
     variants: list[ProductVariantRead] = []
+    # Guide des tailles de la catégorie (ou de sa catégorie parente)
+    size_guide: Optional[dict] = None
     created_at: datetime
 
 

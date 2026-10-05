@@ -507,6 +507,24 @@ class ProductRepository:
             logger.error(f"Erreur get_category_attributes category_id={category_id}: {e}")
             raise RuntimeError("Database error while fetching category attributes") from e
 
+    async def get_size_guide(self, category_id: uuid.UUID) -> dict | None:
+        """Guide des tailles de la catégorie, sinon celui du parent le plus proche."""
+        from app.db.models.category import Category
+
+        current = category_id
+        for _ in range(5):  # profondeur de l'arbre des catégories, bornée
+            row = (await self.db.execute(
+                select(Category.size_guide, Category.parent_id).where(Category.id == current)
+            )).first()
+            if row is None:
+                return None
+            if row.size_guide:
+                return row.size_guide
+            if not row.parent_id:
+                return None
+            current = row.parent_id
+        return None
+
     async def get_variants(self, product_id: uuid.UUID) -> list[ProductVariant]:
         try:
             stmt = (

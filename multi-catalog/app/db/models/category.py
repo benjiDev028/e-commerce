@@ -1,4 +1,5 @@
 from sqlalchemy import Column, String, Boolean, DateTime, ForeignKey, text, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
@@ -43,6 +44,10 @@ class Category(Base):
         nullable=False,
         server_default=func.now(),
     )
+
+    # Guide des tailles affiché sur les fiches produit de la catégorie
+    # (et de ses sous-catégories qui n'en ont pas)
+    size_guide = Column(JSONB, nullable=True)
 
     parent = relationship("Category", remote_side="Category.id", backref="children")
     products = relationship("Product", back_populates="category")

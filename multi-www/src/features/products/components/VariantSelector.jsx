@@ -1,5 +1,6 @@
 import { cn } from "../../../utils/cn";
 
+import { Ruler } from "lucide-react";
 import { isLight, swatchFor } from "../../../utils/colors";
 
 // Trouver la variante correspondant à la sélection courante
@@ -12,7 +13,7 @@ export function findVariant(variants, selected) {
 
 // ─── Composant ────────────────────────────────────────────────────────────────
 
-export default function VariantSelector({ attributes = [], variants = [], selected, onChange }) {
+export default function VariantSelector({ attributes = [], variants = [], selected, onChange, onSizeGuide }) {
   if (!attributes.length) return null;
 
   // Disponible = au moins une variante en stock avec cette valeur ET les autres
@@ -42,10 +43,18 @@ export default function VariantSelector({ attributes = [], variants = [], select
 
         return (
           <div key={attr.name}>
-            <p className="text-xs font-medium text-stone-700 mb-2">
-              {attr.name}
-              {currentVal && <span className="ml-2 text-stone-400 font-normal">{currentVal}</span>}
-            </p>
+            <div className="flex items-baseline justify-between mb-2">
+              <p className="text-xs font-medium text-stone-700">
+                {attr.name}
+                {currentVal && <span className="ml-2 text-stone-400 font-normal">{currentVal}</span>}
+              </p>
+              {attr.type === "size" && onSizeGuide && (
+                <button type="button" onClick={onSizeGuide}
+                  className="inline-flex items-center gap-1 text-[11px] text-stone-500 underline underline-offset-2 hover:text-stone-900">
+                  <Ruler size={11} strokeWidth={1.5} /> Guide des tailles
+                </button>
+              )}
+            </div>
             <div className="flex flex-wrap gap-2">
               {attr.values.map((val) => {
                 const active = currentVal === val;
