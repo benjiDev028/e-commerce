@@ -11,7 +11,7 @@ Total : {{total}} {{currency}}
 Livraison : {{delivery_method_label}}{{#has_delivery_summary}} — {{delivery_summary}}{{/has_delivery_summary}}
 {{#has_shop_contact}}Contact boutique : {{#has_shop_email}}{{shop_contact_email}}{{/has_shop_email}} {{#has_shop_phone}}{{shop_contact_phone}}{{/has_shop_phone}}{{/has_shop_contact}}
 
-Suivre ma commande : {{site_url}}/orders/track?code={{order_number}}
+Suivre ma commande : {{site_url}}/orders/track?code={{order_number}}{{#customer_email_url}}&email={{customer_email_url}}{{/customer_email_url}}
 
 L'équipe {{brand_name}}
 {{site_url}}

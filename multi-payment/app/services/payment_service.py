@@ -878,6 +878,7 @@ class PaymentService:
             "recipients": {"email": [customer_email]},
             "variables": {
                 "customer_name": customer_name,
+                "customer_email": customer_email,
                 "order_number": order_number,
                 "amount": str(payment.amount),
                 "currency": payment.currency,

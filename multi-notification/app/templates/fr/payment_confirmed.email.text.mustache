@@ -2,7 +2,7 @@ Bonjour {{customer_name}},
 
 Nous avons bien reçu votre paiement de {{amount}} {{currency}}. Votre commande #{{order_number}} est confirmée et transmise à la boutique.
 
-Suivre ma commande : {{site_url}}/orders/track?code={{order_number}}
+Suivre ma commande : {{site_url}}/orders/track?code={{order_number}}{{#customer_email_url}}&email={{customer_email_url}}{{/customer_email_url}}
 
 L'équipe {{brand_name}}
 {{site_url}}

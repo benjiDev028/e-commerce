@@ -73,3 +73,12 @@ def test_card_payment_hides_empty_operator(renderer):
 def test_role_label_is_human(renderer):
     _, _, html = renderer.render_email("user_role_changed", "fr", SAMPLE)
     assert "Vendeur" in html and ">owner<" not in html
+
+
+def test_tracking_link_opens_order_with_invoice(renderer):
+    """Lien de suivi : code + email encodé (un « + » ne doit pas devenir une espace)."""
+    data = {**SAMPLE, "customer_email": "marie+test@example.com"}
+    _, text, html = renderer.render_email("payment_confirmed", "fr", data)
+    assert "/orders/track?code=52DD41B6&amp;email=marie%2Btest%40example.com" in html
+    assert "/orders/track?code=52DD41B6&email=marie%2Btest%40example.com" in text
+    assert "facture" in html

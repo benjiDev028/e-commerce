@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
+import InvoiceButton from "../../../components/ui/InvoiceButton";
 import { useQuery } from "@tanstack/react-query";
 import { Package, ChevronRight } from "lucide-react";
 import { orderApi } from "../../../lib/api/order.api";
@@ -93,10 +94,10 @@ export default function OrdersPage() {
                   const total = order.total ?? 0;
                   const date  = order.created_at ? fmtDate(order.created_at) : order.date ? fmtDate(order.date) : "—";
                   return (
+                    <div key={order.id} className="bg-white border border-stone-100 hover:border-stone-300 transition-colors">
                     <Link
-                      key={order.id}
                       to={ROUTES.ACCOUNT_ORDER_DETAIL(order.id)}
-                      className="block bg-white border border-stone-100 p-4 hover:border-stone-300 transition-colors"
+                      className="block p-4 pb-2"
                     >
                       <div className="flex items-start justify-between mb-2">
                         <span className="text-xs font-mono text-stone-600">
@@ -110,12 +111,17 @@ export default function OrdersPage() {
                           {formatPrice(total, order.currency ?? "USD")}
                         </span>
                       </div>
-                      <div className="flex items-center justify-end mt-2">
-                        <span className="text-xs text-stone-400 flex items-center gap-0.5">
-                          Voir le détail <ChevronRight size={11} strokeWidth={1.5} />
-                        </span>
-                      </div>
                     </Link>
+                    <div className="flex items-center justify-between gap-2 px-4 pb-3">
+                      <InvoiceButton order={order} />
+                      <Link
+                        to={ROUTES.ACCOUNT_ORDER_DETAIL(order.id)}
+                        className="ml-auto text-xs text-stone-400 flex items-center gap-0.5"
+                      >
+                        Voir le détail <ChevronRight size={11} strokeWidth={1.5} />
+                      </Link>
+                    </div>
+                    </div>
                   );
                 })}
           </div>
@@ -154,7 +160,8 @@ export default function OrdersPage() {
                           <td className="px-5 py-4 text-sm font-medium text-stone-900">
                             {formatPrice(total, order.currency ?? "USD")}
                           </td>
-                          <td className="px-5 py-4 text-right">
+                          <td className="px-5 py-4 text-right whitespace-nowrap">
+                            <InvoiceButton order={order} className="mr-3" />
                             <Link
                               to={ROUTES.ACCOUNT_ORDER_DETAIL(order.id)}
                               className="inline-flex items-center gap-0.5 text-xs text-stone-400 hover:text-stone-900 transition-colors"

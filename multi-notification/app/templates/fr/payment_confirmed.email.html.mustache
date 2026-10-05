@@ -23,12 +23,12 @@
                   </tr>
                   <tr>
                     <td class="z-pad" style="padding:0 40px 22px;">
-<div style="padding:14px 16px;background:#F1F6EE;border:1px solid #D5E5CC;font-size:13px;line-height:1.6;color:#3F6B2E;">La boutique prépare votre commande. Vous recevrez un email à l'expédition puis à la livraison.</div>
+<div style="padding:14px 16px;background:#F1F6EE;border:1px solid #D5E5CC;font-size:13px;line-height:1.6;color:#3F6B2E;">La boutique prépare votre commande. Vous recevrez un email à l'expédition puis à la livraison. Votre facture est disponible dès maintenant depuis le suivi de commande.</div>
                     </td>
                   </tr>
                   <tr>
                     <td class="z-pad" style="padding:6px 40px 22px;">
-<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#C26840" style="background:#C26840;"><a href="{{site_url}}/orders/track?code={{order_number}}" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Suivre ma commande</a></td></tr></table>
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#C26840" style="background:#C26840;"><a href="{{site_url}}/orders/track?code={{order_number}}{{#customer_email_url}}&amp;email={{customer_email_url}}{{/customer_email_url}}" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Ma commande et ma facture</a></td></tr></table>
                     </td>
                   </tr>
 {{> layout_end}}

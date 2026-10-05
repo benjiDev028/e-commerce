@@ -37,10 +37,13 @@ function fmtDate(iso) {
 
 export default function GuestOrderTrackingPage() {
   const [searchParams] = useSearchParams();
-  // ?code= : pré-rempli depuis la page de retour de paiement.
+  // ?code= (page de retour de paiement) et ?email= (liens des emails) : avec
+  // les deux, la commande s'affiche directement, facture comprise.
   const [orderCode, setOrderCode] = useState(searchParams.get("code") ?? "");
-  const [email, setEmail] = useState("");
-  const [searched, setSearched] = useState(false);
+  const [email, setEmail] = useState(searchParams.get("email") ?? "");
+  const [searched, setSearched] = useState(
+    () => (searchParams.get("code") ?? "").length >= 8 && (searchParams.get("email") ?? "").includes("@")
+  );
 
   const { data: order, isLoading, isError } = useQuery({
     queryKey: ["guest-order", searched ? orderCode.toUpperCase() : "__none__", searched ? email : "__none__"],

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from urllib.parse import quote
 from pathlib import Path
 
 import chevron
@@ -46,6 +47,9 @@ class TemplateRenderer:
         # Mise en page commune ({{> layout_start}}, {{> layout_end}}…) dans
         # <locale>/partials ; variables communes (marque, liens) surchargeables.
         context = {**self._common_variables(), **(variables or {})}
+        # Email client utilisable dans un lien (suivi de commande + facture)
+        if context.get("customer_email"):
+            context["customer_email_url"] = quote(str(context["customer_email"]), safe="")
         return chevron.render(
             path.read_text(encoding="utf-8"),
             context,
