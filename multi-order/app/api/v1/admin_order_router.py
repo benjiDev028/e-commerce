@@ -13,8 +13,22 @@ from app.enums.order_status import OrderStatus
 from app.core.tabular_export import export_response
 from app.services.order_export_service import ITEM_COLUMNS, ORDER_COLUMNS, OrderExportService, export_filename
 from app.services.order_service import OrderService
+from app.services.sales_analytics_service import SalesAnalyticsService
 
 router = APIRouter(prefix="/admin/orders", tags=["admin-orders"])
+
+
+@router.get("/analytics")
+async def admin_sales_analytics(
+    days: int = Query(default=30, ge=7, le=365),
+    tenant_id: int | None = Query(default=None),
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Statistiques de vente de la plateforme (ou d'une boutique)."""
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
+    return await SalesAnalyticsService(db).summary(tenant_id, days)
 
 
 @router.get("/export/{dataset}")
