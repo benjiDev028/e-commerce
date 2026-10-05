@@ -19,6 +19,10 @@ const COLOR_MAP = {
   argent: "#9ca3af", silver: "#9ca3af",
   "bleu marine": "#1F2A44", "bleu ciel": "#8EC5E8", kaki: "#7A7445", bordeaux: "#6D1A2C",
   "doré": "#C9A227", "argenté": "#B8BCC2",
+  "écru": "#F3EBD8", nude: "#D9A98C", corail: "#F26B5B", prune: "#5E2750", transparent: "#F5F5F4",
+  // Cheveux (codes couleur standards des perruques et mèches)
+  "noir naturel (1b)": "#2B1D14", "noir (1)": "#111111", "brun foncé (2)": "#3B2417", "châtain (4)": "#5A3825",
+  "blond miel (27)": "#B8763E", "blond (613)": "#E8D3A0", "bordeaux (99j)": "#5B1A2A",
 };
 
 export function getColor(val) {
