@@ -4,7 +4,7 @@ Le paiement de votre commande #{{order_number}} ({{amount}} {{currency}}) n'a pa
 
 Vous pouvez réessayer depuis le détail de votre commande. Sans paiement, elle est annulée automatiquement au bout d'une heure.
 
-Voir ma commande : {{site_url}}/orders/track?code={{order_number}}
+Voir ma commande : {{site_url}}/orders/track?code={{order_number}}{{#customer_email_url}}&email={{customer_email_url}}{{/customer_email_url}}
 
 L'équipe {{brand_name}}
 {{site_url}}

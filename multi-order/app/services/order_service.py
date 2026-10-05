@@ -229,6 +229,7 @@ class OrderService:
                     total=order.total,
                     currency=order.currency,
                     items_count=items_count,
+                    payment_status=order.payment_status,
                     created_at=order.created_at,
                 )
                 for order, items_count in rows

@@ -214,6 +214,8 @@ class CustomerOrderListItem(BaseModel):
     total: Decimal
     currency: str
     items_count: int
+    # Facture téléchargeable dès que la commande est payée
+    payment_status: str = "UNPAID"
     created_at: datetime
 
 
