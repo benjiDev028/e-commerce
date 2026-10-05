@@ -49,13 +49,37 @@ function Field({ label, id, error, hint, required, children }) {
 }
 
 // Zone d'upload — upload direct vers le backend (local storage → S3 en prod)
-function ImageZone({ existingImages = [], onDeleteExisting, onFilesChange }) {
+const MAX_IMAGES = 12;
+
+// Menu « Photo de : Commune / Bleu / Rose… » sous chaque photo
+function OptionSelect({ value, options, onChange }) {
+  if (!options.length) return null;
+  return (
+    <select
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value || null)}
+      className="w-full mt-1 border border-stone-200 bg-white text-[10px] text-stone-700 px-1 py-0.5 focus:outline-none focus:border-stone-500"
+      aria-label="Couleur illustrée par cette photo"
+    >
+      <option value="">Commune</option>
+      {options.map((o) => <option key={o} value={o}>{o}</option>)}
+    </select>
+  );
+}
+
+/**
+ * Photos du produit. Chaque photo peut illustrer une couleur (ou autre option) :
+ * sur la fiche, un clic sur « Rose » affiche les photos roses + les photos communes.
+ */
+function ImageZone({ existingImages = [], onDeleteExisting, onFilesChange, colorOptions = [], onSetExistingOption }) {
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [previews, setPreviews] = useState([]);
 
+  const publish = (next) => onFilesChange?.(next.map((p) => ({ file: p.file, option: p.option })));
+
   const handleFiles = (files) => {
-    const slots = 5 - previews.length - existingImages.length;
+    const slots = MAX_IMAGES - previews.length - existingImages.length;
     if (slots <= 0) return;
     const valid = Array.from(files)
       .filter((f) => ["image/jpeg", "image/png", "image/webp"].includes(f.type))
@@ -65,8 +89,8 @@ function ImageZone({ existingImages = [], onDeleteExisting, onFilesChange }) {
       const reader = new FileReader();
       reader.onload = (e) => {
         setPreviews((prev) => {
-          const next = [...prev, { id: Math.random().toString(36).slice(2), url: e.target.result, file }];
-          onFilesChange?.(next.map((p) => p.file));
+          const next = [...prev, { id: Math.random().toString(36).slice(2), url: e.target.result, file, option: null }];
+          publish(next);
           return next;
         });
       };
@@ -77,17 +101,26 @@ function ImageZone({ existingImages = [], onDeleteExisting, onFilesChange }) {
   const removePreview = (id) => {
     setPreviews((prev) => {
       const next = prev.filter((p) => p.id !== id);
-      onFilesChange?.(next.map((p) => p.file));
+      publish(next);
+      return next;
+    });
+  };
+
+  const setPreviewOption = (id, option) => {
+    setPreviews((prev) => {
+      const next = prev.map((p) => (p.id === id ? { ...p, option } : p));
+      publish(next);
       return next;
     });
   };
 
   const totalImages = existingImages.length + previews.length;
+  const left = MAX_IMAGES - totalImages;
 
   return (
     <div className="flex flex-col gap-3">
       {/* Zone drag & drop */}
-      {totalImages < 5 && (
+      {left > 0 && (
         <div
           className={cn(
             "border-2 border-dashed flex flex-col items-center justify-center py-8 px-4 text-center cursor-pointer transition-colors",
@@ -103,7 +136,7 @@ function ImageZone({ existingImages = [], onDeleteExisting, onFilesChange }) {
             Déposez vos images ici ou <span className="underline">cliquez</span>
           </p>
           <p className="text-xs text-stone-400 mt-1">
-            JPG, PNG, WEBP · Max 5 Mo · {5 - totalImages} emplacement{5 - totalImages > 1 ? "s" : ""} restant{5 - totalImages > 1 ? "s" : ""}
+            JPG, PNG, WEBP · Max 5 Mo · {left} emplacement{left > 1 ? "s" : ""} restant{left > 1 ? "s" : ""}
           </p>
           <input
             ref={inputRef}
@@ -116,36 +149,50 @@ function ImageZone({ existingImages = [], onDeleteExisting, onFilesChange }) {
         </div>
       )}
 
+      {colorOptions.length > 0 && totalImages > 0 && (
+        <p className="text-[11px] text-stone-500 leading-relaxed">
+          Indiquez sous chaque photo la couleur qu'elle montre : le client verra ces photos en cliquant sur la couleur.
+          « Commune » = visible pour toutes les couleurs.
+        </p>
+      )}
+
       {/* Grille */}
       {totalImages > 0 && (
-        <div className="grid grid-cols-5 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           {existingImages.map((img, i) => (
-            <div key={img.id} className="relative group aspect-square bg-stone-100">
-              <img src={img.url} alt="" className="w-full h-full object-cover" />
-              {i === 0 && (
-                <span className="absolute bottom-0 left-0 right-0 bg-stone-900/70 text-white text-[9px] text-center py-0.5">
-                  Principale
-                </span>
-              )}
-              <button type="button" onClick={() => onDeleteExisting?.(img.id)}
-                className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                <Trash2 size={10} strokeWidth={2} />
-              </button>
+            <div key={img.id}>
+              <div className="relative group aspect-square bg-stone-100">
+                <img src={img.url} alt="" className="w-full h-full object-cover" />
+                {i === 0 && (
+                  <span className="absolute bottom-0 left-0 right-0 bg-stone-900/70 text-white text-[9px] text-center py-0.5">
+                    Principale
+                  </span>
+                )}
+                <button type="button" onClick={() => onDeleteExisting?.(img.id)}
+                  className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Trash2 size={10} strokeWidth={2} />
+                </button>
+              </div>
+              <OptionSelect value={img.option_value} options={colorOptions}
+                onChange={(v) => onSetExistingOption?.(img.id, v)} />
             </div>
           ))}
 
           {previews.map((p, i) => (
-            <div key={p.id} className="relative group aspect-square bg-stone-100">
-              <img src={p.url} alt="" className="w-full h-full object-cover" />
-              {existingImages.length === 0 && i === 0 && (
-                <span className="absolute bottom-0 left-0 right-0 bg-stone-900/70 text-white text-[9px] text-center py-0.5">
-                  Principale
-                </span>
-              )}
-              <button type="button" onClick={() => removePreview(p.id)}
-                className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                <X size={10} strokeWidth={2} />
-              </button>
+            <div key={p.id}>
+              <div className="relative group aspect-square bg-stone-100">
+                <img src={p.url} alt="" className="w-full h-full object-cover" />
+                {existingImages.length === 0 && i === 0 && (
+                  <span className="absolute bottom-0 left-0 right-0 bg-stone-900/70 text-white text-[9px] text-center py-0.5">
+                    Principale
+                  </span>
+                )}
+                <button type="button" onClick={() => removePreview(p.id)}
+                  className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <X size={10} strokeWidth={2} />
+                </button>
+              </div>
+              <OptionSelect value={p.option} options={colorOptions} onChange={(v) => setPreviewOption(p.id, v)} />
             </div>
           ))}
         </div>
@@ -159,6 +206,29 @@ function ImageZone({ existingImages = [], onDeleteExisting, onFilesChange }) {
       )}
     </div>
   );
+}
+
+// Variantes envoyées à l'API : l'id n'est transmis que pour une variante existante
+// (mise à jour sur place) ; les identifiants temporaires « new-… » sont retirés.
+function payloadVariants(variants) {
+  return variants.map(({ id, attrs, stock, price, sku }) => ({
+    ...(id && !String(id).startsWith("new-") ? { id } : {}),
+    attrs,
+    stock: Number(stock) || 0,
+    price: price ?? null,
+    sku: sku?.trim() || null,
+  }));
+}
+
+// Options cochées mais variantes absentes ou périmées → message, sinon null.
+function checkVariants({ attributes, variants }) {
+  const valid = attributes.filter((a) => a.values?.length > 0);
+  if (!valid.length) return null;
+  if (!variants.length) return "Générez les variantes avant d'enregistrer.";
+  const expected = valid.reduce((n, a) => n * a.values.length, 1);
+  const stale = variants.some((v) => valid.some((a) => !a.values.includes(v.attrs?.[a.name])));
+  if (stale || variants.length !== expected) return "Les options ont changé : cliquez sur « Mettre à jour les variantes ».";
+  return null;
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -216,11 +286,12 @@ export default function DashboardProductFormPage() {
   const descValue       = watch("description") ?? "";
   const selectedCatId   = watch("category_id");
 
-  // Attributs de la catégorie sélectionnée (création uniquement)
+  // Options de la catégorie (valeurs permises) — création ET modification
+  const optionsCategoryId = isEdit ? product?.category?.id : selectedCatId;
   const { data: catAttrs = [] } = useQuery({
-    queryKey: ["category-attributes", selectedCatId],
-    queryFn:  () => categoryApi.getAttributes(selectedCatId),
-    enabled:  !isEdit && !!selectedCatId,
+    queryKey: ["category-attributes", optionsCategoryId],
+    queryFn:  () => categoryApi.getAttributes(optionsCategoryId),
+    enabled:  !!optionsCategoryId,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -228,14 +299,10 @@ export default function DashboardProductFormPage() {
   const [variantData, setVariantData] = useState({ attributes: [], variants: [] });
   const [variantsDirty, setVariantsDirty] = useState(false);
 
-  // Pré-remplir depuis la catégorie (mode création)
+  // Création : changement de catégorie → aucune valeur cochée d'office
   useEffect(() => {
-    if (!isEdit && catAttrs.length > 0) {
-      setVariantData({ attributes: catAttrs, variants: [] });
-    } else if (!isEdit) {
-      setVariantData({ attributes: [], variants: [] });
-    }
-  }, [isEdit, catAttrs]);
+    if (!isEdit) setVariantData({ attributes: [], variants: [] });
+  }, [isEdit, selectedCatId]);
 
   // Pré-remplir depuis le produit existant (mode édition)
   useEffect(() => {
@@ -257,6 +324,16 @@ export default function DashboardProductFormPage() {
   // Fichiers en attente d'upload
   const [pendingFiles, setPendingFiles] = useState([]);
 
+  const handleSetExistingImageOption = async (imageId, option) => {
+    try {
+      const updated = await productApi.setImageOption(id, imageId, option);
+      setExistingImages((prev) => prev.map((i) => (i.id === imageId ? { ...i, option_value: updated.option_value } : i)));
+      queryClient.invalidateQueries({ queryKey: ["product", id] });
+    } catch (err) {
+      toast.error(err.response?.data?.detail ?? "Impossible de modifier la photo");
+    }
+  };
+
   const handleDeleteExistingImage = async (imageId) => {
     if (isEdit) {
       try {
@@ -274,7 +351,17 @@ export default function DashboardProductFormPage() {
 
   // Mutations
   const { mutate: uploadImages, isPending: uploading } = useMutation({
-    mutationFn: ({ productId, files }) => productApi.uploadImages(productId, files),
+    // Un envoi par couleur illustrée (le serveur reçoit option_value par lot)
+    mutationFn: async ({ productId, files }) => {
+      const groups = new Map();
+      files.forEach(({ file, option }) => {
+        const key = option ?? "";
+        groups.set(key, [...(groups.get(key) ?? []), file]);
+      });
+      for (const [option, group] of groups) {
+        await productApi.uploadImages(productId, group, option || null);
+      }
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["my-products"] });
       queryClient.invalidateQueries({ queryKey: ["product", id] });
@@ -323,7 +410,19 @@ export default function DashboardProductFormPage() {
 
   const isPending = creating || updating || uploading;
 
+  // Valeurs qu'une photo peut illustrer : les couleurs cochées (sinon la 1re option)
+  const imageOptions = (() => {
+    const attrs = variantData.attributes.filter((a) => a.values?.length);
+    const color = attrs.find((a) => a.type === "color") ?? attrs[0];
+    return color?.values ?? [];
+  })();
+
   const onSubmit = (data) => {
+    const variantProblem = checkVariants(variantData);
+    if (variantProblem) {
+      toast.error(variantProblem);
+      return;
+    }
     const hasVariants = variantData.variants.length > 0;
     // Si variantes : stock = somme des stocks de variantes
     const totalStock = hasVariants
@@ -340,7 +439,7 @@ export default function DashboardProductFormPage() {
         // (sinon le backend met stock=0 et force INACTIVE)
         ...(hasVariants && {
           attributes: variantData.attributes,
-          variants:   variantData.variants,
+          variants:   payloadVariants(variantData.variants),
         }),
       });
     } else {
@@ -353,7 +452,7 @@ export default function DashboardProductFormPage() {
         stock:       totalStock,
         status:      "ACTIVE",
         attributes:  variantData.attributes,
-        variants:    variantData.variants,
+        variants:    payloadVariants(variantData.variants),
       });
     }
   };
@@ -564,18 +663,15 @@ export default function DashboardProductFormPage() {
               <div className="border-b border-stone-50 pb-3">
                 <h2 className="text-sm font-medium text-stone-900">Variantes</h2>
                 <p className="text-xs text-stone-400 mt-0.5">
-                  {isEdit
-                    ? "Modifiez le stock et le prix par variante."
-                    : variantData.attributes.length > 0
-                    ? "Attributs chargés depuis la catégorie. Générez les variantes puis renseignez stock et prix."
-                    : "Cette catégorie ne possède pas de variantes configurées."}
+                  Cochez les tailles, couleurs… que vous proposez, générez les variantes puis renseignez
+                  stock, prix éventuel et référence pour chacune.
                 </p>
               </div>
               <VariantBuilder
+                categoryAttributes={catAttrs}
                 attributes={variantData.attributes}
                 variants={variantData.variants}
                 onChange={(data) => { setVariantData(data); if (isEdit) setVariantsDirty(true); }}
-                locked={!isEdit}
               />
               {variantData.variants.length > 0 && (
                 <p className="text-xs text-stone-400">
@@ -597,6 +693,8 @@ export default function DashboardProductFormPage() {
                 existingImages={existingImages}
                 onDeleteExisting={handleDeleteExistingImage}
                 onFilesChange={setPendingFiles}
+                colorOptions={imageOptions}
+                onSetExistingOption={handleSetExistingImageOption}
               />
             </div>
 
