@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { SizeGuideModal } from "../../../components/ui/SizeGuide";
 import { toast } from "sonner";
 import { Package, Minus, Plus, ShoppingBag, AlertTriangle, Truck, RefreshCw, ShieldCheck, ChevronRight, Loader2, Check } from "lucide-react";
 import { productApi } from "../../../lib/api/product.api";
@@ -46,6 +47,7 @@ export default function ProductPage() {
   const [qty, setQty] = useState(1);
   const [selectedAttrs, setSelectedAttrs] = useState({});
   const [selectedImage, setSelectedImage] = useState(null);
+  const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [stickyVisible, setStickyVisible] = useState(false);
   const [addedEffect, setAddedEffect] = useState(false); // animation confirmation panier
   const ctaRef = useRef(null);
@@ -335,6 +337,7 @@ export default function ProductPage() {
                 attributes={product.attributes}
                 variants={product.variants}
                 selected={selectedAttrs}
+                onSizeGuide={product.size_guide ? () => setShowSizeGuide(true) : null}
                 onChange={setSelectedAttrs}
               />
             </div>
@@ -473,6 +476,13 @@ export default function ProductPage() {
           </button>
         </div>
       </div>
+      {showSizeGuide && product.size_guide && (
+        <SizeGuideModal
+          guide={product.size_guide}
+          highlight={selectedAttrs[product.attributes?.find((a) => a.type === "size")?.name]}
+          onClose={() => setShowSizeGuide(false)}
+        />
+      )}
     </div>
   );
 }

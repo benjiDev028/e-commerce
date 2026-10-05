@@ -3,11 +3,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Plus, Pencil, Trash2, ChevronRight, FolderOpen, Folder,
-  ToggleLeft, ToggleRight, Settings2, X, FolderPlus,
+  ToggleLeft, ToggleRight, Settings2, X, FolderPlus, Ruler,
 } from "lucide-react";
 import { adminCategoryApi, adminCategoryAttributeApi } from "../../../lib/api/admin.api";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
+import { SIZE_GUIDE_TEMPLATES, SizeGuideTable } from "../../../components/ui/SizeGuide";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -135,6 +136,175 @@ function DeleteModal({ category, onConfirm, onCancel, isPending }) {
           <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
             Annuler
           </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ─── Modal guide des tailles ──────────────────────────────────────────────────
+
+const EMPTY_GUIDE = { unit: "cm", columns: ["Taille", ""], rows: [["", ""]], notes: "" };
+const UNITS = [
+  { value: "cm", label: "Centimètres" }, { value: "in", label: "Pouces" },
+  { value: "EU", label: "Pointures EU" }, { value: "US", label: "Tailles US" }, { value: "UK", label: "Tailles UK" },
+];
+
+function SizeGuideModal({ category, onClose }) {
+  const qc = useQueryClient();
+  const [guide, setGuide] = useState(() => category.size_guide
+    ? JSON.parse(JSON.stringify(category.size_guide))
+    : null);
+  const [preview, setPreview] = useState(false);
+
+  const { mutate: save, isPending } = useMutation({
+    mutationFn: (size_guide) => adminCategoryApi.update(category.id, { size_guide }),
+    onSuccess: (_, sizeGuide) => {
+      toast.success(sizeGuide ? "Guide des tailles enregistré" : "Guide des tailles supprimé");
+      qc.invalidateQueries({ queryKey: ["nav-categories"] });
+      onClose();
+    },
+    onError: (err) => {
+      const detail = err.response?.data?.detail;
+      toast.error(Array.isArray(detail) ? detail[0]?.msg?.replace(/^Value error, /, "") : detail || "Enregistrement impossible");
+    },
+  });
+
+  const setCell = (r, c, value) => setGuide((g) => ({ ...g, rows: g.rows.map((row, i) => (i === r ? row.map((x, j) => (j === c ? value : x)) : row)) }));
+  const setColumn = (c, value) => setGuide((g) => ({ ...g, columns: g.columns.map((x, j) => (j === c ? value : x)) }));
+  const addColumn = () => setGuide((g) => ({ ...g, columns: [...g.columns, ""], rows: g.rows.map((r) => [...r, ""]) }));
+  const removeColumn = (c) => setGuide((g) => ({ ...g, columns: g.columns.filter((_, j) => j !== c), rows: g.rows.map((r) => r.filter((_, j) => j !== c)) }));
+  const addRow = () => setGuide((g) => ({ ...g, rows: [...g.rows, g.columns.map(() => "")] }));
+  const removeRow = (r) => setGuide((g) => ({ ...g, rows: g.rows.filter((_, i) => i !== r) }));
+
+  const problem = !guide ? null
+    : guide.columns.some((c) => !c.trim()) ? "Chaque colonne doit avoir un intitulé."
+    : guide.rows.some((r) => !r[0]?.trim()) ? "Chaque ligne doit avoir une taille (1re colonne)."
+    : null;
+
+  const input = "border border-stone-200 px-2 py-1.5 text-xs text-stone-900 focus:outline-none focus:border-stone-500 w-full min-w-[70px]";
+
+  return (
+    <Modal title={`Guide des tailles — ${category.name}`} onClose={onClose} size="lg">
+      <div className="p-6 flex flex-col gap-5 max-h-[80vh] overflow-y-auto">
+        <div>
+          <h3 className="text-sm font-semibold text-stone-900">Guide des tailles — {category.name}</h3>
+          <p className="text-xs text-stone-500 mt-1">
+            Affiché sur toutes les fiches produit de cette catégorie (et de ses sous-catégories sans guide propre),
+            via le lien « Guide des tailles ». La 1re colonne doit correspondre aux tailles proposées (S, M, L…).
+          </p>
+        </div>
+
+        {/* Modèles */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] text-stone-400">Partir d'un modèle :</span>
+          {SIZE_GUIDE_TEMPLATES.map((t) => (
+            <button key={t.key} type="button"
+              onClick={() => (!guide || window.confirm("Remplacer le tableau actuel par ce modèle ?")) && setGuide(JSON.parse(JSON.stringify(t.guide)))}
+              className="text-xs border border-stone-200 px-3 py-1.5 text-stone-600 hover:border-stone-400">
+              {t.label}
+            </button>
+          ))}
+          {!guide && (
+            <button type="button" onClick={() => setGuide(JSON.parse(JSON.stringify(EMPTY_GUIDE)))}
+              className="text-xs border border-dashed border-stone-300 px-3 py-1.5 text-stone-500 hover:border-stone-500">
+              Tableau vide
+            </button>
+          )}
+        </div>
+
+        {guide && (
+          <>
+            <div className="flex items-center gap-3">
+              <label className="text-xs text-stone-600 flex items-center gap-2">
+                Unité
+                <select value={guide.unit} onChange={(e) => setGuide((g) => ({ ...g, unit: e.target.value }))}
+                  className="border border-stone-200 px-2 py-1.5 text-xs bg-white">
+                  {UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
+                </select>
+              </label>
+              <button type="button" onClick={() => setPreview((p) => !p)} className="ml-auto text-xs text-stone-500 hover:text-stone-900 underline">
+                {preview ? "Modifier" : "Aperçu côté client"}
+              </button>
+            </div>
+
+            {preview ? (
+              <SizeGuideTable guide={guide} />
+            ) : (
+              <div className="overflow-x-auto border border-stone-100">
+                <table className="text-xs">
+                  <thead>
+                    <tr className="bg-stone-50">
+                      {guide.columns.map((c, j) => (
+                        <th key={j} className="p-1.5 align-top">
+                          <div className="flex items-center gap-1">
+                            <input value={c} onChange={(e) => setColumn(j, e.target.value)}
+                              placeholder={j === 0 ? "Taille" : "Mesure"} className={cn(input, "font-medium", j > 0 && "min-w-[130px]")} maxLength={40} />
+                            {j > 0 && guide.columns.length > 2 && (
+                              <button type="button" onClick={() => removeColumn(j)} title="Supprimer la colonne"
+                                className="text-stone-300 hover:text-red-500"><X size={12} /></button>
+                            )}
+                          </div>
+                        </th>
+                      ))}
+                      <th className="p-1.5">
+                        {guide.columns.length < 8 && (
+                          <button type="button" onClick={addColumn} className="text-[11px] text-stone-500 hover:text-stone-900 whitespace-nowrap">+ Colonne</button>
+                        )}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {guide.rows.map((row, r) => (
+                      <tr key={r} className="border-t border-stone-50">
+                        {row.map((cell, c) => (
+                          <td key={c} className="p-1.5">
+                            <input value={cell} onChange={(e) => setCell(r, c, e.target.value)} maxLength={40}
+                              placeholder={c === 0 ? "ex. M" : "ex. 96-100"} className={input} />
+                          </td>
+                        ))}
+                        <td className="p-1.5">
+                          {guide.rows.length > 1 && (
+                            <button type="button" onClick={() => removeRow(r)} title="Supprimer la ligne"
+                              className="text-stone-300 hover:text-red-500"><Trash2 size={12} /></button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {guide.rows.length < 30 && (
+                  <button type="button" onClick={addRow} className="m-2 text-[11px] text-stone-500 hover:text-stone-900">+ Ligne</button>
+                )}
+              </div>
+            )}
+
+            <label className="flex flex-col gap-1 text-xs text-stone-600">
+              Comment mesurer (optionnel)
+              <textarea rows={3} maxLength={1500} value={guide.notes ?? ""}
+                onChange={(e) => setGuide((g) => ({ ...g, notes: e.target.value }))}
+                placeholder="ex. Tour de poitrine : sous les bras, à l'endroit le plus large…"
+                className="border border-stone-200 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:border-stone-500 resize-none" />
+            </label>
+          </>
+        )}
+
+        {problem && <p className="text-xs text-red-600">{problem}</p>}
+
+        <div className="flex items-center gap-3 pt-1">
+          <button type="button" disabled={!guide || !!problem || isPending}
+            onClick={() => save({ ...guide, notes: guide.notes?.trim() || null })}
+            className="bg-stone-900 text-white text-xs px-5 py-2.5 hover:bg-stone-700 transition-colors disabled:opacity-40">
+            Enregistrer
+          </button>
+          {category.size_guide && (
+            <button type="button" disabled={isPending}
+              onClick={() => window.confirm("Supprimer le guide des tailles de cette catégorie ?") && save(null)}
+              className="text-xs text-red-600 hover:text-red-700">
+              Supprimer le guide
+            </button>
+          )}
+          <button type="button" onClick={onClose} className="text-xs text-stone-500 hover:text-stone-900 ml-auto">Annuler</button>
         </div>
       </div>
     </Modal>
@@ -400,7 +570,7 @@ function AttributesModal({ category, onClose }) {
 
 // ─── Row récursif ─────────────────────────────────────────────────────────────
 
-function CategoryRow({ node, depth, onEdit, onDelete, onAttributes, onAddSub }) {
+function CategoryRow({ node, depth, onEdit, onDelete, onAttributes, onSizeGuide, onAddSub }) {
   const [expanded, setExpanded] = useState(true);
   const hasChildren = node.children?.length > 0;
 
@@ -463,6 +633,14 @@ function CategoryRow({ node, depth, onEdit, onDelete, onAttributes, onAddSub }) 
               <Settings2 size={11} strokeWidth={1.5} /> Attributs
             </button>
             <button
+              onClick={() => onSizeGuide(node)}
+              className={cn("flex items-center gap-1 text-[10px] transition-colors",
+                node.size_guide ? "text-accent-600 hover:text-accent-700" : "text-stone-400 hover:text-stone-700")}
+              title={node.size_guide ? "Guide des tailles défini" : "Ajouter un guide des tailles"}
+            >
+              <Ruler size={11} strokeWidth={1.5} /> Guide des tailles
+            </button>
+            <button
               onClick={() => onEdit(node)}
               className="flex items-center gap-1 text-[10px] text-stone-400 hover:text-stone-900 transition-colors"
             >
@@ -486,6 +664,7 @@ function CategoryRow({ node, depth, onEdit, onDelete, onAttributes, onAddSub }) 
           onEdit={onEdit}
           onDelete={onDelete}
           onAttributes={onAttributes}
+          onSizeGuide={onSizeGuide}
           onAddSub={onAddSub}
         />
       ))}
@@ -585,6 +764,9 @@ export default function AdminCategoriesPage() {
           isPending={deleteMutation.isPending}
         />
       )}
+      {modal?.type === "size-guide" && (
+        <SizeGuideModal category={modal.category} onClose={() => setModal(null)} />
+      )}
       {modal?.type === "attributes" && (
         <AttributesModal
           category={modal.category}
@@ -648,6 +830,7 @@ export default function AdminCategoriesPage() {
                 onEdit={(c) => setModal({ type: "edit", category: c })}
                 onDelete={(c) => setModal({ type: "delete", category: c })}
                 onAttributes={(c) => setModal({ type: "attributes", category: c })}
+                onSizeGuide={(c) => setModal({ type: "size-guide", category: c })}
                 onAddSub={handleAddSub}
               />
             ))}
