@@ -258,6 +258,18 @@ export default function DashboardProductFormPage() {
   const categories = Array.isArray(categoriesData) ? categoriesData : categoriesData?.data ?? [];
   const catRoots = categories.filter((c) => !c.parent_id);
   const catChildrenOf = (id) => categories.filter((c) => c.parent_id === id);
+  // Catégories finales (sans sous-catégorie) d'une racine, avec leur chemin :
+  // c'est là que l'admin définit les options de variantes.
+  const catLeavesOf = (root) => {
+    const out = [];
+    const walk = (cat, path) => {
+      const children = catChildrenOf(cat.id);
+      if (children.length === 0) out.push({ id: cat.id, label: path.join(" › ") });
+      children.forEach((c) => walk(c, [...path, c.name]));
+    };
+    catChildrenOf(root.id).forEach((c) => walk(c, [c.name]));
+    return out;
+  };
 
   const {
     register,
@@ -574,20 +586,19 @@ export default function DashboardProductFormPage() {
                     {...register("category_id")}
                   >
                     <option value="" disabled>Sélectionner une catégorie…</option>
-                    {catRoots.map((parent) => {
-                      const children = catChildrenOf(parent.id);
-                      if (children.length === 0) {
+                    {catRoots.map((root) => {
+                      const leaves = catLeavesOf(root);
+                      if (leaves.length === 0) {
                         return (
-                          <option key={parent.id} value={parent.id}>
-                            {parent.name}
+                          <option key={root.id} value={root.id}>
+                            {root.name}
                           </option>
                         );
                       }
                       return (
-                        <optgroup key={parent.id} label={parent.name}>
-                          <option value={parent.id}>{parent.name} — Général</option>
-                          {children.map((c) => (
-                            <option key={c.id} value={c.id}>{c.name}</option>
+                        <optgroup key={root.id} label={root.name}>
+                          {leaves.map((c) => (
+                            <option key={c.id} value={c.id}>{c.label}</option>
                           ))}
                         </optgroup>
                       );

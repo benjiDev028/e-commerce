@@ -39,8 +39,17 @@ function CategoryModal({ initial, categories, defaultParentId, onClose, onSave, 
     is_active: initial?.is_active ?? true,
   });
 
-  // Parents disponibles : catégories racines, sans soi-même
-  const parents = categories.filter((c) => !c.parent_id && c.id !== initial?.id);
+  // Parents disponibles : toutes les catégories (tous niveaux), avec leur chemin
+  const byId = Object.fromEntries(categories.map((c) => [c.id, c]));
+  const pathOf = (c) => {
+    const names = [];
+    for (let cur = c, guard = 0; cur && guard < 10; cur = byId[cur.parent_id], guard++) names.unshift(cur.name);
+    return names.join(" › ");
+  };
+  const parents = categories
+    .filter((c) => c.id !== initial?.id)
+    .map((c) => ({ id: c.id, label: pathOf(c) }))
+    .sort((a, b) => a.label.localeCompare(b.label, "fr"));
 
   const title = isEdit ? "Modifier la catégorie" : "Nouvelle catégorie";
 
@@ -70,13 +79,15 @@ function CategoryModal({ initial, categories, defaultParentId, onClose, onSave, 
             <select
               value={form.parent_id}
               onChange={(e) => setForm((p) => ({ ...p, parent_id: e.target.value }))}
-              className="w-full border border-stone-200 text-sm px-3 py-2.5 outline-none focus:border-stone-900 bg-white"
+              disabled={isEdit}
+              className="w-full border border-stone-200 text-sm px-3 py-2.5 outline-none focus:border-stone-900 bg-white disabled:bg-stone-50 disabled:text-stone-500"
             >
               <option value="">Aucune (catégorie racine)</option>
               {parents.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>{c.label}</option>
               ))}
             </select>
+            {isEdit && <p className="text-xs text-stone-400 mt-1">La catégorie parente ne se modifie pas après création.</p>}
           </div>
 
           {isEdit && (

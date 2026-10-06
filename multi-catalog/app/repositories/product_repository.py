@@ -25,6 +25,16 @@ _SORT_MAP = {
 }
 
 
+def _subtree_ids(root):
+    """Ids d'une catégorie et de toutes ses sous-catégories (tous niveaux).
+    `root` : condition sur Category qui désigne la ou les catégories de départ."""
+    tree = select(Category.id).where(root, Category.deleted_at == None).cte("category_subtree", recursive=True)
+    tree = tree.union_all(
+        select(Category.id).where(Category.parent_id == tree.c.id, Category.deleted_at == None)
+    )
+    return select(tree.c.id)
+
+
 class ProductRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -240,7 +250,7 @@ class ProductRepository:
         # status_filter None → tous les statuts (ACTIVE, INACTIVE, DELETED), pas de filtre deleted_at
 
         if category_id is not None:
-            conditions.append(Product.category_id == category_id)
+            conditions.append(Product.category_id.in_(_subtree_ids(Category.id == category_id)))
 
         pi = aliased(ProductImage)
 
@@ -297,7 +307,7 @@ class ProductRepository:
         if status_filter is not None:
             conditions.append(Product.status == status_filter)
         if category_id is not None:
-            conditions.append(Product.category_id == category_id)
+            conditions.append(Product.category_id.in_(_subtree_ids(Category.id == category_id)))
 
         pi = aliased(ProductImage)
 
@@ -347,7 +357,7 @@ class ProductRepository:
                 Product.deleted_at == None,
             ]
             if category_name:
-                conditions.append(Category.name == category_name)
+                conditions.append(Product.category_id.in_(_subtree_ids(Category.name == category_name)))
 
             stmt = (
                 select(Product.tenant_id)
@@ -609,7 +619,7 @@ class ProductRepository:
         if tenant_id is not None:
             conditions.append(Product.tenant_id == tenant_id)
         if category_id is not None:
-            conditions.append(Product.category_id == category_id)
+            conditions.append(Product.category_id.in_(_subtree_ids(Category.id == category_id)))
         if q:
             pattern = f"%{q}%"
             conditions.append(
