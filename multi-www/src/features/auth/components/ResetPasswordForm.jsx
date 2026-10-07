@@ -12,7 +12,7 @@ import { authErrorMessage } from "../../../utils/authErrors";
 const schema = z
   .object({
     code: z.string().length(8, "Le code doit contenir 8 caractères").regex(/^[A-Z0-9]+$/i, "Code invalide"),
-    new_password: z.string().min(8, "Minimum 8 caractères").max(128, "Maximum 128 caractères"),
+    new_password: z.string().min(8, "Minimum 8 caractères").max(1024, "Mot de passe trop long"),
     confirm_password: z.string(),
   })
   .refine((d) => d.new_password === d.confirm_password, {
