@@ -5,6 +5,8 @@ from fastapi import HTTPException, status
 from jose import jwt, JWTError, ExpiredSignatureError
 from passlib.context import CryptContext
 import asyncio
+import base64
+import hashlib
 import uuid
 
 from app.core.config import settings
@@ -19,15 +21,21 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # 🔐 PASSWORD UTILS
 # =========================================================
 
+def _bcrypt_input(password: str) -> str:
+    """bcrypt ignore tout au-delà de 72 octets : un mot de passe plus long est
+    d'abord condensé (SHA-256, 44 caractères) pour que toute sa longueur compte.
+    Les mots de passe de 72 octets ou moins passent tels quels (hashs existants inchangés)."""
+    raw = password.encode("utf-8")
+    if len(raw) <= 72:
+        return password
+    return base64.b64encode(hashlib.sha256(raw).digest()).decode("ascii")
+
+
 def hash_password(password: str) -> str:
     """
-    Hash sécurisé avec bcrypt (limite 72 bytes)
+    Hash sécurisé avec bcrypt (toute longueur, voir _bcrypt_input)
     """
-    if len(password.encode("utf-8")) > 72:
-        logger.warning("SECURITY password_too_long")
-        raise ValueError("Password too long (max 72 bytes)")
-
-    return pwd_context.hash(password)
+    return pwd_context.hash(_bcrypt_input(password))
 
 
 def verify_password(plain: str, hashed: str) -> bool:
@@ -35,7 +43,7 @@ def verify_password(plain: str, hashed: str) -> bool:
     Vérifie un mot de passe
     """
     try:
-        return pwd_context.verify(plain, hashed)
+        return pwd_context.verify(_bcrypt_input(plain), hashed)
     except Exception:
         logger.warning("SECURITY password_verification_failed")
         return False

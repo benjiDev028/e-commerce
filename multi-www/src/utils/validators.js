@@ -25,11 +25,6 @@ export function isValidIntlPhone(value) {
 
 // ─── Mot de passe ─────────────────────────────────────────────────────────────
 
-// bcrypt ne prend que 72 octets (une lettre accentuée en compte 2)
-export function fitsPasswordLimit(value) {
-  return new TextEncoder().encode(value ?? "").length <= 72;
-}
-
 const COMMON_PASSWORDS = new Set([
   "password", "123456", "12345678", "azerty", "qwerty", "motdepasse",
   "password1", "abc123", "111111", "123456789", "iloveyou", "admin",

@@ -23,11 +23,8 @@ def normalize_phone(v):
     return v or None
 
 
-def check_password_bytes(v: str) -> str:
-    # bcrypt ne prend que 72 octets (une lettre accentuée en compte 2)
-    if len(v.encode("utf-8")) > 72:
-        raise ValueError("Mot de passe trop long (72 caractères maximum, moins avec des accents)")
-    return v
+# Longueur libre pour l'utilisateur ; plafond large contre les requêtes abusives
+PASSWORD_MAX_LENGTH = 1024
 
 
 def clean_name(v):
@@ -87,7 +84,7 @@ class UserCreate(BaseModel):
     password: str = Field(
         ...,
         min_length=8,
-        max_length=128
+        max_length=PASSWORD_MAX_LENGTH
     )
 
     first_name: Optional[str] = Field(default=None, max_length=50)
@@ -95,14 +92,11 @@ class UserCreate(BaseModel):
 
     phone_number: Optional[str] = Field(default=None, pattern=PHONE_PATTERN)
 
-    @field_validator("password")
-    @classmethod
-    def validate_password_bytes(cls, v):
-        return check_password_bytes(v)
     @field_validator("first_name", "last_name", mode="before")
     @classmethod
     def validate_names(cls, v):
         return clean_name(v)
+
     @field_validator("phone_number", mode="before")
     @classmethod
     def validate_phone(cls, v):
@@ -121,6 +115,7 @@ class UserSelfUpdate(BaseModel):
     @classmethod
     def validate_names(cls, v):
         return clean_name(v)
+
     @field_validator("phone_number", mode="before")
     @classmethod
     def validate_phone(cls, v):
@@ -141,6 +136,7 @@ class UserAdminUpdate(BaseModel):
     @classmethod
     def validate_names(cls, v):
         return clean_name(v)
+
     @field_validator("phone_number", mode="before")
     @classmethod
     def validate_phone(cls, v):
@@ -151,13 +147,8 @@ class UserAdminUpdate(BaseModel):
 # CHANGE PASSWORD MODEL
 # -------------------------
 class UserChangePassword(BaseModel):
-    current_password: str = Field(..., min_length=8, max_length=128)
-    new_password: str = Field(..., min_length=8, max_length=128)
-
-    @field_validator("new_password")
-    @classmethod
-    def validate_password_bytes(cls, v):
-        return check_password_bytes(v)
+    current_password: str = Field(..., min_length=8, max_length=PASSWORD_MAX_LENGTH)
+    new_password: str = Field(..., min_length=8, max_length=PASSWORD_MAX_LENGTH)
 
 
 # -------------------------
@@ -165,7 +156,7 @@ class UserChangePassword(BaseModel):
 # -------------------------
 class UserLogin(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=8, max_length=128)
+    password: str = Field(..., min_length=8, max_length=PASSWORD_MAX_LENGTH)
 
     @field_validator("email", mode="before")
     @classmethod

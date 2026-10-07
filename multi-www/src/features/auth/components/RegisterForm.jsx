@@ -21,7 +21,7 @@ import { ROUTES } from "../../../constants/routes";
 import PasswordStrength from "../../../components/Passwordstrength";
 import GoogleSignInButton from "./GoogleSignInButton";
 import { authErrorMessage } from "../../../utils/authErrors";
-import { fitsPasswordLimit, isValidIntlPhone } from "../../../utils/validators";
+import { isValidIntlPhone } from "../../../utils/validators";
 
 // ─── Validation Schema ────────────────────────────────────────────────────────
 const registerSchema = z
@@ -29,10 +29,7 @@ const registerSchema = z
     first_name: z.string().trim().min(2, "Prénom requis (min. 2 caractères)").max(50, "50 caractères maximum"),
     last_name: z.string().trim().min(2, "Nom requis (min. 2 caractères)").max(50, "50 caractères maximum"),
     email: z.string().trim().email("Adresse e-mail invalide"),
-    password: z
-      .string()
-      .min(8, "Minimum 8 caractères requis")
-      .refine(fitsPasswordLimit, "Mot de passe trop long (72 caractères maximum, moins avec des accents)"),
+    password: z.string().min(8, "Minimum 8 caractères requis").max(1024, "Mot de passe trop long"),
     confirm_password: z.string(),
     number_phone: z
       .string()

@@ -5,9 +5,9 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from pydantic import ValidationError
 
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 from app.db.schemas.auth import EmailVerificationRequest, ResetPasswordRequest
-from app.db.schemas.user import UserChangePassword, UserCreate, UserSelfUpdate
+from app.db.schemas.user import UserCreate, UserSelfUpdate
 from app.services.auth_service import AccountDisabled, AuthService, InvalidCredentials
 
 BASE = {"email": "jane@example.com", "password": "motdepasse"}
@@ -33,19 +33,25 @@ def test_names_trimmed_and_limited():
         UserCreate(**BASE, first_name="x" * 51)
 
 
-@pytest.mark.parametrize("password", ["é" * 37, "x" * 73])
-def test_password_over_72_bytes_rejected(password):
-    # bcrypt s'arrête à 72 octets : refusé à la validation au lieu d'une erreur 500
-    with pytest.raises(ValidationError):
-        UserCreate(**{**BASE, "password": password})
-    with pytest.raises(ValidationError):
-        UserChangePassword(current_password="motdepasse", new_password=password)
-    with pytest.raises(ValidationError):
-        ResetPasswordRequest(email="jane@example.com", code="AB12CD34", new_password=password)
+@pytest.mark.parametrize("password", ["é" * 37, "x" * 73, "phrase de passe très longue " * 20])
+def test_long_password_accepted_and_fully_checked(password):
+    # bcrypt s'arrête à 72 octets : au-delà, tout le mot de passe doit quand même compter
+    UserCreate(**{**BASE, "password": password})
+    hashed = hash_password(password)
+    assert verify_password(password, hashed)
+    assert not verify_password(password[:-1] + "!", hashed)
 
 
-def test_password_72_bytes_hashes():
-    hash_password(UserCreate(**{**BASE, "password": "é" * 36}).password)
+def test_short_password_hash_unchanged():
+    # Hashs déjà en base (≤ 72 octets) : vérifiés exactement comme avant
+    from passlib.context import CryptContext
+    legacy = CryptContext(schemes=["bcrypt"]).hash("motdepasse")
+    assert verify_password("motdepasse", legacy)
+
+
+def test_password_upper_bound():
+    with pytest.raises(ValidationError):
+        UserCreate(**{**BASE, "password": "x" * 1025})
 
 
 def test_codes_normalized_to_uppercase():

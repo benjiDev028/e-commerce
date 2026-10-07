@@ -3,7 +3,7 @@
 from pydantic import BaseModel, Field, EmailStr, field_validator
 from typing import Optional
 
-from app.db.schemas.user import check_password_bytes
+from app.db.schemas.user import PASSWORD_MAX_LENGTH
 
 
 def _normalize_email(v: str) -> str:
@@ -20,7 +20,7 @@ def _normalize_code(v):
 # -------------------------
 class LoginRequest(BaseModel):
     email: str
-    password: str = Field(..., min_length=8, max_length=128)
+    password: str = Field(..., min_length=8, max_length=PASSWORD_MAX_LENGTH)
 
     @field_validator("email", mode="before")
     @classmethod
@@ -91,16 +91,12 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     email: EmailStr
     code: str = Field(..., min_length=8, max_length=8)
-    new_password: str = Field(..., min_length=8, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=PASSWORD_MAX_LENGTH)
 
     @field_validator("code", mode="before")
     @classmethod
     def validate_code(cls, v):
         return _normalize_code(v)
-    @field_validator("new_password")
-    @classmethod
-    def validate_password_bytes(cls, v):
-        return check_password_bytes(v)
 
     @field_validator("email", mode="before")
     @classmethod
