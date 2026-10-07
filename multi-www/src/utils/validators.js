@@ -18,7 +18,17 @@ export function formatPhone(raw) {
   return fmt;
 }
 
+// Numéro international (comptes clients) : mêmes règles que l'API, séparateurs tolérés
+export function isValidIntlPhone(value) {
+  return /^\+?[0-9]{8,15}$/.test((value ?? "").replace(/[\s\-.()]/g, ""));
+}
+
 // ─── Mot de passe ─────────────────────────────────────────────────────────────
+
+// bcrypt ne prend que 72 octets (une lettre accentuée en compte 2)
+export function fitsPasswordLimit(value) {
+  return new TextEncoder().encode(value ?? "").length <= 72;
+}
 
 const COMMON_PASSWORDS = new Set([
   "password", "123456", "12345678", "azerty", "qwerty", "motdepasse",

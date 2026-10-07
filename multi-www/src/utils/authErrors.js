@@ -1,0 +1,43 @@
+// Messages d'erreur de l'API utilisateurs (en anglais ou techniques) → texte client.
+
+const MESSAGES = {
+  "Invalid credentials": "E-mail ou mot de passe incorrect.",
+  "Email already exists": "Un compte existe déjà avec cette adresse e-mail.",
+  "Invalid code": "Code incorrect. Vérifiez le code reçu par e-mail.",
+  "Code expired": "Ce code a expiré. Demandez-en un nouveau.",
+  "Code already used": "Ce code a déjà été utilisé. Demandez-en un nouveau.",
+  "User not found": "Compte introuvable.",
+  "Verification notification could not be sent": "L'envoi du code a échoué. Réessayez dans un instant.",
+  "Code could not be sent": "L'envoi du code a échoué. Réessayez dans un instant.",
+  "Password must be at least 8 characters": "Le mot de passe doit contenir au moins 8 caractères.",
+};
+
+// Erreurs de validation (422) : un message par champ
+const FIELD_MESSAGES = {
+  email: "Adresse e-mail invalide.",
+  phone_number: "Numéro de téléphone invalide : chiffres uniquement, ex. +243 81 234 5678.",
+  first_name: "Prénom trop long (50 caractères maximum).",
+  last_name: "Nom trop long (50 caractères maximum).",
+  password: "Mot de passe invalide (8 caractères minimum).",
+  new_password: "Mot de passe invalide (8 caractères minimum).",
+  code: "Code invalide.",
+};
+
+function fieldMessage(item) {
+  // Messages déjà rédigés en français côté API (« Value error, Mot de passe trop long… »)
+  const custom = item?.msg?.startsWith("Value error, ") ? item.msg.slice("Value error, ".length) : null;
+  if (custom) return custom;
+  const field = item?.loc?.[item.loc.length - 1];
+  return FIELD_MESSAGES[field] ?? "Une information saisie est invalide.";
+}
+
+export function authErrorMessage(error, fallback = "Une erreur est survenue. Réessayez.") {
+  if (!error) return null;
+  if (!error.response) return "Connexion impossible. Vérifiez votre connexion internet.";
+  if (error.response.status === 429) return "Trop de tentatives. Patientez une minute puis réessayez.";
+
+  const detail = error.response.data?.detail;
+  if (Array.isArray(detail)) return [...new Set(detail.map(fieldMessage))].join(" ");
+  if (typeof detail !== "string" || detail === "Internal server error") return fallback;
+  return MESSAGES[detail] ?? detail;
+}

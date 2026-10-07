@@ -7,6 +7,7 @@ import { Link, useLocation, Navigate } from "react-router-dom";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, ShieldCheck } from "lucide-react";
 import { useResetPassword } from "../hooks/useResetPassword";
 import { ROUTES } from "../../../constants/routes";
+import { authErrorMessage } from "../../../utils/authErrors";
 
 const schema = z
   .object({
@@ -48,7 +49,7 @@ export default function ResetPasswordForm() {
   }
 
   const onSubmit = ({ code, new_password }) =>
-    mutate({ email, code, new_password });
+    mutate({ email, code: code.trim().toUpperCase(), new_password });
 
   return (
     <motion.form
@@ -133,7 +134,7 @@ export default function ResetPasswordForm() {
 
       {error && (
         <p className="auth-error">
-          {error.response?.data?.detail || "Code invalide ou expiré."}
+          {authErrorMessage(error, "Code invalide ou expiré.")}
         </p>
       )}
 

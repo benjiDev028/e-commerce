@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { useLogin } from "../hooks/useLogin";
 import { ROUTES } from "../../../constants/routes";
+import { authErrorMessage } from "../../../utils/authErrors";
 import GoogleSignInButton from "./GoogleSignInButton";
 
 const loginSchema = z.object({
@@ -88,9 +89,7 @@ export default function LoginForm() {
 
       {error && (
         <p className="auth-error">
-          {Array.isArray(error.response?.data?.detail)
-            ? error.response.data.detail.map((e) => e.msg).join(", ")
-            : error.response?.data?.detail || "Email ou mot de passe incorrect."}
+          {authErrorMessage(error, "E-mail ou mot de passe incorrect.")}
         </p>
       )}
 

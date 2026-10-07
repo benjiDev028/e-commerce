@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, status
 from jose import jwt, JWTError, ExpiredSignatureError
 from passlib.context import CryptContext
+import asyncio
 import uuid
 
 from app.core.config import settings
@@ -38,6 +39,15 @@ def verify_password(plain: str, hashed: str) -> bool:
     except Exception:
         logger.warning("SECURITY password_verification_failed")
         return False
+
+
+async def hash_password_async(password: str) -> str:
+    """bcrypt prend ~0,25 s : exécuté hors de la boucle pour ne pas bloquer les autres requêtes."""
+    return await asyncio.get_running_loop().run_in_executor(None, hash_password, password)
+
+
+async def verify_password_async(plain: str, hashed: str) -> bool:
+    return await asyncio.get_running_loop().run_in_executor(None, verify_password, plain, hashed)
 
 
 # =========================================================
