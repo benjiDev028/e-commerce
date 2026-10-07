@@ -7,6 +7,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Loader2, Mail } from "lucide-react";
 import { useForgotPassword } from "../hooks/useForgotPassword";
 import { ROUTES } from "../../../constants/routes";
+import { authErrorMessage } from "../../../utils/authErrors";
 
 const schema = z.object({
   email: z.string().email("Adresse email invalide"),
@@ -123,7 +124,7 @@ export default function ForgotPasswordForm() {
 
       {error && (
         <p className="auth-error">
-          {error.response?.data?.detail || "Une erreur est survenue."}
+          {authErrorMessage(error)}
         </p>
       )}
 

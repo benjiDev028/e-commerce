@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { motion } from "framer-motion";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   ArrowRight,
   Eye,
@@ -20,16 +20,25 @@ import { useRegister } from "../hooks/useRegister";
 import { ROUTES } from "../../../constants/routes";
 import PasswordStrength from "../../../components/Passwordstrength";
 import GoogleSignInButton from "./GoogleSignInButton";
+import { authErrorMessage } from "../../../utils/authErrors";
+import { fitsPasswordLimit, isValidIntlPhone } from "../../../utils/validators";
 
 // ─── Validation Schema ────────────────────────────────────────────────────────
 const registerSchema = z
   .object({
-    first_name: z.string().min(2, "Prénom requis (min. 2 caractères)"),
-    last_name: z.string().min(2, "Nom requis (min. 2 caractères)"),
-    email: z.string().email("Adresse e-mail invalide"),
-    password: z.string().min(8, "Minimum 8 caractères requis"),
+    first_name: z.string().trim().min(2, "Prénom requis (min. 2 caractères)").max(50, "50 caractères maximum"),
+    last_name: z.string().trim().min(2, "Nom requis (min. 2 caractères)").max(50, "50 caractères maximum"),
+    email: z.string().trim().email("Adresse e-mail invalide"),
+    password: z
+      .string()
+      .min(8, "Minimum 8 caractères requis")
+      .refine(fitsPasswordLimit, "Mot de passe trop long (72 caractères maximum, moins avec des accents)"),
     confirm_password: z.string(),
-    number_phone: z.string().min(10, "Numéro de téléphone requis"),
+    number_phone: z
+      .string()
+      .trim()
+      .min(1, "Numéro de téléphone requis")
+      .refine(isValidIntlPhone, "Numéro invalide : chiffres uniquement, ex. +243 81 234 5678"),
   })
   .refine((data) => data.password === data.confirm_password, {
     message: "Les mots de passe ne correspondent pas",
@@ -54,8 +63,6 @@ function Field({ label, id, error, icon: Icon, children }) {
 
 // ─── Main Form ────────────────────────────────────────────────────────────────
 export default function RegisterForm() {
-  const navigate = useNavigate();
-  const location = useLocation();
   const { mutate: registerUser, isPending, error } = useRegister();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -71,12 +78,7 @@ export default function RegisterForm() {
 
   const onSubmit = (data) => {
     const { confirm_password, ...payload } = data;
-    registerUser(payload, {
-      onSuccess: () => {
-        const from = location.state?.from?.pathname;
-        navigate(from ?? ROUTES.HOME, { replace: true });
-      },
-    });
+    registerUser(payload); // redirection gérée par useRegister
   };
 
   return (
@@ -127,7 +129,7 @@ export default function RegisterForm() {
         <input
           id="number_phone"
           type="tel"
-          placeholder="+5142342121"
+          placeholder="+243 81 234 5678"
           autoComplete="tel"
           inputMode="tel"
           className={`auth-field__input auth-field__input--icon${errors.number_phone ? " auth-field__input--error" : ""}`}
@@ -184,9 +186,14 @@ export default function RegisterForm() {
       {/* Erreur API */}
       {error && (
         <p className="auth-error">
-          {Array.isArray(error.response?.data?.detail)
-            ? error.response.data.detail.map((e) => e.msg).join(", ")
-            : error.response?.data?.detail || "Une erreur est survenue. Réessayez."}
+          {authErrorMessage(error)}
+          {error.response?.status === 409 && (
+            <>
+              {" "}
+              <Link to={ROUTES.LOGIN} className="underline">Se connecter</Link> ou{" "}
+              <Link to={ROUTES.FORGOT_PASSWORD} className="underline">mot de passe oublié ?</Link>
+            </>
+          )}
         </p>
       )}
 

@@ -3,9 +3,16 @@
 from pydantic import BaseModel, Field, EmailStr, field_validator
 from typing import Optional
 
+from app.db.schemas.user import check_password_bytes
+
 
 def _normalize_email(v: str) -> str:
     return v.strip().lower()
+
+
+def _normalize_code(v):
+    # Codes générés en majuscules : « ab12 cd34 » tapé sur mobile → « AB12CD34 »
+    return "".join(str(v).split()).upper() if v is not None else None
 
 
 # -------------------------
@@ -55,6 +62,11 @@ class EmailVerificationRequest(BaseModel):
     email: EmailStr
     code: Optional[str] = None
 
+    @field_validator("code", mode="before")
+    @classmethod
+    def validate_code(cls, v):
+        return _normalize_code(v)
+
     @field_validator("email", mode="before")
     @classmethod
     def normalize_email(cls, v: str) -> str:
@@ -80,6 +92,15 @@ class ResetPasswordRequest(BaseModel):
     email: EmailStr
     code: str = Field(..., min_length=8, max_length=8)
     new_password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def validate_code(cls, v):
+        return _normalize_code(v)
+    @field_validator("new_password")
+    @classmethod
+    def validate_password_bytes(cls, v):
+        return check_password_bytes(v)
 
     @field_validator("email", mode="before")
     @classmethod

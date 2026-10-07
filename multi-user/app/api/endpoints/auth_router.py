@@ -69,6 +69,12 @@ async def login(
             detail="Invalid credentials"
         )
 
+    except AccountDisabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Compte désactivé",
+        )
+
     except Exception as e:
         logger.error(f"AUTH login_error {str(e)}")
         raise HTTPException(

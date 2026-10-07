@@ -8,6 +8,7 @@ import { ArrowRight, Loader2 } from "lucide-react";
 import { useSendVerification } from "../hooks/useSendVerification";
 import { useVerifyEmail } from "../hooks/useVerifyEmail";
 import { ROUTES } from "../../../constants/routes";
+import { authErrorMessage } from "../../../utils/authErrors";
 
 const codeSchema = z.object({
   code: z
@@ -53,7 +54,7 @@ export default function VerifyEmailForm() {
 
   const onSubmit = ({ code }) => {
     verifyMutation.mutate(
-      { email, code },
+      { email, code: code.trim().toUpperCase() },
       {
         onSuccess: () =>
           navigate(ROUTES.LOGIN, {
@@ -117,8 +118,11 @@ export default function VerifyEmailForm() {
 
       {verifyMutation.error && (
         <p className="auth-error">
-          {verifyMutation.error.response?.data?.detail || "Code invalide ou expiré."}
+          {authErrorMessage(verifyMutation.error, "Code invalide ou expiré.")}
         </p>
+      )}
+      {sendMutation.error && !verifyMutation.error && (
+        <p className="auth-error">{authErrorMessage(sendMutation.error, "L'envoi du code a échoué. Réessayez.")}</p>
       )}
 
       <motion.button
