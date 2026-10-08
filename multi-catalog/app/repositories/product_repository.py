@@ -596,6 +596,31 @@ class ProductRepository:
             logger.error(f"Erreur sync_variants product_id={product_id}: {e}")
             raise RuntimeError("Database error while syncing variants") from e
 
+    async def get_sitemap_rows(self, *, offset: int, limit: int) -> list[dict]:
+        """Produits actifs pour le sitemap : id, boutique, titre, date de mise à jour."""
+        try:
+            stmt = (
+                select(Product.id, Product.tenant_id, Product.title, Product.updated_at)
+                .where(Product.status == ProductStatus.active, Product.deleted_at == None)
+                .order_by(Product.created_at, Product.id)
+                .offset(offset)
+                .limit(limit)
+            )
+            return [dict(r._mapping) for r in (await self.db.execute(stmt)).all()]
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur get_sitemap_rows: {e}")
+            raise RuntimeError("Database error while building sitemap") from e
+
+    async def count_active(self) -> int:
+        try:
+            stmt = select(func.count()).select_from(Product).where(
+                Product.status == ProductStatus.active, Product.deleted_at == None
+            )
+            return (await self.db.execute(stmt)).scalar_one()
+        except SQLAlchemyError as e:
+            logger.error(f"Erreur count_active: {e}")
+            raise RuntimeError("Database error while counting products") from e
+
     async def get_listing(
         self,
         *,

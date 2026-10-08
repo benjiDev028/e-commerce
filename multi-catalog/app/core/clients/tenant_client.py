@@ -56,3 +56,24 @@ async def get_tenant_public(tenant_id: int) -> dict | None:
         return None
 
     return resp.json()
+
+
+async def list_public_tenants(max_pages: int = 50) -> list[dict]:
+    """Toutes les boutiques actives (liste publique paginée) ; [] si le service est injoignable."""
+    tenants: list[dict] = []
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            for page in range(1, max_pages + 1):
+                resp = await client.get(
+                    f"{settings.TENANT_SERVICE_URL}/v1/tenants/public", params={"page": page, "limit": 200}
+                )
+                if resp.status_code != 200:
+                    logger.error(f"tenant_client list_public_tenants unexpected_status={resp.status_code}")
+                    break
+                body = resp.json()
+                tenants.extend(body.get("data", []))
+                if len(tenants) >= body.get("total", 0) or not body.get("data"):
+                    break
+    except httpx.RequestError as e:
+        logger.error(f"tenant_client list_public_tenants request_error: {e}")
+    return tenants

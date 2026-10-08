@@ -127,6 +127,9 @@ services:
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
       ALLOWED_ORIGINS: '["http://localhost:9005"]'
+      # SEO : adresse publique du site (à passer sur le domaine en https le moment venu)
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://217.77.6.90:9005}
+      WWW_INDEX_URL: http://multi_www/index.html
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9002:9002"

@@ -55,6 +55,13 @@ class Settings(BaseSettings):
     REACT_APP_CATALOG_URL: str = "http://localhost:9002"
 
     # ----------------------
+    # SEO : adresse publique du site (liens canoniques, sitemap, aperçus WhatsApp)
+    # et page d'accueil du frontend dans laquelle les balises sont injectées.
+    # ----------------------
+    PUBLIC_SITE_URL: str = "http://localhost:9005"
+    WWW_INDEX_URL: str = "http://multi_www/index.html"
+
+    # ----------------------
     # Stockage local (dev) → S3 en prod
     # ----------------------
     UPLOAD_DIR: str = "/app/uploads"
