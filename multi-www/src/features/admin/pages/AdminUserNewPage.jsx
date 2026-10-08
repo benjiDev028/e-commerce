@@ -9,13 +9,18 @@ import { ArrowLeft, Eye, EyeOff, Info, UserCheck } from "lucide-react";
 import { adminUserApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
+import { authErrorMessage } from "../../../utils/authErrors";
+import DrcPhoneInput from "../../../components/ui/DrcPhoneInput";
+import {
+  DRC_PHONE_ERROR, isValidDrcMobile, liveFormat, normalizeDrcMobile, normalizeEmail, titleName, titleNameLive,
+} from "../../../utils/identity";
 
 const schema = z.object({
-  first_name:   z.string().min(2, "Minimum 2 caractères").optional().or(z.literal("")),
-  last_name:    z.string().min(2, "Minimum 2 caractères").optional().or(z.literal("")),
-  email:        z.string().email("Email invalide"),
+  first_name:   z.string().transform(titleName).pipe(z.string().max(50, "50 caractères maximum").refine((v) => !v || v.length >= 2, "Minimum 2 caractères")),
+  last_name:    z.string().transform(titleName).pipe(z.string().max(50, "50 caractères maximum").refine((v) => !v || v.length >= 2, "Minimum 2 caractères")),
+  email:        z.string().transform(normalizeEmail).pipe(z.string().email("Email invalide")),
   password:     z.string().min(8, "Minimum 8 caractères"),
-  phone_number: z.string().regex(/^\+?[0-9]{8,15}$/, "Format invalide").optional().or(z.literal("")),
+  phone_number: z.string().optional().refine((v) => !v || isValidDrcMobile(v), DRC_PHONE_ERROR).transform(normalizeDrcMobile),
   role:         z.enum(["customer", "owner", "admin"]).default("customer"),
 });
 
@@ -43,9 +48,9 @@ export default function AdminUserNewPage() {
   const qc = useQueryClient();
   const [showPw, setShowPw] = useState(false);
 
-  const { register, handleSubmit, formState: { errors } } = useForm({
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { role: "customer" },
+    defaultValues: { role: "customer", phone_number: "" },
   });
 
   const mutation = useMutation({
@@ -53,7 +58,7 @@ export default function AdminUserNewPage() {
       ...data,
       first_name:   data.first_name   || undefined,
       last_name:    data.last_name    || undefined,
-      phone_number: data.phone_number || undefined,
+      phone_number: data.phone_number ?? undefined,
       role:         data.role,
     }),
     onSuccess: () => {
@@ -61,10 +66,7 @@ export default function AdminUserNewPage() {
       qc.invalidateQueries({ queryKey: ["admin-users"] });
       navigate(ROUTES.ADMIN_USERS);
     },
-    onError: (err) => {
-      const detail = err?.response?.data?.detail;
-      toast.error(typeof detail === "string" ? detail : "Erreur lors de la création");
-    },
+    onError: (err) => toast.error(authErrorMessage(err, "Erreur lors de la création")),
   });
 
   return (
@@ -85,19 +87,24 @@ export default function AdminUserNewPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <Field label="Prénom" optional error={errors.first_name?.message}>
-              <input {...register("first_name")} placeholder="Marie" className={inputCls(errors.first_name)} />
+              <input {...liveFormat(register("first_name"), titleNameLive)} placeholder="Marie" className={inputCls(errors.first_name)} />
             </Field>
             <Field label="Nom" optional error={errors.last_name?.message}>
-              <input {...register("last_name")} placeholder="Tremblay" className={inputCls(errors.last_name)} />
+              <input {...liveFormat(register("last_name"), titleNameLive)} placeholder="Kabila" className={inputCls(errors.last_name)} />
             </Field>
           </div>
 
           <Field label="Adresse email" error={errors.email?.message}>
-            <input {...register("email")} type="email" placeholder="marie@exemple.com" className={inputCls(errors.email)} />
+            <input {...liveFormat(register("email"), (v) => v.toLowerCase())} type="email" placeholder="marie@exemple.com" className={inputCls(errors.email)} />
           </Field>
 
-          <Field label="Téléphone" optional error={errors.phone_number?.message} hint="Format : +15145550101">
-            <input {...register("phone_number")} placeholder="+1 514 555-0101" className={inputCls(errors.phone_number)} />
+          <Field label="Téléphone" optional error={errors.phone_number?.message} hint="Mobile RDC, ex. 0812345678">
+            <DrcPhoneInput
+              value={watch("phone_number")}
+              onChange={(v) => setValue("phone_number", v, { shouldValidate: !!errors.phone_number })}
+              invalid={!!errors.phone_number}
+              showOperator
+            />
           </Field>
 
           <Field label="Rôle" error={errors.role?.message}>

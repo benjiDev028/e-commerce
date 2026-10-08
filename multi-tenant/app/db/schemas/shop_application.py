@@ -7,6 +7,7 @@ from app.enums.application_status import ApplicationStatus
 from app.enums.business_type import BusinessType
 from app.enums.id_document_type import IdDocumentType
 from app.constants.categories import SHOP_CATEGORIES
+from app.core.identity import normalize_drc_mobile
 
 
 class ShopApplicationCreate(BaseModel):
@@ -27,6 +28,11 @@ class ShopApplicationCreate(BaseModel):
         if self.business_type == BusinessType.company and not self.rccm_number:
             raise ValueError("Le numéro RCCM est obligatoire pour une société")
         return self
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def validate_phone(cls, v):
+        return normalize_drc_mobile(v)
 
     @field_validator("categories")
     @classmethod

@@ -11,6 +11,8 @@ import { ROUTES } from "../../../constants/routes";
 import { SHOP_CATEGORIES } from "../../../constants/shopCategories";
 import { cn } from "../../../utils/cn";
 import { OnboardingBrand } from "../../../components/common/Brand";
+import DrcPhoneInput from "../../../components/ui/DrcPhoneInput";
+import { DRC_PHONE_ERROR, formatDrcMobile, isValidDrcMobile, normalizeDrcMobile } from "../../../utils/identity";
 
 const STEPS = ["Infos", "Catégories", "Business", "Récapitulatif"];
 
@@ -262,6 +264,7 @@ function Step3({ data, onChange, onNext, onBack }) {
     if (!data.business_type) e.business_type = "Sélectionnez un type";
     if (!data.motivation?.trim()) e.motivation = "La motivation est requise";
     else if (data.motivation.trim().length < 30) e.motivation = "Au moins 30 caractères";
+    if (data.phone && !isValidDrcMobile(data.phone)) e.phone = DRC_PHONE_ERROR;
     if (data.website && !/^https?:\/\//i.test(data.website)) {
       e.website = "URL invalide (commencer par http:// ou https://)";
     }
@@ -386,14 +389,13 @@ function Step3({ data, onChange, onNext, onBack }) {
         )}
       </div>
 
-      <Field label="Téléphone" id="phone" hint="Optionnel">
-        <input
+      <Field label="Téléphone" id="phone" error={errors.phone} hint="Optionnel — mobile RDC">
+        <DrcPhoneInput
           id="phone"
-          type="tel"
           value={data.phone ?? ""}
-          onChange={(e) => onChange("phone", e.target.value)}
-          placeholder="+243 81 234 5678"
-          className="w-full border border-stone-200 px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors"
+          onChange={(v) => onChange("phone", v)}
+          invalid={!!errors.phone}
+          inputClassName="py-3"
         />
       </Field>
 
@@ -474,7 +476,7 @@ function Step4({ data, onBack, onSubmit, isPending, submitError }) {
             {data.phone && (
               <div>
                 <p className="text-[10px] tracking-[0.2em] uppercase text-stone-400 mb-0.5">Téléphone</p>
-                <p className="text-sm text-stone-700">{data.phone}</p>
+                <p className="text-sm text-stone-700">{formatDrcMobile(data.phone)}</p>
               </div>
             )}
             {data.website && (
@@ -585,7 +587,7 @@ export default function OnboardingPage() {
       categories: formData.categories,
       business_type: formData.business_type,
       motivation: formData.motivation.trim(),
-      phone: formData.phone?.trim() || null,
+      phone: normalizeDrcMobile(formData.phone),
       website: formData.website?.trim() || null,
       id_document_type: formData.id_document_type,
       rccm_number: formData.business_type === "company" ? formData.rccm_number.trim() : null,

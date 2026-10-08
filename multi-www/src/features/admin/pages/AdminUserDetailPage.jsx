@@ -10,6 +10,9 @@ import { adminUserApi, adminTenantApi, adminOrderApi } from "../../../lib/api/ad
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
+import DrcPhoneInput from "../../../components/ui/DrcPhoneInput";
+import { authErrorMessage } from "../../../utils/authErrors";
+import { DRC_PHONE_ERROR, formatInPlace, isValidDrcMobile, normalizeDrcMobile, titleName, titleNameLive } from "../../../utils/identity";
 
 const ROLE_STYLE   = { admin: "bg-red-50 text-red-700", owner: "bg-indigo-50 text-indigo-700", customer: "bg-stone-100 text-stone-600" };
 const ROLE_LABEL   = { admin: "Admin", owner: "Vendeur", customer: "Client" };
@@ -69,14 +72,16 @@ function EditForm({ user, onSave, onCancel, isSaving }) {
     phone_number: user.phone_number ?? "",
   });
 
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const setName = (k) => (e) => { const v = formatInPlace(e, titleNameLive); setForm((f) => ({ ...f, [k]: v })); };
+  const phoneInvalid = !!form.phone_number && !isValidDrcMobile(form.phone_number);
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (phoneInvalid) return;
     onSave({
-      first_name:   form.first_name   || null,
-      last_name:    form.last_name    || null,
-      phone_number: form.phone_number || null,
+      first_name:   titleName(form.first_name)   || null,
+      last_name:    titleName(form.last_name)    || null,
+      phone_number: normalizeDrcMobile(form.phone_number),
     });
   };
 
@@ -95,7 +100,7 @@ function EditForm({ user, onSave, onCancel, isSaving }) {
           <input
             type="text"
             value={form.first_name}
-            onChange={set("first_name")}
+            onChange={setName("first_name")}
             className="w-full border border-stone-200 text-sm px-3 py-2 outline-none focus:border-stone-900 bg-white"
           />
         </div>
@@ -104,19 +109,19 @@ function EditForm({ user, onSave, onCancel, isSaving }) {
           <input
             type="text"
             value={form.last_name}
-            onChange={set("last_name")}
+            onChange={setName("last_name")}
             className="w-full border border-stone-200 text-sm px-3 py-2 outline-none focus:border-stone-900 bg-white"
           />
         </div>
         <div className="sm:col-span-2">
           <label className="block text-xs font-medium text-stone-600 mb-1">Téléphone</label>
-          <input
-            type="text"
+          <DrcPhoneInput
             value={form.phone_number}
-            onChange={set("phone_number")}
-            placeholder="+1 514-555-0000"
-            className="w-full border border-stone-200 text-sm px-3 py-2 outline-none focus:border-stone-900 bg-white"
+            onChange={(v) => setForm((f) => ({ ...f, phone_number: v }))}
+            invalid={phoneInvalid}
+            showOperator
           />
+          {phoneInvalid && <p className="text-xs text-red-500 mt-1">{DRC_PHONE_ERROR}</p>}
         </div>
       </div>
 
@@ -199,7 +204,7 @@ export default function AdminUserDetailPage() {
       toast.success("Informations mises à jour");
       invalidate(); setEditing(false);
     },
-    onError: () => toast.error("Échec de la mise à jour"),
+    onError: (err) => toast.error(authErrorMessage(err, "Échec de la mise à jour")),
   });
 
   const handleConfirm = () => {

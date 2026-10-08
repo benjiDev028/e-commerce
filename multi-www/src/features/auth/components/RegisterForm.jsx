@@ -21,21 +21,24 @@ import { ROUTES } from "../../../constants/routes";
 import PasswordStrength from "../../../components/Passwordstrength";
 import GoogleSignInButton from "./GoogleSignInButton";
 import { authErrorMessage } from "../../../utils/authErrors";
-import { isValidIntlPhone } from "../../../utils/validators";
+import {
+  DRC_PHONE_ERROR, formatDrcMobile, isValidDrcMobile, liveFormat, normalizeDrcMobile, normalizeEmail, titleName, titleNameLive,
+} from "../../../utils/identity";
 
 // ─── Validation Schema ────────────────────────────────────────────────────────
 const registerSchema = z
   .object({
-    first_name: z.string().trim().min(2, "Prénom requis (min. 2 caractères)").max(50, "50 caractères maximum"),
-    last_name: z.string().trim().min(2, "Nom requis (min. 2 caractères)").max(50, "50 caractères maximum"),
-    email: z.string().trim().email("Adresse e-mail invalide"),
+    first_name: z.string().transform(titleName).pipe(z.string().min(2, "Prénom requis (min. 2 caractères)").max(50, "50 caractères maximum")),
+    last_name: z.string().transform(titleName).pipe(z.string().min(2, "Nom requis (min. 2 caractères)").max(50, "50 caractères maximum")),
+    email: z.string().transform(normalizeEmail).pipe(z.string().email("Adresse e-mail invalide")),
     password: z.string().min(8, "Minimum 8 caractères requis").max(1024, "Mot de passe trop long"),
     confirm_password: z.string(),
     number_phone: z
       .string()
       .trim()
       .min(1, "Numéro de téléphone requis")
-      .refine(isValidIntlPhone, "Numéro invalide : chiffres uniquement, ex. +243 81 234 5678"),
+      .refine(isValidDrcMobile, DRC_PHONE_ERROR)
+      .transform(normalizeDrcMobile),
   })
   .refine((data) => data.password === data.confirm_password, {
     message: "Les mots de passe ne correspondent pas",
@@ -68,8 +71,16 @@ export default function RegisterForm() {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
   } = useForm({ resolver: zodResolver(registerSchema) });
+
+  // Mise en forme pendant la saisie : « Jean-Paul », e-mail en minuscules
+  const nameField = (name) => liveFormat(register(name), titleNameLive);
+  const emailField = liveFormat(register("email"), (v) => v.toLowerCase());
+  const phoneField = register("number_phone", {
+    onBlur: (e) => isValidDrcMobile(e.target.value) && setValue("number_phone", formatDrcMobile(e.target.value)),
+  });
 
   const passwordValue = watch("password", "");
 
@@ -95,7 +106,7 @@ export default function RegisterForm() {
             placeholder="Jean"
             autoComplete="given-name"
             className={`auth-field__input auth-field__input--icon${errors.first_name ? " auth-field__input--error" : ""}`}
-            {...register("first_name")}
+            {...nameField("first_name")}
           />
         </Field>
         <Field label="Nom" id="last_name" error={errors.last_name?.message} icon={Users}>
@@ -104,7 +115,7 @@ export default function RegisterForm() {
             placeholder="Dupont"
             autoComplete="family-name"
             className={`auth-field__input auth-field__input--icon${errors.last_name ? " auth-field__input--error" : ""}`}
-            {...register("last_name")}
+            {...nameField("last_name")}
           />
         </Field>
       </div>
@@ -117,7 +128,7 @@ export default function RegisterForm() {
           placeholder="exemple@domaine.com"
           autoComplete="email"
           className={`auth-field__input auth-field__input--icon${errors.email ? " auth-field__input--error" : ""}`}
-          {...register("email")}
+          {...emailField}
         />
       </Field>
 
@@ -126,11 +137,11 @@ export default function RegisterForm() {
         <input
           id="number_phone"
           type="tel"
-          placeholder="+243 81 234 5678"
+          placeholder="0812345678 ou +243 81 234 5678"
           autoComplete="tel"
           inputMode="tel"
           className={`auth-field__input auth-field__input--icon${errors.number_phone ? " auth-field__input--error" : ""}`}
-          {...register("number_phone")}
+          {...phoneField}
         />
       </Field>
 

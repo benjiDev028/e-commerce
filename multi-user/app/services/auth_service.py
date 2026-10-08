@@ -11,6 +11,7 @@ from app.core.logging import get_logger
 from app.core.security import verify_password_async, create_access_token, hash_password_async
 from app.core.config import settings
 from app.core.notification_client import NotificationClient, notification_event_id
+from app.core.identity import title_name
 from app.core.google_auth import GoogleTokenError, verify_google_id_token
 
 from app.db.models.refresh_token import RefreshToken
@@ -198,8 +199,8 @@ class AuthService:
             role=UserRole.customer,  # jamais owner/admin via un fournisseur externe
             is_active=True,
             email_verified=True,
-            first_name=(claims.get("given_name") or "")[:50] or None,
-            last_name=(claims.get("family_name") or "")[:50] or None,
+            first_name=(title_name(claims.get("given_name")) or "")[:50] or None,
+            last_name=(title_name(claims.get("family_name")) or "")[:50] or None,
         )
         await self.identities.link(
             UserIdentity(provider=GOOGLE_PROVIDER, provider_user_id=sub, email=email),

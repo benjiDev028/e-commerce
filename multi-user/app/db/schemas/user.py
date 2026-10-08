@@ -1,37 +1,16 @@
 # app/db/schemas/user.py
 
-import re
-
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from typing import Optional
 from datetime import datetime
 from enum import Enum
 import uuid
 
-
-# -------------------------
-# Validations partagées
-# -------------------------
-PHONE_PATTERN = r"^\+?[0-9]{8,15}$"
-
-
-def normalize_phone(v):
-    """Retire espaces, tirets, points et parenthèses (« +243 81 234 56 78 » → « +243812345678 ») ; vide → None."""
-    if v is None:
-        return None
-    v = re.sub(r"[\s\-.()]", "", str(v))
-    return v or None
+from app.core.identity import normalize_drc_mobile, title_name
 
 
 # Longueur libre pour l'utilisateur ; plafond large contre les requêtes abusives
 PASSWORD_MAX_LENGTH = 1024
-
-
-def clean_name(v):
-    if v is None:
-        return None
-    v = " ".join(str(v).split())
-    return v or None
 
 
 # -------------------------
@@ -90,17 +69,17 @@ class UserCreate(BaseModel):
     first_name: Optional[str] = Field(default=None, max_length=50)
     last_name: Optional[str] = Field(default=None, max_length=50)
 
-    phone_number: Optional[str] = Field(default=None, pattern=PHONE_PATTERN)
+    phone_number: Optional[str] = Field(default=None, max_length=20)
 
     @field_validator("first_name", "last_name", mode="before")
     @classmethod
     def validate_names(cls, v):
-        return clean_name(v)
+        return title_name(v)
 
     @field_validator("phone_number", mode="before")
     @classmethod
     def validate_phone(cls, v):
-        return normalize_phone(v)
+        return normalize_drc_mobile(v)
 
 
 # -------------------------
@@ -109,17 +88,17 @@ class UserCreate(BaseModel):
 class UserSelfUpdate(BaseModel):
     first_name: Optional[str] = Field(default=None, max_length=50)
     last_name: Optional[str] = Field(default=None, max_length=50)
-    phone_number: Optional[str] = Field(default=None, pattern=PHONE_PATTERN)
+    phone_number: Optional[str] = Field(default=None, max_length=20)
 
     @field_validator("first_name", "last_name", mode="before")
     @classmethod
     def validate_names(cls, v):
-        return clean_name(v)
+        return title_name(v)
 
     @field_validator("phone_number", mode="before")
     @classmethod
     def validate_phone(cls, v):
-        return normalize_phone(v)
+        return normalize_drc_mobile(v)
 
 
 # -------------------------
@@ -128,19 +107,19 @@ class UserSelfUpdate(BaseModel):
 class UserAdminUpdate(BaseModel):
     first_name: Optional[str] = Field(default=None, max_length=50)
     last_name: Optional[str] = Field(default=None, max_length=50)
-    phone_number: Optional[str] = Field(default=None, pattern=PHONE_PATTERN)
+    phone_number: Optional[str] = Field(default=None, max_length=20)
     is_active: Optional[bool] = None
     role: Optional[UserRole] = None
 
     @field_validator("first_name", "last_name", mode="before")
     @classmethod
     def validate_names(cls, v):
-        return clean_name(v)
+        return title_name(v)
 
     @field_validator("phone_number", mode="before")
     @classmethod
     def validate_phone(cls, v):
-        return normalize_phone(v)
+        return normalize_drc_mobile(v)
 
 
 # -------------------------

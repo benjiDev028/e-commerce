@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validat
 from app.enums.delivery_method import DeliveryMethod
 from app.enums.order_action import OrderAction
 from app.enums.order_status import OrderStatus
+from app.core.identity import normalize_email, title_name
 
 
 def money(value: Decimal) -> Decimal:
@@ -62,6 +63,16 @@ class OrderCreateRequest(BaseModel):
 
     @model_validator(mode="after")
     def normalize_snapshots(self):
+        # Client (invité surtout) : noms en « Jean-Paul », e-mail en minuscules
+        if self.customer_snapshot:
+            snapshot = dict(self.customer_snapshot)
+            for key in ("first_name", "last_name"):
+                if key in snapshot:
+                    snapshot[key] = title_name(snapshot[key])
+            if "email" in snapshot:
+                snapshot["email"] = normalize_email(snapshot["email"])
+            self.customer_snapshot = snapshot
+
         if self.tenant_name_snapshot is None:
             self.tenant_name_snapshot = self.tenant_name
         if not self.tenant_name_snapshot:

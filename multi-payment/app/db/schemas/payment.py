@@ -3,7 +3,9 @@ from decimal import Decimal
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.core.identity import check_operator, normalize_drc_mobile, normalize_email, title_name
 
 
 class PaymentInitiateRequest(BaseModel):
@@ -37,12 +39,43 @@ class PaymentInitiateRequest(BaseModel):
                 raise ValueError("Les données de carte se saisissent uniquement sur la page MaishaPay")
         return data
 
+    @field_validator("phone_number", mode="before")
+    @classmethod
+    def validate_phone(cls, v):
+        return normalize_drc_mobile(v)
+
+    @field_validator("customer_email", mode="before")
+    @classmethod
+    def validate_email(cls, v):
+        return normalize_email(v)
+
+    @field_validator("customer_name", mode="before")
+    @classmethod
+    def validate_name(cls, v):
+        return title_name(v)
+
+    @model_validator(mode="after")
+    def phone_matches_operator(self):
+        # Numéro Vodacom avec « Airtel » choisi → échec certain chez l'opérateur
+        check_operator(self.phone_number, self.operator)
+        return self
+
 
 class PaymentRetryRequest(BaseModel):
     """Nouvelle tentative : permet de changer de numéro Mobile Money ou de carte."""
     phone_number: Optional[str] = None
     operator: Optional[str] = None
     card_type: Optional[str] = None
+
+    @field_validator("phone_number", mode="before")
+    @classmethod
+    def validate_phone(cls, v):
+        return normalize_drc_mobile(v)
+
+    @model_validator(mode="after")
+    def phone_matches_operator(self):
+        check_operator(self.phone_number, self.operator)
+        return self
 
 
 class PaymentRetryResponse(BaseModel):
