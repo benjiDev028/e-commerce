@@ -1,20 +1,23 @@
+import { useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Store, Package, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { shopApi } from "../../../lib/api/shop.api";
 import { ROUTES } from "../../../constants/routes";
+import { parseShopId, shopSegment, toSlug } from "../../../utils/toSlug";
 import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl, resolveTenantImageUrl } from "../../../utils/resolveImageUrl";
 import { useAddToCart } from "../../../hooks/useCart";
 import WishlistButton from "../../../components/ui/WishlistButton";
+import Seo from "../../../components/common/Seo";
 
 // ─── Product card ──────────────────────────────────────────────────────────────
 
-function ProductCard({ product, shopSlug }) {
+function ProductCard({ product }) {
   const navigate = useNavigate();
   const addToCart = useAddToCart();
-  const productUrl = ROUTES.PRODUCT(shopSlug, product.id);
+  const productUrl = ROUTES.PRODUCT(product);
   const isLowStock = product.stock > 0 && product.stock <= 5;
   const isNew = product.created_at
     ? (Date.now() - new Date(product.created_at).getTime()) < 30 * 24 * 60 * 60 * 1000
@@ -114,17 +117,30 @@ function ProductSkeleton() {
 
 export default function ShopPage() {
   const { shopSlug } = useParams();
-  const tenantId = parseInt(shopSlug, 10);
+  const navigate = useNavigate();
+  const idInUrl = parseShopId(shopSlug);
+
+  // Ancienne adresse par nom (/shops/mama-sarah) : on retrouve la boutique dans la liste publique
+  const { data: shopsByName } = useQuery({
+    queryKey: ["shops-public"],
+    queryFn: shopApi.getAll,
+    enabled: Number.isNaN(idInUrl),
+  });
+  const tenantId = Number.isNaN(idInUrl)
+    ? (shopsByName?.data ?? shopsByName ?? []).find?.((s) => toSlug(s.name) === shopSlug)?.id
+    : idInUrl;
 
   const { data: shop, isLoading: shopLoading } = useQuery({
     queryKey: ["shop", tenantId],
     queryFn: () => shopApi.getById(tenantId),
+    enabled: tenantId != null,
     retry: 1,
   });
 
   const { data: productsData, isLoading: productsLoading } = useQuery({
     queryKey: ["shop-products", tenantId],
     queryFn: () => shopApi.getProducts(tenantId, { limit: 50 }),
+    enabled: tenantId != null,
     retry: 1,
   });
 
@@ -134,8 +150,22 @@ export default function ShopPage() {
 
   const shopName = shop?.name ?? shop?.tenant_name ?? shopSlug;
 
+  // Adresse lisible : /shops/12 ou /shops/mama-sarah → /shops/12-mama-sarah
+  useEffect(() => {
+    if (shop?.id && shopSegment(shop.id, shopName) !== shopSlug) {
+      navigate(ROUTES.SHOP({ id: shop.id, name: shopName }), { replace: true });
+    }
+  }, [shop?.id, shopName, shopSlug, navigate]);
+
   return (
     <div className="min-h-screen bg-white">
+      {shop?.id && (
+        <Seo
+          title={shopName}
+          description={shop.description || `${shopName} : découvrez tous les articles de la boutique sur Zariha.`}
+          path={ROUTES.SHOP({ id: shop.id, name: shopName })}
+        />
+      )}
 
       {/* ── Bandeau éditorial boutique ───────────────────────────────────── */}
       <div className="relative bg-stone-100 overflow-hidden">
@@ -216,7 +246,7 @@ export default function ShopPage() {
               </div>
             )
             : products.map((p) => (
-              <ProductCard key={p.id} product={p} shopSlug={shopSlug} />
+              <ProductCard key={p.id} product={{ tenant_id: tenantId, tenant_name: shopName, ...p }} />
             ))
           }
         </div>

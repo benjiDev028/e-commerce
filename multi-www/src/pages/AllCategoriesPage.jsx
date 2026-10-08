@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { categoryApi } from "../lib/api/category.api";
 import { ROUTES } from "../constants/routes";
 import { toSlug } from "../utils/toSlug";
+import Seo from "../components/common/Seo";
 
 export default function AllCategoriesPage() {
   const { data: categories = [], isLoading } = useQuery({
@@ -18,6 +19,11 @@ export default function AllCategoriesPage() {
 
   return (
     <div className="min-h-screen bg-white">
+      <Seo
+        title="Toutes les catégories"
+        description="Mode, beauté, électronique, maison, alimentation, sport : parcourez toutes les catégories des boutiques indépendantes de Zariha."
+        path="/categories"
+      />
       <div className="max-w-7xl mx-auto px-6 py-16">
 
         {/* En-tête */}

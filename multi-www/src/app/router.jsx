@@ -48,6 +48,7 @@ import DashboardNotificationsPage from "../features/dashboard/pages/DashboardNot
 import DashboardProfilePage from "../features/dashboard/pages/DashboardProfilePage";
 
 import ErrorBoundary from "../components/ErrorBoundary";
+import { NoIndex } from "../components/common/Seo";
 import CheckoutGate from "../features/checkout/components/CheckoutGate";
 import AdminLayout from "../features/admin/layouts/AdminLayout";
 import AdminOverviewPage from "../features/admin/pages/AdminOverviewPage";
@@ -104,11 +105,14 @@ function AdminOnlyRoute({ children }) {
 
 // ─── Router ───────────────────────────────────────────────────────────────────
 
+// Pages privées ou sans intérêt pour Google : jamais indexées
+const priv = (element) => <><NoIndex />{element}</>;
+
 export const router = createBrowserRouter([
   // Login — avec header
   {
-    element: <LoginLayout />,
-    errorElement: <ErrorPage />,
+    element: priv(<LoginLayout />),
+    errorElement: priv(<ErrorPage />),
     children: [
       { path: "/login", element: <LoginPage /> },
     ],
@@ -116,8 +120,8 @@ export const router = createBrowserRouter([
 
   // Register + Auth flows — sans header
   {
-    element: <AuthLayout />,
-    errorElement: <ErrorPage />,
+    element: priv(<AuthLayout />),
+    errorElement: priv(<ErrorPage />),
     children: [
       { path: "/register", element: <RegisterPage /> },
       { path: "/register/customer", element: <CustomerRegisterPage /> },
@@ -131,20 +135,20 @@ export const router = createBrowserRouter([
   // /paiement/:token est le chemin envoyé par email ; /pay/:token reste un alias.
   {
     path: "/paiement/:token",
-    errorElement: <ErrorPage />,
-    element: <PaymentLinkPage />,
+    errorElement: priv(<ErrorPage />),
+    element: priv(<PaymentLinkPage />),
   },
   {
     path: "/pay/:token",
-    errorElement: <ErrorPage />,
-    element: <PaymentLinkPage />,
+    errorElement: priv(<ErrorPage />),
+    element: priv(<PaymentLinkPage />),
   },
 
   // Candidature vendeur — page full-screen hors AppLayout
   {
     path: "/onboarding",
-    errorElement: <ErrorPage />,
-    element: (
+    errorElement: priv(<ErrorPage />),
+    element: priv(
       <SellerApplicantRoute>
         <OnboardingPage />
       </SellerApplicantRoute>
@@ -154,8 +158,8 @@ export const router = createBrowserRouter([
   // Dashboard owner — hors AppLayout
   {
     path: "/dashboard",
-    errorElement: <ErrorPage />,
-    element: (
+    errorElement: priv(<ErrorPage />),
+    element: priv(
       <OwnerOnlyRoute>
         <DashboardLayout />
       </OwnerOnlyRoute>
@@ -173,15 +177,15 @@ export const router = createBrowserRouter([
       { path: "finances/refunds",                   element: <DashboardRefundsPage /> },
       { path: "notifications",                      element: <DashboardNotificationsPage /> },
       { path: "profile",                            element: <DashboardProfilePage /> },
-      { path: "*",                                  element: <NotFoundPage /> },
+      { path: "*",                                  element: priv(<NotFoundPage />) },
     ],
   },
 
   // Dashboard admin — hors AppLayout
   {
     path: "/admin",
-    errorElement: <ErrorPage />,
-    element: (
+    errorElement: priv(<ErrorPage />),
+    element: priv(
       <AdminOnlyRoute>
         <AdminLayout />
       </AdminOnlyRoute>
@@ -205,19 +209,19 @@ export const router = createBrowserRouter([
       { path: "profile",                                element: <AdminProfilePage /> },
       { path: "demandes",                               element: <AdminShopApplicationsPage /> },
       { path: "demandes/:id",                           element: <AdminShopApplicationDetailPage /> },
-      { path: "*",                                      element: <NotFoundPage /> },
+      { path: "*",                                      element: priv(<NotFoundPage />) },
     ],
   },
 
   // Routes avec Header public
   {
     element: <AppLayout />,
-    errorElement: <ErrorPage />,
+    errorElement: priv(<ErrorPage />),
     children: [
       { path: "/", element: <HomePage /> },
       {
         path: "/welcome",
-        element: (
+        element: priv(
           <ProtectedRoute>
             <WelcomePage />
           </ProtectedRoute>
@@ -229,14 +233,14 @@ export const router = createBrowserRouter([
       { path: "/categories/:slug", element: <CategoryPage /> },
       { path: "/shops/:shopSlug", element: <ShopPage /> },
       { path: "/shops/:shopSlug/:productId", element: <ProductPage /> },
-      { path: "/cart", element: <CartPage /> },
+      { path: "/cart", element: priv(<CartPage />) },
       // Suivi de commande guest (F7) — accessible sans compte
-      { path: "/orders/track", element: <GuestOrderTrackingPage /> },
+      { path: "/orders/track", element: priv(<GuestOrderTrackingPage />) },
       // Retour de MaishaPay après paiement carte — client connecté ou invité
-      { path: "/paiement/retour/:paymentId", element: <PaymentReturnPage /> },
+      { path: "/paiement/retour/:paymentId", element: priv(<PaymentReturnPage />) },
       {
         path: "/checkout",
-        element: (
+        element: priv(
           <CheckoutGate>
             <ErrorBoundary>
               <CheckoutPage />
@@ -246,7 +250,7 @@ export const router = createBrowserRouter([
       },
       {
         path: "/account",
-        element: (
+        element: priv(
           <ProtectedRoute>
             <AccountLayout />
           </ProtectedRoute>
@@ -265,10 +269,10 @@ export const router = createBrowserRouter([
           },
         ],
       },
-      { path: "*", element: <NotFoundPage /> },
+      { path: "*", element: priv(<NotFoundPage />) },
     ],
   },
 
   // Catch-all global
-  { path: "*", element: <NotFoundPage /> },
+  { path: "*", element: priv(<NotFoundPage />) },
 ]);

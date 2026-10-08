@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { SizeGuideModal } from "../../../components/ui/SizeGuide";
 import { toast } from "sonner";
@@ -8,7 +8,7 @@ import { productApi } from "../../../lib/api/product.api";
 import { useAddToCart } from "../../../hooks/useCart";
 import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
-import { toSlug } from "../../../utils/toSlug";
+import { parseProductId, toSlug } from "../../../utils/toSlug";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import WishlistButton from "../../../components/ui/WishlistButton";
@@ -16,6 +16,7 @@ import RatingStars from "../../../components/ui/RatingStars";
 import VariantSelector, { findVariant } from "../components/VariantSelector";
 import { useRecentlyViewedStore } from "../../../store/recentlyViewedStore";
 import { useFlyToCart } from "../../../hooks/useFlyToCart";
+import Seo, { NoIndex } from "../../../components/common/Seo";
 
 // ─── Skeleton ──────────────────────────────────────────────────────────────────
 
@@ -41,8 +42,10 @@ function ProductSkeleton() {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ProductPage() {
-  const { shopSlug, productId } = useParams();
+  const { productId: productSegment } = useParams();
+  const productId = parseProductId(productSegment);
   const navigate = useNavigate();
+  const location = useLocation();
   const addToCart = useAddToCart();
   const [qty, setQty] = useState(1);
   const [selectedAttrs, setSelectedAttrs] = useState({});
@@ -70,11 +73,12 @@ export default function ProductPage() {
     if (first) setSelectedImage(first.url);
   }, [selectedColor, product?.images]);
 
-  // Document title
+  // Adresse lisible : /shops/12-mama-sarah/robe-wax-longue-<uuid> (anciennes adresses redirigées)
   useEffect(() => {
-    if (product?.title) document.title = `${product.title} — Zariha`;
-    return () => { document.title = "Zariha"; };
-  }, [product?.title]);
+    if (!product?.id) return;
+    const canonical = ROUTES.PRODUCT(product);
+    if (location.pathname !== canonical) navigate(canonical + location.search, { replace: true });
+  }, [product, location.pathname, location.search, navigate]);
 
   // Track recently viewed
   useEffect(() => {
@@ -134,6 +138,7 @@ export default function ProductPage() {
   if (isError || !product) {
     return (
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-24 text-center">
+        <NoIndex />
         <Package size={40} strokeWidth={1} className="text-stone-200 mx-auto mb-4" />
         <p className="text-sm font-medium text-stone-900 mb-1">Produit introuvable</p>
         <p className="text-xs text-stone-400 mb-6">Ce produit n'existe pas ou n'est plus disponible.</p>
@@ -170,6 +175,11 @@ export default function ProductPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+      <Seo
+        title={`${product.title} | ${product.tenant_name}`}
+        description={product.description || `${product.title} à ${formatPrice(basePrice, product.currency ?? "USD")} chez ${product.tenant_name}, sur Zariha.`}
+        path={ROUTES.PRODUCT(product)}
+      />
       {/* Breadcrumb */}
       <nav className="flex items-center gap-1 text-[11px] text-stone-400 mb-10 flex-wrap">
         <Link to={ROUTES.HOME} className="hover:text-stone-900 transition-colors">Accueil</Link>
@@ -242,7 +252,7 @@ export default function ProductPage() {
           {/* Boutique */}
           {product.tenant_name && (
             <Link
-              to={ROUTES.SHOP(shopSlug)}
+              to={ROUTES.SHOP({ id: product.tenant_id, name: product.tenant_name })}
               className="text-[11px] uppercase tracking-widest text-stone-400 hover:text-stone-700 transition-colors mb-3"
             >
               {product.tenant_name}

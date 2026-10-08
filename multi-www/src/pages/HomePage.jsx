@@ -23,6 +23,7 @@ import imgSport from "../assets/images/categories/Sport.png";
 import imgLivre from "../assets/images/categories/Livre.png";
 import imgAlim  from "../assets/images/categories/Alimentation.png";
 import imgJouet from "../assets/images/categories/Jouet.png";
+import Seo from "../components/common/Seo";
 
 const CATEGORY_IMAGES = {
   mode:         imgMode,
@@ -168,6 +169,7 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-white">
+      <Seo path="/" />
 
       {/* ── HERO ────────────────────────────────────────────────────────────── */}
       <section className="relative h-screen overflow-hidden -mt-24">

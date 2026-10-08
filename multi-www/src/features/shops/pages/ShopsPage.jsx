@@ -7,6 +7,7 @@ import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import { resolveTenantImageUrl } from "../../../utils/resolveImageUrl";
 import { SHOP_CATEGORIES } from "../../../constants/shopCategories";
+import Seo from "../../../components/common/Seo";
 
 const FILTERS = ["Tous", ...SHOP_CATEGORIES];
 
@@ -27,7 +28,7 @@ function ShopSkeleton() {
 
 function ShopCard({ shop, productCount }) {
   return (
-    <Link to={ROUTES.SHOP(shop.id)} className="group block">
+    <Link to={ROUTES.SHOP(shop)} className="group block">
       {/* Image / placeholder éditorial */}
       <div className="aspect-[4/3] bg-stone-100 overflow-hidden mb-4 relative rounded-2xl shadow-sm transition-shadow duration-300 group-hover:shadow-xl group-hover:shadow-black/10">
         {shop.banner_url || shop.banner_image || shop.cover_image ? (
@@ -124,6 +125,11 @@ export default function ShopsPage() {
 
   return (
     <div className="min-h-screen bg-white">
+      <Seo
+        title="Les boutiques"
+        description="Toutes les boutiques indépendantes de Zariha : créateurs, commerçants et artisans du Congo réunis sur une seule plateforme."
+        path={ROUTES.SHOPS}
+      />
 
       {/* ── En-tête éditorial ────────────────────────────────────────────── */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 sm:pt-12 pb-10 sm:pb-12 border-b border-stone-100">
