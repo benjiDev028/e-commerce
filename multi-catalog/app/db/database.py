@@ -6,7 +6,8 @@ DATABASE_URL = settings.DATABASE_URL
 
 engine = create_async_engine(
     DATABASE_URL,
-    pool_size=20,
+    # 4 processus × (10 + 5) = 60 connexions max, sous la limite de 100 de Postgres
+    pool_size=10,
     max_overflow=5,
     pool_timeout=30,
     pool_recycle=1800,

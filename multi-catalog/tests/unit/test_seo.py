@@ -109,3 +109,32 @@ async def test_robots_blocks_private_pages_and_points_to_sitemap():
 @pytest.mark.parametrize("name", ["sitemap-products-0.xml", "sitemap-autre.xml", "sitemap-products-x.xml"])
 async def test_unknown_sitemap_files(name):
     assert await _svc()._build_sitemap(name) is None
+
+
+# ─── Cache ───────────────────────────────────────────────────────────────────
+
+def test_page_survives_cache_roundtrip():
+    from dataclasses import asdict
+    page = SeoPage(title="Robe", path="/p", og_extra=[("product:price:amount", "25.00")],
+                   json_ld=[{"@type": "Product"}], body="<h1>Robe</h1>")
+    back = SeoPage(**json.loads(json.dumps(asdict(page))))
+    assert _svc().inject(INDEX, back) == _svc().inject(INDEX, page)
+
+
+@pytest.mark.asyncio
+async def test_index_revalidated_after_frontend_deploy(monkeypatch):
+    import httpx
+    versions = {"etag": '"v1"', "html": INDEX}
+
+    def handler(request):
+        if request.headers.get("if-none-match") == versions["etag"]:
+            return httpx.Response(304)
+        return httpx.Response(200, text=versions["html"], headers={"etag": versions["etag"]})
+
+    monkeypatch.setattr(seo, "_http", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(seo, "_index_cache", None)
+    svc = _svc()
+    assert await svc._index_html() == INDEX
+    assert await svc._index_html() == INDEX                      # 304 : copie gardée
+    versions.update(etag='"v2"', html=INDEX.replace("main.js", "main.v2.js"))
+    assert "main.v2.js" in await svc._index_html()               # nouveau déploiement vu aussitôt

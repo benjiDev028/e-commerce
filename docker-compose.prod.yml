@@ -438,6 +438,9 @@ services:
     container_name: multi_www
     ports:
       - "9005:80"
+    volumes:
+      # Photos produit servies directement par nginx (lecture seule)
+      - catalog_uploads:/var/www/uploads:ro
     depends_on:
       - user_api
       - catalog_api
