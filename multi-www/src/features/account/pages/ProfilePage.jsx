@@ -7,6 +7,9 @@ import { userApi } from "../../../lib/api/user.api";
 import { useAuthStore } from "../../../store/authStore";
 import GoogleLogo from "../../../components/ui/GoogleLogo";
 import { ROUTES } from "../../../constants/routes";
+import DrcPhoneInput from "../../../components/ui/DrcPhoneInput";
+import { authErrorMessage } from "../../../utils/authErrors";
+import { DRC_PHONE_ERROR, formatInPlace, isValidDrcMobile, normalizeDrcMobile, titleName, titleNameLive } from "../../../utils/identity";
 
 const ROLE_LABEL = {
   customer: "Client",
@@ -58,16 +61,20 @@ export default function ProfilePage() {
       toast.success("Profil mis à jour");
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.detail ?? "Impossible de mettre à jour le profil");
+      toast.error(authErrorMessage(err, "Impossible de mettre à jour le profil"));
     },
   });
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (form.phone_number && !isValidDrcMobile(form.phone_number)) {
+      toast.error(DRC_PHONE_ERROR);
+      return;
+    }
     const payload = {
-      first_name:   form.first_name.trim(),
-      last_name:    form.last_name.trim(),
-      phone_number: form.phone_number.trim() || null,
+      first_name:   titleName(form.first_name),
+      last_name:    titleName(form.last_name),
+      phone_number: normalizeDrcMobile(form.phone_number),
     };
     updateMut.mutate(payload);
   };
@@ -174,7 +181,7 @@ export default function ProfilePage() {
               <input
                 className={inputCls}
                 value={form.first_name}
-                onChange={(e) => setForm((f) => ({ ...f, first_name: e.target.value }))}
+                onChange={(e) => { const v = formatInPlace(e, titleNameLive); setForm((f) => ({ ...f, first_name: v })); }}
                 disabled={!editing}
                 placeholder="Jean"
                 required
@@ -184,7 +191,7 @@ export default function ProfilePage() {
               <input
                 className={inputCls}
                 value={form.last_name}
-                onChange={(e) => setForm((f) => ({ ...f, last_name: e.target.value }))}
+                onChange={(e) => { const v = formatInPlace(e, titleNameLive); setForm((f) => ({ ...f, last_name: v })); }}
                 disabled={!editing}
                 placeholder="Dupont"
                 required
@@ -195,13 +202,12 @@ export default function ProfilePage() {
           <Field label="Téléphone">
             <div className="flex items-center gap-2">
               <Phone size={13} strokeWidth={1.5} className="text-gray-400 shrink-0" />
-              <input
-                className={inputCls}
+              <DrcPhoneInput
+                className="flex-1"
                 value={form.phone_number}
-                onChange={(e) => setForm((f) => ({ ...f, phone_number: e.target.value }))}
+                onChange={(v) => setForm((f) => ({ ...f, phone_number: v }))}
+                invalid={!!form.phone_number && !isValidDrcMobile(form.phone_number)}
                 disabled={!editing}
-                placeholder="+243 8XX XXX XXX"
-                type="tel"
               />
             </div>
           </Field>

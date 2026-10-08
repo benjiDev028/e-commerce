@@ -20,6 +20,10 @@ import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
 import { CheckoutBrand } from "../../../components/common/Brand";
+import {
+  OPERATOR_LABELS, drcOperator, formatDrcMobile, formatInPlace, isValidDrcMobile, normalizeDrcMobile, normalizeEmail,
+  titleName, titleNameLive,
+} from "../../../utils/identity";
 import logoMpesa  from "../../../assets/logo/m-pesa.png";
 import logoAirtel from "../../../assets/logo/airtel-money.png";
 import logoOrange from "../../../assets/logo/orange-money.png";
@@ -99,6 +103,8 @@ function MastercardLogo({ size = "md" }) {
 
 // ─── Guest — Formulaire coordonnées ──────────────────────────────────────────
 
+const LIVE_FORMAT = { first_name: titleNameLive, last_name: titleNameLive, email: (v) => v.toLowerCase() };
+
 function GuestAddressForm({ info, onChange, onSubmit }) {
   const [touched, setTouched] = useState({});
 
@@ -126,10 +132,15 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
           placeholder={placeholder}
           value={info[key]}
           onChange={(e) => {
-            const v = e.target.value;
+            // « Jean-Paul » et e-mail en minuscules dès la saisie
+            const v = LIVE_FORMAT[key] ? formatInPlace(e, LIVE_FORMAT[key]) : e.target.value;
             onChange((prev) => ({ ...prev, [key]: v }));
           }}
-          onBlur={() => touch(key)}
+          onBlur={() => {
+            touch(key);
+            if (key === "first_name" || key === "last_name") onChange((prev) => ({ ...prev, [key]: titleName(prev[key]) }));
+            if (key === "email") onChange((prev) => ({ ...prev, email: normalizeEmail(prev.email) }));
+          }}
           className={cn(
             "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
             hasError ? "border-red-400 focus:border-red-500" : "border-stone-200 focus:border-stone-400"
@@ -447,9 +458,14 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
 
   const isPayOnDelivery = payment.payment_timing === "PAY_ON_DELIVERY";
 
-  const canContinue = isPayOnDelivery || (
+  // Le numéro doit être un mobile RDC de l'opérateur choisi (sinon échec chez l'opérateur)
+  const phoneValid = isValidDrcMobile(payment.phone);
+  const detectedOp = phoneValid ? drcOperator(payment.phone) : null;
+  const operatorMismatch = phoneValid && !!payment.operator && detectedOp !== payment.operator;
+
+  const canContinue = (isPayOnDelivery && !operatorMismatch) || (
     tab === "mobile_money"
-      ? !!(payment.operator && payment.phone.length >= 8)
+      ? !!(payment.operator && phoneValid && !operatorMismatch)
       : !!payment.cardType
   );
 
@@ -676,7 +692,7 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
                     </div>
                     <input
                       type="tel"
-                      placeholder="8XX XXX XXX"
+                      placeholder="0812345678"
                       value={payment.phone}
                       onChange={(e) =>
                         onChange({ ...payment, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })
@@ -684,7 +700,31 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
                       className="flex-1 border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300"
                     />
                   </div>
-                  {selectedOp && payment.phone.length > 0 && (
+                  {payment.phone.length >= 9 && !phoneValid && (
+                    <p className="text-xs text-red-500">
+                      Numéro invalide : mobile RDC attendu, ex. 0812345678.
+                    </p>
+                  )}
+                  {operatorMismatch && (
+                    <div className="flex flex-wrap items-center gap-2 p-3 bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                      <span>
+                        Ce numéro est un numéro <strong>{OPERATOR_LABELS[detectedOp] ?? detectedOp}</strong>
+                        {OPERATORS_MAP[detectedOp]
+                          ? `, pas ${selectedOp?.name}.`
+                          : " : il n'est pas accepté pour le paiement mobile money."}
+                      </span>
+                      {OPERATORS_MAP[detectedOp] && (
+                        <button
+                          type="button"
+                          onClick={() => onChange({ ...payment, operator: detectedOp })}
+                          className="underline font-medium hover:text-amber-900"
+                        >
+                          Payer avec {OPERATORS_MAP[detectedOp].name}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {selectedOp && phoneValid && !operatorMismatch && (
                     <div className="flex items-center gap-3 p-3 bg-stone-50 border border-stone-100">
                       <OperatorLogo op={selectedOp} size="sm" />
                       <div>
@@ -818,7 +858,7 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onC
                   <OperatorLogo op={op} size="sm" />
                   <div>
                     <p className="text-xs font-medium text-stone-900">{op.name}</p>
-                    <p className="text-xs text-stone-500 font-mono">{payment.prefix} {payment.phone}</p>
+                    <p className="text-xs text-stone-500 font-mono">{formatDrcMobile(payment.phone)}</p>
                   </div>
                 </>
               ) : payment.type === "card" ? (
@@ -1006,7 +1046,7 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
           <OperatorLogo op={op} size="sm" />
           <div className="text-left">
             <p className="text-xs text-stone-600">
-              {op.name} · {payment.prefix} {payment.phone}
+              {op.name} · {formatDrcMobile(payment.phone)}
             </p>
             {isPaid && (
               <p className="text-[10px] text-green-600 font-medium">Paiement confirmé ✓</p>
@@ -1129,11 +1169,11 @@ export default function CheckoutPage() {
     let checkoutRes = null;
     try {
       const paymentMethod = payment.type === "mobile_money"
-        ? { method: "mobile_money", operator: payment.operator, phone: `${payment.prefix}${payment.phone}` }
+        ? { method: "mobile_money", operator: payment.operator, phone: normalizeDrcMobile(payment.phone) }
         : { method: "card", card_type: payment.cardType };
 
       const customerSnapshot = isGuest
-        ? { first_name: guestInfo.first_name, last_name: guestInfo.last_name, email: guestInfo.email }
+        ? { first_name: titleName(guestInfo.first_name), last_name: titleName(guestInfo.last_name), email: normalizeEmail(guestInfo.email) }
         : user
         ? { first_name: user.first_name, last_name: user.last_name, email: user.email }
         : null;
@@ -1158,7 +1198,7 @@ export default function CheckoutPage() {
 
       // 2. Initiation paiement
       const customerName  = isGuest
-        ? `${guestInfo.first_name} ${guestInfo.last_name}`.trim()
+        ? `${titleName(guestInfo.first_name)} ${titleName(guestInfo.last_name)}`.trim()
         : user ? `${user.first_name ?? ""} ${user.last_name ?? ""}`.trim() : null;
 
       let finalStatus = null;
@@ -1186,7 +1226,7 @@ export default function CheckoutPage() {
               currency:          currency,
               payment_method:    isMobile ? "MOBILE_MONEY" : "CARD",
               payment_timing:    "PAY_NOW",
-              phone_number:      isMobile ? `${payment.prefix}${payment.phone}` : null,
+              phone_number:      isMobile ? normalizeDrcMobile(payment.phone) : null,
               operator:          isMobile ? payment.operator : null,
               card_type:         isCard ? payment.cardType : null,
               customer_email:    customerEmail,
@@ -1228,7 +1268,7 @@ export default function CheckoutPage() {
             currency:       currency,
             payment_method: isMobile ? "MOBILE_MONEY" : "CARD",
             payment_timing: "PAY_ON_DELIVERY",
-            phone_number:   isMobile ? `${payment.prefix}${payment.phone}` : null,
+            phone_number:   isMobile ? normalizeDrcMobile(payment.phone) : null,
             operator:       isMobile ? payment.operator : null,
             customer_email: customerEmail,
             customer_name:  customerName,

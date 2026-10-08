@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from app.core.security import hash_password, verify_password
 from app.db.schemas.auth import EmailVerificationRequest, ResetPasswordRequest
-from app.db.schemas.user import UserCreate, UserSelfUpdate
+from app.db.schemas.user import UserAdminUpdate, UserCreate, UserSelfUpdate
 from app.services.auth_service import AccountDisabled, AuthService, InvalidCredentials
 
 BASE = {"email": "jane@example.com", "password": "motdepasse"}
@@ -15,22 +15,42 @@ BASE = {"email": "jane@example.com", "password": "motdepasse"}
 
 # ─── Champs d'inscription ────────────────────────────────────────────────────
 
-def test_phone_separators_removed():
-    assert UserCreate(**BASE, phone_number="+243 81 234-56.78").phone_number == "+243812345678"
-    assert UserCreate(**BASE, phone_number="(081) 234 5678").phone_number == "0812345678"
+@pytest.mark.parametrize("raw", ["0812345678", "812345678", "+243 81 234-56.78", "243812345678",
+                                 "00243812345678", "(081) 234 5678"])
+def test_drc_mobile_normalized(raw):
+    assert UserCreate(**BASE, phone_number=raw).phone_number == "+243812345678"
+    assert UserSelfUpdate(phone_number=raw).phone_number == "+243812345678"
+
+
+@pytest.mark.parametrize("raw", ["081abc5678", "+15145550101", "0712345678", "08123456", "+2438123456789"])
+def test_non_drc_mobile_rejected(raw):
+    with pytest.raises(ValidationError):
+        UserCreate(**BASE, phone_number=raw)
+    with pytest.raises(ValidationError):
+        UserAdminUpdate(phone_number=raw)
+
+
+def test_empty_phone_is_none():
     assert UserSelfUpdate(phone_number="  ").phone_number is None
 
 
-def test_phone_letters_rejected():
-    with pytest.raises(ValidationError):
-        UserCreate(**BASE, phone_number="081abc5678")
+@pytest.mark.parametrize("raw, expected", [
+    ("  jean   PAUL ", "Jean Paul"), ("jean-PAUL", "Jean-Paul"), ("d'ALMEIDA", "D'Almeida"),
+    ("élodie", "Élodie"), ("mbuyi wa KABILA", "Mbuyi Wa Kabila"), ("", None),
+])
+def test_names_title_case(raw, expected):
+    assert UserCreate(**BASE, first_name=raw).first_name == expected
+    assert UserSelfUpdate(last_name=raw).last_name == expected
+    assert UserAdminUpdate(first_name=raw).first_name == expected
 
 
-def test_names_trimmed_and_limited():
-    user = UserCreate(**BASE, first_name="  Jean   Paul ", last_name="")
-    assert (user.first_name, user.last_name) == ("Jean Paul", None)
+def test_names_limited():
     with pytest.raises(ValidationError):
         UserCreate(**BASE, first_name="x" * 51)
+
+
+def test_email_lowercase():
+    assert UserCreate(**{**BASE, "email": "  Jane.DOE@Example.COM "}).email == "jane.doe@example.com"
 
 
 @pytest.mark.parametrize("password", ["é" * 37, "x" * 73, "phrase de passe très longue " * 20])

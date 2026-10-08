@@ -18,11 +18,6 @@ export function formatPhone(raw) {
   return fmt;
 }
 
-// Numéro international (comptes clients) : mêmes règles que l'API, séparateurs tolérés
-export function isValidIntlPhone(value) {
-  return /^\+?[0-9]{8,15}$/.test((value ?? "").replace(/[\s\-.()]/g, ""));
-}
-
 // ─── Mot de passe ─────────────────────────────────────────────────────────────
 
 const COMMON_PASSWORDS = new Set([

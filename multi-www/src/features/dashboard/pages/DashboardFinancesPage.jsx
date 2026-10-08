@@ -9,6 +9,9 @@ import { cn } from "../../../utils/cn";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { financeApi } from "../../../lib/api/finance.api";
 import Modal from "../../../components/ui/Modal";
+import DrcPhoneInput from "../../../components/ui/DrcPhoneInput";
+import { authErrorMessage } from "../../../utils/authErrors";
+import { DRC_PHONE_ERROR, formatDrcMobile, isValidDrcMobile, normalizeDrcMobile } from "../../../utils/identity";
 import ExportPanel from "../../../components/ui/ExportPanel";
 import { exportApi } from "../../../lib/api/export.api";
 
@@ -58,7 +61,8 @@ function PayoutModal({ available, minimum, currency, onClose, onSubmit, isPendin
   const [amount, setAmount] = useState(String(available));
   const [phone, setPhone] = useState("");
   const value = Number(amount);
-  const valid = value >= minimum && value > 0 && value <= available && phone.trim().length >= 8;
+  const phoneOk = isValidDrcMobile(phone);
+  const valid = value >= minimum && value > 0 && value <= available && phoneOk;
 
   return (
     <Modal title="Demander un versement" onClose={onClose} size="sm">
@@ -78,19 +82,20 @@ function PayoutModal({ available, minimum, currency, onClose, onSubmit, isPendin
             className="border border-stone-200 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:border-stone-400"
           />
         </label>
-        <label className="flex flex-col gap-1.5 text-xs text-stone-600">
-          Numéro Mobile Money
-          <input
-            type="tel"
+        <div className="flex flex-col gap-1.5 text-xs text-stone-600">
+          <label htmlFor="payout-phone">Numéro Mobile Money</label>
+          <DrcPhoneInput
+            id="payout-phone"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+243…"
-            className="border border-stone-200 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-400"
+            onChange={setPhone}
+            invalid={!!phone && phone.length >= 13 && !phoneOk}
+            showOperator
           />
-        </label>
+          {!!phone && phone.length >= 13 && !phoneOk && <p className="text-red-500">{DRC_PHONE_ERROR}</p>}
+        </div>
         <div className="flex items-center gap-3 pt-1">
           <button
-            onClick={() => onSubmit({ amount: value, phone_number: phone.trim(), currency })}
+            onClick={() => onSubmit({ amount: value, phone_number: normalizeDrcMobile(phone), currency })}
             disabled={!valid || isPending}
             className="bg-stone-900 text-white text-xs px-4 py-2 hover:bg-stone-700 transition-colors disabled:opacity-40"
           >
@@ -149,7 +154,7 @@ export default function DashboardFinancesPage() {
       qc.invalidateQueries({ queryKey: ["finance-balance", tenantId] });
       qc.invalidateQueries({ queryKey: ["finance-payouts", tenantId] });
     },
-    onError: (err) => toast.error(err.response?.data?.detail || "Demande impossible, réessayez."),
+    onError: (err) => toast.error(authErrorMessage(err, "Demande impossible, réessayez.")),
   });
 
   const currency     = balance?.currency ?? "USD";
@@ -261,7 +266,7 @@ export default function DashboardFinancesPage() {
                   <tr key={p.id} className="border-b border-stone-50 last:border-0">
                     <td className="px-6 py-3.5 text-xs text-stone-500">{formatShortDate(p.requested_at)}</td>
                     <td className="px-6 py-3.5 text-sm text-stone-900">{formatPrice(Number(p.amount), p.currency)}</td>
-                    <td className="px-6 py-3.5 text-xs text-stone-500 font-mono">{p.phone_number ?? "—"}</td>
+                    <td className="px-6 py-3.5 text-xs text-stone-500 font-mono">{p.phone_number ? formatDrcMobile(p.phone_number) : "—"}</td>
                     <td className="px-6 py-3.5"><span className={cn("text-xs px-2.5 py-1 font-medium", st.cls)}>{st.label}</span></td>
                     <td className="px-6 py-3.5 text-xs text-stone-500">{p.provider_reference ?? p.admin_notes ?? "—"}</td>
                   </tr>

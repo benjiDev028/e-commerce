@@ -258,3 +258,18 @@ async def test_reject_purges_documents(private_dir):
     assert out.id_document_sides == []
     assert not front.exists()
     svc.users.promote_to_owner.assert_not_awaited()
+
+
+# ─── Téléphone de contact : mobile RDC ───────────────────────────────────────
+
+def test_application_phone_normalized_to_drc_mobile():
+    import pytest
+    from pydantic import ValidationError
+    from app.db.schemas.shop_application import ShopApplicationCreate
+
+    base = {"shop_name": "Ma boutique", "categories": ["Mode"], "business_type": "individual",
+            "motivation": "x" * 40, "id_document_type": "national_id"}
+    assert ShopApplicationCreate(**base, phone="0991234567").phone == "+243991234567"
+    assert ShopApplicationCreate(**base).phone is None
+    with pytest.raises(ValidationError):
+        ShopApplicationCreate(**base, phone="+33612345678")

@@ -3,7 +3,9 @@ from decimal import Decimal
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.core.identity import normalize_drc_mobile
 
 
 # ─── PlatformTransaction ──────────────────────────────────────────────────────
@@ -63,6 +65,14 @@ class PayoutRequestCreate(BaseModel):
     amount: Decimal = Field(gt=0)
     phone_number: str
     currency: str = "USD"
+
+    @field_validator("phone_number", mode="before")
+    @classmethod
+    def validate_phone(cls, v):
+        phone = normalize_drc_mobile(v)
+        if not phone:
+            raise ValueError("Numéro mobile money requis")
+        return phone
 
 
 class PayoutRequestRead(BaseModel):

@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.identity import check_operator
 from app.core.events import publish_event, publish_notification_request
 from app.core.order_client import fetch_order_payment_snapshot
 from app.core.logging import get_logger
@@ -388,6 +389,11 @@ class PaymentService:
             operator = data.operator or payment.operator
             if not phone:
                 raise HTTPException(status_code=400, detail="Numéro Mobile Money requis")
+            try:
+                # Un seul des deux changé : l'autre vient de la tentative précédente
+                check_operator(phone, operator)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc))
             payment.phone_number, payment.operator = phone, operator
 
         attempt = int(meta.get("txn_attempt", 2))
