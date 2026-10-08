@@ -136,7 +136,7 @@ function ImageZone({ existingImages = [], onDeleteExisting, onFilesChange, color
             Déposez vos images ici ou <span className="underline">cliquez</span>
           </p>
           <p className="text-xs text-stone-400 mt-1">
-            JPG, PNG, WEBP · Max 5 Mo · {left} emplacement{left > 1 ? "s" : ""} restant{left > 1 ? "s" : ""}
+            JPG, PNG, WEBP · Max 15 Mo · {left} emplacement{left > 1 ? "s" : ""} restant{left > 1 ? "s" : ""}
           </p>
           <input
             ref={inputRef}

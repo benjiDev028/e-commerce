@@ -7,7 +7,7 @@ import { shopApi } from "../../../lib/api/shop.api";
 import { ROUTES } from "../../../constants/routes";
 import { parseShopId, shopSegment, toSlug } from "../../../utils/toSlug";
 import { formatPrice } from "../../../utils/formatPrice";
-import { resolveImageUrl, resolveTenantImageUrl } from "../../../utils/resolveImageUrl";
+import { resolveTenantImageUrl, thumbnailProps } from "../../../utils/resolveImageUrl";
 import { useAddToCart } from "../../../hooks/useCart";
 import WishlistButton from "../../../components/ui/WishlistButton";
 import Seo from "../../../components/common/Seo";
@@ -44,8 +44,10 @@ function ProductCard({ product }) {
         <Link to={productUrl} className="block w-full h-full">
           {product.main_image ? (
             <img
-              src={resolveImageUrl(product.main_image)}
+              {...thumbnailProps(product.main_image)}
               alt={product.title}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             />
           ) : (

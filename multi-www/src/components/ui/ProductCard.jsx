@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { cn } from "../../utils/cn";
 import { ROUTES } from "../../constants/routes";
 import { formatPrice } from "../../utils/formatPrice";
-import { resolveImageUrl } from "../../utils/resolveImageUrl";
+import { thumbnailProps } from "../../utils/resolveImageUrl";
 import { useInView } from "../../hooks/useInView";
 import { useAddToCart } from "../../hooks/useCart";
 import { useQuickViewStore } from "../../store/quickViewStore";
@@ -27,10 +27,11 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
 
   // Second image for hover cross-fade
   const images = product.images ?? [];
-  const mainImage = resolveImageUrl(product.main_image);
-  const hoverImage = images.length > 0
-    ? resolveImageUrl(images[0]?.url !== product.main_image ? images[0]?.url : images[1]?.url ?? null)
+  const mainImage = product.main_image ? thumbnailProps(product.main_image) : null;
+  const hoverUrl = images.length > 0
+    ? (images[0]?.url !== product.main_image ? images[0]?.url : images[1]?.url ?? null)
     : null;
+  const hoverImage = hoverUrl ? thumbnailProps(hoverUrl) : null;
 
   const handleQuickAdd = (e) => {
     e.preventDefault();
@@ -69,7 +70,7 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
             <>
               {/* Main image */}
               <img
-                src={mainImage}
+                {...mainImage}
                 alt={product.title}
                 loading="lazy"
                 decoding="async"
@@ -82,7 +83,7 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
               {/* Hover image (second image cross-fade) */}
               {hoverImage && (
                 <img
-                  src={hoverImage}
+                  {...hoverImage}
                   alt={`${product.title} — vue alternative`}
                   loading="lazy"
                   decoding="async"
