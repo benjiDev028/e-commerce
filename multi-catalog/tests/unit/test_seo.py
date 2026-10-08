@@ -1,0 +1,111 @@
+"""SEO : adresses lisibles, balises injectées dans la page, échappement, sitemap."""
+import json
+import re
+import uuid
+from datetime import datetime, timezone
+
+import pytest
+
+from app.services import seo_service as seo
+from app.services.seo_service import SeoPage, SeoService
+
+PID = uuid.UUID("9f171b9b-c607-49dc-bdba-06901dffdd6e")
+INDEX = ('<!doctype html><html lang="fr"><head><meta charset="utf-8"/>'
+         '<meta name="description" content="Défaut"/><title>Zariha</title></head>'
+         '<body><div id="root"></div><script src="/static/js/main.js"></script></body></html>')
+
+
+def _svc():
+    svc = SeoService.__new__(SeoService)
+    svc.site = "https://zariha.cd"
+    return svc
+
+
+# ─── Adresses (mêmes règles que multi-www/src/utils/toSlug.js) ───────────────
+
+@pytest.mark.parametrize("name, slug", [
+    ("Électronique", "electronique"), ("Mode & Sport", "mode-sport"),
+    ("Produits locaux (fufu, chikwangue…)", "produits-locaux-fufu-chikwangue"), ("  Robes longues ", "robes-longues"),
+])
+def test_to_slug(name, slug):
+    assert seo.to_slug(name) == slug
+
+
+def test_shop_and_product_paths():
+    assert seo.shop_path(12, "Mama  -  Sarah") == "/shops/12-mama-sarah"
+    assert seo.shop_path(12, "") == "/shops/12"
+    assert seo.product_path(12, "Mama Sarah", PID, "Robe wax longue") == f"/shops/12-mama-sarah/robe-wax-longue-{PID}"
+
+
+def test_parse_segments():
+    assert seo.parse_shop_id("12-mama-sarah") == 12 and seo.parse_shop_id("mama-sarah") is None
+    assert seo.parse_product_id(f"robe-wax-{PID}") == PID and seo.parse_product_id(str(PID)) == PID
+    assert seo.parse_product_id("robe-wax") is None
+
+
+# ─── Injection dans index.html ───────────────────────────────────────────────
+
+def test_inject_replaces_title_description_and_fills_root():
+    page = SeoPage(title="Robe — Zariha", description="Belle robe", path="/shops/12-x/robe-1",
+                   image="https://zariha.cd/uploads/r.jpg", json_ld=[{"@type": "Product", "name": "Robe"}],
+                   body="<h1>Robe</h1>")
+    out = _svc().inject(INDEX, page)
+    assert out.count("<title>") == 1 and "<title>Robe — Zariha</title>" in out
+    assert out.count('name="description"') == 1 and 'content="Belle robe"' in out
+    assert '<link rel="canonical" href="https://zariha.cd/shops/12-x/robe-1"/>' in out
+    assert '<meta property="og:image" content="https://zariha.cd/uploads/r.jpg"/>' in out
+    assert '<div id="root"><h1>Robe</h1></div>' in out
+    assert 'content="index, follow"' in out
+
+
+def test_inject_noindex_has_no_canonical():
+    out = _svc().inject(INDEX, SeoPage(title="Introuvable", path="/x", noindex=True, status=404))
+    assert 'content="noindex, nofollow"' in out and "canonical" not in out and "og:url" not in out
+
+
+def test_vendor_text_cannot_break_out():
+    evil = 'Robe "wax" </script><script>alert(1)</script>'
+    page = SeoPage(title=evil, description=evil, path="/p", json_ld=[{"@type": "Product", "name": evil}])
+    out = _svc().inject(INDEX, page)
+    assert "<script>alert" not in out
+    ld = re.search(r'<script type="application/ld\+json">(.*?)</script>', out).group(1)
+    assert json.loads(ld)["name"] == evil          # JSON-LD intact, sans « </script> » brut
+
+
+def test_image_urls_made_absolute():
+    svc = _svc()
+    assert svc.image_url("/uploads/a.jpg") == "https://zariha.cd/uploads/a.jpg"
+    assert svc.image_url("http://localhost:9002/uploads/a.jpg") == "https://zariha.cd/uploads/a.jpg"
+    assert svc.image_url("https://cdn.example.com/a.jpg") == "https://cdn.example.com/a.jpg"
+    assert svc.image_url(None) is None
+
+
+# ─── Pages inconnues ─────────────────────────────────────────────────────────
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/shops/12/robe-sans-uuid", "/shops/a/b/c", "/categories/a/b", "/autre"])
+async def test_unknown_paths_are_404_noindex(path):
+    page = await _svc().page_for(path)
+    assert page.status == 404 and page.noindex
+
+
+# ─── Sitemap & robots ────────────────────────────────────────────────────────
+
+def test_urlset_escapes_and_dates():
+    xml = _svc()._urlset([("/shops/1-a&b", datetime(2026, 10, 8, 12, tzinfo=timezone.utc)), ("/", None)])
+    assert "<loc>https://zariha.cd/shops/1-a&amp;b</loc><lastmod>2026-10-08</lastmod>" in xml
+    assert "<url><loc>https://zariha.cd/</loc></url>" in xml
+
+
+@pytest.mark.asyncio
+async def test_robots_blocks_private_pages_and_points_to_sitemap():
+    txt = await _svc().robots_txt()
+    for private in ("/account", "/checkout", "/cart", "/dashboard", "/admin", "/search"):
+        assert f"Disallow: {private}\n" in txt
+    assert "Sitemap: https://zariha.cd/sitemap.xml" in txt
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["sitemap-products-0.xml", "sitemap-autre.xml", "sitemap-products-x.xml"])
+async def test_unknown_sitemap_files(name):
+    assert await _svc()._build_sitemap(name) is None

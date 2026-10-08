@@ -17,6 +17,7 @@ from app.api.admin_product_router import router as admin_product_router
 from app.api.category_router import router as category_router
 from app.api.internal_router import router as internal_router
 from app.api.product_router import router as product_router
+from app.api.seo_router import router as seo_router
 
 # Swagger / OpenAPI désactivés en production (surface d'attaque, cartographie des routes).
 _IS_PROD = str(settings.ENVIRONMENT).lower() in ("production", "prod")
@@ -75,6 +76,7 @@ app.include_router(admin_category_router, prefix="/v1")
 app.include_router(admin_product_router, prefix="/v1")
 app.include_router(internal_router, prefix="/v1")
 app.include_router(product_router, prefix="/v1")
+app.include_router(seo_router, prefix="/v1")
 
 # Fichiers statiques — uploads locaux (remplacé par CDN/S3 en prod)
 _upload_dir = Path(settings.UPLOAD_DIR)
