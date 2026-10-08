@@ -14,10 +14,9 @@ import html
 import json
 import math
 import re
-import time
 import unicodedata
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from decimal import Decimal
 
@@ -43,10 +42,13 @@ DEFAULT_DESCRIPTION = (
 LIST_LIMIT = 24                 # produits listés dans le contenu d'une catégorie / boutique
 SITEMAP_PAGE_SIZE = 5000        # produits par fichier sitemap
 SITEMAP_CACHE_TTL = 3600
-INDEX_CACHE_TTL = 120           # index.html du frontend (change à chaque déploiement)
+PAGE_CACHE_TTL = 60             # données d'une page publique (prix, stock à jour en 1 min)
 
 _UUID_AT_END = re.compile(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$", re.I)
-_index_cache: tuple[str, float] | None = None
+# index.html du frontend : revalidé à chaque rendu (304 si inchangé), pour ne jamais
+# servir après un déploiement une page qui pointe vers d'anciens fichiers JS.
+_index_cache: tuple[str, str] | None = None     # (etag, html)
+_http: httpx.AsyncClient | None = None
 
 
 # ─── Adresses (identiques à multi-www/src/utils/toSlug.js) ───────────────────
@@ -158,8 +160,20 @@ class SeoService:
     # ── Rendu ────────────────────────────────────────────────────────────────
 
     async def render(self, path: str) -> tuple[str, int]:
-        page = await self.page_for(path)
+        page = await self._cached_page(path)
         return self.inject(await self._index_html(), page), page.status
+
+    async def _cached_page(self, path: str) -> SeoPage:
+        """Données de la page, gardées 1 min dans Redis : les pages les plus vues
+        (accueil, catégories) ne refont pas leurs requêtes à chaque visiteur."""
+        redis = await get_redis()
+        key = f"seo:page:{path.split('?')[0][:300]}"
+        if redis and (cached := await redis.get(key)):
+            return SeoPage(**json.loads(cached))
+        page = await self.page_for(path)
+        if redis:
+            await redis.set(key, json.dumps(asdict(page), default=str), ex=PAGE_CACHE_TTL)
+        return page
 
     async def page_for(self, path: str) -> SeoPage:
         parts = [p for p in path.split("?")[0].split("/") if p]
@@ -209,13 +223,15 @@ class SeoService:
         return out.replace('<div id="root"></div>', f'<div id="root">{page.body}</div>', 1)
 
     async def _index_html(self) -> str:
-        global _index_cache
-        if _index_cache and time.monotonic() - _index_cache[1] < INDEX_CACHE_TTL:
-            return _index_cache[0]
-        async with httpx.AsyncClient(timeout=3.0) as client:
-            resp = await client.get(settings.WWW_INDEX_URL)
-            resp.raise_for_status()
-        _index_cache = (resp.text, time.monotonic())
+        global _index_cache, _http
+        if _http is None:
+            _http = httpx.AsyncClient(timeout=3.0)          # connexion gardée ouverte
+        headers = {"If-None-Match": _index_cache[0]} if _index_cache else {}
+        resp = await _http.get(settings.WWW_INDEX_URL, headers=headers)
+        if resp.status_code == 304 and _index_cache:
+            return _index_cache[1]
+        resp.raise_for_status()
+        _index_cache = (resp.headers.get("etag", ""), resp.text)
         return resp.text
 
     # ── Données communes ─────────────────────────────────────────────────────

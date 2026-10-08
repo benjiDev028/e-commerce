@@ -27,13 +27,14 @@ function getTenantBase() {
 
 /**
  * Résout une URL d'image produit (service catalog).
- * - Chemin relatif (/uploads/...) → préfixe avec l'URL catalog (vide si proxy nginx)
+ * - Chemin relatif (/uploads/...) → servi par nginx en production, par le catalog en développement
  * - Ancienne URL absolue localhost → remplace le host par l'URL catalog réelle
  * - URL absolue externe → retourne telle quelle
  */
 export function resolveImageUrl(url) {
   if (!url) return null;
-  const base = getCatalogBase();
+  // En production, nginx sert les photos depuis le disque (même adresse que le site, cache 1 an)
+  const base = process.env.NODE_ENV === "production" ? "" : getCatalogBase();
   if (url.startsWith("/")) return `${base}${url}`;
   if (/https?:\/\/localhost(:\d+)?/.test(url)) {
     return url.replace(/https?:\/\/localhost(:\d+)?/, base);
@@ -68,7 +69,10 @@ export function thumbnailProps(url) {
   return {
     src: resolveImageUrl(url.replace(/\.(jpe?g|png|webp)$/i, "-400.webp")),
     onError: (e) => {
-      if (e.currentTarget.src !== full) e.currentTarget.src = full;
+      // Une seule tentative de repli (sinon boucle si la photo complète manque aussi)
+      if (e.currentTarget.dataset.fallback) return;
+      e.currentTarget.dataset.fallback = "1";
+      e.currentTarget.src = full;
     },
   };
 }
