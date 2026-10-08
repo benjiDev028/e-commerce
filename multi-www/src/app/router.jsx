@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { createBrowserRouter, Navigate, useLocation } from "react-router-dom";
 import NotFoundPage from "../pages/NotFoundPage";
 import ErrorPage from "../pages/ErrorPage";
@@ -6,15 +7,7 @@ import { useAuthStore } from "../store/authStore";
 import AppLayout from "../layouts/AppLayout";
 import AuthLayout from "../layouts/AuthLayout";
 import LoginLayout from "../layouts/LoginLayout";
-import AccountLayout from "../features/account/layouts/AccountLayout";
-import DashboardLayout from "../features/dashboard/layouts/DashboardLayout";
 
-import LoginPage from "../features/auth/pages/LoginPage";
-import RegisterPage from "../features/auth/pages/RegisterPage";
-import ForgotPasswordPage from "../features/auth/pages/ForgotPasswordPage";
-import ResetPasswordPage from "../features/auth/pages/ResetPasswordPage";
-import VerifyEmailPage from "../features/auth/pages/VerifyEmailPage";
-import WelcomePage from "../pages/WelcomePage";
 import HomePage from "../pages/HomePage";
 import SearchPage from "../pages/SearchPage";
 import CategoryPage from "../pages/CategoryPage";
@@ -23,52 +16,62 @@ import ShopsPage from "../features/shops/pages/ShopsPage";
 import ShopPage from "../features/shops/pages/ShopPage";
 import ProductPage from "../features/products/pages/ProductPage";
 import CartPage from "../features/cart/pages/CartPage";
-import CheckoutPage from "../features/checkout/pages/CheckoutPage";
-import PaymentLinkPage from "../features/checkout/pages/PaymentLinkPage";
-import PaymentReturnPage from "../features/checkout/pages/PaymentReturnPage";
-import OrdersPage from "../features/orders/pages/OrdersPage";
-import OrderDetailPage from "../features/orders/pages/OrderDetailPage";
-import GuestOrderTrackingPage from "../features/orders/pages/GuestOrderTrackingPage";
-import ProfilePage from "../features/account/pages/ProfilePage";
-import AddressesPage from "../features/account/pages/AddressesPage";
-import CustomerRegisterPage from "../features/auth/pages/CustomerRegisterPage";
-import WishlistPage from "../features/account/pages/WishlistPage";
-import OnboardingPage from "../features/onboarding/pages/OnboardingPage";
 
-import DashboardHomePage from "../features/dashboard/pages/DashboardHomePage";
-import DashboardSettingsPage from "../features/dashboard/pages/DashboardSettingsPage";
-import DashboardProductsPage from "../features/dashboard/pages/DashboardProductsPage";
-import DashboardProductFormPage from "../features/dashboard/pages/DashboardProductFormPage";
-import DashboardOrdersPage from "../features/dashboard/pages/DashboardOrdersPage";
-import DashboardOrderDetailPage from "../features/dashboard/pages/DashboardOrderDetailPage";
-import DashboardFinancesPage from "../features/dashboard/pages/DashboardFinancesPage";
-import DashboardStatsPage from "../features/dashboard/pages/DashboardStatsPage";
-import DashboardRefundsPage from "../features/dashboard/pages/DashboardRefundsPage";
-import DashboardNotificationsPage from "../features/dashboard/pages/DashboardNotificationsPage";
-import DashboardProfilePage from "../features/dashboard/pages/DashboardProfilePage";
 
 import ErrorBoundary from "../components/ErrorBoundary";
 import { NoIndex } from "../components/common/Seo";
 import CheckoutGate from "../features/checkout/components/CheckoutGate";
-import AdminLayout from "../features/admin/layouts/AdminLayout";
-import AdminOverviewPage from "../features/admin/pages/AdminOverviewPage";
-import AdminUsersPage from "../features/admin/pages/AdminUsersPage";
-import AdminUserDetailPage from "../features/admin/pages/AdminUserDetailPage";
-import AdminUserNewPage from "../features/admin/pages/AdminUserNewPage";
-import AdminTenantsPage from "../features/admin/pages/AdminTenantsPage";
-import AdminTenantDetailPage from "../features/admin/pages/AdminTenantDetailPage";
-import AdminCategoriesPage from "../features/admin/pages/AdminCategoriesPage";
-import AdminProductsPage from "../features/admin/pages/AdminProductsPage";
-import AdminProductEditPage from "../features/admin/pages/AdminProductEditPage";
-import AdminOrdersPage from "../features/admin/pages/AdminOrdersPage";
-import AdminOrderDetailPage from "../features/admin/pages/AdminOrderDetailPage";
-import AdminFinancesPage from "../features/admin/pages/AdminFinancesPage";
-import AdminRefundsPage from "../features/admin/pages/AdminRefundsPage";
-import AdminRefundDetailPage from "../features/admin/pages/AdminRefundDetailPage";
-import AdminNotificationsPage from "../features/admin/pages/AdminNotificationsPage";
-import AdminProfilePage from "../features/admin/pages/AdminProfilePage";
-import AdminShopApplicationsPage from "../features/admin/pages/AdminShopApplicationsPage";
-import AdminShopApplicationDetailPage from "../features/admin/pages/AdminShopApplicationDetailPage";
+
+// Pages chargées à la demande (compte, paiement, dashboard, admin…)
+const AccountLayout = lazy(() => import("../features/account/layouts/AccountLayout"));
+const DashboardLayout = lazy(() => import("../features/dashboard/layouts/DashboardLayout"));
+const LoginPage = lazy(() => import("../features/auth/pages/LoginPage"));
+const RegisterPage = lazy(() => import("../features/auth/pages/RegisterPage"));
+const ForgotPasswordPage = lazy(() => import("../features/auth/pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("../features/auth/pages/ResetPasswordPage"));
+const VerifyEmailPage = lazy(() => import("../features/auth/pages/VerifyEmailPage"));
+const WelcomePage = lazy(() => import("../pages/WelcomePage"));
+const CheckoutPage = lazy(() => import("../features/checkout/pages/CheckoutPage"));
+const PaymentLinkPage = lazy(() => import("../features/checkout/pages/PaymentLinkPage"));
+const PaymentReturnPage = lazy(() => import("../features/checkout/pages/PaymentReturnPage"));
+const OrdersPage = lazy(() => import("../features/orders/pages/OrdersPage"));
+const OrderDetailPage = lazy(() => import("../features/orders/pages/OrderDetailPage"));
+const GuestOrderTrackingPage = lazy(() => import("../features/orders/pages/GuestOrderTrackingPage"));
+const ProfilePage = lazy(() => import("../features/account/pages/ProfilePage"));
+const AddressesPage = lazy(() => import("../features/account/pages/AddressesPage"));
+const CustomerRegisterPage = lazy(() => import("../features/auth/pages/CustomerRegisterPage"));
+const WishlistPage = lazy(() => import("../features/account/pages/WishlistPage"));
+const OnboardingPage = lazy(() => import("../features/onboarding/pages/OnboardingPage"));
+const DashboardHomePage = lazy(() => import("../features/dashboard/pages/DashboardHomePage"));
+const DashboardSettingsPage = lazy(() => import("../features/dashboard/pages/DashboardSettingsPage"));
+const DashboardProductsPage = lazy(() => import("../features/dashboard/pages/DashboardProductsPage"));
+const DashboardProductFormPage = lazy(() => import("../features/dashboard/pages/DashboardProductFormPage"));
+const DashboardOrdersPage = lazy(() => import("../features/dashboard/pages/DashboardOrdersPage"));
+const DashboardOrderDetailPage = lazy(() => import("../features/dashboard/pages/DashboardOrderDetailPage"));
+const DashboardFinancesPage = lazy(() => import("../features/dashboard/pages/DashboardFinancesPage"));
+const DashboardStatsPage = lazy(() => import("../features/dashboard/pages/DashboardStatsPage"));
+const DashboardRefundsPage = lazy(() => import("../features/dashboard/pages/DashboardRefundsPage"));
+const DashboardNotificationsPage = lazy(() => import("../features/dashboard/pages/DashboardNotificationsPage"));
+const DashboardProfilePage = lazy(() => import("../features/dashboard/pages/DashboardProfilePage"));
+const AdminLayout = lazy(() => import("../features/admin/layouts/AdminLayout"));
+const AdminOverviewPage = lazy(() => import("../features/admin/pages/AdminOverviewPage"));
+const AdminUsersPage = lazy(() => import("../features/admin/pages/AdminUsersPage"));
+const AdminUserDetailPage = lazy(() => import("../features/admin/pages/AdminUserDetailPage"));
+const AdminUserNewPage = lazy(() => import("../features/admin/pages/AdminUserNewPage"));
+const AdminTenantsPage = lazy(() => import("../features/admin/pages/AdminTenantsPage"));
+const AdminTenantDetailPage = lazy(() => import("../features/admin/pages/AdminTenantDetailPage"));
+const AdminCategoriesPage = lazy(() => import("../features/admin/pages/AdminCategoriesPage"));
+const AdminProductsPage = lazy(() => import("../features/admin/pages/AdminProductsPage"));
+const AdminProductEditPage = lazy(() => import("../features/admin/pages/AdminProductEditPage"));
+const AdminOrdersPage = lazy(() => import("../features/admin/pages/AdminOrdersPage"));
+const AdminOrderDetailPage = lazy(() => import("../features/admin/pages/AdminOrderDetailPage"));
+const AdminFinancesPage = lazy(() => import("../features/admin/pages/AdminFinancesPage"));
+const AdminRefundsPage = lazy(() => import("../features/admin/pages/AdminRefundsPage"));
+const AdminRefundDetailPage = lazy(() => import("../features/admin/pages/AdminRefundDetailPage"));
+const AdminNotificationsPage = lazy(() => import("../features/admin/pages/AdminNotificationsPage"));
+const AdminProfilePage = lazy(() => import("../features/admin/pages/AdminProfilePage"));
+const AdminShopApplicationsPage = lazy(() => import("../features/admin/pages/AdminShopApplicationsPage"));
+const AdminShopApplicationDetailPage = lazy(() => import("../features/admin/pages/AdminShopApplicationDetailPage"));
 
 // ─── Guards ───────────────────────────────────────────────────────────────────
 
@@ -108,13 +111,23 @@ function AdminOnlyRoute({ children }) {
 // Pages privées ou sans intérêt pour Google : jamais indexées
 const priv = (element) => <><NoIndex />{element}</>;
 
+// Pages chargées à la demande : leur code n'est téléchargé qu'à la première visite
+function PageLoader() {
+  return (
+    <div className="min-h-[50vh] flex items-center justify-center" role="status" aria-label="Chargement">
+      <span className="w-6 h-6 border-2 border-stone-200 border-t-stone-600 rounded-full animate-spin" />
+    </div>
+  );
+}
+const page = (element) => <Suspense fallback={<PageLoader />}>{element}</Suspense>;
+
 export const router = createBrowserRouter([
   // Login — avec header
   {
     element: priv(<LoginLayout />),
     errorElement: priv(<ErrorPage />),
     children: [
-      { path: "/login", element: <LoginPage /> },
+      { path: "/login", element: page(<LoginPage />) },
     ],
   },
 
@@ -123,11 +136,11 @@ export const router = createBrowserRouter([
     element: priv(<AuthLayout />),
     errorElement: priv(<ErrorPage />),
     children: [
-      { path: "/register", element: <RegisterPage /> },
-      { path: "/register/customer", element: <CustomerRegisterPage /> },
-      { path: "/auth/forgot-password", element: <ForgotPasswordPage /> },
-      { path: "/auth/reset-password", element: <ResetPasswordPage /> },
-      { path: "/auth/verify-email", element: <VerifyEmailPage /> },
+      { path: "/register", element: page(<RegisterPage />) },
+      { path: "/register/customer", element: page(<CustomerRegisterPage />) },
+      { path: "/auth/forgot-password", element: page(<ForgotPasswordPage />) },
+      { path: "/auth/reset-password", element: page(<ResetPasswordPage />) },
+      { path: "/auth/verify-email", element: page(<VerifyEmailPage />) },
     ],
   },
 
@@ -136,47 +149,47 @@ export const router = createBrowserRouter([
   {
     path: "/paiement/:token",
     errorElement: priv(<ErrorPage />),
-    element: priv(<PaymentLinkPage />),
+    element: priv(page(<PaymentLinkPage />)),
   },
   {
     path: "/pay/:token",
     errorElement: priv(<ErrorPage />),
-    element: priv(<PaymentLinkPage />),
+    element: priv(page(<PaymentLinkPage />)),
   },
 
   // Candidature vendeur — page full-screen hors AppLayout
   {
     path: "/onboarding",
     errorElement: priv(<ErrorPage />),
-    element: priv(
+    element: priv(page(
       <SellerApplicantRoute>
         <OnboardingPage />
       </SellerApplicantRoute>
-    ),
+    )),
   },
 
   // Dashboard owner — hors AppLayout
   {
     path: "/dashboard",
     errorElement: priv(<ErrorPage />),
-    element: priv(
+    element: priv(page(
       <OwnerOnlyRoute>
         <DashboardLayout />
       </OwnerOnlyRoute>
-    ),
+    )),
     children: [
-      { index: true,                                element: <DashboardHomePage /> },
-      { path: "settings",                           element: <DashboardSettingsPage /> },
-      { path: "catalog/products",                   element: <DashboardProductsPage /> },
-      { path: "catalog/products/new",               element: <DashboardProductFormPage /> },
-      { path: "catalog/products/:id/edit",          element: <DashboardProductFormPage /> },
-      { path: "orders",                             element: <DashboardOrdersPage /> },
-      { path: "orders/:id",                         element: <DashboardOrderDetailPage /> },
-      { path: "stats",                              element: <DashboardStatsPage /> },
-      { path: "finances",                           element: <DashboardFinancesPage /> },
-      { path: "finances/refunds",                   element: <DashboardRefundsPage /> },
-      { path: "notifications",                      element: <DashboardNotificationsPage /> },
-      { path: "profile",                            element: <DashboardProfilePage /> },
+      { index: true,                                element: page(<DashboardHomePage />) },
+      { path: "settings",                           element: page(<DashboardSettingsPage />) },
+      { path: "catalog/products",                   element: page(<DashboardProductsPage />) },
+      { path: "catalog/products/new",               element: page(<DashboardProductFormPage />) },
+      { path: "catalog/products/:id/edit",          element: page(<DashboardProductFormPage />) },
+      { path: "orders",                             element: page(<DashboardOrdersPage />) },
+      { path: "orders/:id",                         element: page(<DashboardOrderDetailPage />) },
+      { path: "stats",                              element: page(<DashboardStatsPage />) },
+      { path: "finances",                           element: page(<DashboardFinancesPage />) },
+      { path: "finances/refunds",                   element: page(<DashboardRefundsPage />) },
+      { path: "notifications",                      element: page(<DashboardNotificationsPage />) },
+      { path: "profile",                            element: page(<DashboardProfilePage />) },
       { path: "*",                                  element: priv(<NotFoundPage />) },
     ],
   },
@@ -185,30 +198,30 @@ export const router = createBrowserRouter([
   {
     path: "/admin",
     errorElement: priv(<ErrorPage />),
-    element: priv(
+    element: priv(page(
       <AdminOnlyRoute>
         <AdminLayout />
       </AdminOnlyRoute>
-    ),
+    )),
     children: [
-      { index: true,                                    element: <AdminOverviewPage /> },
-      { path: "users",                                  element: <AdminUsersPage /> },
-      { path: "users/new",                              element: <AdminUserNewPage /> },
-      { path: "users/:id",                              element: <AdminUserDetailPage /> },
-      { path: "tenants",                                element: <AdminTenantsPage /> },
-      { path: "tenants/:id",                            element: <AdminTenantDetailPage /> },
-      { path: "catalog/categories",                     element: <AdminCategoriesPage /> },
-      { path: "catalog/products",                       element: <AdminProductsPage /> },
-      { path: "catalog/products/:id",                   element: <AdminProductEditPage /> },
-      { path: "orders",                                 element: <AdminOrdersPage /> },
-      { path: "orders/:id",                             element: <AdminOrderDetailPage /> },
-      { path: "finances",                               element: <AdminFinancesPage /> },
-      { path: "finances/refunds",                       element: <AdminRefundsPage /> },
-      { path: "finances/refunds/:id",                   element: <AdminRefundDetailPage /> },
-      { path: "notifications",                          element: <AdminNotificationsPage /> },
-      { path: "profile",                                element: <AdminProfilePage /> },
-      { path: "demandes",                               element: <AdminShopApplicationsPage /> },
-      { path: "demandes/:id",                           element: <AdminShopApplicationDetailPage /> },
+      { index: true,                                    element: page(<AdminOverviewPage />) },
+      { path: "users",                                  element: page(<AdminUsersPage />) },
+      { path: "users/new",                              element: page(<AdminUserNewPage />) },
+      { path: "users/:id",                              element: page(<AdminUserDetailPage />) },
+      { path: "tenants",                                element: page(<AdminTenantsPage />) },
+      { path: "tenants/:id",                            element: page(<AdminTenantDetailPage />) },
+      { path: "catalog/categories",                     element: page(<AdminCategoriesPage />) },
+      { path: "catalog/products",                       element: page(<AdminProductsPage />) },
+      { path: "catalog/products/:id",                   element: page(<AdminProductEditPage />) },
+      { path: "orders",                                 element: page(<AdminOrdersPage />) },
+      { path: "orders/:id",                             element: page(<AdminOrderDetailPage />) },
+      { path: "finances",                               element: page(<AdminFinancesPage />) },
+      { path: "finances/refunds",                       element: page(<AdminRefundsPage />) },
+      { path: "finances/refunds/:id",                   element: page(<AdminRefundDetailPage />) },
+      { path: "notifications",                          element: page(<AdminNotificationsPage />) },
+      { path: "profile",                                element: page(<AdminProfilePage />) },
+      { path: "demandes",                               element: page(<AdminShopApplicationsPage />) },
+      { path: "demandes/:id",                           element: page(<AdminShopApplicationDetailPage />) },
       { path: "*",                                      element: priv(<NotFoundPage />) },
     ],
   },
@@ -221,11 +234,11 @@ export const router = createBrowserRouter([
       { path: "/", element: <HomePage /> },
       {
         path: "/welcome",
-        element: priv(
+        element: priv(page(
           <ProtectedRoute>
             <WelcomePage />
           </ProtectedRoute>
-        ),
+        )),
       },
       { path: "/search", element: <SearchPage /> },
       { path: "/shops", element: <ShopsPage /> },
@@ -235,33 +248,33 @@ export const router = createBrowserRouter([
       { path: "/shops/:shopSlug/:productId", element: <ProductPage /> },
       { path: "/cart", element: priv(<CartPage />) },
       // Suivi de commande guest (F7) — accessible sans compte
-      { path: "/orders/track", element: priv(<GuestOrderTrackingPage />) },
+      { path: "/orders/track", element: priv(page(<GuestOrderTrackingPage />)) },
       // Retour de MaishaPay après paiement carte — client connecté ou invité
-      { path: "/paiement/retour/:paymentId", element: priv(<PaymentReturnPage />) },
+      { path: "/paiement/retour/:paymentId", element: priv(page(<PaymentReturnPage />)) },
       {
         path: "/checkout",
-        element: priv(
+        element: priv(page(
           <CheckoutGate>
             <ErrorBoundary>
               <CheckoutPage />
             </ErrorBoundary>
           </CheckoutGate>
-        ),
+        )),
       },
       {
         path: "/account",
-        element: priv(
+        element: priv(page(
           <ProtectedRoute>
             <AccountLayout />
           </ProtectedRoute>
-        ),
+        )),
         children: [
           { index: true, element: <Navigate to="/account/profile" replace /> },
-          { path: "profile", element: <ProfilePage /> },
-          { path: "addresses", element: <AddressesPage /> },
-          { path: "orders", element: <OrdersPage /> },
-          { path: "orders/:id", element: <OrderDetailPage /> },
-          { path: "wishlist", element: <WishlistPage /> },
+          { path: "profile", element: page(<ProfilePage />) },
+          { path: "addresses", element: page(<AddressesPage />) },
+          { path: "orders", element: page(<OrdersPage />) },
+          { path: "orders/:id", element: page(<OrderDetailPage />) },
+          { path: "wishlist", element: page(<WishlistPage />) },
           {
             path: "become-seller",
             // Ancienne URL (liens footer, accueil) → candidature unique.

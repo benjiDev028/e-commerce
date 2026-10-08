@@ -50,6 +50,11 @@ async def test_html_disguised_as_png_rejected(tmp_path, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_extension_taken_from_content_not_filename(tmp_path, monkeypatch):
-    url = await _save(_upload(PNG, "evil.html", "image/png"), tmp_path, monkeypatch)
-    assert url.endswith(".png")
-    assert [p.suffix for p in tmp_path.rglob("*") if p.is_file()] == [".png"]
+    # Une vraie image, réencodée : le nom « evil.html » ne compte jamais
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (10, 10)).save(buf, "PNG")
+    url = await _save(_upload(buf.getvalue(), "evil.html", "image/png"), tmp_path, monkeypatch)
+    assert url.endswith(".webp")
+    assert sorted(p.name.endswith("-400.webp") for p in tmp_path.rglob("*") if p.is_file()) == [False, True]

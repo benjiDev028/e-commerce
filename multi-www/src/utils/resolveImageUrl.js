@@ -56,3 +56,19 @@ export function resolveTenantImageUrl(url) {
   }
   return url;
 }
+
+/**
+ * Miniature (400 px) d'une photo produit, pour les listes et cartes.
+ * Créée par le catalogue à l'envoi : « …/abc.webp » → « …/abc-400.webp ».
+ * Renvoie { src, onError } : si la miniature n'existe pas (photo ancienne), repli sur la photo complète.
+ */
+export function thumbnailProps(url) {
+  const full = resolveImageUrl(url);
+  if (!full || !url.includes("/uploads/products/")) return { src: full };
+  return {
+    src: resolveImageUrl(url.replace(/\.(jpe?g|png|webp)$/i, "-400.webp")),
+    onError: (e) => {
+      if (e.currentTarget.src !== full) e.currentTarget.src = full;
+    },
+  };
+}

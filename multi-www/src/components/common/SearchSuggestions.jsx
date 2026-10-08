@@ -5,7 +5,7 @@ import { Store, Search, ShoppingBag } from "lucide-react";
 import { productApi } from "../../lib/api/product.api";
 import { shopApi } from "../../lib/api/shop.api";
 import { ROUTES } from "../../constants/routes";
-import { resolveImageUrl } from "../../utils/resolveImageUrl";
+import { resolveImageUrl, thumbnailProps } from "../../utils/resolveImageUrl";
 import { formatPrice } from "../../utils/formatPrice";
 import { cn } from "../../utils/cn";
 
@@ -141,7 +141,7 @@ export default function SearchSuggestions({ open, query, inputRef, onPick }) {
                       >
                         <span className="w-11 h-14 rounded-lg bg-stone-100 overflow-hidden shrink-0">
                           {resolveImageUrl(p.main_image) ? (
-                            <img src={resolveImageUrl(p.main_image)} alt="" className="w-full h-full object-cover" loading="lazy" />
+                            <img {...thumbnailProps(p.main_image)} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                           ) : (
                             <span className="w-full h-full flex items-center justify-center">
                               <ShoppingBag size={14} strokeWidth={1} className="text-stone-300" />
