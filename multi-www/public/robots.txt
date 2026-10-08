@@ -1,3 +1,16 @@
-# https://www.robotstxt.org/robotstxt.html
+# Secours : en temps normal robots.txt est généré par le catalogue (avec l'adresse du sitemap)
 User-agent: *
-Disallow:
+Disallow: /account
+Disallow: /cart
+Disallow: /checkout
+Disallow: /orders
+Disallow: /paiement
+Disallow: /pay
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /onboarding
+Disallow: /auth
+Disallow: /login
+Disallow: /register
+Disallow: /welcome
+Disallow: /search
