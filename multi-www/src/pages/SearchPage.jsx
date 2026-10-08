@@ -1,10 +1,10 @@
-import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Search, ArrowRight, ChevronRight } from "lucide-react";
 import { productApi } from "../lib/api/product.api";
 import ProductCard from "../components/ui/ProductCard";
 import { ROUTES } from "../constants/routes";
+import Seo from "../components/common/Seo";
 
 function ProductSkeleton() {
   return (
@@ -30,13 +30,10 @@ export default function SearchPage() {
 
   const products = data?.data ?? [];
 
-  useEffect(() => {
-    document.title = q ? `Recherche "${q}" — Zariha` : "Recherche — Zariha";
-    return () => { document.title = "Zariha"; };
-  }, [q]);
 
   return (
     <div className="min-h-screen bg-white">
+      <Seo title={q ? `Recherche « ${q} »` : "Recherche"} noindex />
       <div className="max-w-7xl mx-auto px-6 pt-10 pb-6 border-b border-stone-100">
         <nav className="flex items-center gap-1 text-[11px] text-stone-400 mb-4 flex-wrap">
           <Link to={ROUTES.HOME} className="hover:text-stone-900 transition-colors">Accueil</Link>

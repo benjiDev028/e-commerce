@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "../../utils/cn";
-import { toSlug } from "../../utils/toSlug";
 import { ROUTES } from "../../constants/routes";
 import { formatPrice } from "../../utils/formatPrice";
 import { resolveImageUrl } from "../../utils/resolveImageUrl";
@@ -20,8 +19,7 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
   const addToCart  = useAddToCart();
   const openQV     = useQuickViewStore((s) => s.open);
 
-  const shopSlug    = product.tenant_name ? toSlug(product.tenant_name) : "boutique";
-  const productUrl  = ROUTES.PRODUCT(shopSlug, product.id);
+  const productUrl  = ROUTES.PRODUCT(product);
   const isLowStock  = product.stock > 0 && product.stock <= 5;
   const isOutOfStock = product.stock === 0;
   const hasVariants = product.attributes?.length > 0;

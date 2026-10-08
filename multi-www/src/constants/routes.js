@@ -1,3 +1,5 @@
+import { productSegment, shopSegment } from "../utils/toSlug";
+
 export const ROUTES = {
   // Publiques
   HOME: "/",
@@ -18,8 +20,10 @@ export const ROUTES = {
 
   // Boutiques & produits
   SHOPS: "/shops",
-  SHOP: (slug) => `/shops/${slug}`,
-  PRODUCT: (shopSlug, productId) => `/shops/${shopSlug}/${productId}`,
+  // shop : { id, name } ; product : { id, title, tenant_id, tenant_name }
+  SHOP: (shop) => `/shops/${shopSegment(shop?.id, shop?.name)}`,
+  PRODUCT: (product) =>
+    `/shops/${shopSegment(product?.tenant_id, product?.tenant_name)}/${productSegment(product?.id, product?.title)}`,
 
   // Achat
   CART: "/cart",

@@ -7,7 +7,6 @@ import { productApi } from "../../lib/api/product.api";
 import { useAddToCart } from "../../hooks/useCart";
 import { useQuickViewStore } from "../../store/quickViewStore";
 import { formatPrice } from "../../utils/formatPrice";
-import { toSlug } from "../../utils/toSlug";
 import { resolveImageUrl } from "../../utils/resolveImageUrl";
 import { ROUTES } from "../../constants/routes";
 
@@ -40,7 +39,6 @@ export default function QuickViewModal() {
 
   if (!productId) return null;
 
-  const shopSlug = product?.tenant_name ? toSlug(product.tenant_name) : "boutique";
   const inStock  = product ? (product.stock ?? 0) > 0 : false;
   const maxQty   = Math.min(product?.stock ?? 1, 10);
   const hasVariants = product?.attributes?.length > 0 && product?.variants?.length > 0;
@@ -48,7 +46,7 @@ export default function QuickViewModal() {
   const handleAdd = () => {
     if (!product) return;
     if (hasVariants) {
-      navigate(ROUTES.PRODUCT(shopSlug, product.id));
+      navigate(ROUTES.PRODUCT(product));
       close();
       return;
     }
@@ -164,7 +162,7 @@ export default function QuickViewModal() {
                 )}
 
                 <Link
-                  to={ROUTES.PRODUCT(shopSlug, product.id)}
+                  to={ROUTES.PRODUCT(product)}
                   onClick={close}
                   className="flex items-center justify-center gap-1.5 text-xs text-stone-500 hover:text-stone-900 transition-colors"
                 >

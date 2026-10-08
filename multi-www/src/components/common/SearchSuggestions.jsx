@@ -7,7 +7,6 @@ import { shopApi } from "../../lib/api/shop.api";
 import { ROUTES } from "../../constants/routes";
 import { resolveImageUrl } from "../../utils/resolveImageUrl";
 import { formatPrice } from "../../utils/formatPrice";
-import { toSlug } from "../../utils/toSlug";
 import { cn } from "../../utils/cn";
 
 // ─── Debounce léger ─────────────────────────────────────────────────────────────
@@ -69,10 +68,9 @@ export default function SearchSuggestions({ open, query, inputRef, onPick }) {
 
   const go = (item) => {
     if (item.kind === "product") {
-      const shopSlug = item.tenant_name ? toSlug(item.tenant_name) : "boutique";
-      navigate(ROUTES.PRODUCT(shopSlug, item.id));
+      navigate(ROUTES.PRODUCT(item));
     } else {
-      navigate(ROUTES.SHOP(item.id));
+      navigate(ROUTES.SHOP(item));
     }
     onPick?.();
   };

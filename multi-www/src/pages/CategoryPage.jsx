@@ -21,6 +21,7 @@ import imgSport   from "../assets/images/categories/Sport.png";
 import imgLivre   from "../assets/images/categories/Livre.png";
 import imgAlim    from "../assets/images/categories/Alimentation.png";
 import imgJouet   from "../assets/images/categories/Jouet.png";
+import Seo from "../components/common/Seo";
 
 const CATEGORY_IMAGES = {
   mode: imgMode, maison: imgMaison, electronique: imgElec,
@@ -33,8 +34,7 @@ const CATEGORY_IMAGES = {
 function ProductCard({ product }) {
   const navigate = useNavigate();
   const addToCart = useAddToCart();
-  const shopSlug = product.tenant_name ? toSlug(product.tenant_name) : "boutique";
-  const productUrl = ROUTES.PRODUCT(shopSlug, product.id);
+  const productUrl = ROUTES.PRODUCT(product);
   const isLowStock = product.stock > 0 && product.stock <= 5;
   const hasVariants =
     product.attributes && typeof product.attributes === "object"
@@ -185,6 +185,13 @@ export default function CategoryPage() {
 
   return (
     <div className="min-h-screen bg-white">
+      {apiCat && (
+        <Seo
+          title={parentCat ? `${apiCat.name} — ${parentCat.name}` : apiCat.name}
+          description={`${apiCat.name} : découvrez les articles des boutiques indépendantes sur Zariha. Paiement Mobile Money ou à la livraison.`}
+          path={ROUTES.CATEGORY(slug)}
+        />
+      )}
 
       {/* ── Hero bannière catégorie ───────────────────────────────────────── */}
       <div className="relative h-52 sm:h-64 overflow-hidden bg-stone-200">
