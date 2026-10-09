@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 
 export const SITE_NAME = "Zariha";
+// Environnement de test : jamais référencé par Google
+const IS_QA = process.env.REACT_APP_ENV === "qa";
 export const DEFAULT_TITLE = "Zariha — La marketplace des boutiques indépendantes";
 export const DEFAULT_DESCRIPTION =
   "Zariha — La marketplace des boutiques indépendantes au Congo. Des milliers de vendeurs, une seule plateforme.";
@@ -49,7 +51,8 @@ const clip = (text, max) => {
  * - path : adresse canonique (« /shops/12-mama-sarah »), sans paramètres de filtre
  * - noindex : pages privées ou sans intérêt pour Google (panier, compte, recherche…)
  */
-export default function Seo({ title, description, path, noindex = false }) {
+export default function Seo({ title, description, path, noindex: noindexProp = false }) {
+  const noindex = noindexProp || IS_QA;
   useEffect(() => {
     document.title = title ? `${clip(title, 70)} — ${SITE_NAME}` : DEFAULT_TITLE;
     setMeta("description", clip(description || DEFAULT_DESCRIPTION, 160));
@@ -61,7 +64,7 @@ export default function Seo({ title, description, path, noindex = false }) {
   useEffect(() => () => {
     document.title = DEFAULT_TITLE;
     setMeta("description", DEFAULT_DESCRIPTION);
-    setMeta("robots", "index, follow");
+    setMeta("robots", IS_QA ? "noindex, nofollow" : "index, follow");
     setCanonical(null);
   }, []);
 
@@ -76,7 +79,7 @@ export function NoIndex() {
   useEffect(() => {
     setMeta("robots", "noindex, nofollow");
     setCanonical(null);
-    return () => setMeta("robots", "index, follow");
+    return () => setMeta("robots", IS_QA ? "noindex, nofollow" : "index, follow");
   }, []);
   return null;
 }

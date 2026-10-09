@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     smtp_from_email: str = "no-reply@example.com"
     smtp_from_name: str = "Notifications"
     smtp_timeout_seconds: float = 10.0
+    # Environnement de test (QA) : tous les e-mails partent vers cette adresse,
+    # jamais vers les vrais destinataires. Vide en production.
+    email_redirect_to: str = ""
 
     sms_provider: str = "log"
     africastalking_username: str | None = None

@@ -11,7 +11,8 @@ on:
 
   push:
     branches:
-      - "master"
+      - "master"              # → production
+      - "release/1.0.0-dev"   # → QA (environnement de test)
     paths:
       - "multi-www/**"
       - ".github/workflows/www-ci-cd.yml"
@@ -48,7 +49,7 @@ jobs:
           REACT_APP_GOOGLE_CLIENT_ID: ${{ secrets.REACT_APP_GOOGLE_CLIENT_ID }}
 
   build_and_push:
-    if: github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/release/1.0.0-dev'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -71,21 +72,21 @@ jobs:
           file: ./multi-www/dockerfile
           push: true
           tags: |
-            ghcr.io/benjidev028/multi-www:latest
-            ghcr.io/benjidev028/multi-www:${{ github.ref_name }}
+            ghcr.io/benjidev028/multi-www:${{ github.ref == 'refs/heads/master' && 'latest' || 'qa' }}
             ghcr.io/benjidev028/multi-www:${{ github.sha }}
           build-args: |
-            REACT_APP_API_URL=${{ secrets.REACT_APP_API_URL }}
-            REACT_APP_CATALOG_URL=${{ secrets.REACT_APP_CATALOG_URL }}
-            REACT_APP_TENANT_URL=${{ secrets.REACT_APP_TENANT_URL }}
-            REACT_APP_CART_URL=${{ secrets.REACT_APP_CART_URL }}
-            REACT_APP_ORDER_URL=${{ secrets.REACT_APP_ORDER_URL }}
-            REACT_APP_PAYMENT_URL=${{ secrets.REACT_APP_PAYMENT_URL }}
+            REACT_APP_API_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_API_URL || 'http://217.77.6.90:9100' }}
+            REACT_APP_CATALOG_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_CATALOG_URL || 'http://217.77.6.90:9102' }}
+            REACT_APP_TENANT_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_TENANT_URL || 'http://217.77.6.90:9101' }}
+            REACT_APP_CART_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_CART_URL || 'http://217.77.6.90:9103' }}
+            REACT_APP_ORDER_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_ORDER_URL || 'http://217.77.6.90:9104' }}
+            REACT_APP_PAYMENT_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_PAYMENT_URL || 'http://217.77.6.90:9106' }}
             REACT_APP_GOOGLE_MAPS_API_KEY=${{ secrets.REACT_APP_GOOGLE_MAPS_API_KEY }}
             REACT_APP_GOOGLE_CLIENT_ID=${{ secrets.REACT_APP_GOOGLE_CLIENT_ID }}
+            REACT_APP_ENV=${{ github.ref == 'refs/heads/master' && 'production' || 'qa' }}
 
   deploy:
-    if: github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/release/1.0.0-dev'
     needs: build_and_push
     runs-on: ubuntu-latest
     steps:
@@ -97,7 +98,11 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
             set -e
-            cd /opt/e-commerce
+            if [ "${{ github.ref }}" = "refs/heads/master" ]; then
+              cd /opt/e-commerce && COMPOSE=docker-compose.prod.yml && DEPS=--no-deps
+            else
+              cd /opt/e-commerce-qa && COMPOSE=docker-compose.qa.yml && DEPS=--no-deps
+            fi
 
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u benjidev028 --password-stdin
 
@@ -105,10 +110,10 @@ jobs:
             docker builder prune -af || true
 
             for i in 1 2 3; do
-              docker compose -f docker-compose.prod.yml pull multi_www && break
+              docker compose -f $COMPOSE pull multi_www && break
               echo "Pull failed (attempt $i), retrying in 15s..."
               sleep 15
             done
 
-            docker compose -f docker-compose.prod.yml up -d --no-deps multi_www
+            docker compose -f $COMPOSE up -d $DEPS multi_www
             docker image prune -af || true

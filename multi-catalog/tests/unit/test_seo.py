@@ -138,3 +138,13 @@ async def test_index_revalidated_after_frontend_deploy(monkeypatch):
     assert await svc._index_html() == INDEX                      # 304 : copie gardée
     versions.update(etag='"v2"', html=INDEX.replace("main.js", "main.v2.js"))
     assert "main.v2.js" in await svc._index_html()               # nouveau déploiement vu aussitôt
+
+
+# ─── Environnement de test (QA) ──────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_qa_is_never_indexed(monkeypatch):
+    monkeypatch.setattr(seo.settings, "SEO_INDEXABLE", False)
+    assert await _svc().robots_txt() == "User-agent: *\nDisallow: /\n"
+    out = _svc().inject(INDEX, SeoPage(title="Robe", path="/p"))
+    assert 'content="noindex, nofollow"' in out and "canonical" not in out

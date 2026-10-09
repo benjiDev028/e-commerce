@@ -199,6 +199,8 @@ class SeoService:
         return _not_found()
 
     def inject(self, index_html: str, page: SeoPage) -> str:
+        if not settings.SEO_INDEXABLE:
+            page = SeoPage(**{**page.__dict__, "noindex": True})
         head = [
             f'<meta name="robots" content="{"noindex, nofollow" if page.noindex else "index, follow"}"/>',
             f'<meta property="og:site_name" content="{SITE_NAME}"/>',
@@ -441,6 +443,8 @@ class SeoService:
     # ── Sitemap & robots ─────────────────────────────────────────────────────
 
     async def robots_txt(self) -> str:
+        if not settings.SEO_INDEXABLE:
+            return "User-agent: *\nDisallow: /\n"
         private = ["/account", "/cart", "/checkout", "/orders", "/paiement", "/pay", "/dashboard", "/admin",
                    "/onboarding", "/auth", "/login", "/register", "/welcome", "/search"]
         return "User-agent: *\n" + "".join(f"Disallow: {p}\n" for p in private) + f"\nSitemap: {self.url('/sitemap.xml')}\n"

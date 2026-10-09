@@ -20,10 +20,15 @@ class SmtpEmailProvider:
         if not settings.smtp_host:
             raise RuntimeError("SMTP_HOST is required when EMAIL_PROVIDER=smtp")
 
+        recipient, subject = message.recipient, message.subject or ""
+        if settings.email_redirect_to:
+            # QA : le vrai destinataire est seulement indiqué dans l'objet
+            recipient, subject = settings.email_redirect_to, f"[QA → {message.recipient}] {subject}"
+
         email = EmailMessage()
         email["From"] = f"{settings.smtp_from_name} <{settings.smtp_from_email}>"
-        email["To"] = message.recipient
-        email["Subject"] = message.subject or ""
+        email["To"] = recipient
+        email["Subject"] = subject
         email.set_content(message.text)
         if message.html:
             email.add_alternative(message.html, subtype="html")

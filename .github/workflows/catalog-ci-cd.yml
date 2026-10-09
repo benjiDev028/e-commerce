@@ -13,10 +13,12 @@ on:
 
   push:
     branches:
-      - "master"
+      - "master"              # → production
+      - "release/1.0.0-dev"   # → QA (environnement de test)
     paths:
       - "multi-catalog/**"
       - "docker-compose.prod.yml"
+      - "docker-compose.qa.yml"
       - ".github/workflows/catalog-ci-cd.yml"
 
   workflow_dispatch: {}
@@ -59,7 +61,7 @@ jobs:
         run: docker compose down -v
 
   build_and_push:
-    if: github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/release/1.0.0-dev'
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -82,12 +84,11 @@ jobs:
           file: ./multi-catalog/dockerfile
           push: true
           tags: |
-            ghcr.io/benjidev028/multi-catalog:latest
-            ghcr.io/benjidev028/multi-catalog:${{ github.ref_name }}
+            ghcr.io/benjidev028/multi-catalog:${{ github.ref == 'refs/heads/master' && 'latest' || 'qa' }}
             ghcr.io/benjidev028/multi-catalog:${{ github.sha }}
 
   deploy:
-    if: github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/release/1.0.0-dev'
     needs: build_and_push
     runs-on: ubuntu-latest
     steps:
@@ -99,7 +100,11 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
             set -e
-            cd /opt/e-commerce
+            if [ "${{ github.ref }}" = "refs/heads/master" ]; then
+              cd /opt/e-commerce && COMPOSE=docker-compose.prod.yml && DEPS=--no-deps
+            else
+              cd /opt/e-commerce-qa && COMPOSE=docker-compose.qa.yml && DEPS=--no-deps
+            fi
 
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u benjidev028 --password-stdin
 
@@ -107,10 +112,10 @@ jobs:
             docker builder prune -af || true
 
             for i in 1 2 3; do
-              docker compose -f docker-compose.prod.yml pull catalog_api && break
+              docker compose -f $COMPOSE pull catalog_api && break
               echo "Pull failed (attempt $i), retrying in 15s..."
               sleep 15
             done
 
-            docker compose -f docker-compose.prod.yml up -d --no-deps --force-recreate catalog_api
+            docker compose -f $COMPOSE up -d $DEPS --force-recreate catalog_api
             docker image prune -af || true

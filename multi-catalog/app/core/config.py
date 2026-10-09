@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     # ----------------------
     PUBLIC_SITE_URL: str = "http://localhost:9005"
     WWW_INDEX_URL: str = "http://multi_www/index.html"
+    # False en environnement de test (QA) : aucune page n'est référencée par Google
+    SEO_INDEXABLE: bool = True
 
     # ----------------------
     # Stockage local (dev) → S3 en prod
