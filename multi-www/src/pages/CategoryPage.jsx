@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useParams, Navigate, useNavigate } from "react-router-dom";
-import { useQuery, useQueries } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Package, ShoppingBag, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { categoryApi } from "../lib/api/category.api";
@@ -144,39 +144,19 @@ export default function CategoryPage() {
   const subcategories = cats.filter((c) => c.parent_id === apiCat?.id);
   const parentCat    = apiCat?.parent_id ? cats.find((c) => c.id === apiCat.parent_id) : null;
 
-  // IDs à fetcher : catégorie courante + toutes ses sous-catégories
-  const allCategoryIds = apiCat
-    ? [apiCat.id, ...subcategories.map((c) => c.id)]
-    : [];
-
-  // Requêtes parallèles
-  const productQueries = useQueries({
-    queries: allCategoryIds.map((id) => ({
-      queryKey: ["category-products", id],
-      queryFn: () => productApi.getAll({ category_id: id, limit: 60, status: "ACTIVE" }),
-      enabled: !!id,
-      staleTime: 2 * 60 * 1000,
-    })),
+  // Une seule requête, pour l'onglet affiché (la catégorie entière par défaut) :
+  // l'API renvoie les produits de la catégorie et de toutes ses sous-catégories.
+  const shownCatId = selectedSubcatId ?? apiCat?.id;
+  const { data: productsData, isLoading: productsLoading } = useQuery({
+    queryKey: ["category-products", shownCatId],
+    queryFn: () => productApi.getAll({ category_id: shownCatId, limit: 60, status: "ACTIVE" }),
+    enabled: !!shownCatId,
+    staleTime: 2 * 60 * 1000,
   });
 
-  const isLoading = allCategoryIds.length === 0 || productQueries.some((q) => q.isLoading);
-
-  // Map catId → produits
-  const productsByCatId = {};
-  allCategoryIds.forEach((id, i) => {
-    const d = productQueries[i]?.data;
-    productsByCatId[id] = Array.isArray(d) ? d : d?.data ?? [];
-  });
-
-  // Tous les produits fusionnés et dédupliqués
-  const allProducts = Object.values(productsByCatId)
-    .flat()
-    .filter((p, i, arr) => arr.findIndex((x) => x.id === p.id) === i);
-
-  // Produits selon l'onglet sélectionné
-  const tabProducts = selectedSubcatId
-    ? (productsByCatId[selectedSubcatId] ?? [])
-    : allProducts;
+  const isLoading = !shownCatId || productsLoading;
+  const tabProducts = Array.isArray(productsData) ? productsData : productsData?.data ?? [];
+  const totalProducts = productsData?.total ?? tabProducts.length;
 
   const showTabs = subcategories.length > 0;
 
@@ -234,7 +214,7 @@ export default function CategoryPage() {
             </div>
             {!isLoading && (
               <p className="text-[11px] text-white/50 shrink-0 mb-1">
-                {tabProducts.length} produit{tabProducts.length !== 1 ? "s" : ""}
+                {totalProducts} produit{totalProducts !== 1 ? "s" : ""}
               </p>
             )}
           </div>
