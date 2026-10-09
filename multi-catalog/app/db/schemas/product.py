@@ -7,7 +7,7 @@ import uuid
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.enums.currency import Currency
+from app.enums.currency import SELLABLE_CURRENCIES, Currency
 from app.enums.product_status import ProductStatus
 
 
@@ -78,6 +78,14 @@ class ProductCreate(BaseModel):
     status: ProductStatus = ProductStatus.active
     attributes: list[AttributeSchema] = Field(default_factory=list)
     variants: list[ProductVariantIn] = Field(default_factory=list)
+
+    @field_validator("currency")
+    @classmethod
+    def payable_currency(cls, v: Currency) -> Currency:
+        # Sinon le produit serait impayable : MaishaPay n'encaisse que CDF / USD en RDC
+        if v not in SELLABLE_CURRENCIES:
+            raise ValueError("Devise non prise en charge : choisissez le dollar (USD) ou le franc congolais (CDF)")
+        return v
 
 
 class ProductDeleteResponse(BaseModel):

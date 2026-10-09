@@ -20,8 +20,10 @@ import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
 import { CheckoutBrand } from "../../../components/common/Brand";
+import DrcPhoneInput from "../../../components/ui/DrcPhoneInput";
 import {
-  OPERATOR_LABELS, drcOperator, formatDrcMobile, formatInPlace, isValidDrcMobile, normalizeDrcMobile, normalizeEmail,
+  OPERATOR_LABELS, drcNationalDigits, drcOperator, formatDrcMobile, formatInPlace, isValidDrcMobile, normalizeDrcMobile,
+  normalizeEmail,
   titleName, titleNameLive,
 } from "../../../utils/identity";
 import logoMpesa  from "../../../assets/logo/m-pesa.png";
@@ -84,6 +86,18 @@ function VisaLogo({ size = "md" }) {
       style={{ background: "#1A1F71", fontSize: size === "sm" ? "9px" : "14px" }}
     >
       VISA
+    </div>
+  );
+}
+
+function AmexLogo({ size = "md" }) {
+  const cls = size === "sm" ? "w-10 h-7" : "w-14 h-9";
+  return (
+    <div
+      className={cn("rounded border border-stone-200 flex items-center justify-center font-bold tracking-wider text-white", cls)}
+      style={{ background: "#2E77BC", fontSize: size === "sm" ? "8px" : "11px" }}
+    >
+      AMEX
     </div>
   );
 }
@@ -433,8 +447,19 @@ function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, o
 
 // ─── Step 1 — Paiement ────────────────────────────────────────────────────────
 
-function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
+// Carte (MaishaPay v3) : USD ou EUR uniquement ; Mobile Money : CDF ou USD
+const CARD_CURRENCIES = ["USD", "EUR"];
+
+function PaymentStep({ payment, onChange, onNext, onBack, customerEmail, currency, userPhone }) {
   const [tab, setTab] = useState(payment.type ?? "mobile_money");
+  const cardAllowed = CARD_CURRENCIES.includes((currency ?? "").toUpperCase());
+
+  // Numéro du profil proposé d'office (Mobile Money comme carte)
+  useEffect(() => {
+    if (!payment.phone && userPhone && isValidDrcMobile(userPhone)) {
+      onChange({ ...payment, phone: drcNationalDigits(userPhone) });
+    }
+  }, [userPhone]); // eslint-disable-line react-hooks/exhaustive-deps
   const [showOtherCountries, setShowOtherCountries] = useState(false);
 
   const selectedCountry = COUNTRIES.find((c) => c.code === payment.country) ?? COUNTRIES[0];
@@ -463,11 +488,10 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
   const detectedOp = phoneValid ? drcOperator(payment.phone) : null;
   const operatorMismatch = phoneValid && !!payment.operator && detectedOp !== payment.operator;
 
-  const canContinue = (isPayOnDelivery && !operatorMismatch) || (
-    tab === "mobile_money"
-      ? !!(payment.operator && phoneValid && !operatorMismatch)
-      : !!payment.cardType
-  );
+  // Même exigences à la livraison : le lien de paiement réutilise numéro et opérateur
+  const canContinue = tab === "mobile_money"
+    ? !!(payment.operator && phoneValid && !operatorMismatch)
+    : !!(cardAllowed && payment.cardType && phoneValid);
 
   return (
     <div className="space-y-6">
@@ -539,8 +563,8 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
               </p>
             </div>
             <p className="text-[11px] text-blue-700 leading-relaxed pl-5">
-              Après confirmation de votre commande, vous recevrez un lien MaishaPay pour payer en ligne
-              (mobile money ou carte). Valable 7 jours.
+              Après confirmation de votre commande, vous recevrez un lien pour payer en ligne avec le
+              moyen choisi ci-dessous. Valable 7 jours.
             </p>
             {customerEmail && (
               <p className="text-[11px] text-blue-600 pl-5 font-mono mt-0.5">
@@ -551,8 +575,8 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
         )}
       </div>
 
-      {/* ── Onglets Mobile Money / Carte — masqués pour PAY_ON_DELIVERY ── */}
-      {!isPayOnDelivery && (
+      {/* ── Onglets Mobile Money / Carte (aussi pour PAY_ON_DELIVERY : le lien les réutilise) ── */}
+      {(
         <>
           <div className="grid grid-cols-2 gap-2">
             {[
@@ -561,8 +585,10 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
                 id: "card",
                 label: "Carte bancaire",
                 Icon: CreditCard,
+                disabled: !cardAllowed,
+                badge: "USD uniquement",
               },
-            ].map(({ id, label, Icon, disabled }) => (
+            ].map(({ id, label, Icon, disabled, badge }) => (
               <button
                 key={id}
                 type="button"
@@ -581,7 +607,7 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
                 {label}
                 {disabled && (
                   <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[9px] font-semibold text-stone-400">
-                    Bientôt
+                    {badge ?? "Bientôt"}
                   </span>
                 )}
               </button>
@@ -747,6 +773,7 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
                 {[
                   { id: "visa",       Logo: VisaLogo },
                   { id: "mastercard", Logo: MastercardLogo },
+                  { id: "amex",       Logo: AmexLogo },
                 ].map(({ id, Logo }) => (
                   <button
                     key={id}
@@ -764,6 +791,19 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail }) {
                 <span className="ml-auto flex items-center gap-1 text-[10px] text-stone-400">
                   <Shield size={10} strokeWidth={1.5} /> SSL sécurisé
                 </span>
+              </div>
+
+              {/* Téléphone exigé par MaishaPay pour la carte (format +243…) */}
+              <div className="space-y-2">
+                <p className="text-[11px] font-medium text-stone-500 uppercase tracking-wider">
+                  Numéro de téléphone
+                </p>
+                <DrcPhoneInput
+                  value={payment.phone ? `+243${payment.phone.replace(/^0/, "")}` : ""}
+                  onChange={(v) => onChange({ ...payment, phone: v ? v.slice(4) : "" })}
+                  invalid={payment.phone.length >= 9 && !phoneValid}
+                />
+                <p className="text-[10px] text-stone-400">Demandé par la banque pour sécuriser le paiement.</p>
               </div>
 
               {/* Sécurité — le paiement se fait sur la page sécurisée MaishaPay v3 */}
@@ -863,7 +903,7 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onC
                 </>
               ) : payment.type === "card" ? (
                 <>
-                  {payment.cardType === "visa" ? <VisaLogo size="sm" /> : <MastercardLogo size="sm" />}
+                  {payment.cardType === "visa" ? <VisaLogo size="sm" /> : payment.cardType === "amex" ? <AmexLogo size="sm" /> : <MastercardLogo size="sm" />}
                   <div>
                     <p className="text-xs font-medium text-stone-900 capitalize">{payment.cardType}</p>
                     <p className="text-xs text-stone-500">Carte saisie sur la page sécurisée MaishaPay</p>
@@ -1170,7 +1210,7 @@ export default function CheckoutPage() {
     try {
       const paymentMethod = payment.type === "mobile_money"
         ? { method: "mobile_money", operator: payment.operator, phone: normalizeDrcMobile(payment.phone) }
-        : { method: "card", card_type: payment.cardType };
+        : { method: "card", card_type: payment.cardType, phone: normalizeDrcMobile(payment.phone) };
 
       const customerSnapshot = isGuest
         ? { first_name: titleName(guestInfo.first_name), last_name: titleName(guestInfo.last_name), email: normalizeEmail(guestInfo.email) }
@@ -1226,7 +1266,7 @@ export default function CheckoutPage() {
               currency:          currency,
               payment_method:    isMobile ? "MOBILE_MONEY" : "CARD",
               payment_timing:    "PAY_NOW",
-              phone_number:      isMobile ? normalizeDrcMobile(payment.phone) : null,
+              phone_number:      normalizeDrcMobile(payment.phone),
               operator:          isMobile ? payment.operator : null,
               card_type:         isCard ? payment.cardType : null,
               customer_email:    customerEmail,
@@ -1268,7 +1308,7 @@ export default function CheckoutPage() {
             currency:       currency,
             payment_method: isMobile ? "MOBILE_MONEY" : "CARD",
             payment_timing: "PAY_ON_DELIVERY",
-            phone_number:   isMobile ? normalizeDrcMobile(payment.phone) : null,
+            phone_number:   normalizeDrcMobile(payment.phone),
             operator:       isMobile ? payment.operator : null,
             customer_email: customerEmail,
             customer_name:  customerName,
@@ -1461,6 +1501,8 @@ export default function CheckoutPage() {
               onNext={() => setStep(2)}
               onBack={() => setStep(0)}
               customerEmail={customerEmail}
+              currency={currency}
+              userPhone={user?.phone_number}
             />
           )}
           {step === 2 && (

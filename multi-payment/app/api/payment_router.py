@@ -1,10 +1,11 @@
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.responses import HTMLResponse
+from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 
+from app.core.config import settings
 from app.core.dependencies.auth import get_current_user, get_optional_user
 from app.core.logging import get_logger
 from app.db.database import get_db
@@ -92,19 +93,24 @@ async def mobile_money_callback(request: Request, db: AsyncSession = Depends(get
     return {"ok": True}
 
 
-@router.get("/callback/card", response_class=HTMLResponse, include_in_schema=False)
-async def card_callback(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+@router.get("/callback/card", include_in_schema=False)
+async def card_callback(request: Request, db: AsyncSession = Depends(get_db)) -> RedirectResponse:
     """
     Callback Carte **v3** (GET) : ?status=200&description=APPROVED&transactionRefId=…
     Altérable en transit → le service vérifie TOUJOURS le statut réel via Transaction
-    Lookup avant de marquer PAID. Réponse HTML minimal (l'utilisateur est redirigé
-    vers returnUrl par MaishaPay de toute façon).
+    Lookup avant de marquer PAID.
+
+    La doc MaishaPay ne prévoit pas de returnUrl : c'est le navigateur du client qui
+    arrive ici à la fin du paiement. On le renvoie vers la page de résultat du site
+    (un appel serveur à serveur ignore simplement la redirection).
     """
     params = dict(request.query_params)
     logger.info("Callback v3 carte reçu params=%s", params)
-    service = PaymentService(db)
-    await service.handle_card_callback(params)
-    return HTMLResponse(content="OK", status_code=200)
+    payment = await PaymentService(db).handle_card_callback(params)
+    target = (
+        f"{settings.FRONTEND_URL}/paiement/retour/{payment.id}" if payment else settings.FRONTEND_URL
+    )
+    return RedirectResponse(target, status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/return/{payment_id}", response_model=PaymentReturnStatus)

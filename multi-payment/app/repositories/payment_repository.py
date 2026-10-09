@@ -43,6 +43,29 @@ class PaymentRepository:
         )
         return result.scalar_one_or_none()
 
+    async def find_by_any_reference(self, reference: str) -> tuple[Payment | None, str | None]:
+        """Retrouve un paiement par n'importe laquelle de ses références : la tentative
+        en cours (notre référence ou celle de MaishaPay) ou une tentative précédente
+        (metadata_.previous_references). Renvoie aussi NOTRE référence correspondante,
+        celle à vérifier par Transaction Lookup."""
+        payment = await self.get_by_transaction_reference(reference)
+        if payment:
+            return payment, payment.transaction_reference
+        payment = await self.get_by_provider_reference(reference)
+        if payment:
+            return payment, payment.transaction_reference
+        for key in ("ref", "provider_ref"):
+            result = await self.db.execute(
+                select(Payment).where(
+                    Payment.metadata_["previous_references"].contains([{key: reference}])
+                )
+            )
+            payment = result.scalars().first()
+            if payment:
+                match = next(p for p in payment.metadata_["previous_references"] if p.get(key) == reference)
+                return payment, match["ref"]
+        return None, None
+
     async def get_by_payment_link_token(self, token: str) -> Payment | None:
         """Retrouve un paiement par son token de lien de livraison (route /paiement/{token})."""
         result = await self.db.execute(

@@ -86,6 +86,8 @@ async def test_initiate_ignores_client_amount(monkeypatch):
         amount=Decimal("0.01"),  # montant falsifié
         currency="CDF",          # devise falsifiée
         payment_method="MOBILE_MONEY",
+        phone_number="0812345678",
+        operator="mpesa",
     )
     payment = await service.initiate_payment(data, actor={"user_id": OWNER, "role": "customer"})
 

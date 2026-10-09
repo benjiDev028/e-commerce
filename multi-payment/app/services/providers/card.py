@@ -36,9 +36,11 @@ logger = get_logger("card_collector")
 
 # type de carte saisi au checkout (ou défaut) → provider MaishaPay v3
 _CARD_TYPE_MAP = {
-    "visa":       "VISA",
-    "mastercard": "MASTERCARD",
-    "maestro":    "MASTERCARD",
+    "visa":             "VISA",
+    "mastercard":       "MASTERCARD",
+    "maestro":          "MASTERCARD",
+    "amex":             "AMERICAN EXPRESS",   # doc : [VISA|MASTERCARD|AMERICAN EXPRESS]
+    "american express": "AMERICAN EXPRESS",
 }
 
 
@@ -90,7 +92,7 @@ class CardCollector(PaymentProvider):
         resp = await self.client.post("/collect/v3/store/card", payload)
         data = self.client.unwrap(resp)
 
-        status          = (data.get("transactionStatus") or data.get("statusDescription") or "").upper()
+        status          = (data.get("transactionStatus") or data.get("statusDescription") or "").strip().upper()
         tx_id           = data.get("transactionId") or data.get("transactionRefId")
         payment_page    = data.get("paymentPage") or data.get("redirectUrl")
         description_msg = data.get("message") or data.get("transactionDescription") or ""
@@ -123,7 +125,7 @@ class CardCollector(PaymentProvider):
         """Transaction Lookup — pour décider PAID depuis un callback GET non fiable."""
         payload = await self.client.lookup(transaction_reference)
         data = self.client.unwrap(payload)
-        status = (data.get("transactionStatus") or data.get("status") or "").upper()
+        status = (data.get("transactionStatus") or data.get("status") or "").strip().upper()
 
         if status == "ERROR":
             # Sentinel du client : le lookup lui-même a échoué (réseau, chemin 404…).

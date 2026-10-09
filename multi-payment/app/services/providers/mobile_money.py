@@ -52,13 +52,16 @@ class MobileMoneyCollector(PaymentProvider):
         amount: Decimal,
         currency: str,
         phone: str,                          # E.164 : "+24399XXXXXXX"
-        operator: str = "mpesa",
+        operator: str | None,
         transaction_reference: str,
         description: str = "",
         customer_name: str = "",              # requis par MaishaPay v2
         customer_email: str = "",             # requis par MaishaPay v2
     ) -> ProviderResult:
-        provider = _OPERATOR_MAP.get((operator or "").lower(), "MPESA")
+        provider = _OPERATOR_MAP.get((operator or "").lower())
+        if not provider:
+            # Jamais d'opérateur deviné : le numéro doit correspondre à l'opérateur
+            raise MaishaPayHTTPError(f"Opérateur Mobile Money inconnu : {operator!r}")
 
         payload = {
             "transactionReference": transaction_reference,
@@ -79,7 +82,7 @@ class MobileMoneyCollector(PaymentProvider):
         resp = await self.client.post("/collect/v2/store/mobileMoney", payload)
         data = self.client.unwrap(resp)
 
-        status      = (data.get("transactionStatus") or data.get("statusDescription") or "").upper()
+        status      = (data.get("transactionStatus") or data.get("statusDescription") or "").strip().upper()
         tx_id       = data.get("transactionId") or data.get("transactionRefId")
         description = data.get("message") or data.get("transactionDescription") or ""
 
@@ -109,7 +112,7 @@ class MobileMoneyCollector(PaymentProvider):
     async def verify(self, transaction_reference: str) -> ProviderResult:
         payload = await self.client.lookup(transaction_reference)
         data = self.client.unwrap(payload)
-        status = (data.get("transactionStatus") or data.get("status") or "").upper()
+        status = (data.get("transactionStatus") or data.get("status") or "").strip().upper()
 
         if status == "ERROR":
             # Sentinel du client : lookup indisponible → statut INCONNU.

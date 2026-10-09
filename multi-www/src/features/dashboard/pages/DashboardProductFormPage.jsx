@@ -19,7 +19,7 @@ const createSchema = z.object({
   description: z.string().max(2000, "2000 caractères max").optional().or(z.literal("")),
   category_id: z.string().min(1, "Veuillez sélectionner une catégorie"),
   price: z.coerce.number({ invalid_type_error: "Prix invalide" }).positive("Doit être > 0"),
-  currency: z.enum(["EUR", "USD", "GBP", "MAD", "CAD", "CHF"]),
+  currency: z.enum(["USD", "CDF"]),
   stock: z.coerce.number({ invalid_type_error: "Stock invalide" }).int("Entier requis").min(0, "≥ 0"),
 });
 
@@ -30,7 +30,11 @@ const editSchema = z.object({
   status: z.enum(["ACTIVE", "INACTIVE"]),
 });
 
-const CURRENCIES = ["USD", "EUR", "GBP", "MAD", "CHF"];
+// Devises que MaishaPay encaisse en RDC (Mobile Money : CDF / USD ; carte : USD)
+const CURRENCIES = [
+  { code: "USD", label: "USD — dollar (Mobile Money et carte)" },
+  { code: "CDF", label: "CDF — franc congolais (Mobile Money)" },
+];
 
 // ─── Composants ───────────────────────────────────────────────────────────────
 
@@ -645,7 +649,7 @@ export default function DashboardProductFormPage() {
                       {...register("currency")}
                     >
                       {CURRENCIES.map((c) => (
-                        <option key={c} value={c}>{c}</option>
+                        <option key={c.code} value={c.code}>{c.label}</option>
                       ))}
                     </select>
                   )}

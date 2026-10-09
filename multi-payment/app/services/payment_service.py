@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.identity import check_operator
+from app.services.payment_rules import check_payment_rules
 from app.core.events import publish_event, publish_notification_request
 from app.core.order_client import fetch_order_payment_snapshot
 from app.core.logging import get_logger
@@ -44,6 +45,17 @@ def _make_transaction_reference(payment_id: str, attempt: int = 1) -> str:
     """Référence unique envoyée à MaishaPay.
     MaishaPay exige une référence différente à chaque tentative → suffixe -{n}."""
     return f"pay-{payment_id}" if attempt <= 1 else f"pay-{payment_id}-{attempt}"
+
+
+def _remember_reference(payment: Payment, meta: dict) -> None:
+    """Avant une nouvelle tentative, garde la référence en cours dans l'historique :
+    si le client valide finalement l'ancienne (PIN tapé en retard, ancienne page
+    carte toujours valide), son callback et la réconciliation la retrouvent."""
+    if not payment.transaction_reference:
+        return
+    previous = list(meta.get("previous_references") or [])
+    previous.append({"ref": payment.transaction_reference, "provider_ref": payment.provider_reference})
+    meta["previous_references"] = previous[-10:]
 
 
 def _return_url(payment_id) -> str:
@@ -161,6 +173,12 @@ class PaymentService:
             if data.payment_timing in ("PAY_NOW", "PAY_ON_DELIVERY")
             else "PAY_ON_DELIVERY"
         )
+        # Règles MaishaPay (devise, minimum, téléphone, opérateur) AVANT de créer le
+        # paiement : y compris à la livraison, où le lien réutilise ces informations.
+        check_payment_rules(
+            method=payment_method, currency=data.currency, amount=data.amount,
+            phone=data.phone_number, operator=data.operator,
+        )
 
         expires_at = None
         if payment_timing == "PAY_NOW":
@@ -270,7 +288,7 @@ class PaymentService:
                     amount=data.amount,
                     currency=data.currency.upper(),
                     phone=data.phone_number,
-                    operator=data.operator or "mpesa",
+                    operator=data.operator,
                     transaction_reference=_make_transaction_reference(payment.id),
                     description=f"Commande {payment.order_code or payment.order_id[-8:]}",
                     customer_name=f"{customer['customer_firstname']} {customer['customer_lastname']}".strip(),
@@ -406,7 +424,7 @@ class PaymentService:
                     amount=payment.amount,
                     currency=payment.currency,
                     phone=payment.phone_number,
-                    operator=payment.operator or "mpesa",
+                    operator=payment.operator,
                     transaction_reference=reference,
                     description=description,
                     customer_name=f"{customer['customer_firstname']} {customer['customer_lastname']}".strip(),
@@ -429,6 +447,7 @@ class PaymentService:
                 detail=f"Le fournisseur de paiement a refusé ou est indisponible : {exc}",
             ) from exc
 
+        _remember_reference(payment, meta)
         meta["txn_attempt"] = attempt + 1
         meta["last_attempt_at"] = datetime.now(timezone.utc).isoformat()
         meta.pop("last_reconcile_at", None)
@@ -603,7 +622,7 @@ class PaymentService:
             # Push déjà envoyé — retourner l'état pour que le front ré-affiche l'écran USSD.
             return {"status": PENDING}
 
-        meta = payment.metadata_ or {}
+        meta = dict(payment.metadata_ or {})
         attempt = int(meta.get("txn_attempt", 1))
         reference = _make_transaction_reference(payment.id, attempt)
 
@@ -613,7 +632,7 @@ class PaymentService:
                 amount=payment.amount,
                 currency=payment.currency,
                 phone=payment.phone_number or "",
-                operator=payment.operator or "mpesa",
+                operator=payment.operator,
                 transaction_reference=reference,
                 description=f"Commande {payment.order_code or payment.order_id[-8:]}",
                 customer_name=f"{customer['customer_firstname']} {customer['customer_lastname']}".strip(),
@@ -626,6 +645,8 @@ class PaymentService:
                 detail=f"Le fournisseur de paiement a refusé : {exc}",
             ) from exc
 
+        if reference != payment.transaction_reference:
+            _remember_reference(payment, meta)
         meta["txn_attempt"] = attempt + 1
         async with self.db.begin():
             payment.transaction_reference = reference
@@ -671,10 +692,9 @@ class PaymentService:
             return
 
         # La réponse MaishaPay porte « originatingTransactionId » = NOTRE référence
-        # et « transactionId » = le leur. Le callback peut écho l'un ou l'autre.
-        payment = await self.repository.get_by_transaction_reference(reference)
-        if not payment:
-            payment = await self.repository.get_by_provider_reference(reference)
+        # et « transactionId » = le leur. Le callback peut écho l'un ou l'autre, y
+        # compris celle d'une tentative précédente (PIN validé après une relance).
+        payment, our_ref = await self.repository.find_by_any_reference(reference)
         if not payment:
             logger.warning("Callback v2 référence=%s introuvable", reference)
             return
@@ -688,24 +708,20 @@ class PaymentService:
         # (carte), on ne tranche JAMAIS sur la seule foi du callback : vérification
         # serveur par Transaction Lookup. Lookup indisponible / référence inconnue
         # → on reste PENDING/UNPAID (fail-safe), la réconciliation décidera.
-        if payment.status not in ("PENDING", "UNPAID"):
-            # Statut déjà terminal : on persiste le raw sans changer le statut.
+        if payment.status == PAID or not our_ref:
+            # Déjà payé (ou aucune référence vérifiable) : on persiste le raw seulement.
             await self.db.commit()
             return
 
-        if not payment.transaction_reference:
-            logger.warning(
-                "Callback v2 référence=%s sans transaction_reference locale — reste %s",
-                reference, payment.status,
-            )
-            await self.db.commit()
-            return
-
-        verified = await self.mobile_money.verify(payment.transaction_reference)
+        verified = await self.mobile_money.verify(our_ref)
         if verified.status == PAID:
+            # Y compris depuis FAILED : l'argent est encaissé (lookup), la commande
+            # le reflète (remboursement signalé si elle a été annulée entre-temps).
             ref = verified.provider_reference or payment.provider_reference
             await self._confirm_payment(payment, ref)             # commit inclus
-        elif verified.status == FAILED:
+        elif verified.status == FAILED and our_ref == payment.transaction_reference \
+                and payment.status in ("PENDING", "UNPAID"):
+            # Seul l'échec de la tentative EN COURS fait échouer le paiement.
             await self._fail_payment(
                 payment, "lookup_declined", reason=f"callback={mp_status}",
             )                                                     # commit inclus
@@ -718,7 +734,7 @@ class PaymentService:
             )
             await self.db.commit()
 
-    async def handle_card_callback(self, params: dict) -> None:
+    async def handle_card_callback(self, params: dict) -> Payment | None:
         """Callback Carte v3 (GET). N'accepte JAMAIS un callback seul :
         on vérifie le statut réel par Transaction Lookup avant de marquer PAID."""
         status_code = params.get("status")
@@ -731,35 +747,36 @@ class PaymentService:
             status_code, description, tx_ref_id,
         )
 
-        payment = None
-        if tx_ref_id:
-            # transactionRefId peut écho notre référence (originatingTransactionId)
-            # OU le transactionId MaishaPay — on couvre les deux.
-            payment = await self.repository.get_by_transaction_reference(tx_ref_id)
-            if not payment:
-                payment = await self.repository.get_by_provider_reference(tx_ref_id)
+        payment, our_ref = None, None
+        for candidate in (tx_ref_id, operator_ref):
+            # transactionRefId = notre référence (doc), operatorRefId = l'ID MaishaPay ;
+            # éventuellement celle d'une tentative précédente.
+            if candidate and not payment:
+                payment, our_ref = await self.repository.find_by_any_reference(candidate)
         if not payment:
             logger.warning("Callback v3 GET transactionRefId=%s introuvable", tx_ref_id)
-            return
+            return None
 
         payment.raw_response = {"callback": params}
 
         # Vérification serveur — le callback GET est altérable en transit.
-        verified = await self.card.verify(payment.transaction_reference or "")
+        verified = await self.card.verify(our_ref or "")
 
-        if verified.status == PAID and payment.status in ("PENDING", "UNPAID"):
+        if verified.status == PAID and payment.status != PAID:
             # On préfère le transactionId retourné par le lookup (référence fiable)
             # au transactionRefId (potentiellement notre réf — ne pas écraser).
             ref = verified.provider_reference or payment.provider_reference
             await self._confirm_payment(payment, ref)  # commit
-        elif verified.status == FAILED and payment.status not in ("PAID", "FAILED"):
+        elif verified.status == FAILED and our_ref == payment.transaction_reference \
+                and payment.status not in ("PAID", "FAILED"):
             await self._fail_payment(payment, "lookup_declined")  # commit
         else:
             logger.warning(
-                "Callback v3 GET non confirmé par lookup (order_id=%s) — reste PENDING",
-                payment.order_id,
+                "Callback v3 GET non confirmé par lookup (order_id=%s) — reste %s",
+                payment.order_id, payment.status,
             )
             await self.db.commit()
+        return payment
 
     # ─── Réconciliation par Transaction Lookup ────────────────────────────────
 
@@ -790,6 +807,13 @@ class PaymentService:
         provider = self.card if payment.payment_method == "CARD" else self.mobile_money
         try:
             verified = await provider.verify(payment.transaction_reference)
+            if verified.status != PAID:
+                # Une tentative précédente a-t-elle finalement abouti ?
+                for previous in reversed(meta.get("previous_references") or []):
+                    older = await provider.verify(previous["ref"])
+                    if older.status == PAID:
+                        verified = older
+                        break
         except Exception as exc:
             logger.warning(
                 "Réconciliation lookup échouée order_id=%s: %s",
