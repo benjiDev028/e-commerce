@@ -33,9 +33,10 @@ services:
       RABBITMQ_DEFAULT_USER: guest
       RABBITMQ_DEFAULT_PASS: guest
     healthcheck:
+      # Chaque vérification lance un petit programme Erlang (pic de CPU) : toutes les 30 s
       test: rabbitmq-diagnostics -q ping
-      interval: 10s
-      timeout: 5s
+      interval: 30s
+      timeout: 15s
       retries: 5
       start_period: 30s
     restart: unless-stopped

@@ -29,9 +29,13 @@ services:
     networks:
       - multi_network
     healthcheck:
-      test: ["CMD-SHELL", "rabbitmqctl status"]
+      # « ping » est bien plus léger que « rabbitmqctl status » (qui dépassait son délai
+      # sur les petites machines du CI et faisait échouer le job)
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q ping"]
       interval: 10s
-      retries: 20
+      timeout: 20s
+      retries: 12
+      start_period: 30s
 
   redis:
     image: redis:7-alpine
