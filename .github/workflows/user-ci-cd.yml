@@ -102,11 +102,9 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
             set -e
-            if [ "${{ github.ref }}" = "refs/heads/master" ]; then
-              cd /opt/e-commerce && COMPOSE=docker-compose.prod.yml && DEPS=--no-deps
-            else
-              cd /opt/e-commerce-qa && COMPOSE=docker-compose.qa.yml && DEPS=--no-deps
-            fi
+            # Valeurs écrites en clair par GitHub : ssh-action remplace lui-même les $VARIABLES
+            # du script (une variable shell arriverait vide sur le serveur)
+            cd ${{ github.ref == 'refs/heads/master' && '/opt/e-commerce' || '/opt/e-commerce-qa' }}
 
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u benjidev028 --password-stdin
 
@@ -114,10 +112,10 @@ jobs:
             docker builder prune -af || true
 
             for i in 1 2 3; do
-              docker compose -f $COMPOSE pull user_api && break
+              docker compose -f ${{ github.ref == 'refs/heads/master' && 'docker-compose.prod.yml' || 'docker-compose.qa.yml' }} pull user_api && break
               echo "Pull failed (attempt $i), retrying in 15s..."
               sleep 15
             done
 
-            docker compose -f $COMPOSE up -d $DEPS user_api
+            docker compose -f ${{ github.ref == 'refs/heads/master' && 'docker-compose.prod.yml' || 'docker-compose.qa.yml' }} up -d --no-deps user_api
             docker image prune -af || true
