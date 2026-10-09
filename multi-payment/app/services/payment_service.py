@@ -648,23 +648,25 @@ class PaymentService:
         if reference != payment.transaction_reference:
             _remember_reference(payment, meta)
         meta["txn_attempt"] = attempt + 1
-        async with self.db.begin():
-            payment.transaction_reference = reference
-            payment.provider_reference = result.provider_reference
-            payment.raw_response = result.raw_response
-            payment.raw_request = {
-                "path": "collect/v2/store/mobileMoney",
-                "amount": str(payment.amount),
-                "currency": payment.currency,
-                "redacted": True,
-            }
-            payment.metadata_ = meta
-            # Single-writer : `_confirm_payment` est l'unique autrice de PAID.
-            payment.status = PENDING if result.status == PAID else result.status
-            await self.repository.save(payment)
-            await self.repository.add_event(
-                payment.id, f"payment.{result.status.lower()}", {"attempt": attempt},
-            )
+        # Pas de « db.begin() » ici : la lecture du paiement a déjà ouvert la
+        # transaction (« A transaction is already begun » → erreur 500 au clic).
+        payment.transaction_reference = reference
+        payment.provider_reference = result.provider_reference
+        payment.raw_response = result.raw_response
+        payment.raw_request = {
+            "path": "collect/v2/store/mobileMoney",
+            "amount": str(payment.amount),
+            "currency": payment.currency,
+            "redacted": True,
+        }
+        payment.metadata_ = meta
+        # Single-writer : `_confirm_payment` est l'unique autrice de PAID.
+        payment.status = PENDING if result.status == PAID else result.status
+        await self.repository.save(payment)
+        await self.repository.add_event(
+            payment.id, f"payment.{result.status.lower()}", {"attempt": attempt},
+        )
+        await self.db.commit()
 
         if result.status == PAID:
             await self._confirm_payment(payment, result.provider_reference)
