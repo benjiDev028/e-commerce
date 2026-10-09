@@ -63,12 +63,8 @@ class Visitor(HttpUser):
         cat = next((c for c in self.categories if c["name"].lower().startswith(slug[:4])), None)
         if not cat:
             return
-        # Comme le site : la catégorie + une requête par sous-catégorie directe
-        ids = [cat["id"]] + [c["id"] for c in self.categories if c.get("parent_id") == cat["id"]]
-        found = []
-        for cid in ids:
-            found += self._products("[api] produits d'une catégorie", category_id=cid, limit=60, status="ACTIVE")
-        self._thumb(found)
+        # Comme le site : une requête (la catégorie et toutes ses sous-catégories)
+        self._thumb(self._products("[api] produits d'une catégorie", category_id=cat["id"], limit=60, status="ACTIVE"))
 
     @task(5)
     def product(self):
