@@ -10,7 +10,7 @@ function QaBanner() {
       role="note"
       className="fixed bottom-0 inset-x-0 z-[9999] pointer-events-none bg-amber-400 text-amber-950 text-[11px] font-semibold tracking-wide text-center py-1"
     >
-      ENVIRONNEMENT DE TEST (QA) — données fictives, paiements en mode test, e-mails redirigés
+      ENVIRONNEMENT DE TEST (QA)
     </div>
   );
 }
