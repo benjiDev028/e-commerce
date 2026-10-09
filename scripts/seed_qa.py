@@ -24,14 +24,14 @@ SSH = ["ssh", f"root@{HOST}"]
 PASSWORD = "ZarihaQA-2026!"
 SEEDS = Path(__file__).resolve().parent / "catalog_seed"
 
-ADMIN = ("admin@zariha-qa.test", "Admin", "Qa")
-CLIENT = ("client@zariha-qa.test", "Grace", "Mbuyi")
+ADMIN = ("admin@zariha-qa.cd", "Admin", "Qa")
+CLIENT = ("client@zariha-qa.cd", "Grace", "Mbuyi")
 SHOPS = [
-    {"email": "vendeur.mode@zariha-qa.test", "first": "Sarah", "last": "Kalala", "phone": "0812345671",
+    {"email": "vendeur.mode@zariha-qa.cd", "first": "Sarah", "last": "Kalala", "phone": "0812345671",
      "shop": "Mama Sarah Wax", "categories": ["Mode"], "description": "Robes et pagnes en wax cousus à Kinshasa."},
-    {"email": "vendeur.tech@zariha-qa.test", "first": "Patrick", "last": "Ilunga", "phone": "0991234562",
+    {"email": "vendeur.tech@zariha-qa.cd", "first": "Patrick", "last": "Ilunga", "phone": "0991234562",
      "shop": "Kin Tech", "categories": ["Électronique"], "description": "Smartphones, accessoires et énergie solaire."},
-    {"email": "vendeur.maison@zariha-qa.test", "first": "Ruth", "last": "Mukendi", "phone": "0851234563",
+    {"email": "vendeur.maison@zariha-qa.cd", "first": "Ruth", "last": "Mukendi", "phone": "0851234563",
      "shop": "Maison Lumière", "categories": ["Maison", "Beauté", "Alimentation", "Sport"],
      "description": "Maison, beauté et produits du quotidien."},
 ]
@@ -89,10 +89,16 @@ def url(svc: str, path: str) -> str:
     return f"http://{HOST}:{API[svc]}{path}"
 
 
-def login(email: str) -> dict:
-    r = requests.post(url("user", "/v1/auth/login"), data={"username": email, "password": PASSWORD}, timeout=20)
-    r.raise_for_status()
-    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+_sessions: dict[str, dict] = {}
+
+
+def login(email: str, fresh: bool = False) -> dict:
+    """Une connexion par compte (l'API limite à 10 connexions par minute)."""
+    if fresh or email not in _sessions:
+        r = requests.post(url("user", "/v1/auth/login"), data={"username": email, "password": PASSWORD}, timeout=20)
+        r.raise_for_status()
+        _sessions[email] = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    return _sessions[email]
 
 
 def signup(email, first, last, phone=None):
@@ -131,7 +137,7 @@ def main():
     signup(*CLIENT, "0821234567")
     for s in SHOPS:
         signup(s["email"], s["first"], s["last"], s["phone"])
-    qa_sql("user", "UPDATE users SET email_verified = true WHERE email LIKE '%@zariha-qa.test'")
+    qa_sql("user", "UPDATE users SET email_verified = true WHERE email LIKE '%@zariha-qa.cd'")
     qa_sql("user", f"UPDATE users SET role = 'admin' WHERE email = '{ADMIN[0]}'")
     admin = login(ADMIN[0])
 
@@ -166,6 +172,7 @@ def main():
             requests.patch(url("tenant", f"/v1/admin/shop-applications/{app['id']}/review"), headers=admin, timeout=30,
                            json={"status": "approved", "identity_verified": True}).raise_for_status()
         print(f"  {s['shop']} : validée")
+        login(s["email"], fresh=True)
 
     print("4. Produits (créés par chaque vendeur, avec variantes et photos par couleur)")
     for shop_i, cat_name, title, price, desc, options, stock in PRODUCTS:
