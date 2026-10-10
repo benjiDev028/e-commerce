@@ -15,6 +15,7 @@ html {
 }
 
 body {
+  overflow-x: clip; // un élément trop large ne doit jamais rendre la page « glissante »
   font-family: $font-family-body;
   font-size: $font-size-base;
   color: $color-gray-900;
@@ -76,6 +77,16 @@ textarea,
 select {
   font-family: inherit;
   font-size: inherit;
+}
+
+// iOS Safari zoome sur tout champ < 16px au focus et ne dézoome pas :
+// 16px minimum sur mobile, quelle que soit la classe utilitaire (text-sm…).
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 // ─── Listes ───────────────────────────────────────────────────────────────────

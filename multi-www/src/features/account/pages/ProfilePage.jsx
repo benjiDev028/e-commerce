@@ -203,7 +203,7 @@ export default function ProfilePage() {
             <div className="flex items-center gap-2">
               <Phone size={13} strokeWidth={1.5} className="text-gray-400 shrink-0" />
               <DrcPhoneInput
-                className="flex-1"
+                className="flex-1 min-w-0"
                 value={form.phone_number}
                 onChange={(v) => setForm((f) => ({ ...f, phone_number: v }))}
                 invalid={!!form.phone_number && !isValidDrcMobile(form.phone_number)}
