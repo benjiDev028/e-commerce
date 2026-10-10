@@ -173,7 +173,7 @@ export default function DashboardOrdersPage() {
             </p>
           </div>
         ) : (
-          <table className="w-full">
+          <table className="table-cards w-full">
             <thead>
               <tr className="border-b border-stone-100">
                 {["ID", "Date", "Articles", "Montant", "Statut", "Action rapide", ""].map((h) => (

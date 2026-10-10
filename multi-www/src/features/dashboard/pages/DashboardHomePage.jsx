@@ -152,7 +152,7 @@ export default function DashboardHomePage() {
           </div>
 
           {recentOrders.length > 0 ? (
-            <table className="w-full">
+            <table className="table-cards w-full">
               <thead>
                 <tr className="border-b border-stone-50">
                   {["ID", "Montant", "Statut", "Date"].map((h) => (

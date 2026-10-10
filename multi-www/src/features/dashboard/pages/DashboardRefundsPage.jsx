@@ -290,7 +290,7 @@ export default function DashboardRefundsPage() {
             <p className="text-xs text-stone-400">Cliquez sur "Nouvelle demande" pour en créer une.</p>
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="table-cards w-full text-sm">
             <thead>
               <tr className="border-b border-stone-100 bg-stone-50">
                 {["ID", "Commande", "Client", "Montant", "Motif", "Statut", "Date"].map((h) => (

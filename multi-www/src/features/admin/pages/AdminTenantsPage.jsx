@@ -261,7 +261,7 @@ export default function AdminTenantsPage() {
 
       {/* Table */}
       <div className="bg-white border border-stone-100 overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="table-cards w-full text-sm">
           <thead>
             <tr className="border-b border-stone-100 bg-stone-50">
               <th className="text-left text-xs font-medium text-stone-500 px-5 py-3">Boutique</th>

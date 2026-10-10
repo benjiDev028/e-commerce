@@ -367,7 +367,7 @@ export default function AdminFinancesPage() {
         {payouts.length === 0 ? (
           <p className="text-xs text-stone-400 text-center py-8">Aucune demande en attente.</p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="table-cards w-full text-sm">
             <thead>
               <tr className="border-b border-stone-100 bg-stone-50">
                 {["Date", "Boutique", "Montant", "Numéro", ""].map((h) => (
@@ -412,7 +412,7 @@ export default function AdminFinancesPage() {
             Exporter CSV
           </button>
         </div>
-        <table className="w-full text-sm">
+        <table className="table-cards w-full text-sm">
           <thead>
             <tr className="border-b border-stone-100 bg-stone-50">
               {["Date", "Boutique", "Commande", "Montant brut", "Taux · Commission", "Net owner", "Statut"].map((h) => (

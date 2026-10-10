@@ -229,7 +229,7 @@ export default function DashboardProductsPage() {
               </p>
             </div>
           ) : (
-            <table className="w-full">
+            <table className="table-cards w-full">
               <thead>
                 <tr className="border-b border-stone-100">
                   {["Image", "Titre", "Catégorie", "Prix", "Stock", "Statut", ""].map((h) => (

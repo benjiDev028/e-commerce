@@ -181,7 +181,7 @@ export default function AdminRefundsPage() {
             <p className="text-xs text-stone-400">Modifiez les filtres.</p>
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="table-cards w-full text-sm">
             <thead>
               <tr className="border-b border-stone-100 bg-stone-50">
                 {["ID", "Commande", "Boutique", "Montant", "Motif", "Statut", "Date", "Actions"].map((h) => (

@@ -321,7 +321,7 @@ export default function DashboardOrderDetailPage() {
         <div className="px-6 py-4 border-b border-stone-100">
           <h2 className="text-sm font-medium text-stone-900">Articles commandés</h2>
         </div>
-        <table className="w-full">
+        <table className="table-cards w-full">
           <thead>
             <tr className="border-b border-stone-50">
               {["", "Produit", "Qté", "Prix unitaire", "Sous-total"].map((h) => (

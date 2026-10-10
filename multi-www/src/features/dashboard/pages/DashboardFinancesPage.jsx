@@ -251,7 +251,7 @@ export default function DashboardFinancesPage() {
           <div className="px-6 py-4 border-b border-stone-100">
             <h2 className="text-sm font-medium text-stone-900">Demandes de versement</h2>
           </div>
-          <table className="w-full">
+          <table className="table-cards w-full">
             <thead>
               <tr className="border-b border-stone-50">
                 {["Date", "Montant", "Numéro", "Statut", "Référence"].map((h) => (
@@ -282,7 +282,7 @@ export default function DashboardFinancesPage() {
         <div className="px-6 py-4 border-b border-stone-100">
           <h2 className="text-sm font-medium text-stone-900">Paiements reçus</h2>
         </div>
-        <table className="w-full">
+        <table className="table-cards w-full">
           <thead>
             <tr className="border-b border-stone-50">
               {["Date", "Commande", "Montant brut", "Commission + frais", "Net", "Statut"].map((h) => (
