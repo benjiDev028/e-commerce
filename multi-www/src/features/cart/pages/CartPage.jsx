@@ -154,7 +154,7 @@ export default function CartPage() {
         </div>
 
         {/* ── Résumé latéral ───────────────────────────────────────────── */}
-        <div className="lg:sticky lg:top-24 border border-stone-100 bg-stone-50 p-6 flex flex-col gap-5">
+        <div className="lg:sticky lg:top-[calc(6rem_+_var(--qa-h))] border border-stone-100 bg-stone-50 p-6 flex flex-col gap-5">
 
           {/* Barre livraison gratuite */}
           {(() => {

@@ -183,7 +183,7 @@ export default function DashboardLayout() {
     .toUpperCase() || "?";
 
   return (
-    <div className="flex h-screen overflow-hidden bg-stone-50">
+    <div className="flex h-[calc(100vh_-_var(--qa-h))] overflow-hidden bg-stone-50">
       <SessionExpiredModal />
       <Toaster position="top-right" richColors closeButton />
 
@@ -197,7 +197,7 @@ export default function DashboardLayout() {
 
       {/* ── Sidebar ─────────────────────────────────────────────────────── */}
       <aside className={cn(
-        "fixed lg:static inset-y-0 left-0 z-50 w-60 bg-white border-r border-stone-100 flex flex-col h-full shrink-0 transition-transform duration-200",
+        "fixed lg:static top-[var(--qa-h)] bottom-0 left-0 z-50 w-60 bg-white border-r border-stone-100 flex flex-col h-full shrink-0 transition-transform duration-200",
         sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
       )}>
 

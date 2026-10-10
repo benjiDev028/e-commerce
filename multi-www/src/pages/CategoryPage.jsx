@@ -223,7 +223,7 @@ export default function CategoryPage() {
 
       {/* ── Onglets sous-catégories (filtre client-side) ─────────────────── */}
       {showTabs && (
-        <div className="sticky top-24 z-40 bg-white/95 backdrop-blur-sm border-b border-stone-100">
+        <div className="sticky top-[calc(6rem_+_var(--qa-h))] z-40 bg-white/95 backdrop-blur-sm border-b border-stone-100">
           <div className="max-w-7xl mx-auto px-4 sm:px-6">
             <div
               className="flex items-center gap-1 overflow-x-auto"

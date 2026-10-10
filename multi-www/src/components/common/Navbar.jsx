@@ -23,7 +23,7 @@ const ANNOUNCEMENTS = [
 
 function navClass(variant) {
   const base =
-    "fixed top-0 left-0 right-0 z-50 w-full transition-all duration-300";
+    "fixed top-[var(--qa-h)] left-0 right-0 z-50 w-full transition-all duration-300";
   if (variant === "transparent")
     return `${base} bg-transparent border-transparent`;
   return `${base} bg-white/80 backdrop-blur-xl backdrop-saturate-150 border-b border-stone-100/70`;
@@ -485,7 +485,7 @@ export function Navbar({ variant = "default", className }) {
       {/* Panel drawer */}
       <div
         className={cn(
-          "fixed top-0 left-0 z-50 h-full w-[300px] bg-white flex flex-col transition-transform duration-300 md:hidden",
+          "fixed top-[var(--qa-h)] bottom-0 left-0 z-50 w-[300px] bg-white flex flex-col transition-transform duration-300 md:hidden",
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >

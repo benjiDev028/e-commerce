@@ -166,7 +166,7 @@ export default function AdminLayout() {
   useEffect(() => { mainRef.current?.scrollTo(0, 0); }, [location.pathname]);
 
   return (
-    <div className="flex h-screen overflow-hidden" style={{ background: "#F4F4F5" }}>
+    <div className="flex h-[calc(100vh_-_var(--qa-h))] overflow-hidden" style={{ background: "#F4F4F5" }}>
       <SessionExpiredModal />
       <Toaster position="top-right" richColors closeButton />
 
@@ -180,7 +180,7 @@ export default function AdminLayout() {
 
       {/* ── Sidebar claire ───────────────────────────────────────────── */}
       <aside className={cn(
-        "fixed lg:static inset-y-0 left-0 z-50 w-60 flex flex-col h-full shrink-0 bg-white border-r border-stone-100 transition-transform duration-200",
+        "fixed lg:static top-[var(--qa-h)] bottom-0 left-0 z-50 w-60 flex flex-col h-full shrink-0 bg-white border-r border-stone-100 transition-transform duration-200",
         sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
       )}>
         {/* Logo + badge admin + retour site */}

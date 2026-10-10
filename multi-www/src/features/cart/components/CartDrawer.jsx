@@ -76,7 +76,7 @@ export default function CartDrawer() {
       {/* Panel */}
       <div
         className={cn(
-          "fixed right-0 top-0 bottom-0 z-50 w-full bg-white flex flex-col shadow-2xl transition-transform duration-300",
+          "fixed right-0 top-[var(--qa-h)] bottom-0 z-50 w-full bg-white flex flex-col shadow-2xl transition-transform duration-300",
           // Garde 48px à gauche sur les petits écrans pour fermer par clic overlay
           "[max-width:min(400px,calc(100vw-48px))]",
           isOpen ? "translate-x-0" : "translate-x-full"
