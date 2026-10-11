@@ -6,7 +6,7 @@ import { Store, ArrowRight, ArrowLeft, CheckCircle, Clock, XCircle, Mail, Shield
 import { shopApplicationApi } from "../../../lib/api/shop_application.api";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { useAuthStore } from "../../../store/authStore";
-import { authApi } from "../../../lib/api/auth.api";
+import { refreshSellerSession } from "../sellerSession";
 import { ROUTES } from "../../../constants/routes";
 import { SHOP_CATEGORIES } from "../../../constants/shopCategories";
 import { cn } from "../../../utils/cn";
@@ -535,7 +535,6 @@ export default function OnboardingPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
-  const { setTokens, setUser } = useAuthStore();
   const [step, setStep] = useState(0);
   const [reapply, setReapply] = useState(false);
   const [activating, setActivating] = useState(false);
@@ -605,10 +604,7 @@ export default function OnboardingPage() {
   const activateSellerSpace = async () => {
     setActivating(true);
     try {
-      const tokens = await authApi.refresh(localStorage.getItem("refresh_token"));
-      setTokens(tokens.access_token, tokens.refresh_token);
-      setUser(tokens.user ?? (await authApi.me()));
-      await queryClient.invalidateQueries({ queryKey: ["my-tenant"] });
+      await refreshSellerSession(queryClient);
       navigate(ROUTES.DASHBOARD, { replace: true });
     } catch {
       toast.error("Reconnectez-vous pour accéder à votre espace vendeur.");

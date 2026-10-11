@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useNavigate, useLocation, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Toaster } from "sonner";
 import { useNotificationStore } from "../../../store/notificationStore";
 import {
   LayoutDashboard,
@@ -185,7 +184,6 @@ export default function DashboardLayout() {
   return (
     <div className="flex h-[calc(100vh_-_var(--qa-h))] overflow-hidden bg-stone-50">
       <SessionExpiredModal />
-      <Toaster position="top-right" richColors closeButton />
 
       {/* ── Overlay mobile ──────────────────────────────────────────────── */}
       {sidebarOpen && (

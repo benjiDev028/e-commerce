@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useNavigate, useLocation, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Toaster } from "sonner";
 import {
   LayoutDashboard, Users, Store, Package, ShoppingBag,
   Wallet, Bell, User, LogOut, ChevronRight, ChevronDown, Search, X, Menu, ArrowLeft, FileText,
@@ -168,7 +167,6 @@ export default function AdminLayout() {
   return (
     <div className="flex h-[calc(100vh_-_var(--qa-h))] overflow-hidden" style={{ background: "#F4F4F5" }}>
       <SessionExpiredModal />
-      <Toaster position="top-right" richColors closeButton />
 
       {/* ── Overlay mobile ───────────────────────────────────────────── */}
       {sidebarOpen && (

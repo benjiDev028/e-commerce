@@ -1,5 +1,7 @@
 import { RouterProvider } from 'react-router-dom';
+import { Toaster } from 'sonner';
 import { router } from './app/router';
+import { useSellerActivation } from './features/onboarding/hooks/useSellerActivation';
 
 // Environnement de test (QA) : bandeau permanent, pour ne jamais le confondre avec la prod
 const IS_QA = process.env.REACT_APP_ENV === 'qa';
@@ -19,8 +21,11 @@ function QaBanner() {
 }
 
 function App() {
+  useSellerActivation(router.navigate);
   return (
     <>
+      {/* Un seul afficheur de notifications pour tout le site (dashboards compris) */}
+      <Toaster position="top-right" richColors closeButton />
       <RouterProvider router={router} />
       {IS_QA && <QaBanner />}
     </>
