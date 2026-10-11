@@ -1,0 +1,13 @@
+Bonjour {{first_name}},
+
+Du nouveau sur des produits que vous avez mis en favori :
+{{#items}}
+- {{title}} : {{#price_drop}}le prix passe de {{old_price}} à {{new_price}}{{/price_drop}}{{#back_in_stock}}de nouveau disponible{{/back_in_stock}}
+{{/items}}
+
+Voir mes favoris : {{site_url}}/account/wishlist
+
+Ne plus recevoir ces alertes : {{site_url}}{{{unsubscribe_path}}}
+
+L'équipe {{brand_name}}
+{{site_url}}

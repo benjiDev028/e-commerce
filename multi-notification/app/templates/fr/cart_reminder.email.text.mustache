@@ -1,0 +1,15 @@
+Bonjour {{first_name}},
+
+Vous avez laissé {{items_count}} article{{#plural}}s{{/plural}} dans votre panier :
+{{#items}}
+- {{title}} × {{qty}} — {{price}}
+{{/items}}
+
+Reprendre mon panier : {{site_url}}/cart
+
+Les stocks des boutiques sont limités : votre panier n'est pas une réservation.
+
+Ne plus recevoir ces rappels : {{site_url}}{{{unsubscribe_path}}}
+
+L'équipe {{brand_name}}
+{{site_url}}
