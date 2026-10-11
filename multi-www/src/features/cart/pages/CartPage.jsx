@@ -5,6 +5,8 @@ import { useCartQuery, useAddToCart, useRemoveCartItem, useUpdateCartItemQty } f
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
+import { useSuggestedProducts } from "../../../hooks/useSuggestedProducts";
+import ProductRail from "../../../components/ui/ProductRail";
 
 export default function CartPage() {
   const navigate   = useNavigate();
@@ -12,6 +14,7 @@ export default function CartPage() {
   const addToCart  = useAddToCart();
   const removeItem = useRemoveCartItem();
   const updateQty  = useUpdateCartItemQty();
+  const suggested  = useSuggestedProducts();
 
   const handleRemove = (item) => {
     removeItem.mutate(item.id, {
@@ -53,7 +56,7 @@ export default function CartPage() {
 
   if (allItems.length === 0) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-6">
+      <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-6 py-16">
         <ShoppingBag size={44} strokeWidth={1} className="text-stone-200 mb-6" />
         <p className="text-[11px] tracking-[0.3em] uppercase text-stone-400 mb-3">Panier vide</p>
         <h1 className="text-2xl font-light text-stone-900 mb-2">Votre sélection est vide</h1>
@@ -67,6 +70,14 @@ export default function CartPage() {
           Découvrir les boutiques
           <ArrowRight size={13} strokeWidth={1.5} />
         </Link>
+
+        <ProductRail
+          className="w-full max-w-7xl mx-auto mt-20 text-left"
+          eyebrow={suggested.eyebrow}
+          title={suggested.title}
+          products={suggested.products}
+          isLoading={suggested.isLoading}
+        />
       </div>
     );
   }
@@ -155,40 +166,6 @@ export default function CartPage() {
 
         {/* ── Résumé latéral ───────────────────────────────────────────── */}
         <div className="lg:sticky lg:top-[calc(6rem_+_var(--qa-h))] border border-stone-100 bg-stone-50 p-6 flex flex-col gap-5">
-
-          {/* Barre livraison gratuite */}
-          {(() => {
-            const FREE = 75;
-            const remaining = Math.max(0, FREE - total);
-            const progress  = Math.min(100, (total / FREE) * 100);
-            return (
-              <div className="border border-stone-200 bg-white p-4">
-                {remaining > 0 ? (
-                  <p className="text-[11px] text-stone-600 mb-2">
-                    Plus que{" "}
-                    <span className="font-semibold text-stone-900">
-                      {formatPrice(remaining, currency)}
-                    </span>{" "}
-                    pour la livraison gratuite
-                  </p>
-                ) : (
-                  <p className="text-[11px] font-medium text-green-700 mb-2">
-                    ✓ Livraison gratuite débloquée !
-                  </p>
-                )}
-                <div className="h-1.5 bg-stone-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-stone-900 rounded-full transition-all duration-700"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-                <div className="flex justify-between mt-1.5">
-                  <span className="text-[10px] text-stone-400">0 $</span>
-                  <span className="text-[10px] text-stone-400">75 $ — Livraison offerte</span>
-                </div>
-              </div>
-            );
-          })()}
 
           <p className="text-[11px] tracking-[0.3em] uppercase text-stone-400">Récapitulatif</p>
 

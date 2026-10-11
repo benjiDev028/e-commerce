@@ -5,7 +5,7 @@ export const SITE_NAME = "Zariha";
 const IS_QA = process.env.REACT_APP_ENV === "qa";
 export const DEFAULT_TITLE = "Zariha — La marketplace des boutiques indépendantes";
 export const DEFAULT_DESCRIPTION =
-  "Zariha — La marketplace des boutiques indépendantes au Congo. Des milliers de vendeurs, une seule plateforme.";
+  "Zariha — La marketplace des boutiques indépendantes au Congo. Des boutiques indépendantes, une seule plateforme.";
 
 // Balise <meta>/<link> du <head>, créée au besoin (le serveur peut déjà l'avoir posée)
 function headTag(selector, create) {

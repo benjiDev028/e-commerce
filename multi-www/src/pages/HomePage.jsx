@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Quote } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ROUTES } from "../constants/routes";
 import { productApi } from "../lib/api/product.api";
 import { categoryApi } from "../lib/api/category.api";
@@ -8,7 +8,10 @@ import { toSlug } from "../utils/toSlug";
 import { cn } from "../utils/cn";
 import { useInView } from "../hooks/useInView";
 import { useRecentlyViewedStore } from "../store/recentlyViewedStore";
+import { useAuthStore } from "../store/authStore";
+import { useSiteStats, formatCount } from "../hooks/useSiteStats";
 import ProductCard from "../components/ui/ProductCard";
+import ProductRail from "../components/ui/ProductRail";
 
 // Images éditoriales (sections fixes de la page)
 import imgDiag1      from "../assets/images/diagonales/diagonale_1.png";
@@ -37,50 +40,14 @@ const CATEGORY_IMAGES = {
 };
 
 
-const STATS = [
-  { value: "500+", label: "Produits disponibles" },
-  { value: "50+",  label: "Boutiques partenaires" },
-  { value: "98%",  label: "Clients satisfaits" },
-  { value: "7j/7", label: "Support client" },
-];
-
+// Réassurance : uniquement des engagements réels (pas de chiffres inventés)
 const TRUST_ITEMS = [
-  "Livraison rapide à Kinshasa",
+  "Livraison à Kinshasa",
   "Retours sous 30 jours",
   "Paiement sécurisé SSL",
   "Mobile Money accepté",
   "Support 7j/7",
-  "Plus de 500 produits",
-  "50+ boutiques partenaires",
 ];
-
-const DARK_STATS = [
-  { value: "500+", label: "Produits disponibles" },
-  { value: "50+",  label: "Boutiques partenaires" },
-  { value: "98%",  label: "Clients satisfaits" },
-];
-
-const TESTIMONIALS = [
-  {
-    name: "Isabelle M.",
-    city: "kinshasa",
-    initials: "IM",
-    text: "Une expérience d'achat vraiment agréable. Les boutiques sont soigneusement sélectionnées et la qualité est au rendez-vous.",
-  },
-  {
-    name: "Thomas K.",
-    city: "Kinshasa",
-    initials: "TK",
-    text: "J'ai trouvé des articles uniques introuvables ailleurs. Livraison rapide, emballage soigné — je recommande sans hésiter.",
-  },
-  {
-    name: "Amara D.",
-    city: "kinshasa",
-    initials: "AD",
-    text: "Le service client est exceptionnel. Un petit souci sur ma commande a été réglé en moins d'une heure. Bravo à toute l'équipe !",
-  },
-];
-
 
 // ─── FadeIn wrapper ─────────────────────────────────────────────────────────────
 
@@ -152,7 +119,7 @@ function ProductSkeleton() {
 export default function HomePage() {
   const { data: productsData, isLoading: productsLoading } = useQuery({
     queryKey: ["featured-products"],
-    queryFn:  () => productApi.getAll({ sort: "newest", limit: 4 }),
+    queryFn:  () => productApi.getAll({ sort: "newest", limit: 8 }),
     staleTime: 1000 * 60 * 5,
     retry: 1,
   });
@@ -166,6 +133,16 @@ export default function HomePage() {
 
   const products = productsData?.data ?? [];
   const recentlyViewed = useRecentlyViewedStore((s) => s.items);
+  const user = useAuthStore((s) => s.user);
+  const { productCount, shopCount } = useSiteStats();
+  const categoryCount = categories.filter((c) => !c.parent_id).length;
+
+  // Compteurs réels — une stat absente (chargement, 0) n'est pas affichée
+  const stats = [
+    productCount > 0  && { value: formatCount(productCount),  label: "Produits disponibles" },
+    shopCount > 0     && { value: formatCount(shopCount),     label: "Boutiques partenaires" },
+    categoryCount > 0 && { value: formatCount(categoryCount), label: "Catégories" },
+  ].filter(Boolean);
 
   return (
     <div className="min-h-screen bg-white">
@@ -219,13 +196,19 @@ export default function HomePage() {
             <div
               className="mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[11px] text-white/70"
             >
-              <span className="flex items-center gap-1 text-amber-300 tracking-wide">
-                ★★★★★ <span className="text-white/70 ml-1">4,9/5</span>
-              </span>
-              <span className="w-1 h-1 rounded-full bg-white/30" />
-              <span>2 400+ avis vérifiés</span>
-              <span className="w-1 h-1 rounded-full bg-white/30" />
-              <span>Livraison 24h à Kinshasa</span>
+              {shopCount > 0 && (
+                <>
+                  <span>{formatCount(shopCount)} boutique{shopCount > 1 ? "s" : ""}</span>
+                  <span className="w-1 h-1 rounded-full bg-white/30" />
+                </>
+              )}
+              {productCount > 0 && (
+                <>
+                  <span>{formatCount(productCount)} produit{productCount > 1 ? "s" : ""}</span>
+                  <span className="w-1 h-1 rounded-full bg-white/30" />
+                </>
+              )}
+              <span>Livraison à Kinshasa</span>
               <span className="w-1 h-1 rounded-full bg-white/30" />
               <span>Mobile Money sécurisé</span>
             </div>
@@ -259,11 +242,22 @@ export default function HomePage() {
         </div>
       </div>
 
+      {/* ── RÉCEMMENT CONSULTÉS — en haut pour reprendre là où on s'était arrêté ── */}
+      {recentlyViewed.length > 0 && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 border-b border-stone-100">
+          <ProductRail
+            eyebrow="Reprenez où vous en étiez"
+            title="Récemment consultés"
+            products={recentlyViewed}
+          />
+        </div>
+      )}
+
       {/* ── STATS STRIP ──────────────────────────────────────────────────────── */}
       <section className="bg-stone-50 border-b border-stone-100">
         <div className="max-w-7xl mx-auto px-6 py-10">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-            {STATS.map(({ value, label }, i) => (
+            {[...stats, { value: "7j/7", label: "Support client" }].map(({ value, label }, i) => (
               <FadeIn key={label} delay={i * 120}>
                 <p className="text-3xl md:text-4xl font-serif font-light text-stone-900 mb-1.5">
                   {value}
@@ -322,7 +316,7 @@ export default function HomePage() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-12">
             {productsLoading
-              ? Array.from({ length: 4 }).map((_, i) => <ProductSkeleton key={i} />)
+              ? Array.from({ length: 8 }).map((_, i) => <ProductSkeleton key={i} />)
               : products.length > 0
               ? products.map((p, i) => <ProductCard key={p.id} product={p} isNew index={i} />)
               : Array.from({ length: 4 }).map((_, i) => (
@@ -413,7 +407,7 @@ export default function HomePage() {
             </h2>
             <p className="text-stone-400 text-sm leading-relaxed max-w-md mb-8">
               Ouvrez votre espace sur Zariha en quelques minutes. Vos produits, votre image, et une
-              marketplace qui vous met en relation avec des milliers de clients.
+              marketplace qui vous met en relation avec les acheteurs de Kinshasa.
             </p>
             <Link
               to={ROUTES.BECOME_SELLER}
@@ -425,7 +419,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-3 gap-3">
-            {DARK_STATS.map(({ value, label }) => (
+            {stats.map(({ value, label }) => (
               <div
                 key={label}
                 className="bg-white/5 ring-1 ring-white/10 rounded-2xl p-5 text-center"
@@ -440,92 +434,28 @@ export default function HomePage() {
         </FadeIn>
       </section>
 
-      {/* ── TÉMOIGNAGES ──────────────────────────────────────────────────────── */}
-      <section className="py-16 sm:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <FadeIn className="text-center mb-14">
-            <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-3">
-              Avis clients
+      {/* ── COMPTE CLIENT (visiteurs non connectés) ──────────────────────────── */}
+      {!user && (
+        <section className="bg-stone-900 py-16 sm:py-24 px-4 sm:px-6">
+          <FadeIn className="max-w-xl mx-auto text-center">
+            <p className="text-[11px] tracking-[0.4em] uppercase text-accent-400 mb-4">
+              Rejoignez-nous
             </p>
-            <h2 className="text-4xl font-serif font-light text-stone-900">Ce qu'ils disent</h2>
+            <h2 className="text-4xl font-serif font-light text-white mb-3">Créez votre compte</h2>
+            <p className="text-stone-400 text-sm mb-10 leading-relaxed">
+              Suivez vos commandes et payez plus vite : votre adresse et votre téléphone
+              sont enregistrés une fois pour toutes.
+            </p>
+            <Link
+              to={ROUTES.REGISTER}
+              className="group inline-flex items-center gap-3 bg-accent-500 text-white px-10 py-3.5 text-xs font-medium tracking-[0.25em] uppercase rounded-full shadow-lg shadow-accent-500/25 transition-all duration-300 hover:bg-accent-600"
+            >
+              Créer mon compte
+              <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-300 group-hover:translate-x-1" />
+            </Link>
           </FadeIn>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {TESTIMONIALS.map((t, i) => (
-              <FadeIn key={t.name} delay={i * 120} className="bg-stone-50 p-8 flex flex-col">
-                <Quote size={22} strokeWidth={1} className="text-accent-300 mb-5" />
-                <p className="text-sm font-serif italic text-stone-700 leading-relaxed flex-1 mb-7">
-                  "{t.text}"
-                </p>
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-accent-100 flex items-center justify-center shrink-0">
-                    <span className="text-xs font-semibold text-accent-700">{t.initials}</span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-stone-900">{t.name}</p>
-                    <p className="text-[10px] text-stone-400 mt-0.5">{t.city}</p>
-                  </div>
-                  <span className="text-amber-400 text-xs tracking-tight shrink-0">★★★★★</span>
-                </div>
-              </FadeIn>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <div className="h-px bg-stone-100" />
-
-      {/* ── RÉCEMMENT CONSULTÉS ──────────────────────────────────────────────── */}
-      {recentlyViewed.length > 0 && (
-        <section className="py-14 sm:py-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            <FadeIn className="flex items-end justify-between mb-10">
-              <div>
-                <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">
-                  Vos dernières visites
-                </p>
-                <h2 className="text-4xl font-serif font-light text-stone-900">
-                  Récemment consultés
-                </h2>
-              </div>
-            </FadeIn>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-12">
-              {recentlyViewed.slice(0, 4).map((p, i) => (
-                <ProductCard key={p.id} product={p} index={i} />
-              ))}
-            </div>
-          </div>
         </section>
       )}
-
-      {recentlyViewed.length > 0 && <div className="h-px bg-stone-100" />}
-
-      {/* ── NEWSLETTER ──────────────────────────────────────────────────────── */}
-      <section className="bg-stone-900 py-16 sm:py-24 px-4 sm:px-6">
-        <FadeIn className="max-w-xl mx-auto text-center">
-          <p className="text-[11px] tracking-[0.4em] uppercase text-accent-400 mb-4">
-            Rejoignez-nous
-          </p>
-          <h2 className="text-4xl font-serif font-light text-white mb-3">Restez inspiré(e)</h2>
-          <p className="text-stone-400 text-sm mb-10 leading-relaxed">
-            Recevez en avant-première nos nouvelles collections, offres exclusives et
-            sélections de la semaine.
-          </p>
-          <div className="flex max-w-sm mx-auto rounded-full border border-stone-700 bg-white/5 overflow-hidden backdrop-blur-sm">
-            <input
-              type="email"
-              placeholder="Votre adresse e-mail"
-              className="flex-1 bg-transparent text-white placeholder-stone-500 px-5 py-3 text-sm focus:outline-none transition-colors"
-            />
-            <button className="bg-accent-500 text-white px-6 py-3 text-xs font-medium tracking-[0.15em] uppercase rounded-full m-0.5 hover:bg-accent-600 transition-colors whitespace-nowrap">
-              S'inscrire
-            </button>
-          </div>
-          <p className="text-stone-600 text-[11px] mt-4">
-            Aucun spam. Désabonnement en un clic.
-          </p>
-        </FadeIn>
-      </section>
 
     </div>
   );

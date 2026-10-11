@@ -23,7 +23,6 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
   const isLowStock  = product.stock > 0 && product.stock <= 5;
   const isOutOfStock = product.stock === 0;
   const hasVariants = product.attributes?.length > 0;
-  const isTopSeller = !isOutOfStock && (product.review_count ?? 0) >= 3;
 
   // Second image for hover cross-fade
   const images = product.images ?? [];
@@ -107,11 +106,6 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
 
         {/* Badges */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 pointer-events-none">
-          {isTopSeller && (
-            <span className="rounded-full bg-white/90 text-stone-900 text-[9px] tracking-[0.15em] uppercase px-3 py-1 font-semibold shadow-sm ring-1 ring-stone-900/5">
-              Top vente
-            </span>
-          )}
           {isNew && !isOutOfStock && (
             <span className="rounded-full bg-accent-500 text-white text-[9px] tracking-[0.2em] uppercase px-3 py-1 font-semibold shadow-sm">
               Nouveau

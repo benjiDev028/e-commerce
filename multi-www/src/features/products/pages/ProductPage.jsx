@@ -15,6 +15,7 @@ import WishlistButton from "../../../components/ui/WishlistButton";
 import RatingStars from "../../../components/ui/RatingStars";
 import VariantSelector, { findVariant } from "../components/VariantSelector";
 import { useRecentlyViewedStore } from "../../../store/recentlyViewedStore";
+import ProductRail from "../../../components/ui/ProductRail";
 import { useFlyToCart } from "../../../hooks/useFlyToCart";
 import Seo, { NoIndex } from "../../../components/common/Seo";
 
@@ -63,6 +64,23 @@ export default function ProductPage() {
     queryFn: () => productApi.getById(productId),
     retry: 1,
   });
+
+  // Recommandations : même boutique, puis même catégorie (le produit courant exclu)
+  const { data: shopProducts, isLoading: shopLoading } = useQuery({
+    queryKey: ["product-rail", "shop", product?.tenant_id],
+    queryFn:  () => productApi.getAll({ tenant_id: product.tenant_id, limit: 9 }),
+    enabled:  !!product?.tenant_id,
+    staleTime: 1000 * 60 * 5,
+  });
+  const { data: categoryProducts, isLoading: categoryLoading } = useQuery({
+    queryKey: ["product-rail", "category", product?.category?.id],
+    queryFn:  () => productApi.getAll({ category_id: product.category.id, limit: 13 }),
+    enabled:  !!product?.category?.id,
+    staleTime: 1000 * 60 * 5,
+  });
+  const sameShop = (shopProducts?.data ?? []).filter((p) => p.id !== product?.id).slice(0, 4);
+  const shownIds = new Set([product?.id, ...sameShop.map((p) => p.id)]);
+  const similar  = (categoryProducts?.data ?? []).filter((p) => !shownIds.has(p.id)).slice(0, 4);
 
   // Couleur choisie → la galerie montre ses photos (+ les photos communes)
   const colorAttrName = product?.attributes?.find((a) => a.type === "color")?.name ?? null;
@@ -264,10 +282,12 @@ export default function ProductPage() {
             {product.title}
           </h1>
 
-          {/* Avis */}
-          <div className="mb-4">
-            <RatingStars rating={product.rating ?? 0} count={product.review_count ?? 0} />
-          </div>
+          {/* Avis — affichés seulement s'il y en a (pas d'étoiles vides) */}
+          {product.review_count > 0 && (
+            <div className="mb-4">
+              <RatingStars rating={product.rating ?? 0} count={product.review_count} />
+            </div>
+          )}
 
           {/* Prix + Badge stock */}
           <div className="flex items-center gap-3 mb-3">
@@ -418,8 +438,8 @@ export default function ProductPage() {
             {/* Réassurance */}
             <div className="border border-stone-100 divide-y divide-stone-50 mt-2">
               {[
-                { Icon: Truck,        label: "Livraison a Kinshasa", sub: "Délai estimé 3–5 jours ouvrés" },
-                { Icon: RefreshCw,   label: "Retours gratuits",    sub: "Sous 30 jours, sans question" },
+                { Icon: Truck,        label: "Livraison à Kinshasa",  sub: "Délai estimé 3–5 jours ouvrés" },
+                { Icon: RefreshCw,   label: "Retours sous 30 jours", sub: "Contactez le support pour organiser le retour" },
                 { Icon: ShieldCheck, label: "Paiement sécurisé",   sub: "Vos données sont protégées SSL" },
               ].map(({ Icon, label, sub }) => (
                 <div key={label} className="flex items-center gap-3 px-4 py-3">
@@ -434,6 +454,25 @@ export default function ProductPage() {
           </div>
 
         </div>
+      </div>
+
+      {/* ── Recommandations — la fiche n'est plus un cul-de-sac ── */}
+      <div className="mt-16 sm:mt-24 space-y-16 sm:space-y-20">
+        <ProductRail
+          eyebrow="Même boutique"
+          title={`Plus de ${product.tenant_name}`}
+          products={sameShop}
+          isLoading={shopLoading}
+          link={ROUTES.SHOP({ id: product.tenant_id, name: product.tenant_name })}
+          linkLabel="Voir la boutique"
+        />
+        <ProductRail
+          eyebrow="Dans la même catégorie"
+          title="Vous aimerez aussi"
+          products={similar}
+          isLoading={categoryLoading}
+          link={product.category?.name ? ROUTES.CATEGORY(toSlug(product.category.name)) : undefined}
+        />
       </div>
 
       {/* ── Sticky CTA bar ── */}

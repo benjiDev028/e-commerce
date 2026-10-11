@@ -16,6 +16,8 @@ import { userApi } from "../../../lib/api/user.api";
 import { cartApi } from "../../../lib/api/cart.api";
 import { paymentApi } from "../../../lib/api/payment.api";
 import { ROUTES } from "../../../constants/routes";
+import { useSuggestedProducts } from "../../../hooks/useSuggestedProducts";
+import ProductRail from "../../../components/ui/ProductRail";
 import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
@@ -1012,6 +1014,8 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
   const isPending    = paymentStatus === "PENDING";
   const isFailed     = paymentStatus === "FAILED";
   const isOnDelivery = paymentStatus === "PAY_ON_DELIVERY" || payment?.payment_timing === "PAY_ON_DELIVERY";
+  // Après l'achat : les nouveautés (les produits consultés sont souvent ceux qu'on vient d'acheter)
+  const suggested = useSuggestedProducts({ enabled: !isFailed, preferRecent: false });
 
   if (isFailed) {
     return (
@@ -1166,6 +1170,15 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
           Continuer mes achats
         </Link>
       </div>
+
+      <ProductRail
+        compact
+        className="mt-14 pt-10 border-t border-stone-100 text-left"
+        eyebrow={suggested.eyebrow}
+        title={suggested.title}
+        products={suggested.products}
+        isLoading={suggested.isLoading}
+      />
     </div>
   );
 }
