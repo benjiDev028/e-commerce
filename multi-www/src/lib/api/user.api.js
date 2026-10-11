@@ -22,4 +22,14 @@ export const userApi = {
 
   setDefaultAddress: ({ userId, addressId }) =>
     client.patch(`/v1/addresses/${userId}/${addressId}/default`).then((r) => r.data),
+
+  // Favoris liés au compte
+  addToWishlist: (snapshot) =>
+    client.put(`/v1/users/me/wishlist/${snapshot.id}`, snapshot),
+
+  removeFromWishlist: (productId) =>
+    client.delete(`/v1/users/me/wishlist/${productId}`),
+
+  mergeWishlist: (items) =>
+    client.post("/v1/users/me/wishlist/merge", { items }).then((r) => r.data),
 };

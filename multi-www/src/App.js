@@ -5,6 +5,7 @@ import { router } from './app/router';
 import { useSellerActivation } from './features/onboarding/hooks/useSellerActivation';
 import { authApi } from './lib/api/auth.api';
 import { useAuthStore } from './store/authStore';
+import { useWishlistStore } from './store/wishlistStore';
 
 // Environnement de test (QA) : bandeau permanent, pour ne jamais le confondre avec la prod
 const IS_QA = process.env.REACT_APP_ENV === 'qa';
@@ -30,6 +31,16 @@ function App() {
     const { token, user, setUser } = useAuthStore.getState();
     if (token && !user) authApi.me().then(setUser).catch(() => {});
   }, []);
+
+  // Favoris : fusionnés dans le compte à la connexion, effacés de l'appareil à la déconnexion
+  const userId = useAuthStore((s) => s.user?.id);
+  const token  = useAuthStore((s) => s.token);
+  useEffect(() => {
+    if (userId) useWishlistStore.getState().syncWithAccount().catch(() => {});
+  }, [userId]);
+  useEffect(() => {
+    if (!token && useWishlistStore.getState().synced) useWishlistStore.getState().clear();
+  }, [token]);
 
   useSellerActivation(router.navigate);
   return (

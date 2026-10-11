@@ -443,8 +443,8 @@ export default function HomePage() {
             </p>
             <h2 className="text-4xl font-serif font-light text-white mb-3">Créez votre compte</h2>
             <p className="text-stone-400 text-sm mb-10 leading-relaxed">
-              Suivez vos commandes et payez plus vite : votre adresse et votre téléphone
-              sont enregistrés une fois pour toutes.
+              Retrouvez vos favoris sur tous vos appareils, suivez vos commandes et payez
+              plus vite : votre adresse et votre téléphone sont enregistrés une fois pour toutes.
             </p>
             <Link
               to={ROUTES.REGISTER}

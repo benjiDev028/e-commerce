@@ -42,7 +42,7 @@ const NAV = [
 ];
 
 const GUARANTEES = [
-  { icon: Truck,        label: "Livraison rapide",     sub: "Partout a kinshasa" },
+  { icon: Truck,        label: "Livraison rapide",     sub: "Partout à Kinshasa" },
   { icon: RefreshCw,    label: "Retours sous 30 jours", sub: "Sans frais cachés" },
   { icon: ShieldCheck,  label: "Paiement sécurisé",    sub: "Chiffrement SSL" },
   { icon: Mail,         label: "Support 7j/7",         sub: "Réponse en 24h" },

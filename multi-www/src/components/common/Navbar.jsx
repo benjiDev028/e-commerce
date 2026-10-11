@@ -14,8 +14,9 @@ import SearchSuggestions from "./SearchSuggestions";
 import { NavbarBrand } from "./Brand";
 
 const ANNOUNCEMENTS = [
-  "Livraison gratuite dès 75\u00a0$",
-  "Retours gratuits sous 30\u00a0jours",
+  "Livraison à Kinshasa",
+  "Retours sous 30\u00a0jours",
+  "Paiement Mobile Money ou à la livraison",
   "Boutiques indépendantes soigneusement sélectionnées",
 ];
 

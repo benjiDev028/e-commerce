@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { Search, ArrowRight, ChevronRight } from "lucide-react";
-import { productApi } from "../lib/api/product.api";
+import { useProductListing } from "../hooks/useProductListing";
+import { SortSelect, LoadMoreButton } from "../components/ui/ListingControls";
 import ProductCard from "../components/ui/ProductCard";
 import { ROUTES } from "../constants/routes";
 import Seo from "../components/common/Seo";
@@ -21,14 +21,8 @@ export default function SearchPage() {
   const [searchParams] = useSearchParams();
   const q = searchParams.get("q")?.trim() ?? "";
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["search", q],
-    queryFn:  () => productApi.getAll({ q, limit: 24 }),
-    enabled:  q.length > 0,
-    staleTime: 1000 * 60 * 2,
-  });
-
-  const products = data?.data ?? [];
+  const listing = useProductListing({ q }, { enabled: q.length > 0 });
+  const { products, total, isLoading } = listing;
 
 
   return (
@@ -63,8 +57,8 @@ export default function SearchPage() {
         </h1>
         {!isLoading && q && (
           <p className="text-sm text-stone-400 mt-2">
-            {products.length > 0
-              ? `${products.length} résultat${products.length > 1 ? "s" : ""}`
+            {total > 0
+              ? `${total} résultat${total > 1 ? "s" : ""}`
               : "Aucun résultat"}
           </p>
         )}
@@ -105,11 +99,23 @@ export default function SearchPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-12">
-            {products.map((p, i) => (
-              <ProductCard key={p.id} product={p} index={i} animate={false} />
-            ))}
-          </div>
+          <>
+            <div className="flex justify-end mb-6 sm:mb-8">
+              <SortSelect value={listing.sort} onChange={listing.setSort} />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-12">
+              {products.map((p, i) => (
+                <ProductCard key={p.id} product={p} index={i} animate={false} />
+              ))}
+            </div>
+            <LoadMoreButton
+              shown={products.length}
+              total={total}
+              hasMore={listing.hasMore}
+              isLoading={listing.isLoadingMore}
+              onClick={listing.loadMore}
+            />
+          </>
         )}
       </div>
     </div>
