@@ -6,11 +6,15 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.db.database import get_db
+from app.db.models.order import Order
+from app.db.models.order_item import OrderItem
+from app.enums.order_status import OrderStatus
 from app.services.order_service import OrderService
 
 router = APIRouter(prefix="/internal", tags=["internal"], include_in_schema=False)
@@ -74,3 +78,32 @@ def _delivered_at(order) -> datetime | None:
     if dates:
         return max(dates)
     return order.updated_at if order.status == "DELIVERED" else None
+
+
+class DeliveredPurchase(BaseModel):
+    """Achat livré : condition pour laisser un avis sur le produit."""
+    purchased: bool
+    order_id: str | None = None
+
+
+@router.get("/purchases/delivered", response_model=DeliveredPurchase)
+async def get_delivered_purchase(
+    user_id: UUID,
+    product_id: UUID,
+    _: None = Depends(require_internal_key),
+    db: AsyncSession = Depends(get_db),
+) -> DeliveredPurchase:
+    """Appelé par catalog-service avant d'enregistrer un avis client."""
+    stmt = (
+        select(Order.id)
+        .join(OrderItem, OrderItem.order_id == Order.id)
+        .where(
+            Order.user_id == str(user_id),
+            Order.status == OrderStatus.DELIVERED.value,
+            OrderItem.product_id == str(product_id),
+        )
+        .order_by(Order.created_at.desc())
+        .limit(1)
+    )
+    order_id = (await db.execute(stmt)).scalar_one_or_none()
+    return DeliveredPurchase(purchased=order_id is not None, order_id=order_id)

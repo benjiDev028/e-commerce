@@ -122,6 +122,8 @@ def _order_variables(order: Order) -> dict:
         "tenant_name": order.tenant_name_snapshot,
         "status": order.status,
         "status_label": _status_label(order.status),
+        # Commande livrée d'un client connecté : invitation à laisser un avis
+        "can_review": order.status == "DELIVERED" and bool(order.user_id),
         "total": _money(order.total),
         "subtotal": _money(order.subtotal),
         "delivery_fee": _money(order.delivery_fee),
