@@ -1,7 +1,10 @@
+import { useEffect } from 'react';
 import { RouterProvider } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { router } from './app/router';
 import { useSellerActivation } from './features/onboarding/hooks/useSellerActivation';
+import { authApi } from './lib/api/auth.api';
+import { useAuthStore } from './store/authStore';
 
 // Environnement de test (QA) : bandeau permanent, pour ne jamais le confondre avec la prod
 const IS_QA = process.env.REACT_APP_ENV === 'qa';
@@ -21,6 +24,13 @@ function QaBanner() {
 }
 
 function App() {
+  // Profil chargé dès l'ouverture, quelle que soit la page (candidature, paiement…) :
+  // sinon les pages hors AppLayout ne connaissent ni le rôle ni le téléphone du compte
+  useEffect(() => {
+    const { token, user, setUser } = useAuthStore.getState();
+    if (token && !user) authApi.me().then(setUser).catch(() => {});
+  }, []);
+
   useSellerActivation(router.navigate);
   return (
     <>

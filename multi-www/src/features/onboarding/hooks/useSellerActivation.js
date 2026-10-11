@@ -25,6 +25,7 @@ export function useSellerActivation(navigate) {
     enabled: isCustomer,
     retry: false,
     meta: { silentError: true },
+    staleTime: 0,                 // retour sur l'onglet = vérification immédiate
     refetchOnWindowFocus: true,
     refetchInterval: (q) => (latest(q.state.data)?.status === "pending" ? 60_000 : false),
   });
