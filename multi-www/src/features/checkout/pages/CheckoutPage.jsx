@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import {
   Package, CheckCircle, ShoppingBag,
   CreditCard, Smartphone, Shield, XCircle, Mail,
-  ArrowRight, Zap, Truck,
+  ArrowRight, Zap, Truck, Loader2,
 } from "lucide-react";
 import Stepper from "../../../components/ui/Stepper";
 import { savePendingCardPayments } from "../pendingCardPayments";
@@ -241,9 +241,13 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
 
 // ─── Inline address form (utilisateur connecté sans adresse) ─────────────────
 
-function InlineAddressForm({ onSelect, onNext }) {
+// Client connecté sans adresse : la première saisie est enregistrée dans son compte
+// (adresse par défaut) pour ne plus la retaper aux commandes suivantes.
+function InlineAddressForm({ userId, onSelect, onNext }) {
+  const queryClient = useQueryClient();
   const [info, setInfo]     = useState({ street: "", city: "", postal_code: "", province: "" });
   const [touched, setTouched] = useState({});
+  const [saving, setSaving] = useState(false);
 
   const errors = {
     street: !info.street.trim() ? "Adresse requise" : null,
@@ -253,12 +257,25 @@ function InlineAddressForm({ onSelect, onNext }) {
 
   const touch = (key) => setTouched((t) => ({ ...t, [key]: true }));
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setTouched({ street: true, city: true });
-    if (isValid) {
-      onSelect({ street: info.street, city: info.city, postal_code: info.postal_code, province: info.province });
-      onNext();
+    if (!isValid) return;
+    const entered = { street: info.street, city: info.city, postal_code: info.postal_code, province: info.province };
+    setSaving(true);
+    try {
+      const saved = await userApi.createAddress({
+        userId,
+        data: { ...entered, label: "Domicile", country_code: "CD", is_default: true },
+      });
+      queryClient.invalidateQueries({ queryKey: ["addresses", userId] });
+      onSelect(saved);
+    } catch {
+      // L'enregistrement est un confort : la commande continue avec l'adresse saisie
+      onSelect(entered);
+    } finally {
+      setSaving(false);
     }
+    onNext();
   };
 
   return (
@@ -338,8 +355,10 @@ function InlineAddressForm({ onSelect, onNext }) {
       <div className="flex items-center gap-3 pt-2">
         <button
           onClick={handleSubmit}
-          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors flex items-center gap-1.5"
+          disabled={saving}
+          className="bg-stone-900 text-white text-xs px-6 py-3 font-medium tracking-[0.12em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-60 flex items-center gap-1.5"
         >
+          {saving ? <Loader2 size={12} className="animate-spin" /> : null}
           Continuer <ArrowRight size={12} strokeWidth={2.5} />
         </button>
         <Link to={ROUTES.ACCOUNT_ADDRESSES} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
@@ -358,6 +377,13 @@ function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, o
     queryFn: () => userApi.getAddresses(userId),
     enabled: !!userId && !isGuest,
   });
+
+  // Adresse par défaut (sinon la première) déjà cochée : un clic sur « Continuer » suffit
+  useEffect(() => {
+    if (!isGuest && !selected && addresses.length) {
+      onSelect(addresses.find((a) => a.is_default) ?? addresses[0]);
+    }
+  }, [addresses, isGuest, selected, onSelect]);
 
   if (isGuest) {
     return (
@@ -391,9 +417,9 @@ function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, o
       <div className="space-y-4">
         <h2 className="text-sm font-medium text-stone-900">Adresse de livraison</h2>
         <p className="text-[11px] text-stone-400">
-          Aucune adresse enregistrée. Saisissez votre adresse ci-dessous.
+          Saisissez votre adresse : elle sera enregistrée dans votre compte pour vos prochaines commandes.
         </p>
-        <InlineAddressForm onSelect={onSelect} onNext={onNext} />
+        <InlineAddressForm userId={userId} onSelect={onSelect} onNext={onNext} />
       </div>
     );
   }
