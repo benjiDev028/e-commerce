@@ -21,7 +21,7 @@ from app.core.storage.image_type import detect_image_ext
 logger = get_logger("local_storage")
 
 _MAX_SIZE = 15 * 1024 * 1024  # 15 Mo à l'envoi (photos de téléphone) ; stocké bien plus léger
-_ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
+_ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp", "image/avif"}  # tout est converti en WebP
 _MAX_PIXELS = 40_000_000       # au-delà : refusé (protection « bombe de décompression »)
 MAIN_SIZE, THUMB_SIZE = 1600, 400
 THUMB_SUFFIX = f"-{THUMB_SIZE}.webp"
@@ -61,7 +61,7 @@ async def save_upload(file: UploadFile, product_id: str) -> str:
     if file.content_type not in _ALLOWED_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Type non supporté : {file.content_type}. Acceptés : jpg, png, webp",
+            detail=f"Type non supporté : {file.content_type}. Acceptés : jpg, png, webp, avif",
         )
 
     content = await file.read()
@@ -75,7 +75,7 @@ async def save_upload(file: UploadFile, product_id: str) -> str:
     if detect_image_ext(content) is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Fichier invalide : seules les images jpg, png, webp sont acceptées",
+            detail="Fichier invalide : seules les images jpg, png, webp, avif sont acceptées",
         )
     main, thumb = await asyncio.to_thread(optimize_image, content)   # calcul lourd hors de la boucle
     name = str(uuid_lib.uuid4())

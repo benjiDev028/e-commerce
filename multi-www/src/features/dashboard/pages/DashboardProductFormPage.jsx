@@ -54,6 +54,8 @@ function Field({ label, id, error, hint, required, children }) {
 
 // Zone d'upload — upload direct vers le backend (local storage → S3 en prod)
 const MAX_IMAGES = 12;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
 // Menu « Photo de : Commune / Bleu / Rose… » sous chaque photo
 function OptionSelect({ value, options, onChange }) {
@@ -85,9 +87,23 @@ function ImageZone({ existingImages = [], onDeleteExisting, onFilesChange, color
   const handleFiles = (files) => {
     const slots = MAX_IMAGES - previews.length - existingImages.length;
     if (slots <= 0) return;
-    const valid = Array.from(files)
-      .filter((f) => ["image/jpeg", "image/png", "image/webp"].includes(f.type))
-      .slice(0, slots);
+    const all = Array.from(files);
+    // Refus toujours expliqué : un fichier écarté en silence passe pour un bug
+    const badType = all.filter((f) => !IMAGE_TYPES.includes(f.type));
+    const tooBig = all.filter((f) => IMAGE_TYPES.includes(f.type) && f.size > MAX_IMAGE_BYTES);
+    if (badType.length) {
+      toast.error(`Format non pris en charge : ${badType.map((f) => f.name).join(", ")}`, {
+        description: "Formats acceptés : JPG, PNG, WEBP, AVIF.",
+      });
+    }
+    if (tooBig.length) {
+      toast.error(`Image trop lourde : ${tooBig.map((f) => f.name).join(", ")}`, { description: "15 Mo maximum par photo." });
+    }
+    const accepted = all.filter((f) => IMAGE_TYPES.includes(f.type) && f.size <= MAX_IMAGE_BYTES);
+    if (accepted.length > slots) {
+      toast.error(`${MAX_IMAGES} photos maximum : ${accepted.length - slots} photo(s) non ajoutée(s).`);
+    }
+    const valid = accepted.slice(0, slots);
 
     valid.forEach((file) => {
       const reader = new FileReader();
@@ -140,12 +156,12 @@ function ImageZone({ existingImages = [], onDeleteExisting, onFilesChange, color
             Déposez vos images ici ou <span className="underline">cliquez</span>
           </p>
           <p className="text-xs text-stone-400 mt-1">
-            JPG, PNG, WEBP · Max 15 Mo · {left} emplacement{left > 1 ? "s" : ""} restant{left > 1 ? "s" : ""}
+            JPG, PNG, WEBP, AVIF · Max 15 Mo · {left} emplacement{left > 1 ? "s" : ""} restant{left > 1 ? "s" : ""}
           </p>
           <input
             ref={inputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={IMAGE_TYPES.join(",")}
             multiple
             className="hidden"
             onChange={(e) => handleFiles(e.target.files)}
@@ -384,8 +400,9 @@ export default function DashboardProductFormPage() {
       queryClient.invalidateQueries({ queryKey: ["shop-products"] });
       navigate(ROUTES.DASHBOARD_PRODUCTS);
     },
-    onError: () => {
-      toast.error("Erreur lors de l'upload des images");
+    onError: (err) => {
+      const detail = err.response?.data?.detail;
+      toast.error("Erreur lors de l'envoi des images", { description: typeof detail === "string" ? detail : undefined });
       navigate(ROUTES.DASHBOARD_PRODUCTS);
     },
   });
