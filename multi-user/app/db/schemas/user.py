@@ -6,7 +6,7 @@ from datetime import datetime
 from enum import Enum
 import uuid
 
-from app.core.identity import normalize_drc_mobile, title_name
+from app.core.identity import normalize_phone, title_name
 
 
 # Longueur libre pour l'utilisateur ; plafond large contre les requêtes abusives
@@ -79,7 +79,7 @@ class UserCreate(BaseModel):
     @field_validator("phone_number", mode="before")
     @classmethod
     def validate_phone(cls, v):
-        return normalize_drc_mobile(v)
+        return normalize_phone(v)
 
 
 # -------------------------
@@ -98,7 +98,7 @@ class UserSelfUpdate(BaseModel):
     @field_validator("phone_number", mode="before")
     @classmethod
     def validate_phone(cls, v):
-        return normalize_drc_mobile(v)
+        return normalize_phone(v)
 
 
 # -------------------------
@@ -119,7 +119,7 @@ class UserAdminUpdate(BaseModel):
     @field_validator("phone_number", mode="before")
     @classmethod
     def validate_phone(cls, v):
-        return normalize_drc_mobile(v)
+        return normalize_phone(v)
 
 
 # -------------------------

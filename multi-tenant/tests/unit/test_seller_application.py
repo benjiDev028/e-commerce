@@ -260,9 +260,9 @@ async def test_reject_purges_documents(private_dir):
     svc.users.promote_to_owner.assert_not_awaited()
 
 
-# ─── Téléphone de contact : mobile RDC ───────────────────────────────────────
+# ─── Téléphone de contact : mobile RDC ou international ───────────────────────
 
-def test_application_phone_normalized_to_drc_mobile():
+def test_application_phone_normalized():
     import pytest
     from pydantic import ValidationError
     from app.db.schemas.shop_application import ShopApplicationCreate
@@ -271,5 +271,6 @@ def test_application_phone_normalized_to_drc_mobile():
             "motivation": "x" * 40, "id_document_type": "national_id"}
     assert ShopApplicationCreate(**base, phone="0991234567").phone == "+243991234567"
     assert ShopApplicationCreate(**base).phone is None
+    assert ShopApplicationCreate(**base, phone="+33 6 12 34 56 78").phone == "+33612345678"
     with pytest.raises(ValidationError):
-        ShopApplicationCreate(**base, phone="+33612345678")
+        ShopApplicationCreate(**base, phone="0612345678")   # national non RDC, sans indicatif

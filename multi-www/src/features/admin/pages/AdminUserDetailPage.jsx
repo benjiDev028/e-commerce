@@ -10,9 +10,9 @@ import { adminUserApi, adminTenantApi, adminOrderApi } from "../../../lib/api/ad
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
-import DrcPhoneInput from "../../../components/ui/DrcPhoneInput";
+import PhoneInput from "../../../components/ui/PhoneInput";
 import { authErrorMessage } from "../../../utils/authErrors";
-import { DRC_PHONE_ERROR, formatInPlace, isValidDrcMobile, normalizeDrcMobile, titleName, titleNameLive } from "../../../utils/identity";
+import { PHONE_ERROR, formatInPlace, isValidPhone, normalizePhone, titleName, titleNameLive } from "../../../utils/identity";
 
 const ROLE_STYLE   = { admin: "bg-red-50 text-red-700", owner: "bg-indigo-50 text-indigo-700", customer: "bg-stone-100 text-stone-600" };
 const ROLE_LABEL   = { admin: "Admin", owner: "Vendeur", customer: "Client" };
@@ -73,7 +73,7 @@ function EditForm({ user, onSave, onCancel, isSaving }) {
   });
 
   const setName = (k) => (e) => { const v = formatInPlace(e, titleNameLive); setForm((f) => ({ ...f, [k]: v })); };
-  const phoneInvalid = !!form.phone_number && !isValidDrcMobile(form.phone_number);
+  const phoneInvalid = !!form.phone_number && !isValidPhone(form.phone_number);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -81,7 +81,7 @@ function EditForm({ user, onSave, onCancel, isSaving }) {
     onSave({
       first_name:   titleName(form.first_name)   || null,
       last_name:    titleName(form.last_name)    || null,
-      phone_number: normalizeDrcMobile(form.phone_number),
+      phone_number: normalizePhone(form.phone_number),
     });
   };
 
@@ -115,13 +115,13 @@ function EditForm({ user, onSave, onCancel, isSaving }) {
         </div>
         <div className="sm:col-span-2">
           <label className="block text-xs font-medium text-stone-600 mb-1">Téléphone</label>
-          <DrcPhoneInput
+          <PhoneInput
             value={form.phone_number}
             onChange={(v) => setForm((f) => ({ ...f, phone_number: v }))}
             invalid={phoneInvalid}
             showOperator
           />
-          {phoneInvalid && <p className="text-xs text-red-500 mt-1">{DRC_PHONE_ERROR}</p>}
+          {phoneInvalid && <p className="text-xs text-red-500 mt-1">{PHONE_ERROR}</p>}
         </div>
       </div>
 

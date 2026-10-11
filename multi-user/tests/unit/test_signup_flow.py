@@ -22,8 +22,9 @@ def test_drc_mobile_normalized(raw):
     assert UserSelfUpdate(phone_number=raw).phone_number == "+243812345678"
 
 
-@pytest.mark.parametrize("raw", ["081abc5678", "+15145550101", "0712345678", "08123456", "+2438123456789"])
-def test_non_drc_mobile_rejected(raw):
+# Numéros RDC invalides (l'international est couvert par test_phone.py)
+@pytest.mark.parametrize("raw", ["081abc5678", "0712345678", "08123456", "+2438123456789"])
+def test_invalid_drc_mobile_rejected(raw):
     with pytest.raises(ValidationError):
         UserCreate(**BASE, phone_number=raw)
     with pytest.raises(ValidationError):

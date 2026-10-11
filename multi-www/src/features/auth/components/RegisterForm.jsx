@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { motion } from "framer-motion";
@@ -11,7 +11,6 @@ import {
   Loader2,
   Lock,
   Mail,
-  Phone,
   ShieldCheck,
   User,
   Users,
@@ -20,9 +19,10 @@ import { useRegister } from "../hooks/useRegister";
 import { ROUTES } from "../../../constants/routes";
 import PasswordStrength from "../../../components/Passwordstrength";
 import GoogleSignInButton from "./GoogleSignInButton";
+import PhoneInput from "../../../components/ui/PhoneInput";
 import { authErrorMessage } from "../../../utils/authErrors";
 import {
-  DRC_PHONE_ERROR, formatDrcMobile, isValidDrcMobile, liveFormat, normalizeDrcMobile, normalizeEmail, titleName, titleNameLive,
+  PHONE_ERROR, isValidPhone, liveFormat, normalizeEmail, normalizePhone, titleName, titleNameLive,
 } from "../../../utils/identity";
 
 // ─── Validation Schema ────────────────────────────────────────────────────────
@@ -37,8 +37,8 @@ const registerSchema = z
       .string()
       .trim()
       .min(1, "Numéro de téléphone requis")
-      .refine(isValidDrcMobile, DRC_PHONE_ERROR)
-      .transform(normalizeDrcMobile),
+      .refine(isValidPhone, PHONE_ERROR)
+      .transform(normalizePhone),
   })
   .refine((data) => data.password === data.confirm_password, {
     message: "Les mots de passe ne correspondent pas",
@@ -71,16 +71,13 @@ export default function RegisterForm() {
     register,
     handleSubmit,
     watch,
-    setValue,
+    control,
     formState: { errors },
   } = useForm({ resolver: zodResolver(registerSchema) });
 
   // Mise en forme pendant la saisie : « Jean-Paul », e-mail en minuscules
   const nameField = (name) => liveFormat(register(name), titleNameLive);
   const emailField = liveFormat(register("email"), (v) => v.toLowerCase());
-  const phoneField = register("number_phone", {
-    onBlur: (e) => isValidDrcMobile(e.target.value) && setValue("number_phone", formatDrcMobile(e.target.value)),
-  });
 
   const passwordValue = watch("password", "");
 
@@ -133,15 +130,21 @@ export default function RegisterForm() {
       </Field>
 
       {/* Téléphone */}
-      <Field label="Numéro de téléphone" id="number_phone" error={errors.number_phone?.message} icon={Phone}>
-        <input
-          id="number_phone"
-          type="tel"
-          placeholder="0812345678 ou +243 81 234 5678"
-          autoComplete="tel"
-          inputMode="tel"
-          className={`auth-field__input auth-field__input--icon${errors.number_phone ? " auth-field__input--error" : ""}`}
-          {...phoneField}
+      <Field label="Numéro de téléphone" id="number_phone" error={errors.number_phone?.message}>
+        <Controller
+          name="number_phone"
+          control={control}
+          defaultValue=""
+          render={({ field }) => (
+            <PhoneInput
+              id="number_phone"
+              variant="auth"
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              invalid={!!errors.number_phone}
+            />
+          )}
         />
       </Field>
 

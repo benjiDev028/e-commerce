@@ -7,9 +7,9 @@ import { userApi } from "../../../lib/api/user.api";
 import { useAuthStore } from "../../../store/authStore";
 import GoogleLogo from "../../../components/ui/GoogleLogo";
 import { ROUTES } from "../../../constants/routes";
-import DrcPhoneInput from "../../../components/ui/DrcPhoneInput";
+import PhoneInput from "../../../components/ui/PhoneInput";
 import { authErrorMessage } from "../../../utils/authErrors";
-import { DRC_PHONE_ERROR, formatInPlace, isValidDrcMobile, normalizeDrcMobile, titleName, titleNameLive } from "../../../utils/identity";
+import { PHONE_ERROR, formatInPlace, isValidPhone, normalizePhone, titleName, titleNameLive } from "../../../utils/identity";
 
 const ROLE_LABEL = {
   customer: "Client",
@@ -67,14 +67,14 @@ export default function ProfilePage() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (form.phone_number && !isValidDrcMobile(form.phone_number)) {
-      toast.error(DRC_PHONE_ERROR);
+    if (form.phone_number && !isValidPhone(form.phone_number)) {
+      toast.error(PHONE_ERROR);
       return;
     }
     const payload = {
       first_name:   titleName(form.first_name),
       last_name:    titleName(form.last_name),
-      phone_number: normalizeDrcMobile(form.phone_number),
+      phone_number: normalizePhone(form.phone_number),
     };
     updateMut.mutate(payload);
   };
@@ -202,11 +202,11 @@ export default function ProfilePage() {
           <Field label="Téléphone">
             <div className="flex items-center gap-2">
               <Phone size={13} strokeWidth={1.5} className="text-gray-400 shrink-0" />
-              <DrcPhoneInput
+              <PhoneInput
                 className="flex-1 min-w-0"
                 value={form.phone_number}
                 onChange={(v) => setForm((f) => ({ ...f, phone_number: v }))}
-                invalid={!!form.phone_number && !isValidDrcMobile(form.phone_number)}
+                invalid={!!form.phone_number && !isValidPhone(form.phone_number)}
                 disabled={!editing}
               />
             </div>

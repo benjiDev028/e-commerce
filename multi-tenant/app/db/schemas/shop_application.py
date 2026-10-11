@@ -7,7 +7,7 @@ from app.enums.application_status import ApplicationStatus
 from app.enums.business_type import BusinessType
 from app.enums.id_document_type import IdDocumentType
 from app.constants.categories import SHOP_CATEGORIES
-from app.core.identity import normalize_drc_mobile
+from app.core.identity import normalize_phone
 
 
 class ShopApplicationCreate(BaseModel):
@@ -32,7 +32,7 @@ class ShopApplicationCreate(BaseModel):
     @field_validator("phone", mode="before")
     @classmethod
     def validate_phone(cls, v):
-        return normalize_drc_mobile(v)
+        return normalize_phone(v)
 
     @field_validator("categories")
     @classmethod

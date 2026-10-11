@@ -5,7 +5,8 @@ toute modification doit être reportée dans les quatre services.
 
 - noms : « jean-PAUL d'almeida » → « Jean-Paul D'Almeida »
 - e-mail : minuscules, sans espaces autour
-- téléphone : mobile RDC uniquement, enregistré en « +243XXXXXXXXX »
+- téléphone du compte : mobile RDC (« +243XXXXXXXXX ») ou numéro international (« +<indicatif><numéro> »)
+- téléphone de paiement Mobile Money : mobile RDC uniquement
 """
 import re
 
@@ -20,6 +21,7 @@ DRC_MOBILE_PREFIXES = {
 OPERATOR_LABELS = {"mpesa": "M-Pesa (Vodacom)", "airtel": "Airtel Money", "orange": "Orange Money", "africell": "Africell"}
 
 PHONE_ERROR = "Numéro invalide : mobile RDC attendu, ex. 0812345678 ou +243 81 234 5678"
+INTL_PHONE_ERROR = "Numéro invalide : indicatif pays et numéro attendus, ex. +33 6 12 34 56 78"
 
 
 def title_name(value):
@@ -63,6 +65,28 @@ def normalize_drc_mobile(value):
     if national[:2] not in DRC_MOBILE_PREFIXES:
         raise ValueError(PHONE_ERROR)
     return "+243" + national
+
+
+def normalize_phone(value):
+    """Téléphone du compte : RDC (tous formats de normalize_drc_mobile) ou international.
+    « +33 6 12 34 56 78 », « 0033612345678 » → « +33612345678 » (E.164 : 8 à 15 chiffres).
+    Vide → None. Lève ValueError sinon."""
+    if value is None:
+        return None
+    raw = re.sub(r"[\s\-.()/]", "", str(value))
+    if not raw:
+        return None
+    if raw.startswith("+"):
+        digits = raw[1:]
+    elif raw.startswith("00"):
+        digits = raw[2:]
+    else:
+        return normalize_drc_mobile(raw)        # sans indicatif : numéro national RDC
+    if digits.startswith("243"):
+        return normalize_drc_mobile(raw)        # RDC : mêmes règles strictes qu'avant
+    if not digits.isdigit() or digits.startswith("0") or not 8 <= len(digits) <= 15:
+        raise ValueError(INTL_PHONE_ERROR)
+    return "+" + digits
 
 
 def drc_operator(phone):
