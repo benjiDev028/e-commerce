@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ArrowLeft, Package, MapPin, CheckCircle, Clock,
-  Truck, XCircle, Store, AlertCircle,
+  Truck, XCircle, Store, AlertCircle, Star,
 } from "lucide-react";
 import { orderApi } from "../../../lib/api/order.api";
 import { paymentApi } from "../../../lib/api/payment.api";
@@ -12,6 +13,7 @@ import InvoiceButton from "../../../components/ui/InvoiceButton";
 import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
+import ReviewModal from "../../reviews/ReviewModal";
 
 // ─── Statuts ──────────────────────────────────────────────────────────────────
 
@@ -91,6 +93,7 @@ export default function OrderDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [reviewing, setReviewing] = useState(null); // article en cours de notation
 
   const { data: order, isLoading, isError } = useQuery({
     queryKey: ["my-order", id],
@@ -253,6 +256,14 @@ export default function OrderDetailPage() {
                   {formatPrice(item.unit_price_snapshot ?? 0, order.currency ?? "USD")}
                   {" × "}{item.qty ?? 1}
                 </p>
+                {order.status === "DELIVERED" && item.product_id && (
+                  <button
+                    onClick={() => setReviewing({ id: item.product_id, title: item.title_snapshot })}
+                    className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-accent-600 hover:text-accent-700"
+                  >
+                    <Star size={12} strokeWidth={1.8} /> Donner mon avis
+                  </button>
+                )}
               </div>
               <p className="text-sm font-medium text-stone-900 shrink-0">
                 {formatPrice(item.line_total ?? (item.unit_price_snapshot ?? 0) * (item.qty ?? 1), order.currency ?? "USD")}
@@ -338,6 +349,7 @@ export default function OrderDetailPage() {
           </button>
         </div>
       )}
+      {reviewing && <ReviewModal product={reviewing} onClose={() => setReviewing(null)} />}
     </div>
   );
 }

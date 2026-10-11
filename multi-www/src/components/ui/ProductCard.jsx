@@ -177,7 +177,7 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
           </p>
         )}
         {product.review_count > 0 && (
-          <RatingStars rating={product.rating ?? 0} count={product.review_count} className="pt-0.5" />
+          <RatingStars rating={Number(product.rating ?? 0)} count={product.review_count} className="pt-0.5" />
         )}
         <p className="text-sm font-semibold text-stone-900 pt-1.5 tracking-wide">
           {formatPrice(product.price, product.currency)}

@@ -37,6 +37,7 @@ const PaymentReturnPage = lazy(() => import("../features/checkout/pages/PaymentR
 const OrdersPage = lazy(() => import("../features/orders/pages/OrdersPage"));
 const OrderDetailPage = lazy(() => import("../features/orders/pages/OrderDetailPage"));
 const GuestOrderTrackingPage = lazy(() => import("../features/orders/pages/GuestOrderTrackingPage"));
+const UnsubscribePage = lazy(() => import("../pages/UnsubscribePage"));
 const ProfilePage = lazy(() => import("../features/account/pages/ProfilePage"));
 const AddressesPage = lazy(() => import("../features/account/pages/AddressesPage"));
 const CustomerRegisterPage = lazy(() => import("../features/auth/pages/CustomerRegisterPage"));
@@ -249,6 +250,8 @@ export const router = createBrowserRouter([
       { path: "/cart", element: priv(<CartPage />) },
       // Suivi de commande guest (F7) — accessible sans compte
       { path: "/orders/track", element: priv(page(<GuestOrderTrackingPage />)) },
+      // Désinscription des relances (lien signé des emails) — sans compte
+      { path: "/unsubscribe", element: priv(page(<UnsubscribePage />)) },
       // Retour de MaishaPay après paiement carte — client connecté ou invité
       { path: "/paiement/retour/:paymentId", element: priv(page(<PaymentReturnPage />)) },
       {

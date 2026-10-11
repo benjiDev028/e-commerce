@@ -23,6 +23,10 @@ export const userApi = {
   setDefaultAddress: ({ userId, addressId }) =>
     client.patch(`/v1/addresses/${userId}/${addressId}/default`).then((r) => r.data),
 
+  // Désinscription des relances email (lien signé, sans connexion)
+  unsubscribe: ({ uid, token }) =>
+    client.post("/v1/users/unsubscribe", { uid, token }),
+
   // Favoris liés au compte
   addToWishlist: (snapshot) =>
     client.put(`/v1/users/me/wishlist/${snapshot.id}`, snapshot),

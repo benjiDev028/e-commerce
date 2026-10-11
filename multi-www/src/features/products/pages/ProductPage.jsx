@@ -16,6 +16,7 @@ import RatingStars from "../../../components/ui/RatingStars";
 import VariantSelector, { findVariant } from "../components/VariantSelector";
 import { useRecentlyViewedStore } from "../../../store/recentlyViewedStore";
 import ProductRail from "../../../components/ui/ProductRail";
+import ProductReviews from "../../reviews/ProductReviews";
 import { useFlyToCart } from "../../../hooks/useFlyToCart";
 import Seo, { NoIndex } from "../../../components/common/Seo";
 
@@ -284,9 +285,9 @@ export default function ProductPage() {
 
           {/* Avis — affichés seulement s'il y en a (pas d'étoiles vides) */}
           {product.review_count > 0 && (
-            <div className="mb-4">
-              <RatingStars rating={product.rating ?? 0} count={product.review_count} />
-            </div>
+            <a href="#avis" className="mb-4 inline-flex hover:opacity-70 transition-opacity">
+              <RatingStars rating={Number(product.rating ?? 0)} count={product.review_count} />
+            </a>
           )}
 
           {/* Prix + Badge stock */}
@@ -458,6 +459,7 @@ export default function ProductPage() {
 
       {/* ── Recommandations — la fiche n'est plus un cul-de-sac ── */}
       <div className="mt-16 sm:mt-24 space-y-16 sm:space-y-20">
+        <ProductReviews productId={product.id} />
         <ProductRail
           eyebrow="Même boutique"
           title={`Plus de ${product.tenant_name}`}

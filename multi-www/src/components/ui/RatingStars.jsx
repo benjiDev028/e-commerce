@@ -1,7 +1,7 @@
 import { Star } from "lucide-react";
 import { cn } from "../../utils/cn";
 
-export default function RatingStars({ rating = 0, count = 0, className }) {
+export default function RatingStars({ rating = 0, count = 0, showCount = true, className }) {
   const filled = Math.round(rating);
   return (
     <div className={cn("flex items-center gap-1", className)}>
@@ -17,9 +17,11 @@ export default function RatingStars({ rating = 0, count = 0, className }) {
           }
         />
       ))}
-      <span className="text-[11px] text-stone-400 ml-1">
-        {count > 0 ? `${count} avis` : "Aucun avis"}
-      </span>
+      {showCount && (
+        <span className="text-[11px] text-stone-400 ml-1">
+          {count > 0 ? `${count} avis` : "Aucun avis"}
+        </span>
+      )}
     </div>
   );
 }

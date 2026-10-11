@@ -65,6 +65,17 @@ export default function ProfilePage() {
     },
   });
 
+  // Relances (panier abandonné, alertes favoris) : enregistré dès le clic
+  const marketingMut = useMutation({
+    mutationFn: (enabled) => userApi.updateProfile({ marketing_emails: enabled }),
+    onSuccess: (updated) => {
+      qc.setQueryData(["profile"], updated);
+      setUser(updated);
+      toast.success(updated.marketing_emails ? "Rappels activés" : "Rappels désactivés");
+    },
+    onError: () => toast.error("Impossible d'enregistrer votre choix"),
+  });
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (form.phone_number && !isValidPhone(form.phone_number)) {
@@ -233,6 +244,24 @@ export default function ProfilePage() {
           </div>
         )}
       </form>
+
+      <div className="mt-6 border border-gray-100 rounded-xl p-5">
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-stone-900"
+            checked={profile?.marketing_emails ?? true}
+            disabled={marketingMut.isPending || !profile}
+            onChange={(e) => marketingMut.mutate(e.target.checked)}
+          />
+          <span>
+            <span className="block text-sm font-medium text-gray-900">Rappels et alertes par email</span>
+            <span className="block text-xs text-gray-500 mt-0.5">
+              Panier oublié, baisse de prix ou retour en stock d'un favori. Au plus un email d'alerte par jour.
+            </span>
+          </span>
+        </label>
+      </div>
     </div>
   );
 }
