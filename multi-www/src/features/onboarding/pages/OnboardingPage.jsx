@@ -11,8 +11,8 @@ import { ROUTES } from "../../../constants/routes";
 import { SHOP_CATEGORIES } from "../../../constants/shopCategories";
 import { cn } from "../../../utils/cn";
 import { OnboardingBrand } from "../../../components/common/Brand";
-import DrcPhoneInput from "../../../components/ui/DrcPhoneInput";
-import { DRC_PHONE_ERROR, formatDrcMobile, isValidDrcMobile, normalizeDrcMobile } from "../../../utils/identity";
+import PhoneInput from "../../../components/ui/PhoneInput";
+import { PHONE_ERROR, formatPhone, isValidPhone, normalizePhone } from "../../../utils/identity";
 
 const STEPS = ["Infos", "Catégories", "Business", "Récapitulatif"];
 
@@ -256,7 +256,7 @@ function Step2({ data, onChange, onNext, onBack }) {
 
 // ─── Étape 3 : Business ──────────────────────────────────────────────────────
 
-function Step3({ data, onChange, onNext, onBack }) {
+function Step3({ data, onChange, onNext, onBack, accountPhone }) {
   const [errors, setErrors] = useState({});
 
   const validate = () => {
@@ -264,7 +264,7 @@ function Step3({ data, onChange, onNext, onBack }) {
     if (!data.business_type) e.business_type = "Sélectionnez un type";
     if (!data.motivation?.trim()) e.motivation = "La motivation est requise";
     else if (data.motivation.trim().length < 30) e.motivation = "Au moins 30 caractères";
-    if (data.phone && !isValidDrcMobile(data.phone)) e.phone = DRC_PHONE_ERROR;
+    if (!accountPhone && data.phone && !isValidPhone(data.phone)) e.phone = PHONE_ERROR;
     if (data.website && !/^https?:\/\//i.test(data.website)) {
       e.website = "URL invalide (commencer par http:// ou https://)";
     }
@@ -389,15 +389,18 @@ function Step3({ data, onChange, onNext, onBack }) {
         )}
       </div>
 
-      <Field label="Téléphone" id="phone" error={errors.phone} hint="Optionnel — mobile RDC">
-        <DrcPhoneInput
-          id="phone"
-          value={data.phone ?? ""}
-          onChange={(v) => onChange("phone", v)}
-          invalid={!!errors.phone}
-          inputClassName="py-3"
-        />
-      </Field>
+      {/* Téléphone déjà dans le compte : pas redemandé */}
+      {!accountPhone && (
+        <Field label="Téléphone" id="phone" error={errors.phone} hint="Optionnel">
+          <PhoneInput
+            id="phone"
+            value={data.phone ?? ""}
+            onChange={(v) => onChange("phone", v)}
+            invalid={!!errors.phone}
+            inputClassName="py-3"
+          />
+        </Field>
+      )}
 
       <Field label="Site web" id="website" error={errors.website} hint="Optionnel">
         <input
@@ -476,7 +479,7 @@ function Step4({ data, onBack, onSubmit, isPending, submitError }) {
             {data.phone && (
               <div>
                 <p className="text-[10px] tracking-[0.2em] uppercase text-stone-400 mb-0.5">Téléphone</p>
-                <p className="text-sm text-stone-700">{formatDrcMobile(data.phone)}</p>
+                <p className="text-sm text-stone-700">{formatPhone(data.phone)}</p>
               </div>
             )}
             {data.website && (
@@ -587,7 +590,7 @@ export default function OnboardingPage() {
       categories: formData.categories,
       business_type: formData.business_type,
       motivation: formData.motivation.trim(),
-      phone: normalizeDrcMobile(formData.phone),
+      phone: normalizePhone(user?.phone_number || formData.phone),
       website: formData.website?.trim() || null,
       id_document_type: formData.id_document_type,
       rccm_number: formData.business_type === "company" ? formData.rccm_number.trim() : null,
@@ -787,11 +790,11 @@ export default function OnboardingPage() {
                 <Step2 data={formData} onChange={onChange} onNext={() => setStep(2)} onBack={() => setStep(0)} />
               )}
               {step === 2 && (
-                <Step3 data={formData} onChange={onChange} onNext={() => setStep(3)} onBack={() => setStep(1)} />
+                <Step3 data={formData} onChange={onChange} onNext={() => setStep(3)} onBack={() => setStep(1)} accountPhone={user?.phone_number} />
               )}
               {step === 3 && (
                 <Step4
-                  data={formData}
+                  data={{ ...formData, phone: user?.phone_number || formData.phone }}
                   onBack={() => setStep(2)}
                   onSubmit={handleSubmit}
                   isPending={isPending}
