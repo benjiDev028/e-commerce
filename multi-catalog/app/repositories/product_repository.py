@@ -22,6 +22,7 @@ _SORT_MAP = {
     "price_asc": asc(Product.price),
     "price_desc": desc(Product.price),
     "newest": desc(Product.created_at),
+    "popular": desc(Product.sold_count),
 }
 
 
@@ -120,6 +121,7 @@ class ProductRepository:
                     Product.price,
                     Product.currency,
                     Product.stock,
+                    Product.sold_count,
                     Product.status,
                     Product.attributes,
                     Product.created_at,
@@ -423,11 +425,11 @@ class ProductRepository:
                             raise ValueError(
                                 f"Stock insuffisant pour la variante {variant_id}"
                             )
-                        # Synchronise le stock agrégé du produit parent
+                        # Synchronise le stock agrégé du produit parent (+ compteur de ventes)
                         await self.db.execute(
                             update(Product)
                             .where(Product.id == item["product_id"])
-                            .values(stock=Product.stock - qty)
+                            .values(stock=Product.stock - qty, sold_count=Product.sold_count + qty)
                             .execution_options(synchronize_session="fetch")
                         )
                     else:
@@ -435,7 +437,7 @@ class ProductRepository:
                             update(Product)
                             .where(Product.id == item["product_id"])
                             .where(Product.stock >= qty)
-                            .values(stock=Product.stock - qty)
+                            .values(stock=Product.stock - qty, sold_count=Product.sold_count + qty)
                             .execution_options(synchronize_session="fetch")
                         )
                         result = await self.db.execute(stmt)
@@ -455,12 +457,19 @@ class ProductRepository:
     async def restore_stock_batch(self, items: list[dict]) -> None:
         """Réincrémente le stock après annulation de commande.
         items: list of {product_id: UUID, qty: int, variant_id?: UUID}
+        Le compteur de ventes est décrémenté même si la variante a été retirée.
         """
         try:
             async with self.db.begin_nested():
                 for item in items:
                     qty = item["qty"]
                     variant_id = item.get("variant_id")
+                    await self.db.execute(
+                        update(Product)
+                        .where(Product.id == item["product_id"])
+                        .values(sold_count=func.greatest(Product.sold_count - qty, 0))
+                        .execution_options(synchronize_session="fetch")
+                    )
                     if variant_id:
                         # Restaure la variante (si elle est toujours proposée)
                         restored = await self.db.execute(
@@ -686,6 +695,7 @@ class ProductRepository:
                     Product.price,
                     Product.currency,
                     Product.stock,
+                    Product.sold_count,
                     Product.attributes,
                     Product.created_at,
                     Category.name.label("category_name"),
@@ -698,7 +708,7 @@ class ProductRepository:
                     and_(pi.product_id == Product.id, pi.sort_order == 1),
                 )
                 .where(*conditions)
-                .order_by(order_col)
+                .order_by(order_col, desc(Product.created_at), Product.id)
                 .limit(limit)
                 .offset((page - 1) * limit)
             )

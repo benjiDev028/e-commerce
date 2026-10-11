@@ -154,6 +154,7 @@ class ProductDetail(BaseModel):
     variants: list[ProductVariantRead] = []
     # Guide des tailles de la catégorie (ou de sa catégorie parente)
     size_guide: Optional[dict] = None
+    sold_count: int = 0
     created_at: datetime
 
 
@@ -240,6 +241,7 @@ class ProductListItem(BaseModel):
     main_image: Optional[str] = None
     attributes: list[Any] = []
     min_variant_price: Optional[Decimal] = None
+    sold_count: int = 0
 
 
 class ProductListResponse(BaseModel):

@@ -16,6 +16,7 @@ class Product(Base):
     __table_args__ = (
         CheckConstraint("stock >= 0", name="ck_products_stock_positive"),
         Index("ix_products_category_status_tenant", "category_id", "status", "tenant_id"),
+        Index("ix_products_sold_count", "sold_count"),
     )
 
     id = Column(
@@ -57,6 +58,13 @@ class Product(Base):
     )
 
     stock = Column(
+        Integer,
+        nullable=False,
+        server_default=text("0"),
+    )
+
+    # Unités commandées (commandes non annulées) — tri « Populaires », badge « Top vente »
+    sold_count = Column(
         Integer,
         nullable=False,
         server_default=text("0"),
