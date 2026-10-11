@@ -45,6 +45,16 @@ class Settings(BaseSettings):
     NOTIFICATION_API_KEY: str = ""
 
     # ----------------------
+    # Relances email (panier abandonné, alertes favoris)
+    # ----------------------
+    CART_SERVICE_URL: str = "http://multi_cart_api:9003"
+    CATALOG_SERVICE_URL: str = "http://multi_catalog_api:9002"
+    # Secret partagé des endpoints /internal des autres services
+    INTERNAL_API_KEY: str = ""
+    ENGAGEMENT_JOBS_ENABLED: bool = True
+    ENGAGEMENT_INTERVAL_MINUTES: int = 60
+
+    # ----------------------
     # Redis
     # ----------------------
     REDIS_URL: Optional[str] = None

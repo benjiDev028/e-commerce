@@ -35,6 +35,7 @@ class UserRead(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
     phone_number: Optional[str] = None
+    marketing_emails: bool = True
 
     created_at: datetime
     updated_at: datetime
@@ -89,6 +90,7 @@ class UserSelfUpdate(BaseModel):
     first_name: Optional[str] = Field(default=None, max_length=50)
     last_name: Optional[str] = Field(default=None, max_length=50)
     phone_number: Optional[str] = Field(default=None, max_length=20)
+    marketing_emails: Optional[bool] = None
 
     @field_validator("first_name", "last_name", mode="before")
     @classmethod

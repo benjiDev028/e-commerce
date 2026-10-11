@@ -3,7 +3,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 from typing import Dict, Any
 
+from pydantic import BaseModel, Field
+
 from app.core.rate_limit import limiter
+from app.core.unsubscribe import is_valid_unsubscribe_token
 
 from app.db.database import get_db
 from app.db.schemas.user import MeRead, UserCreate, UserListResponse, UserRead, UserSelfUpdate, UserChangePassword
@@ -111,3 +114,20 @@ async def admin_panel(
     logger.debug(f"Admin fetched {result['total']} users page={page}")
 
     return result
+
+class UnsubscribeRequest(BaseModel):
+    uid: UUID
+    token: str = Field(min_length=1, max_length=64)
+
+
+@router.post("/unsubscribe", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("10/minute")
+async def unsubscribe_marketing(
+    request: Request,
+    data: UnsubscribeRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Désinscription des relances en 1 clic (lien signé reçu par email, sans connexion)."""
+    if not is_valid_unsubscribe_token(data.uid, data.token):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Lien de désinscription invalide")
+    await UserService(db).set_marketing_emails(data.uid, False)

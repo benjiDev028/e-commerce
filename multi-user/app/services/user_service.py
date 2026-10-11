@@ -172,8 +172,18 @@ class UserService:
             user.last_name = data.last_name
         if data.phone_number is not None:
             user.phone_number = data.phone_number
+        if data.marketing_emails is not None:
+            user.marketing_emails = data.marketing_emails
         logger.info(f"Self update user_id={user_id}")
         return await self.repo.update(user)
+
+    async def set_marketing_emails(self, user_id: UUID, enabled: bool) -> None:
+        """Consentement aux relances (désinscription par lien : utilisateur inconnu ignoré)."""
+        user = await self.repo.get_by_id(user_id)
+        if user and user.marketing_emails != enabled:
+            user.marketing_emails = enabled
+            await self.repo.update(user)
+            logger.info(f"marketing_emails={enabled} user_id={user_id}")
 
     async def update_user_info(self, user_id: UUID, data: UserAdminUpdate) -> User:
         """

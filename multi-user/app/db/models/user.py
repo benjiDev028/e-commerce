@@ -64,6 +64,9 @@ class User(Base):
     last_name = Column(String(50), nullable=True)
     phone_number = Column(String(20), nullable=True)
 
+    # Relances (panier abandonné, alertes favoris) — désinscription en 1 clic
+    marketing_emails = Column(Boolean, nullable=False, server_default=text("true"))
+
     created_at = Column(
         DateTime(timezone=True),
         nullable=False,
