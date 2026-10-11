@@ -70,6 +70,18 @@ class Product(Base):
         server_default=text("0"),
     )
 
+    # Avis visibles (mis à jour à chaque avis) — moyenne sur 5
+    rating_avg = Column(
+        Numeric(3, 2),
+        nullable=False,
+        server_default=text("0"),
+    )
+    review_count = Column(
+        Integer,
+        nullable=False,
+        server_default=text("0"),
+    )
+
     status = Column(
         Enum(ProductStatus, values_callable=lambda e: [m.value for m in e]),
         nullable=False,

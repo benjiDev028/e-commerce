@@ -417,6 +417,8 @@ class ProductService:
             variants=[ProductVariantRead.model_validate(v) for v in variants],
             size_guide=size_guide,
             sold_count=row.get("sold_count") or 0,
+            rating=row.get("rating_avg") or 0,
+            review_count=row.get("review_count") or 0,
             created_at=row["created_at"],
         )
 
@@ -524,6 +526,8 @@ class ProductService:
                     main_image=row.get("main_image"),
                     attributes=row.get("attributes") or [],
                     sold_count=row.get("sold_count") or 0,
+                    rating=row.get("rating_avg") or 0,
+                    review_count=row.get("review_count") or 0,
                 )
             )
 

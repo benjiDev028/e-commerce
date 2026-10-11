@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     TENANT_SERVICE_URL: str = "http://tenant_api:9001"
 
     # ----------------------
+    # Order service (vérification « achat livré » avant un avis)
+    # ----------------------
+    ORDER_SERVICE_URL: str = "http://multi_order_api:9004"
+
+    # ----------------------
     # Secret partagé pour les endpoints /internal (service-to-service)
     # Comparé en constant-time ; obligatoire en production.
     # ----------------------

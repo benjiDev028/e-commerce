@@ -155,6 +155,8 @@ class ProductDetail(BaseModel):
     # Guide des tailles de la catégorie (ou de sa catégorie parente)
     size_guide: Optional[dict] = None
     sold_count: int = 0
+    rating: Decimal = Decimal("0")
+    review_count: int = 0
     created_at: datetime
 
 
@@ -242,6 +244,8 @@ class ProductListItem(BaseModel):
     attributes: list[Any] = []
     min_variant_price: Optional[Decimal] = None
     sold_count: int = 0
+    rating: Decimal = Decimal("0")
+    review_count: int = 0
 
 
 class ProductListResponse(BaseModel):

@@ -6,14 +6,18 @@ En production : fail-closed — la clé est obligatoire (voir config).
 """
 import hmac
 import uuid
+from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.database import get_db
+from app.db.models.product import Product
+from app.enums.product_status import ProductStatus
 from app.repositories.product_repository import ProductRepository
 from app.core.logging import get_logger
 
@@ -82,3 +86,39 @@ async def restore_stock(
         )
     except RuntimeError as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+
+class ProductLookupRequest(BaseModel):
+    ids: list[uuid.UUID] = Field(default_factory=list, max_length=500)
+
+
+class ProductLookupItem(BaseModel):
+    id: uuid.UUID
+    title: str
+    price: Decimal
+    currency: str
+    stock: int
+    available: bool
+
+
+@router.post("/products/lookup", response_model=list[ProductLookupItem])
+async def lookup_products(
+    data: ProductLookupRequest,
+    _: None = Depends(require_internal_key),
+    db: AsyncSession = Depends(get_db),
+):
+    """Prix et stock actuels d'une liste de produits. Appelé par user-service
+    (alertes favoris : baisse de prix, retour en stock). Produits supprimés absents."""
+    if not data.ids:
+        return []
+    rows = (await db.execute(
+        select(Product.id, Product.title, Product.price, Product.currency, Product.stock, Product.status)
+        .where(Product.id.in_(data.ids), Product.deleted_at.is_(None))
+    )).all()
+    return [
+        ProductLookupItem(
+            id=r.id, title=r.title, price=r.price, currency=r.currency.value if hasattr(r.currency, "value") else r.currency,
+            stock=r.stock, available=r.status == ProductStatus.active,
+        )
+        for r in rows
+    ]

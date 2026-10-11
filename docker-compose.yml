@@ -183,6 +183,7 @@ services:
       API_PORT: "9002"
       RUN_MIGRATIONS: "1"
       REACT_APP_CATALOG_URL: "http://localhost:9002"
+      ORDER_SERVICE_URL: "http://order_api:9004"
       ALLOWED_ORIGINS: '["*"]'
     ports:
       - "9002:9002"
