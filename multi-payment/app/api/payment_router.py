@@ -10,6 +10,7 @@ from app.core.dependencies.auth import get_current_user, get_optional_user
 from app.core.logging import get_logger
 from app.db.database import get_db
 from app.db.schemas.payment import (
+    DeliveryPaymentChoice,
     PaymentInitiateRequest,
     PaymentListResponse,
     PaymentRead,
@@ -67,14 +68,18 @@ async def payment_link_data(token: str, db: AsyncSession = Depends(get_db)) -> d
 
 
 @router.post("/paiement/{token}/initiate", include_in_schema=False)
-async def initiate_delivery_payment(token: str, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+async def initiate_delivery_payment(
+    token: str,
+    choice: DeliveryPaymentChoice | None = None,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
     """
     Déclenche le paiement v2 (mobile money) / v3 (carte) au moment du clic.
     Idempotent : un paiement déjà PENDING ne relance pas un push (retry = nouvelle
     transaction_reference suffixée).
     """
     service = PaymentService(db)
-    return await service.initiate_delivery_payment(token)
+    return await service.initiate_delivery_payment(token, choice)
 
 
 # ─── Callbacks MaishaPay (séparés v2 / v3, sans auth) ────────────────────────

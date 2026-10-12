@@ -10,12 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.identity import check_operator
-from app.services.payment_rules import check_payment_rules
+from app.services.payment_rules import CARD_CURRENCIES, MOBILE_MONEY_CURRENCIES, check_payment_rules
 from app.core.events import publish_event, publish_notification_request
 from app.core.order_client import fetch_order_payment_snapshot
 from app.core.logging import get_logger
 from app.db.models.payment import Payment
 from app.db.schemas.payment import (
+    DeliveryPaymentChoice,
     PaymentInitiateRequest,
     PaymentRetryRequest,
     PaymentListItem,
@@ -167,18 +168,34 @@ class PaymentService:
             "order_code": snapshot.get("order_code") or data.order_code,
         })
 
-        payment_method = _METHOD_MAP.get(data.payment_method, "MOBILE_MONEY")
         payment_timing = (
             data.payment_timing
             if data.payment_timing in ("PAY_NOW", "PAY_ON_DELIVERY")
             else "PAY_ON_DELIVERY"
         )
+        if data.payment_method:
+            payment_method = _METHOD_MAP.get(data.payment_method, "MOBILE_MONEY")
+        elif payment_timing == "PAY_ON_DELIVERY":
+            # Le client choisira Mobile Money ou carte sur le lien, au moment de payer
+            payment_method = "UNDECIDED"
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Choisissez un mode de paiement : Mobile Money ou carte.",
+            )
         # Règles MaishaPay (devise, minimum, téléphone, opérateur) AVANT de créer le
-        # paiement : y compris à la livraison, où le lien réutilise ces informations.
-        check_payment_rules(
-            method=payment_method, currency=data.currency, amount=data.amount,
-            phone=data.phone_number, operator=data.operator,
-        )
+        # paiement. Mode encore inconnu : seule la devise est vérifiée ici.
+        if payment_method == "UNDECIDED":
+            if (data.currency or "").upper() not in MOBILE_MONEY_CURRENCIES | CARD_CURRENCIES:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"Le paiement en ligne n'accepte pas la devise {data.currency}.",
+                )
+        else:
+            check_payment_rules(
+                method=payment_method, currency=data.currency, amount=data.amount,
+                phone=data.phone_number, operator=data.operator,
+            )
 
         expires_at = None
         if payment_timing == "PAY_NOW":
@@ -571,10 +588,10 @@ class PaymentService:
             raise HTTPException(status_code=404, detail="Lien de paiement invalide")
         if payment.payment_link_expires_at and datetime.now(timezone.utc) > payment.payment_link_expires_at:
             raise HTTPException(status_code=410, detail="Lien de paiement expiré")
-        if payment.status in ("FAILED", "EXPIRED"):
-            raise HTTPException(
-                status_code=409, detail=f"Ce paiement est déjà {payment.status.lower()}",
-            )
+        # Un essai en ligne raté (FAILED) ne clôt pas le lien : le client peut
+        # réessayer ou changer de moyen tant que le lien est valide.
+        if payment.status == "EXPIRED":
+            raise HTTPException(status_code=410, detail="Lien de paiement expiré")
         return payment
 
     async def get_payment_link_data(self, token: str) -> dict:
@@ -594,7 +611,13 @@ class PaymentService:
             "order_id": payment.order_id,
             "amount": str(payment.amount),
             "currency": payment.currency,
-            "payment_method": payment.payment_method,      # MOBILE_MONEY | CARD
+            "payment_method": payment.payment_method,      # MOBILE_MONEY | CARD | UNDECIDED
+            # Modes proposables sur la page selon la devise de la commande
+            "mobile_money_allowed": payment.currency in MOBILE_MONEY_CURRENCIES,
+            "card_allowed": payment.currency in CARD_CURRENCIES,
+            # Numéro donné à la commande : proposé d'office pour le Mobile Money
+            "phone_number": payment.phone_number if (payment.phone_number or "").startswith("+243") else None,
+            "operator": payment.operator,
             "status": payment.status,                       # UNPAID | PENDING | PAID...
             "expires_at": payment.payment_link_expires_at,
             # Carte : lien MaishaPay réutilisable à ouvrir dans le navigateur.
@@ -603,26 +626,53 @@ class PaymentService:
             "payment_page_failed": bool(meta.get("payment_page_failed")),
         }
 
-    async def initiate_delivery_payment(self, token: str) -> dict:
-        """Déclenche le Mobile Money v2 au clic sur « Payer » (uniquement MOBILE_MONEY).
+    async def initiate_delivery_payment(self, token: str, choice: DeliveryPaymentChoice | None = None) -> dict:
+        """Paiement depuis le lien « à la livraison », au clic sur « Payer ».
 
-        Idempotent : une fois le paiement PENDING/PAID, on ne ré-initie pas.
-        Un retry après échec/re-push génère une nouvelle transaction_reference
-        (compteur stocké dans metadata_).
+        Le client choisit ici Mobile Money (opérateur + numéro) ou carte (réseau) ;
+        sans choix, le mode enregistré à la commande est repris (anciens liens).
+        - Mobile Money : push v2 ; idempotent tant que le push est en attente.
+        - Carte : page MaishaPay v3 créée maintenant, renvoyée pour redirection.
+        Chaque nouvelle tentative a sa propre transaction_reference (metadata_).
         """
         payment = await self._load_link_payment(token)
         if payment.status == PAID:
             return {"status": PAID}
-        if payment.payment_method != "MOBILE_MONEY":
+
+        method = _METHOD_MAP.get(choice.payment_method) if choice else payment.payment_method
+        if method not in ("MOBILE_MONEY", "CARD"):
             raise HTTPException(
-                status_code=400,
-                detail="Ce lien n'est pas un paiement Mobile Money",
+                status_code=422,
+                detail="Choisissez Mobile Money ou carte pour payer.",
             )
-        if payment.status == "PENDING":
+        if payment.status == PENDING and method == "MOBILE_MONEY" == payment.payment_method:
             # Push déjà envoyé — retourner l'état pour que le front ré-affiche l'écran USSD.
-            return {"status": PENDING}
+            return {"status": PENDING, "payment_method": method}
+
+        phone = (choice.phone_number if choice else None) or payment.phone_number
+        operator = (choice.operator if choice else None) or payment.operator
+        check_payment_rules(
+            method=method, currency=payment.currency, amount=payment.amount,
+            phone=phone, operator=operator if method == "MOBILE_MONEY" else None,
+        )
+        if method == "MOBILE_MONEY":
+            if not (phone or "").startswith("+243"):
+                raise HTTPException(status_code=422, detail="Numéro Mobile Money RDC requis.")
+            try:
+                check_operator(phone, operator)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
 
         meta = dict(payment.metadata_ or {})
+        if choice and choice.card_type:
+            meta["card_type"] = choice.card_type
+        payment.payment_method = method
+        payment.phone_number = phone
+        payment.operator = operator if method == "MOBILE_MONEY" else payment.operator
+
+        if method == "CARD":
+            return await self._initiate_delivery_card(payment, meta)
+
         attempt = int(meta.get("txn_attempt", 1))
         reference = _make_transaction_reference(payment.id, attempt)
 
@@ -671,7 +721,43 @@ class PaymentService:
         if result.status == PAID:
             await self._confirm_payment(payment, result.provider_reference)
             return {"status": PAID}
-        return {"status": result.status}
+        return {"status": result.status, "payment_method": "MOBILE_MONEY"}
+
+    async def _initiate_delivery_card(self, payment: Payment, meta: dict) -> dict:
+        """Lien à la livraison, carte : page MaishaPay v3 créée au moment de payer."""
+        attempt = int(meta.get("txn_attempt", 1))
+        reference = _make_transaction_reference(payment.id, attempt)
+        try:
+            result = await self.card.initiate(
+                amount=payment.amount,
+                currency=payment.currency,
+                transaction_reference=reference,
+                description=f"Commande {payment.order_code or payment.order_id[-8:]}",
+                card_type=meta.get("card_type") or "visa",
+                return_url=_return_url(payment.id),
+                **_customer_fields_from_payment(payment),
+            )
+        except Exception as exc:
+            logger.error("v3 (carte livraison) échouée order_id=%s: %s", payment.order_id, exc)
+            raise HTTPException(
+                status_code=502,
+                detail="Le paiement par carte est momentanément indisponible. Réessayez ou payez par Mobile Money.",
+            ) from exc
+
+        if reference != payment.transaction_reference:
+            _remember_reference(payment, meta)
+        meta["txn_attempt"] = attempt + 1
+        meta.pop("payment_page_failed", None)
+        payment.transaction_reference = reference
+        payment.provider_reference = result.provider_reference
+        payment.payment_page_url = result.payment_page_url
+        payment.raw_response = result.raw_response
+        payment.metadata_ = meta
+        payment.status = PENDING if result.status == PAID else result.status
+        await self.repository.save(payment)
+        await self.repository.add_event(payment.id, "payment.card_page_created", {"attempt": attempt})
+        await self.db.commit()
+        return {"status": payment.status, "payment_method": "CARD", "payment_page_url": result.payment_page_url}
 
     # ─── Callbacks (v2 POST / v3 GET) ─────────────────────────────────────────
 
@@ -861,6 +947,10 @@ class PaymentService:
             "payment_id": payment.id,
             "amount": str(payment.amount),
             "currency": payment.currency,
+            # Mode réellement utilisé (choisi sur le lien pour un paiement à la livraison)
+            "payment_method": payment.payment_method,
+            "operator": payment.operator,
+            "card_type": (payment.metadata_ or {}).get("card_type"),
         })
         await self._send_status_email(payment, "confirmed")
         return True
