@@ -193,6 +193,7 @@ def _delivery_summary(order: Order) -> str:
 
     parts = [
         snapshot.get("street") or snapshot.get("address") or snapshot.get("line1"),
+        snapshot.get("commune"),
         snapshot.get("city"),
         snapshot.get("province") or snapshot.get("state"),
         snapshot.get("postal_code") or snapshot.get("zip"),

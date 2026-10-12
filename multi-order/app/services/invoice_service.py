@@ -77,7 +77,8 @@ def _address_lines(snapshot) -> list[str]:
         return []
     street = " ".join(str(p) for p in [snapshot.get("number"), snapshot.get("street") or snapshot.get("address") or snapshot.get("line1")] if p)
     city = " ".join(str(p) for p in [snapshot.get("postal_code"), snapshot.get("city")] if p)
-    lines = [snapshot.get("name"), street, city, snapshot.get("province"), snapshot.get("country")]
+    commune = f"Commune de {snapshot['commune']}" if snapshot.get("commune") else None
+    lines = [snapshot.get("name"), street, commune, city, snapshot.get("province"), snapshot.get("country")]
     return [str(line) for line in lines if line]
 
 

@@ -82,7 +82,7 @@ class OrderCreateRequest(BaseModel):
             if self.address_snapshot is None and self.address_id is not None:
                 self.address_snapshot = {"address_id": str(self.address_id)}
             if self.address_snapshot is None:
-                raise ValueError("address_snapshot is required for HOME delivery")
+                raise ValueError("Choisissez une adresse de livraison.")
             self.pickup_snapshot = None
 
         if self.delivery_method == DeliveryMethod.PICKUP:
@@ -303,7 +303,7 @@ class OrderCancelDedicatedRequest(BaseModel):
     def reason_must_not_be_blank(cls, value: str) -> str:
         reason = value.strip()
         if not reason:
-            raise ValueError("reason is required")
+            raise ValueError("Indiquez un motif.")
         return reason
 
 

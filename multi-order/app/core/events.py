@@ -66,6 +66,14 @@ def apply_payment_completed(order, data: dict):
         return None
 
     order.payment_status = "PAID"
+    # Paiement à la livraison : le mode est choisi sur le lien → on le mémorise
+    # (facture, exports, statistiques) s'il n'était pas connu à la commande.
+    method = (data.get("payment_method") or "").lower()
+    current = getattr(order, "payment_method", None)
+    current = current if isinstance(current, dict) else {}
+    if method in ("mobile_money", "card") and not current.get("method"):
+        extra = {"operator": data.get("operator")} if method == "mobile_money" else {"card_type": data.get("card_type")}
+        order.payment_method = {**current, "method": method, **{k: v for k, v in extra.items() if v}}
 
     if order.status == OrderStatus.CANCELLED.value:
         logger.warning(

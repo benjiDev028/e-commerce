@@ -27,7 +27,7 @@ async def admin_sales_analytics(
 ) -> dict:
     """Statistiques de vente de la plateforme (ou d'une boutique)."""
     if current_user.get("role") != "admin":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Vous n'avez pas l'autorisation d'effectuer cette action.")
     return await SalesAnalyticsService(db).summary(tenant_id, days)
 
 
@@ -44,7 +44,7 @@ async def export_admin_orders(
 ):
     """Commandes ou articles vendus, toutes boutiques, sur une période."""
     if current_user.get("role") != "admin":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Vous n'avez pas l'autorisation d'effectuer cette action.")
     service = OrderExportService(db)
     status_value = status_filter.value if status_filter else None
     if dataset == "orders":
