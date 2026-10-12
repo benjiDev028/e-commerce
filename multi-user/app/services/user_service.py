@@ -39,14 +39,14 @@ class UserService:
             logger.warning(f"Email déjà utilisé: {masked}")
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Email already exists"
+                detail="Un compte existe déjà avec cette adresse e-mail."
             )
 
         # 🔐 validation password minimale
         if len(user_data.password) < 8:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Password must be at least 8 characters"
+                detail="Le mot de passe doit contenir au moins 8 caractères."
             )
 
         now = datetime.now(timezone.utc)
@@ -73,7 +73,7 @@ class UserService:
                 logger.warning("Email déjà utilisé")
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
-                    detail="Email already exists"
+                    detail="Un compte existe déjà avec cette adresse e-mail."
                 )
             raise
 
@@ -165,7 +165,7 @@ class UserService:
         """Mise à jour du profil par l'utilisateur lui-même (champs safe uniquement)."""
         user = await self.repo.get_by_id(user_id)
         if not user:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Compte introuvable.")
         if data.first_name is not None:
             user.first_name = data.first_name
         if data.last_name is not None:

@@ -28,7 +28,7 @@ async def add_to_wishlist(
     db: AsyncSession = Depends(get_db),
 ):
     if product.id != product_id:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="product_id mismatch")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Produit incohérent dans la requête.")
     await WishlistService(db).add(current_user["user_id"], product)
 
 

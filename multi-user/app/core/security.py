@@ -136,7 +136,7 @@ def decode_token(token: str, expected_type: str = "access") -> dict:
             logger.warning("SECURITY invalid_token_type")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Unauthorized"
+                detail="Connectez-vous pour continuer."
             )
 
         return payload
@@ -145,12 +145,12 @@ def decode_token(token: str, expected_type: str = "access") -> dict:
         logger.warning("SECURITY token_expired")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token expired"
+            detail="Votre session a expiré. Reconnectez-vous."
         )
 
     except JWTError:
         logger.warning("SECURITY invalid_token")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Unauthorized"
+            detail="Connectez-vous pour continuer."
         )

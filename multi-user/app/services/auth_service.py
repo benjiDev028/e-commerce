@@ -98,7 +98,7 @@ class AuthService:
         # Après le mot de passe : un compte désactivé ne se révèle qu'au vrai titulaire
         if not user.is_active:
             logger.warning(f"SECURITY login_inactive user_id={user.id}")
-            raise AccountDisabled("Account disabled")
+            raise AccountDisabled("Compte désactivé")
 
         logger.info(f"AUDIT login_success user_id={user.id}")
 
@@ -172,7 +172,7 @@ class AuthService:
 
         if not user or not user.is_active:
             logger.warning(f"SECURITY google_login_inactive user_id={getattr(user, 'id', None)}")
-            raise AccountDisabled("Account disabled")
+            raise AccountDisabled("Compte désactivé")
 
         logger.info(f"AUDIT google_login_success user_id={user.id}")
         return await self._issue_tokens(user)
@@ -329,7 +329,7 @@ class AuthService:
                 )
             except Exception as exc:
                 logger.error(f"verification_notification_failed user_id={user.id} error={exc}")
-                raise EmailVerificationError("Verification notification could not be sent") from exc
+                raise EmailVerificationError("L'envoi du code a échoué. Réessayez dans un instant.") from exc
 
             logger.info(f"AUDIT verification_code_sent user_id={user.id}")
 
@@ -348,21 +348,21 @@ class AuthService:
 
         if not verification:
             logger.warning("SECURITY invalid_verification_code")
-            raise EmailVerificationError("Invalid code")
+            raise EmailVerificationError("Code incorrect. Vérifiez le code reçu par e-mail.")
 
         if verification.is_used:
             logger.warning("SECURITY verification_code_already_used")
-            raise EmailVerificationError("Code already used")
+            raise EmailVerificationError("Ce code a déjà été utilisé. Demandez-en un nouveau.")
 
         if verification.expires_at < datetime.now(timezone.utc):
             logger.warning("SECURITY verification_code_expired")
-            raise EmailVerificationError("Code expired")
+            raise EmailVerificationError("Ce code a expiré. Demandez-en un nouveau.")
 
         user = await self.users.get_by_id(verification.user_id)
 
         if not user:
             logger.error("User not found for verification")
-            raise EmailVerificationError("User not found")
+            raise EmailVerificationError("Compte introuvable.")
 
         # 🔐 transaction cohérente
         user.email_verified = True
@@ -417,7 +417,7 @@ class AuthService:
                 )
             except Exception as exc:
                 logger.error(f"password_reset_notification_failed user_id={user.id} error={exc}")
-                raise PasswordResetError("Code could not be sent") from exc
+                raise PasswordResetError("L'envoi du code a échoué. Réessayez dans un instant.") from exc
 
             logger.info(f"AUDIT password_reset_code_sent user_id={user.id}")
             return {"message": "Si ce compte existe, vous recevrez un code par email."}

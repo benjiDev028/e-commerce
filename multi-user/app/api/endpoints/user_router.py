@@ -62,7 +62,7 @@ async def me(
         logger.warning(f"User not found user_id={user_id}")
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found"
+            detail="Compte introuvable."
         )
 
     return result

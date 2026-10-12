@@ -33,6 +33,7 @@ class AddressService:
             street=data.street,
             number=data.number,
             city=data.city,
+            commune=(data.commune or "").strip() or None,
             province=data.province,
             postal_code=data.postal_code,
             country_code=data.country_code,
@@ -83,6 +84,8 @@ class AddressService:
             address.number = data.number
         if data.city is not None:
             address.city = data.city
+        if data.commune is not None:
+            address.commune = data.commune.strip() or None
         if data.province is not None:
             address.province = data.province
         if data.postal_code is not None:

@@ -27,6 +27,9 @@ class UserAddress(Base):
     # Ville
     city = Column(String(100), nullable=False)
 
+    # Commune (ex. Gombe, Kampemba) — subdivision des villes de RDC, repère du livreur
+    commune = Column(String(100), nullable=True)
+
     # Province ou état
     province = Column(String(100), nullable=True)
 
