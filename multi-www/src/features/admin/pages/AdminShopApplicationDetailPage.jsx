@@ -6,6 +6,7 @@ import { ArrowLeft, CheckCircle, XCircle, User, Building2, Globe, Phone, ShieldC
 import { adminApplicationApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 function fmtDate(iso) {
   if (!iso) return "—";
@@ -165,7 +166,7 @@ export default function AdminShopApplicationDetailPage() {
       setShowRejectModal(false);
     },
     onError: (err) => {
-      toast.error(err.response?.data?.detail ?? "Une erreur est survenue");
+      toast.error(apiErrorMessage(err, "Une erreur est survenue"));
     },
   });
 

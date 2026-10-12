@@ -1,20 +1,10 @@
 import axios from "axios";
 import { useAuthStore } from "../../store/authStore";
+import { apiErrorMessage } from "../../utils/apiErrors";
 
-// ─── Messages d'erreur lisibles ───────────────────────────────────────────────
+// ─── Messages d'erreur lisibles (voir utils/apiErrors) ────────────────────────
 export function getErrorMessage(error) {
-  if (!navigator.onLine) return "Pas de connexion internet. Vérifiez votre réseau.";
-  const status = error?.response?.status;
-  const detail = error?.response?.data?.detail;
-  if (status === 400) return typeof detail === "string" ? detail : "Données invalides. Vérifiez vos informations.";
-  if (status === 401) return "Votre session a expiré. Reconnectez-vous.";
-  if (status === 403) return "Vous n'avez pas l'autorisation d'effectuer cette action.";
-  if (status === 404) return "Ressource introuvable.";
-  if (status === 409) return typeof detail === "string" ? detail : "Conflit : cette ressource existe déjà.";
-  if (status === 422) return "Données invalides. Vérifiez les champs du formulaire.";
-  if (status >= 500) return "Erreur serveur. Réessayez dans quelques instants.";
-  if (typeof detail === "string") return detail;
-  return "Une erreur inattendue s'est produite. Réessayez.";
+  return apiErrorMessage(error, "Une erreur inattendue s'est produite. Réessayez.");
 }
 
 

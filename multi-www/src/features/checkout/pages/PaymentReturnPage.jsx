@@ -8,6 +8,7 @@ import { useAuthStore } from "../../../store/authStore";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { clearPendingCardPayments, loadPendingCardPayments, savePendingCardPayments } from "../pendingCardPayments";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 const POLL_MS = 4000;
 const MAX_WAIT_MS = 90_000;
@@ -41,7 +42,7 @@ export default function PaymentReturnPage() {
     onSuccess: (res) => {
       if (res.payment_page_url) window.location.href = res.payment_page_url;
     },
-    onError: (err) => toast.error(err?.response?.data?.detail ?? "Nouvelle tentative impossible"),
+    onError: (err) => toast.error(apiErrorMessage(err, "Nouvelle tentative impossible")),
   });
 
   const status = data?.status;

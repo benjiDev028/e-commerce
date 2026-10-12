@@ -1,4 +1,5 @@
 // Messages d'erreur de l'API utilisateurs (en anglais ou techniques) → texte client.
+import { apiErrorMessage } from "./apiErrors";
 
 const MESSAGES = {
   "Invalid credentials": "E-mail ou mot de passe incorrect.",
@@ -38,6 +39,7 @@ export function authErrorMessage(error, fallback = "Une erreur est survenue. Ré
 
   const detail = error.response.data?.detail;
   if (Array.isArray(detail)) return [...new Set(detail.map(fieldMessage))].join(" ");
-  if (typeof detail !== "string" || detail === "Internal server error") return fallback;
-  return MESSAGES[detail] ?? detail;
+  if (typeof detail === "string" && MESSAGES[detail]) return MESSAGES[detail];
+  // Message inconnu : affiché s'il est rédigé pour l'utilisateur, sinon message générique
+  return apiErrorMessage(error, fallback);
 }

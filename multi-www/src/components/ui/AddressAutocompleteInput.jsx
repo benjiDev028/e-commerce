@@ -54,12 +54,20 @@ export function parseGooglePlace(place) {
     return "";
   };
   const countryComp = place.address_components?.find((c) => c.types.includes("country"));
+  const city = get("locality", "sublocality_level_1", "sublocality", "administrative_area_level_2");
+  // Commune : sous-localité (Gombe, Limete…) quand Google la connaît et qu'elle n'est pas la ville
+  const rawSub = get("sublocality_level_1", "sublocality");
+  // Google renvoie parfois la commune en majuscules (« DIULU ») → « Diulu »
+  const sub = rawSub === rawSub.toUpperCase()
+    ? rawSub.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase())
+    : rawSub;
 
   return {
     number:       get("street_number"),
     street:       get("route"),
     // En RDC, la localité peut être dans locality, sublocality ou admin_area_level_2
-    city:         get("locality", "sublocality_level_1", "sublocality", "administrative_area_level_2"),
+    city,
+    commune:      sub && sub !== city ? sub : "",
     province:     get("administrative_area_level_1"),
     postal_code:  get("postal_code"),
     country_code: countryComp?.short_name ?? "CD",

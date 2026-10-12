@@ -9,6 +9,7 @@ import { adminCategoryApi, adminCategoryAttributeApi } from "../../../lib/api/ad
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
 import { SIZE_GUIDE_TEMPLATES, SizeGuideTable } from "../../../components/ui/SizeGuide";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -176,8 +177,7 @@ function SizeGuideModal({ category, onClose }) {
       onClose();
     },
     onError: (err) => {
-      const detail = err.response?.data?.detail;
-      toast.error(Array.isArray(detail) ? detail[0]?.msg?.replace(/^Value error, /, "") : detail || "Enregistrement impossible");
+      toast.error(apiErrorMessage(err, "Enregistrement impossible"));
     },
   });
 
@@ -470,7 +470,7 @@ function AttributesModal({ category, onClose }) {
       qc.invalidateQueries({ queryKey: ["category-attributes", category.id] });
       setShowForm(false);
     },
-    onError: (err) => toast.error(err?.response?.data?.detail ?? "Erreur"),
+    onError: (err) => toast.error(apiErrorMessage(err, "Erreur")),
   });
 
   const deleteMutation = useMutation({
@@ -480,7 +480,7 @@ function AttributesModal({ category, onClose }) {
       qc.invalidateQueries({ queryKey: ["admin-cat-attrs", category.id] });
       qc.invalidateQueries({ queryKey: ["category-attributes", category.id] });
     },
-    onError: (err) => toast.error(err?.response?.data?.detail ?? "Erreur"),
+    onError: (err) => toast.error(apiErrorMessage(err, "Erreur")),
   });
 
   const typeLabel = (type) => ATTR_TYPES.find((t) => t.value === type)?.label ?? type;
@@ -712,7 +712,7 @@ export default function AdminCategoriesPage() {
       qc.invalidateQueries({ queryKey: ["nav-categories"] });
       setModal(null);
     },
-    onError: (err) => toast.error(err?.response?.data?.detail ?? "Échec de la création"),
+    onError: (err) => toast.error(apiErrorMessage(err, "Échec de la création")),
   });
 
   const updateMutation = useMutation({
@@ -726,7 +726,7 @@ export default function AdminCategoriesPage() {
       qc.invalidateQueries({ queryKey: ["nav-categories"] });
       setModal(null);
     },
-    onError: (err) => toast.error(err?.response?.data?.detail ?? "Échec de la mise à jour"),
+    onError: (err) => toast.error(apiErrorMessage(err, "Échec de la mise à jour")),
   });
 
   const deleteMutation = useMutation({
@@ -736,7 +736,7 @@ export default function AdminCategoriesPage() {
       qc.invalidateQueries({ queryKey: ["nav-categories"] });
       setModal(null);
     },
-    onError: (err) => toast.error(err?.response?.data?.detail ?? "Échec de la suppression"),
+    onError: (err) => toast.error(apiErrorMessage(err, "Échec de la suppression")),
   });
 
   // ── Handlers ───────────────────────────────────────────────────────────────

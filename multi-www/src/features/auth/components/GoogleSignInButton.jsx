@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useGoogleLogin } from "../hooks/useGoogleLogin";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // hl=fr : textes du bouton Google en français, quelle que soit la langue du navigateur.
 const GSI_SRC = "https://accounts.google.com/gsi/client?hl=fr";
@@ -61,7 +62,7 @@ export default function GoogleSignInButton({ text = "signin_with" }) {
           width: containerRef.current.offsetWidth || 320,
         });
       })
-      .catch((e) => !cancelled && setLoadError(e.message));
+      .catch(() => !cancelled && setLoadError("La connexion Google est indisponible pour le moment. Utilisez votre e-mail et votre mot de passe."));
 
     return () => {
       cancelled = true;
@@ -75,7 +76,7 @@ export default function GoogleSignInButton({ text = "signin_with" }) {
     (error &&
       (error.response?.status === 403
         ? "Ce compte est désactivé."
-        : error.response?.data?.detail || "Connexion Google impossible, réessayez."));
+        : apiErrorMessage(error, "Connexion Google impossible, réessayez.")));
 
   return (
     <div className="flex flex-col gap-2">

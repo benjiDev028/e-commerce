@@ -5,6 +5,8 @@ import { userApi } from "../../../lib/api/user.api";
 import { MapPin, Plus, Pencil, Trash2, Star } from "lucide-react";
 import Modal from "../../../components/ui/Modal";
 import AddressAutocompleteInput from "../../../components/ui/AddressAutocompleteInput";
+import CommuneInput from "../../../components/ui/CommuneInput";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Modal ajout / modification ───────────────────────────────────────────────
 
@@ -13,6 +15,7 @@ const EMPTY_FORM = {
   number: "",
   street: "",
   city: "",
+  commune: "",
   province: "",
   postal_code: "",
   country_code: "",
@@ -31,6 +34,7 @@ function AddressModal({ initial, onClose, onSubmit, isPending }) {
       number:       parsed.number       || f.number,
       street:       parsed.street       || f.street,
       city:         parsed.city         || f.city,
+      commune:      parsed.commune      || (parsed.city && parsed.city !== f.city ? "" : f.commune),
       province:     parsed.province     || f.province,
       postal_code:  parsed.postal_code  || f.postal_code,
       country_code: parsed.country_code || "CD",
@@ -93,11 +97,18 @@ function AddressModal({ initial, onClose, onSubmit, isPending }) {
               <input
                 required
                 className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
-                placeholder="Montréal"
+                placeholder="Kinshasa"
                 value={form.city}
                 onChange={set("city")}
               />
             </div>
+            <CommuneInput
+              city={form.city}
+              value={form.commune}
+              onChange={(v) => setForm((f) => ({ ...f, commune: v }))}
+              labelClassName="block text-sm font-medium text-gray-700 mb-1"
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+            />
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Province</label>
               <input
@@ -187,7 +198,7 @@ export default function AddressesPage() {
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["addresses", userId] });
-  const onError = (e) => setError(e?.response?.data?.detail || "Une erreur est survenue.");
+  const onError = (e) => setError(apiErrorMessage(e, "Une erreur est survenue."));
 
   const createMut = useMutation({
     mutationFn: (data) => userApi.createAddress({ userId, data }),
@@ -293,7 +304,7 @@ export default function AddressesPage() {
                 {formatAddress(a)}
               </p>
               <p className="text-sm text-gray-500">
-                {[a.postal_code, a.city].filter(Boolean).join(" ")}
+                {a.commune ? `${a.commune}, ` : ""}{[a.postal_code, a.city].filter(Boolean).join(" ")}
                 {a.province ? `, ${a.province}` : ""}
               </p>
               {a.country_code && (
@@ -343,6 +354,7 @@ export default function AddressesPage() {
                   number: modal.address.number ?? "",
                   street: modal.address.street ?? "",
                   city: modal.address.city ?? "",
+                  commune: modal.address.commune ?? "",
                   province: modal.address.province ?? "",
                   postal_code: modal.address.postal_code ?? "",
                   country_code: modal.address.country_code ?? "",

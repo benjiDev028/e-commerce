@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -10,6 +10,8 @@ import {
 import Stepper from "../../../components/ui/Stepper";
 import { savePendingCardPayments } from "../pendingCardPayments";
 import AddressAutocompleteInput from "../../../components/ui/AddressAutocompleteInput";
+import CommuneInput from "../../../components/ui/CommuneInput";
+import { isCommuneRequired } from "../../../constants/drcCommunes";
 import { useCartQuery } from "../../../hooks/useCart";
 import { useAuthStore } from "../../../store/authStore";
 import { userApi } from "../../../lib/api/user.api";
@@ -22,17 +24,21 @@ import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
 import { CheckoutBrand } from "../../../components/common/Brand";
-import DrcPhoneInput from "../../../components/ui/DrcPhoneInput";
+import PhoneInput from "../../../components/ui/PhoneInput";
+import {
+  AmexLogo, MaishaPayBadge, MastercardLogo, OPERATORS_MAP, OperatorLogo, VisaLogo,
+} from "../components/PaymentBrands";
 import {
   OPERATOR_LABELS, drcNationalDigits, drcOperator, formatDrcMobile, formatInPlace, isValidDrcMobile, normalizeDrcMobile,
-  normalizeEmail,
+  normalizeEmail, isValidPhone, normalizePhone, formatPhone,
   titleName, titleNameLive,
 } from "../../../utils/identity";
-import logoMpesa  from "../../../assets/logo/m-pesa.png";
-import logoAirtel from "../../../assets/logo/airtel-money.png";
-import logoOrange from "../../../assets/logo/orange-money.png";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 const STEPS = ["Adresse", "Paiement", "Confirmation", "Terminé"];
+// Chaque étape a son adresse (?etape=…) : le retour du navigateur / du téléphone
+// ramène à l'étape précédente au lieu de quitter la commande.
+const STEP_KEYS = ["adresse", "paiement", "confirmation", "terminee"];
 
 // ─── Données pays & opérateurs ───────────────────────────────────────────────
 
@@ -54,69 +60,6 @@ const COUNTRIES = [
   { code: "NG", flag: "🇳🇬", name: "Nigeria",            prefix: "+234", available: false, operators: [] },
 ];
 
-const OPERATORS_MAP = {
-  mpesa:  { id: "mpesa",  name: "M-Pesa",      logo: logoMpesa  },
-  airtel: { id: "airtel", name: "Airtel Money", logo: logoAirtel },
-  orange: { id: "orange", name: "Orange Money", logo: logoOrange },
-};
-
-// ─── Logo helpers ─────────────────────────────────────────────────────────────
-
-function OperatorLogo({ op, size = "md" }) {
-  const cls = size === "sm" ? "w-10 h-7" : "w-16 h-11";
-  return (
-    <div className={cn("rounded border border-stone-100 bg-white flex items-center justify-center shrink-0 overflow-hidden", cls)}>
-      <img src={op.logo} alt={op.name} className="w-full h-full object-contain p-0.5" />
-    </div>
-  );
-}
-
-function MaishaPayBadge() {
-  return (
-    <div className="flex items-center gap-1.5 text-[10px] text-stone-400">
-      <Shield size={10} strokeWidth={1.5} />
-      Propulsé par MaishaPay
-    </div>
-  );
-}
-
-function VisaLogo({ size = "md" }) {
-  const cls = size === "sm" ? "w-10 h-7" : "w-14 h-9";
-  return (
-    <div
-      className={cn("rounded border border-stone-200 flex items-center justify-center font-bold italic tracking-widest text-white", cls)}
-      style={{ background: "#1A1F71", fontSize: size === "sm" ? "9px" : "14px" }}
-    >
-      VISA
-    </div>
-  );
-}
-
-function AmexLogo({ size = "md" }) {
-  const cls = size === "sm" ? "w-10 h-7" : "w-14 h-9";
-  return (
-    <div
-      className={cn("rounded border border-stone-200 flex items-center justify-center font-bold tracking-wider text-white", cls)}
-      style={{ background: "#2E77BC", fontSize: size === "sm" ? "8px" : "11px" }}
-    >
-      AMEX
-    </div>
-  );
-}
-
-function MastercardLogo({ size = "md" }) {
-  const cls = size === "sm" ? "w-10 h-7" : "w-14 h-9";
-  const svgW = size === "sm" ? 26 : 36;
-  return (
-    <div className={cn("rounded border border-stone-200 flex items-center justify-center bg-white", cls)}>
-      <svg width={svgW} height={Math.round(svgW * 0.65)} viewBox="0 0 46 30">
-        <circle cx="17" cy="15" r="11" fill="#EB001B" />
-        <circle cx="29" cy="15" r="11" fill="#F79E1B" opacity="0.9" />
-      </svg>
-    </div>
-  );
-}
-
 // ─── Guest — Formulaire coordonnées ──────────────────────────────────────────
 
 const LIVE_FORMAT = { first_name: titleNameLive, last_name: titleNameLive, email: (v) => v.toLowerCase() };
@@ -132,6 +75,7 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
     email:      !info.email.includes("@") ? "Email invalide" : null,
     street:     !info.street.trim()     ? "Adresse requise" : null,
     city:       !info.city.trim()       ? "Ville requise"   : null,
+    commune:    isCommuneRequired(info.city) && !info.commune?.trim() ? "Commune requise à Kinshasa" : null,
   };
 
   const isValid = Object.values(errors).every((e) => e === null);
@@ -170,7 +114,7 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
   };
 
   const handleSubmit = () => {
-    setTouched({ first_name: true, last_name: true, email: true, street: true, city: true });
+    setTouched({ first_name: true, last_name: true, email: true, street: true, city: true, commune: true });
     if (isValid) onSubmit();
   };
 
@@ -200,6 +144,7 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
                 ...prev,
                 street:      [parsed.number, parsed.street].filter(Boolean).join(" ") || prev.street,
                 city:        parsed.city        || prev.city,
+                commune:     parsed.commune     || (parsed.city && parsed.city !== prev.city ? "" : prev.commune),
                 province:    parsed.province    || prev.province,
                 postal_code: parsed.postal_code || prev.postal_code,
               }));
@@ -221,9 +166,24 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
 
         <div className="grid grid-cols-2 gap-3">
           {field("city", "Ville *", "Kinshasa")}
+          <div>
+            <CommuneInput
+              city={info.city}
+              value={info.commune}
+              onChange={(v) => onChange((prev) => ({ ...prev, commune: v }))}
+              labelClassName="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide"
+              className={cn(
+                "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
+                touched.commune && errors.commune ? "border-red-400" : "border-stone-200 focus:border-stone-400"
+              )}
+            />
+            {touched.commune && errors.commune && <p className="text-[11px] text-red-500 mt-1">{errors.commune}</p>}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {field("province", "Province", "Kinshasa")}
           {field("postal_code", "Code postal", "00243")}
         </div>
-        {field("province", "Province", "Kinshasa")}
       </div>
 
       <div className="flex items-center gap-3 pt-2">
@@ -247,22 +207,26 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
 // (adresse par défaut) pour ne plus la retaper aux commandes suivantes.
 function InlineAddressForm({ userId, onSelect, onNext }) {
   const queryClient = useQueryClient();
-  const [info, setInfo]     = useState({ street: "", city: "", postal_code: "", province: "" });
+  const [info, setInfo]     = useState({ street: "", city: "", commune: "", postal_code: "", province: "" });
   const [touched, setTouched] = useState({});
   const [saving, setSaving] = useState(false);
 
   const errors = {
     street: !info.street.trim() ? "Adresse requise" : null,
     city:   !info.city.trim()   ? "Ville requise"   : null,
+    commune: isCommuneRequired(info.city) && !info.commune.trim() ? "Commune requise à Kinshasa" : null,
   };
-  const isValid = !errors.street && !errors.city;
+  const isValid = !errors.street && !errors.city && !errors.commune;
 
   const touch = (key) => setTouched((t) => ({ ...t, [key]: true }));
 
   const handleSubmit = async () => {
-    setTouched({ street: true, city: true });
+    setTouched({ street: true, city: true, commune: true });
     if (!isValid) return;
-    const entered = { street: info.street, city: info.city, postal_code: info.postal_code, province: info.province };
+    const entered = {
+      street: info.street, city: info.city, commune: info.commune.trim() || null,
+      postal_code: info.postal_code, province: info.province,
+    };
     setSaving(true);
     try {
       const saved = await userApi.createAddress({
@@ -294,6 +258,7 @@ function InlineAddressForm({ userId, onSelect, onNext }) {
               ...i,
               street:      [parsed.number, parsed.street].filter(Boolean).join(" ") || i.street,
               city:        parsed.city        || i.city,
+              commune:     parsed.commune     || (parsed.city && parsed.city !== i.city ? "" : i.commune),
               province:    parsed.province    || i.province,
               postal_code: parsed.postal_code || i.postal_code,
             }));
@@ -332,14 +297,17 @@ function InlineAddressForm({ userId, onSelect, onNext }) {
           )}
         </div>
         <div>
-          <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">Code postal</label>
-          <input
-            type="text"
-            placeholder="00243"
-            value={info.postal_code}
-            onChange={(e) => setInfo((i) => ({ ...i, postal_code: e.target.value }))}
-            className="w-full border border-stone-200 px-3 py-2.5 text-sm text-stone-900 focus:outline-none focus:border-stone-400 placeholder-stone-300"
+          <CommuneInput
+            city={info.city}
+            value={info.commune}
+            onChange={(v) => setInfo((i) => ({ ...i, commune: v }))}
+            labelClassName="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide"
+            className={cn(
+              "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
+              touched.commune && errors.commune ? "border-red-400" : "border-stone-200 focus:border-stone-400"
+            )}
           />
+          {touched.commune && errors.commune && <p className="text-[11px] text-red-500 mt-1">{errors.commune}</p>}
         </div>
       </div>
 
@@ -397,6 +365,7 @@ function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, o
             label: `${guestInfo.first_name} ${guestInfo.last_name}`,
             street: guestInfo.street,
             city: guestInfo.city,
+            commune: guestInfo.commune?.trim() || null,
             postal_code: guestInfo.postal_code,
             province: guestInfo.province || "",
           });
@@ -447,7 +416,7 @@ function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, o
                   <p className="text-xs font-medium text-stone-900 mb-1">{addr.label}</p>
                 )}
                 <p className="text-xs text-stone-600">{addr.number} {addr.street}</p>
-                <p className="text-xs text-stone-500">{addr.postal_code} {addr.city}, {addr.province}</p>
+                <p className="text-xs text-stone-500">{[addr.commune, [addr.postal_code, addr.city].filter(Boolean).join(" "), addr.province].filter(Boolean).join(", ")}</p>
               </div>
               {selected?.id === addr.id && (
                 <CheckCircle size={16} strokeWidth={1.5} className="text-accent-500 shrink-0 mt-0.5" />
@@ -516,10 +485,16 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail, currenc
   const detectedOp = phoneValid ? drcOperator(payment.phone) : null;
   const operatorMismatch = phoneValid && !!payment.operator && detectedOp !== payment.operator;
 
-  // Même exigences à la livraison : le lien de paiement réutilise numéro et opérateur
-  const canContinue = tab === "mobile_money"
+  // Carte : MaishaPay exige un téléphone → celui du compte, sinon saisi (international accepté)
+  const accountPhone = userPhone && isValidPhone(userPhone) ? normalizePhone(userPhone) : null;
+  const cardPhoneValid = !!accountPhone || isValidPhone(payment.contactPhone);
+
+  // À la livraison : rien à choisir ici (Mobile Money ou carte au moment de payer, ou espèces)
+  const canContinue = isPayOnDelivery
+    ? true
+    : tab === "mobile_money"
     ? !!(payment.operator && phoneValid && !operatorMismatch)
-    : !!(cardAllowed && payment.cardType && phoneValid);
+    : !!(cardAllowed && payment.cardType && cardPhoneValid);
 
   return (
     <div className="space-y-6">
@@ -542,7 +517,7 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail, currenc
               id:   "PAY_ON_DELIVERY",
               Icon: Truck,
               label: "À la livraison",
-              desc:  "Lien de paiement envoyé par email, valable 7 jours",
+              desc:  "En espèces au livreur, ou en ligne avec le lien reçu par email",
             },
           ].map(({ id, label, desc, Icon, disabled }) => (
             <button
@@ -587,12 +562,12 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail, currenc
             <div className="flex items-center gap-2">
               <Mail size={13} strokeWidth={1.5} className="text-blue-500 shrink-0" />
               <p className="text-[11px] font-medium text-blue-800">
-                Lien de paiement envoyé par email
+                Rien à choisir maintenant
               </p>
             </div>
             <p className="text-[11px] text-blue-700 leading-relaxed pl-5">
-              Après confirmation de votre commande, vous recevrez un lien pour payer en ligne avec le
-              moyen choisi ci-dessous. Valable 7 jours.
+              Vous paierez à la réception : en espèces au livreur, ou en ligne avec le lien reçu
+              par email (Mobile Money ou carte, au choix au moment de payer). Lien valable 7 jours.
             </p>
             {customerEmail && (
               <p className="text-[11px] text-blue-600 pl-5 font-mono mt-0.5">
@@ -603,8 +578,8 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail, currenc
         )}
       </div>
 
-      {/* ── Onglets Mobile Money / Carte (aussi pour PAY_ON_DELIVERY : le lien les réutilise) ── */}
-      {(
+      {/* ── Onglets Mobile Money / Carte (paiement immédiat uniquement) ── */}
+      {!isPayOnDelivery && (
         <>
           <div className="grid grid-cols-2 gap-2">
             {[
@@ -821,18 +796,25 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail, currenc
                 </span>
               </div>
 
-              {/* Téléphone exigé par MaishaPay pour la carte (format +243…) */}
-              <div className="space-y-2">
-                <p className="text-[11px] font-medium text-stone-500 uppercase tracking-wider">
-                  Numéro de téléphone
+              {/* Téléphone exigé par MaishaPay pour la carte : celui du compte, sinon à saisir */}
+              {accountPhone ? (
+                <p className="text-[11px] text-stone-500">
+                  Téléphone de contact transmis à la banque : <span className="text-stone-900">{formatPhone(accountPhone)}</span> (votre compte)
                 </p>
-                <DrcPhoneInput
-                  value={payment.phone ? `+243${payment.phone.replace(/^0/, "")}` : ""}
-                  onChange={(v) => onChange({ ...payment, phone: v ? v.slice(4) : "" })}
-                  invalid={payment.phone.length >= 9 && !phoneValid}
-                />
-                <p className="text-[10px] text-stone-400">Demandé par la banque pour sécuriser le paiement.</p>
-              </div>
+              ) : (
+                <div className="space-y-2">
+                  <label htmlFor="card-contact-phone" className="block text-[11px] font-medium text-stone-500 uppercase tracking-wider">
+                    Téléphone de contact
+                  </label>
+                  <PhoneInput
+                    id="card-contact-phone"
+                    value={payment.contactPhone}
+                    onChange={(v) => onChange({ ...payment, contactPhone: v })}
+                    invalid={!!payment.contactPhone && !isValidPhone(payment.contactPhone)}
+                  />
+                  <p className="text-[10px] text-stone-400">Demandé par la banque pour sécuriser le paiement. Numéro étranger accepté.</p>
+                </div>
+              )}
 
               {/* Sécurité — le paiement se fait sur la page sécurisée MaishaPay v3 */}
               <div className="flex items-center gap-2 bg-stone-50 border border-stone-100 px-3 py-2.5">
@@ -866,7 +848,7 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail, currenc
 
 // ─── Step 2 — Récap & confirmation ───────────────────────────────────────────
 
-function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onConfirm, isProcessing, hasOutOfStock }) {
+function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onEdit, onConfirm, isProcessing, hasOutOfStock }) {
   const op = OPERATORS_MAP[payment.operator];
   const isPayNowMobile = payment.payment_timing === "PAY_NOW" && payment.type === "mobile_money";
 
@@ -907,15 +889,18 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onC
 
       {/* Mode de paiement */}
       <div>
-        <h2 className="text-sm font-medium text-stone-900 mb-3">Mode de paiement</h2>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-medium text-stone-900">Mode de paiement</h2>
+          <button type="button" onClick={() => onEdit(1)} className="text-xs text-accent-600 hover:underline">Modifier</button>
+        </div>
         <div className="border border-stone-100 p-4 space-y-3">
           {payment.payment_timing === "PAY_ON_DELIVERY" ? (
             <div className="flex items-start gap-3">
               <Mail size={16} strokeWidth={1.5} className="text-blue-500 mt-0.5 shrink-0" />
               <div>
-                <p className="text-xs font-medium text-stone-900">Lien de paiement MaishaPay</p>
+                <p className="text-xs font-medium text-stone-900">À la livraison</p>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  Envoyé par email après confirmation — mobile money ou carte, valable 7 jours
+                  En espèces au livreur, ou en ligne (Mobile Money ou carte) avec le lien envoyé par email — valable 7 jours
                 </p>
               </div>
             </div>
@@ -967,11 +952,14 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onC
 
       {/* Adresse */}
       <div>
-        <h2 className="text-sm font-medium text-stone-900 mb-3">Livraison à</h2>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-medium text-stone-900">Livraison à</h2>
+          <button type="button" onClick={() => onEdit(0)} className="text-xs text-accent-600 hover:underline">Modifier</button>
+        </div>
         <div className="border border-stone-100 p-4 text-xs text-stone-600">
           {address.label && <p className="font-medium text-stone-900 mb-1">{address.label}</p>}
           <p>{address.number} {address.street}</p>
-          <p>{address.postal_code} {address.city}, {address.province}</p>
+          <p>{[address.commune, [address.postal_code, address.city].filter(Boolean).join(" "), address.province].filter(Boolean).join(", ")}</p>
         </div>
       </div>
 
@@ -1092,7 +1080,7 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
         {isPending
           ? "Votre commande est enregistrée. Le paiement est en cours de confirmation."
           : isOnDelivery
-          ? "Merci pour votre commande. Un lien de paiement MaishaPay vous a été envoyé par email."
+          ? "Merci pour votre commande. Vous paierez à la réception : en espèces au livreur, ou en ligne avec le lien envoyé par email."
           : "Merci pour votre achat. Vous allez recevoir un email de confirmation."}
       </p>
 
@@ -1106,7 +1094,7 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
         </div>
       )}
 
-      {payment?.type === "mobile_money" && op && (
+      {payment?.type === "mobile_money" && op && !isOnDelivery && (
         <div className={cn(
           "inline-flex items-center gap-2 border px-4 py-2 mb-3",
           isPaid    ? "bg-green-50 border-green-100"
@@ -1133,9 +1121,10 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
 
       {isOnDelivery && (
         <div className="mx-auto max-w-xs bg-blue-50 border border-blue-100 px-4 py-3 mb-4 text-left">
-          <p className="text-[11px] text-blue-800 font-medium mb-1">Lien de paiement envoyé</p>
+          <p className="text-[11px] text-blue-800 font-medium mb-1">Lien de paiement envoyé par email</p>
           <p className="text-[10px] text-blue-700 leading-relaxed">
-            Consultez votre boîte email pour retrouver le lien de paiement MaishaPay. Il est valable 7 jours.
+            Le moment venu, ouvrez-le et choisissez Mobile Money ou carte. Il est valable 7 jours.
+            Vous pouvez aussi payer en espèces au livreur.
           </p>
         </div>
       )}
@@ -1202,7 +1191,27 @@ export default function CheckoutPage() {
   const user = useAuthStore((s) => s.user);
   const isGuest = !user && location.state?.isGuest;
 
-  const [step, setStep] = useState(0);
+  const [searchParams] = useSearchParams();
+  const urlStep = Math.max(0, STEP_KEYS.indexOf(searchParams.get("etape")));
+  const [maxStep, setMaxStep] = useState(0);   // étape la plus avancée atteinte
+  const [completed, setCompleted] = useState(false);
+  // Pas d'accès direct à une étape non atteinte (ex. rechargement) ; après la commande, on reste sur le résultat
+  const step = completed ? 3 : Math.min(urlStep, maxStep);
+
+  // Avancer = nouvelle entrée d'historique ; reculer = retour d'historique (comme le bouton du navigateur)
+  const goTo = (target) => {
+    if (target < step) { navigate(target - step); return; }
+    setMaxStep((m) => Math.max(m, target));
+    navigate({ search: `?etape=${STEP_KEYS[target]}` }, { state: location.state, replace: target === 3 });
+  };
+  const finish = () => { setCompleted(true); goTo(3); };
+
+  useEffect(() => {
+    if (completed ? urlStep !== 3 : urlStep > maxStep) {
+      navigate({ search: `?etape=${STEP_KEYS[completed ? 3 : maxStep]}` }, { state: location.state, replace: true });
+    }
+  }, [completed, urlStep, maxStep]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const [address, setAddress] = useState(null);
   const [orderId, setOrderId] = useState(null);
   const [orderCodes, setOrderCodes] = useState({});
@@ -1214,7 +1223,7 @@ export default function CheckoutPage() {
 
   const [guestInfo, setGuestInfo] = useState({
     first_name: "", last_name: "", email: "",
-    street: "", city: "", postal_code: "", province: "",
+    street: "", city: "", commune: "", postal_code: "", province: "",
   });
 
   const [payment, setPayment] = useState({
@@ -1224,6 +1233,7 @@ export default function CheckoutPage() {
     operator:       null,
     phone:          "",
     cardType:       "visa",
+    contactPhone:   "",   // carte sans téléphone sur le compte : numéro international saisi
     payment_timing: "PAY_ON_DELIVERY",
   });
 
@@ -1247,9 +1257,17 @@ export default function CheckoutPage() {
     setIsProcessing(true);
     let checkoutRes = null;
     try {
-      const paymentMethod = payment.type === "mobile_money"
+      const isPayOnDeliveryChoice = payment.payment_timing === "PAY_ON_DELIVERY";
+      // Téléphone de contact (carte / lien à la livraison) : compte, sinon saisi
+      const contactPhone =
+        (user?.phone_number && isValidPhone(user.phone_number) ? normalizePhone(user.phone_number) : null)
+        ?? (isValidPhone(payment.contactPhone) ? normalizePhone(payment.contactPhone) : null);
+      // À la livraison, le mode est choisi au moment de payer : rien à enregistrer ici
+      const paymentMethod = isPayOnDeliveryChoice
+        ? null
+        : payment.type === "mobile_money"
         ? { method: "mobile_money", operator: payment.operator, phone: normalizeDrcMobile(payment.phone) }
-        : { method: "card", card_type: payment.cardType, phone: normalizeDrcMobile(payment.phone) };
+        : { method: "card", card_type: payment.cardType, phone: contactPhone };
 
       const customerSnapshot = isGuest
         ? { first_name: titleName(guestInfo.first_name), last_name: titleName(guestInfo.last_name), email: normalizeEmail(guestInfo.email) }
@@ -1305,7 +1323,7 @@ export default function CheckoutPage() {
               currency:          currency,
               payment_method:    isMobile ? "MOBILE_MONEY" : "CARD",
               payment_timing:    "PAY_NOW",
-              phone_number:      normalizeDrcMobile(payment.phone),
+              phone_number:      isMobile ? normalizeDrcMobile(payment.phone) : contactPhone,
               operator:          isMobile ? payment.operator : null,
               card_type:         isCard ? payment.cardType : null,
               customer_email:    customerEmail,
@@ -1345,10 +1363,9 @@ export default function CheckoutPage() {
             tenant_id:      order.tenant_id,
             amount:         order.subtotal,
             currency:       currency,
-            payment_method: isMobile ? "MOBILE_MONEY" : "CARD",
+            // Mode (Mobile Money / carte) choisi par le client sur le lien, au moment de payer
             payment_timing: "PAY_ON_DELIVERY",
-            phone_number:   normalizeDrcMobile(payment.phone),
-            operator:       isMobile ? payment.operator : null,
+            phone_number:   contactPhone,
             customer_email: customerEmail,
             customer_name:  customerName,
             customer_address: `${address?.number ?? ""} ${address?.street ?? ""}`.trim() || null,
@@ -1364,7 +1381,7 @@ export default function CheckoutPage() {
 
       setPaymentStatus(finalStatus);
       queryClient.invalidateQueries({ queryKey: ["cart"] });
-      setStep(3);
+      finish();
 
       // Carte PAY_NOW : redirection immédiate vers la page de paiement sécurisée.
       if (cardPageUrl) {
@@ -1383,10 +1400,10 @@ export default function CheckoutPage() {
         // Checkout OK mais paiement échoué (ou 409 paiement déjà existant)
         setPaymentStatus("FAILED");
         queryClient.invalidateQueries({ queryKey: ["cart"] });
-        setStep(3);
+        finish();
       } else {
         toast.error(
-          err?.response?.data?.detail ?? "Une erreur est survenue lors de la commande",
+          apiErrorMessage(err, "Une erreur est survenue lors de la commande"),
           { duration: 6000 }
         );
       }
@@ -1432,7 +1449,7 @@ export default function CheckoutPage() {
         if (res.payment_page_url && !nextCardUrl) nextCardUrl = res.payment_page_url;
         return { ...p, status: res.status };
       } catch (err) {
-        toast.error(err?.response?.data?.detail ?? "Nouvelle tentative impossible");
+        toast.error(apiErrorMessage(err, "Nouvelle tentative impossible"));
         return p;
       }
     }));
@@ -1490,7 +1507,7 @@ export default function CheckoutPage() {
       {/* Stepper */}
       <div className="bg-white border-b border-stone-100 px-6 py-5 flex flex-col items-center gap-2">
         <div className="w-full max-w-lg">
-          <Stepper steps={STEPS} current={step} />
+          <Stepper steps={STEPS} current={step} onStepClick={step < 3 ? goTo : undefined} />
         </div>
         {step < STEPS.length - 1 && (
           <p className="text-[11px] text-stone-400" aria-live="polite">
@@ -1527,7 +1544,7 @@ export default function CheckoutPage() {
               userId={user?.id}
               selected={address}
               onSelect={setAddress}
-              onNext={() => setStep(1)}
+              onNext={() => goTo(1)}
               isGuest={isGuest}
               guestInfo={guestInfo}
               onGuestInfoChange={setGuestInfo}
@@ -1537,8 +1554,8 @@ export default function CheckoutPage() {
             <PaymentStep
               payment={payment}
               onChange={setPayment}
-              onNext={() => setStep(2)}
-              onBack={() => setStep(0)}
+              onNext={() => goTo(2)}
+              onBack={() => goTo(0)}
               customerEmail={customerEmail}
               currency={currency}
               userPhone={user?.phone_number}
@@ -1551,7 +1568,8 @@ export default function CheckoutPage() {
               total={total}
               currency={currency}
               payment={payment}
-              onBack={() => setStep(1)}
+              onBack={() => goTo(1)}
+              onEdit={goTo}
               onConfirm={handleConfirm}
               isProcessing={isProcessing}
               hasOutOfStock={hasOutOfStock}

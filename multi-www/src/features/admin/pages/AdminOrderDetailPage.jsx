@@ -10,6 +10,7 @@ import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
 import StatusBadge from "../../../components/ui/StatusBadge";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -37,7 +38,7 @@ function AddressBlock({ snapshot }) {
   if (addr.number || addr.street) {
     return (
       <span className="text-sm text-stone-900">
-        {addr.number} {addr.street}, {addr.postal_code} {addr.city}{addr.province ? `, ${addr.province}` : ""}
+        {addr.number} {addr.street}, {addr.commune ? `${addr.commune}, ` : ""}{addr.postal_code} {addr.city}{addr.province ? `, ${addr.province}` : ""}
       </span>
     );
   }
@@ -166,7 +167,7 @@ export default function AdminOrderDetailPage() {
       setShowForce(false);
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.detail ?? "Erreur lors de la mise à jour");
+      toast.error(apiErrorMessage(err, "Erreur lors de la mise à jour"));
     },
   });
 
@@ -179,7 +180,7 @@ export default function AdminOrderDetailPage() {
       setShowCancel(false);
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.detail ?? "Erreur lors de l'annulation");
+      toast.error(apiErrorMessage(err, "Erreur lors de l'annulation"));
     },
   });
 

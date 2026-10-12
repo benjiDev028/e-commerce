@@ -13,6 +13,7 @@ import { cn } from "../../../utils/cn";
 import { OnboardingBrand } from "../../../components/common/Brand";
 import PhoneInput from "../../../components/ui/PhoneInput";
 import { PHONE_ERROR, formatPhone, isValidPhone, normalizePhone } from "../../../utils/identity";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 const STEPS = ["Infos", "Catégories", "Business", "Récapitulatif"];
 
@@ -36,12 +37,7 @@ function fileError(file) {
   return null;
 }
 
-// FastAPI renvoie une chaîne ou, en 422, une liste d'erreurs de validation.
-function errorMessage(err) {
-  const detail = err?.response?.data?.detail;
-  if (Array.isArray(detail)) return detail.map((d) => d.msg?.replace(/^Value error, /, "")).join(" · ");
-  return detail ?? "Une erreur est survenue. Veuillez réessayer.";
-}
+const errorMessage = (err) => apiErrorMessage(err, "Votre candidature n'a pas pu être envoyée. Réessayez.");
 
 function FilePicker({ id, label, file, error, onChange }) {
   return (

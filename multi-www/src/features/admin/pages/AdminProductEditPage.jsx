@@ -12,6 +12,7 @@ import {
 import { adminProductApi, adminCategoryApi } from "../../../lib/api/admin.api";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import StatusBadge from "../../../components/ui/StatusBadge";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 const STATUS_OPTIONS = [
   { value: "ACTIVE",   label: "Actif" },
@@ -30,7 +31,7 @@ function ImageCard({ image, productId, onDeleted }) {
       qc.invalidateQueries({ queryKey: ["admin-product", productId] });
       onDeleted?.();
     },
-    onError: (err) => toast.error(err?.response?.data?.detail ?? "Erreur suppression image"),
+    onError: (err) => toast.error(apiErrorMessage(err, "Erreur suppression image")),
   });
 
   return (
@@ -73,7 +74,7 @@ function UploadZone({ productId, currentCount }) {
       toast.success(`${data.length} image${data.length > 1 ? "s" : ""} ajoutée${data.length > 1 ? "s" : ""}`);
       qc.invalidateQueries({ queryKey: ["admin-product", productId] });
     },
-    onError: (err) => toast.error(err?.response?.data?.detail ?? "Erreur upload"),
+    onError: (err) => toast.error(apiErrorMessage(err, "Erreur upload")),
   });
 
   const handleFiles = (files) => {
@@ -152,7 +153,7 @@ export default function AdminProductEditPage() {
       qc.setQueryData(["admin-product", id], updated);
       qc.invalidateQueries({ queryKey: ["admin-products"] });
     },
-    onError: (err) => toast.error(err?.response?.data?.detail ?? "Erreur mise à jour"),
+    onError: (err) => toast.error(apiErrorMessage(err, "Erreur mise à jour")),
   });
 
   const handleSave = (e) => {

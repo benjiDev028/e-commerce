@@ -6,6 +6,7 @@ import Modal from "../../components/ui/Modal";
 import { reviewApi } from "../../lib/api/review.api";
 import { useAuthStore } from "../../store/authStore";
 import { cn } from "../../utils/cn";
+import { apiErrorMessage } from "../../utils/apiErrors";
 
 const LABELS = ["", "Décevant", "Moyen", "Correct", "Très bien", "Excellent"];
 
@@ -74,7 +75,7 @@ export default function ReviewModal({ product, onClose }) {
   const save = useMutation({
     mutationFn: () => reviewApi.save(product.id, { rating, comment, author_name: displayName(user) }),
     onSuccess: () => { refresh(); toast.success("Merci pour votre avis !"); onClose(); },
-    onError: (e) => toast.error(e.response?.data?.detail ?? "Votre avis n'a pas pu être enregistré."),
+    onError: (e) => toast.error(apiErrorMessage(e, "Votre avis n'a pas pu être enregistré.")),
   });
 
   const remove = useMutation({

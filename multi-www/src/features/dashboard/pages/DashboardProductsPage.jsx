@@ -14,6 +14,7 @@ import { tenantApi } from "../../../lib/api/tenant.api";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Palette statuts produit ─────────────────────────────────────────────────
 
@@ -106,7 +107,7 @@ export default function DashboardProductsPage() {
       setToDelete(null);
     },
     onError: (err) => {
-      toast.error(err.response?.data?.detail ?? "Erreur lors de la suppression");
+      toast.error(apiErrorMessage(err, "Erreur lors de la suppression"));
     },
   });
 

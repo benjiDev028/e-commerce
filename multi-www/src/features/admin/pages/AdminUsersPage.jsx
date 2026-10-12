@@ -14,6 +14,7 @@ import { cn } from "../../../utils/cn";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import { TableSkeleton } from "../../../components/ui/Skeleton";
 import Modal from "../../../components/ui/Modal";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -242,7 +243,7 @@ export default function AdminUsersPage() {
     mutationFn: ({ userId, data }) => adminUserApi.update(userId, data),
     onSuccess: () => { toast.success("Modifié"); qc.invalidateQueries({ queryKey: ["admin-users"] }); setModal(null); },
     onError: (err) => {
-      toast.error(err.response?.data?.detail || "Échec de la modification");
+      toast.error(apiErrorMessage(err, "Échec de la modification"));
     },
   });
 

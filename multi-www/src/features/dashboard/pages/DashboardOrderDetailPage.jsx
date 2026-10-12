@@ -11,6 +11,7 @@ import InvoiceButton from "../../../components/ui/InvoiceButton";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
 import { ORDER_STATUS } from "./DashboardOrdersPage";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -38,7 +39,7 @@ function AddressBlock({ snapshot }) {
           {addr.number} {addr.street}
         </span>
         <span className="text-xs text-stone-500 mt-0.5">
-          {addr.postal_code} {addr.city}{addr.province ? `, ${addr.province}` : ""}
+          {addr.commune ? `${addr.commune}, ` : ""}{addr.postal_code} {addr.city}{addr.province ? `, ${addr.province}` : ""}
         </span>
       </>
     );
@@ -172,7 +173,7 @@ export default function DashboardOrderDetailPage() {
       toast.success("Commande mise à jour");
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.detail ?? "Erreur lors de la mise à jour");
+      toast.error(apiErrorMessage(err, "Erreur lors de la mise à jour"));
     },
   });
 
@@ -184,7 +185,7 @@ export default function DashboardOrderDetailPage() {
       toast.success("Commande annulée");
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.detail ?? "Erreur lors de l'annulation");
+      toast.error(apiErrorMessage(err, "Erreur lors de l'annulation"));
     },
   });
 

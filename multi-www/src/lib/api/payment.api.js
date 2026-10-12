@@ -64,8 +64,9 @@ export const paymentApi = {
    * Idempotent côté serveur.
    * @param {string} token
    */
-  initiatePaiement: (token) =>
-    paymentClient.post(`/v1/payments/paiement/${token}/initiate`).then((r) => r.data),
+  // choice : { payment_method: "MOBILE_MONEY" | "CARD", phone_number?, operator?, card_type? }
+  initiatePaiement: (token, choice) =>
+    paymentClient.post(`/v1/payments/paiement/${token}/initiate`, choice ?? null).then((r) => r.data),
 
   /**
    * Statut courant d'un lien de paiement — alias de getPaiement (l'endpoint

@@ -10,6 +10,7 @@ import { TableSkeleton } from "../../../components/ui/Skeleton";
 import Modal from "../../../components/ui/Modal";
 import { useSearchParamState } from "../../../hooks/useSearchParamState";
 import { useDebounce } from "../../../hooks/useDebounce";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -187,7 +188,7 @@ export default function AdminProductsPage() {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       setModal(null);
     },
-    onError: (err) => toast.error(err?.response?.data?.detail ?? "Échec de la mise à jour"),
+    onError: (err) => toast.error(apiErrorMessage(err, "Échec de la mise à jour")),
   });
 
   const handleAction = (product, action) => setModal({ type: action, product });

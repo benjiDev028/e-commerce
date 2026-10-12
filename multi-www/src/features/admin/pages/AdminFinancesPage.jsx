@@ -14,6 +14,7 @@ import { adminFinanceApi } from "../../../lib/api/finance.api";
 import Modal from "../../../components/ui/Modal";
 import ExportPanel from "../../../components/ui/ExportPanel";
 import { exportApi } from "../../../lib/api/export.api";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // L'overview agrège sans devise : la plateforme encaisse en USD.
 const CURRENCY = "USD";
@@ -224,8 +225,7 @@ export default function AdminFinancesPage() {
       qc.invalidateQueries({ queryKey: ["admin-finance-settings"] });
     },
     onError: (err) => {
-      const detail = err.response?.data?.detail;
-      toast.error(Array.isArray(detail) ? detail[0]?.msg : detail || "Mise à jour impossible");
+      toast.error(apiErrorMessage(err, "Mise à jour impossible"));
     },
   });
 
@@ -258,7 +258,7 @@ export default function AdminFinancesPage() {
       qc.invalidateQueries({ queryKey: ["admin-finance-payouts"] });
       qc.invalidateQueries({ queryKey: ["admin-finance-overview"] });
     },
-    onError: (err) => toast.error(err.response?.data?.detail || "Action impossible, réessayez."),
+    onError: (err) => toast.error(apiErrorMessage(err, "Action impossible, réessayez.")),
   });
 
   const fmt = (v) => formatPrice(Number(v ?? 0), CURRENCY);

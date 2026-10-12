@@ -11,6 +11,7 @@ import { categoryApi } from "../../../lib/api/category.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import VariantBuilder from "../components/VariantBuilder";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Validation ───────────────────────────────────────────────────────────────
 
@@ -362,7 +363,7 @@ export default function DashboardProductFormPage() {
       setExistingImages((prev) => prev.map((i) => (i.id === imageId ? { ...i, option_value: updated.option_value } : i)));
       queryClient.invalidateQueries({ queryKey: ["product", id] });
     } catch (err) {
-      toast.error(err.response?.data?.detail ?? "Impossible de modifier la photo");
+      toast.error(apiErrorMessage(err, "Impossible de modifier la photo"));
     }
   };
 
@@ -401,8 +402,7 @@ export default function DashboardProductFormPage() {
       navigate(ROUTES.DASHBOARD_PRODUCTS);
     },
     onError: (err) => {
-      const detail = err.response?.data?.detail;
-      toast.error("Erreur lors de l'envoi des images", { description: typeof detail === "string" ? detail : undefined });
+      toast.error("Le produit est enregistré, mais l'envoi des images a échoué", { description: apiErrorMessage(err, "Ajoutez-les à nouveau depuis la fiche produit.") });
       navigate(ROUTES.DASHBOARD_PRODUCTS);
     },
   });
@@ -420,7 +420,7 @@ export default function DashboardProductFormPage() {
       }
     },
     onError: (err) => {
-      toast.error(err.response?.data?.detail ?? "Erreur lors de la création");
+      toast.error(apiErrorMessage(err, "Erreur lors de la création"));
     },
   });
 
@@ -437,7 +437,7 @@ export default function DashboardProductFormPage() {
       }
     },
     onError: (err) => {
-      toast.error(err.response?.data?.detail ?? "Erreur lors de la mise à jour");
+      toast.error(apiErrorMessage(err, "Erreur lors de la mise à jour"));
     },
   });
 

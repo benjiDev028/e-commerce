@@ -14,6 +14,7 @@ import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
 import ReviewModal from "../../reviews/ReviewModal";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Statuts ──────────────────────────────────────────────────────────────────
 
@@ -123,7 +124,7 @@ export default function OrderDetailPage() {
       toast.success(res.status === "PAID" ? "Paiement confirmé" : "Validez le paiement sur votre téléphone");
       queryClient.invalidateQueries({ queryKey: ["my-order", id] });
     },
-    onError: (err) => toast.error(err?.response?.data?.detail ?? "Nouvelle tentative impossible"),
+    onError: (err) => toast.error(apiErrorMessage(err, "Nouvelle tentative impossible")),
   });
 
   if (isLoading) {
@@ -301,7 +302,7 @@ export default function OrderDetailPage() {
             <>
               <p className="text-sm text-stone-700">{addr.number} {addr.street}</p>
               <p className="text-xs text-stone-500 mt-0.5">
-                {addr.postal_code} {addr.city}{addr.province ? `, ${addr.province}` : ""}
+                {addr.commune ? `${addr.commune}, ` : ""}{addr.postal_code} {addr.city}{addr.province ? `, ${addr.province}` : ""}
               </p>
             </>
           ) : addr.address_id ? (

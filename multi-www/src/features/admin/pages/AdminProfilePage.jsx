@@ -5,6 +5,7 @@ import { User, Mail, Phone, Calendar, Shield, Eye, EyeOff, Lock } from "lucide-r
 import { authApi } from "../../../lib/api/auth.api";
 import { useAuthStore } from "../../../store/authStore";
 import { cn } from "../../../utils/cn";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -32,7 +33,7 @@ function PasswordForm() {
       setForm({ current: "", next: "", confirm: "" });
     },
     onError: (err) => {
-      toast.error(err.response?.data?.detail ?? "Erreur lors du changement de mot de passe");
+      toast.error(apiErrorMessage(err, "Erreur lors du changement de mot de passe"));
     },
   });
 

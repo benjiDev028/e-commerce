@@ -5,8 +5,11 @@ import './assets/styles/index.scss';
 import App from './App';
 import { queryClient } from './lib/queryClient';
 import { initCardTables } from './utils/cardTables';
+import { z } from 'zod';
 
 initCardTables();
+// Messages de validation par défaut en français (champ sans message personnalisé)
+z.config(z.locales.fr());
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

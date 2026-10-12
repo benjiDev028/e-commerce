@@ -8,6 +8,7 @@ import { Store, Image } from "lucide-react";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { resolveTenantImageUrl } from "../../../utils/resolveImageUrl";
 import { SHOP_CATEGORIES } from "../../../constants/shopCategories";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 const schema = z.object({
   name: z
@@ -87,7 +88,7 @@ export default function DashboardSettingsPage() {
     },
     onError: (err) => {
       toast.error(
-        err.response?.data?.detail ?? "Une erreur est survenue. Veuillez réessayer."
+        apiErrorMessage(err, "Une erreur est survenue. Veuillez réessayer.")
       );
     },
   });
@@ -99,8 +100,7 @@ export default function DashboardSettingsPage() {
       toast.success("Logo mis à jour");
     },
     onError: (err) => {
-      const detail = err.response?.data?.detail;
-      toast.error(typeof detail === "string" ? detail : "Erreur lors de l'upload du logo");
+      toast.error(apiErrorMessage(err, "Le logo n'a pas pu être envoyé."));
     },
   });
 
@@ -111,8 +111,7 @@ export default function DashboardSettingsPage() {
       toast.success("Bannière mise à jour");
     },
     onError: (err) => {
-      const detail = err.response?.data?.detail;
-      toast.error(typeof detail === "string" ? detail : "Erreur lors de l'upload de la bannière");
+      toast.error(apiErrorMessage(err, "La bannière n'a pas pu être envoyée."));
     },
   });
 
