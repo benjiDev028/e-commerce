@@ -43,14 +43,14 @@ class OrderClient:
             logger.error(f"Order create request failed: {exc}")
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Order service unavailable",
+                detail="Le service des commandes est momentanément indisponible. Réessayez dans un instant.",
             ) from exc
 
         if response.status_code >= 400:
             logger.error(f"Order create failed status={response.status_code}")
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Order creation failed",
+                detail="La commande n'a pas pu être créée. Réessayez dans un instant.",
             )
 
         data = response.json()

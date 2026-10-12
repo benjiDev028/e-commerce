@@ -80,13 +80,13 @@ class AdminProductService:
     ) -> ProductAdminStatusResponse:
         product = await self.admin_repo.get_by_id(product_id)
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         action = _STATUS_TO_ACTION.get(data.status)
         if action is None:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Unsupported status for moderation: {data.status}",
+                detail=f"Statut de modération non pris en charge : {data.status}.",
             )
 
         log = ModerationLog(
@@ -110,7 +110,7 @@ class AdminProductService:
     async def get_product_detail(self, product_id: uuid.UUID) -> ProductAdminDetail:
         product = await self.admin_repo.get_by_id(product_id)
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         images = await self.repo.get_images(product_id)
         return ProductAdminDetail(
@@ -133,7 +133,7 @@ class AdminProductService:
     ) -> ProductAdminDetail:
         product = await self.admin_repo.get_by_id(product_id)
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         if data.title is not None:
             product.title = data.title.strip()
@@ -150,7 +150,7 @@ class AdminProductService:
             if not category:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Category not found or inactive",
+                    detail="Cette catégorie n'existe pas ou n'est plus active.",
                 )
             product.category_id = data.category_id
 
@@ -180,7 +180,7 @@ class AdminProductService:
     ) -> list[ProductImageRead]:
         product = await self.admin_repo.get_by_id(product_id)
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         existing_orders = await self.repo.get_existing_sort_orders(product_id)
         if len(existing_orders) + len(files) > MAX_PRODUCT_IMAGES:
@@ -205,11 +205,11 @@ class AdminProductService:
     async def delete_image(self, product_id: uuid.UUID, image_id: uuid.UUID) -> None:
         product = await self.admin_repo.get_by_id(product_id)
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         image = await self.repo.get_image_by_id(image_id, product_id)
         if not image:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo introuvable.")
 
         try:
             await self.repo.delete_image_and_promote(image)

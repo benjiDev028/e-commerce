@@ -58,7 +58,7 @@ def generate_presigned_upload(product_id: str, filename: str, content_type: str)
         logger.error(f"s3 presign error: {e}")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Storage service error",
+            detail="L'envoi du fichier a échoué. Réessayez dans un instant.",
         )
 
     logger.info(f"presigned_url generated product_id={product_id} key={key}")

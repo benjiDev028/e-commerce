@@ -43,14 +43,14 @@ class AdminCategoryService:
             if not parent:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Parent category not found"
+                    detail="Catégorie parente introuvable."
                 )
 
         existing = await self.repo.get_by_name_ilike(name)
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Category name already exists"
+                detail="Une catégorie porte déjà ce nom."
             )
 
         category = Category(
@@ -75,14 +75,14 @@ class AdminCategoryService:
         if not category:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Category not found"
+                detail="Catégorie introuvable."
             )
 
         active_count = await self.repo.count_active_products(category_id)
         if active_count > 0:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Cannot delete category: {active_count} active product(s) are linked. Reassign them first.",
+                detail=f"Suppression impossible : {active_count} produit(s) actif(s) utilisent cette catégorie. Changez-les de catégorie d'abord.",
             )
 
         try:
@@ -100,7 +100,7 @@ class AdminCategoryService:
         if not category:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Category not found"
+                detail="Catégorie introuvable."
             )
 
         if data.name is not None:
@@ -109,7 +109,7 @@ class AdminCategoryService:
             if existing and existing.id != category_id:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
-                    detail="Category name already exists"
+                    detail="Une catégorie porte déjà ce nom."
                 )
             category.name = name
 
@@ -142,7 +142,7 @@ class AdminCategoryService:
     async def get_attributes(self, category_id: uuid.UUID) -> list[CategoryAttributeRead]:
         category = await self.repo.get_by_id(category_id)
         if not category:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Catégorie introuvable.")
         attrs = await self.repo.get_attributes(category_id)
         return [CategoryAttributeRead.model_validate(a) for a in attrs]
 
@@ -151,7 +151,7 @@ class AdminCategoryService:
     ) -> CategoryAttributeRead:
         category = await self.repo.get_by_id(category_id)
         if not category:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Catégorie introuvable.")
 
         attr = CategoryAttribute(
             category_id=category_id,
@@ -172,7 +172,7 @@ class AdminCategoryService:
     ) -> CategoryAttributeRead:
         attr = await self.repo.get_attribute_by_id(attr_id)
         if not attr:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attribute not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attribut introuvable.")
 
         if data.name is not None:
             attr.name = data.name.strip()
@@ -193,7 +193,7 @@ class AdminCategoryService:
     async def delete_attribute(self, attr_id: uuid.UUID) -> None:
         attr = await self.repo.get_attribute_by_id(attr_id)
         if not attr:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attribute not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attribut introuvable.")
         try:
             await self.repo.delete_attribute(attr)
         except RuntimeError as e:

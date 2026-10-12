@@ -121,7 +121,7 @@ class TenantRepository:
                 f"Erreur create tenant (possible duplicate) "
                 f"name={tenant.name} user_id={tenant.user_id} error={e}"
             )
-            raise ValueError("Tenant with this name already exists for the user") from e
+            raise ValueError("Vous avez déjà une boutique avec ce nom.") from e
 
         except SQLAlchemyError as e:
             await self.db.rollback()

@@ -63,7 +63,7 @@ class ProductRepository:
         except IntegrityError as e:
             await self.db.rollback()
             logger.warning(f"Conflict création product: {e}")
-            raise ValueError("Product creation conflict") from e
+            raise ValueError("Ce produit n'a pas pu être créé : réessayez.") from e
         except SQLAlchemyError as e:
             await self.db.rollback()
             logger.error(f"Erreur create product: {e}")
@@ -232,7 +232,7 @@ class ProductRepository:
         except IntegrityError as e:
             await self.db.rollback()
             logger.warning(f"Conflict bulk insert images: {e}")
-            raise ValueError("sort_order conflict on images") from e
+            raise ValueError("Deux photos ont la même position : réorganisez-les puis réessayez.") from e
         except SQLAlchemyError as e:
             await self.db.rollback()
             logger.error(f"Erreur bulk_insert_images: {e}")

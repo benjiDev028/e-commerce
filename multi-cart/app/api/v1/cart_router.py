@@ -107,7 +107,7 @@ async def merge_guest_cart(
     if current_user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required",
+            detail="Connectez-vous pour continuer.",
         )
 
     service = CartService(db)
@@ -141,7 +141,7 @@ async def checkout_cart(
     if current_user is None and not cart_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required or guest cart token missing",
+            detail="Votre panier a expiré. Rechargez la page pour en créer un nouveau.",
         )
 
     service = CartService(db)

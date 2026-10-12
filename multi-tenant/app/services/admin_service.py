@@ -59,7 +59,7 @@ class AdminService:
         if not tenant:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Tenant not found"
+                detail="Boutique introuvable."
             )
         return TenantRead.model_validate(tenant)
 
@@ -71,7 +71,7 @@ class AdminService:
         if not tenant :
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Tenant not found"
+                detail="Boutique introuvable."
             )
         previous_status = tenant.status.value if hasattr(tenant.status, "value") else str(tenant.status)
         tenant.status = tenant_data.status
@@ -117,14 +117,14 @@ class AdminService:
         logger.info(f"get_shop_application_by_id app_id={app_id}")
         application = await self.app_repo.get_by_id(app_id)
         if not application:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Candidature introuvable.")
         return ShopApplicationRead.model_validate(application)
 
     async def get_identity_document(self, app_id: int, side: str, admin_user: dict):
         """Chemin + media type d'une face de la pièce d'identité (admin seulement)."""
         application = await self.app_repo.get_by_id(app_id)
         if not application:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Candidature introuvable.")
         key = application.id_document_front if side == "front" else application.id_document_back
         if not key:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document introuvable")
@@ -141,7 +141,7 @@ class AdminService:
 
         application = await self.app_repo.get_by_id(app_id)
         if not application:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Candidature introuvable.")
 
         if application.status != ApplicationStatus.pending:
             raise HTTPException(

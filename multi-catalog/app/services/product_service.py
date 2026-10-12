@@ -63,7 +63,7 @@ class ProductService:
                 f"user_id={current_user['user_id']} "
                 f"tenant_user_id={tenant.get('user_id')}"
             )
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Vous n'avez pas l'autorisation d'effectuer cette action.")
         return tenant
 
     # ------------------------------------------------------------------
@@ -80,14 +80,14 @@ class ProductService:
         if tenant_status != "active":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Tenant is not active",
+                detail="Cette boutique n'est pas active pour le moment.",
             )
 
         category = await self.repo.get_active_category(data.category_id)
         if not category:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Category not found or inactive",
+                detail="Cette catégorie n'existe pas ou n'est plus active.",
             )
 
         has_variants = bool(data.variants)
@@ -159,7 +159,7 @@ class ProductService:
 
         product = await self.repo.get_for_owner(product_id, tenant_id)
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         if data.price is not None:
             product.price = data.price
@@ -218,7 +218,7 @@ class ProductService:
         tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         try:
             deleted = await self.repo.soft_delete(product)
@@ -241,10 +241,10 @@ class ProductService:
         tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
         image = await self.repo.get_image_by_id(image_id, product_id)
         if not image:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo introuvable.")
         image.option_value = check_image_option(product.attributes, option_value)
         await self.repo.db.commit()
         await self.repo.db.refresh(image)
@@ -261,7 +261,7 @@ class ProductService:
         tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
         option_value = check_image_option(product.attributes, option_value)
 
         existing_orders = await self.repo.get_existing_sort_orders(product_id)
@@ -295,7 +295,7 @@ class ProductService:
         tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         self._validate_image_urls(data.images)
 
@@ -312,13 +312,13 @@ class ProductService:
         if len(new_orders) != len(set(new_orders)):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Duplicate sort_order in request",
+                detail="Deux photos ont la même position : réorganisez-les puis réessayez.",
             )
         conflicts = existing_orders & set(new_orders)
         if conflicts:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"sort_order already used: {sorted(conflicts)}",
+                detail=f"Position de photo déjà utilisée : {sorted(conflicts)}.",
             )
 
         images = [
@@ -346,11 +346,11 @@ class ProductService:
         tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         image = await self.repo.get_image_by_id(image_id, product_id)
         if not image:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo introuvable.")
 
         # Bloquer uniquement si c'est la seule image d'un produit actif
         if image.sort_order == 1 and product.status == ProductStatus.active:
@@ -358,7 +358,7 @@ class ProductService:
             if len(existing) <= 1:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Cannot delete the only image of an active product",
+                    detail="Un produit en ligne doit garder au moins une photo : ajoutez-en une autre avant de supprimer celle-ci.",
                 )
 
         try:
@@ -378,7 +378,7 @@ class ProductService:
             if not any(domain.endswith(allowed) for allowed in settings.ALLOWED_IMAGE_DOMAINS):
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"URL domain not allowed: {domain}",
+                    detail=f"Adresse d'image non autorisée : {domain}.",
                 )
 
     # ------------------------------------------------------------------
@@ -388,7 +388,7 @@ class ProductService:
     async def get_product_detail(self, product_id: uuid.UUID) -> ProductDetail:
         row = await self.repo.get_by_id(product_id)
         if not row:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         images = await self.repo.get_images(product_id)
         variants = await self.repo.get_variants(product_id)

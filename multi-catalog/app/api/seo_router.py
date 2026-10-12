@@ -24,7 +24,7 @@ async def render_page(
     """Page publique demandée (nginx transmet l'adresse d'origine dans X-Original-URI)."""
     target = x_original_uri or path or "/"
     if not target.startswith("/"):
-        raise HTTPException(status_code=400, detail="Invalid path")
+        raise HTTPException(status_code=400, detail="Chemin de fichier invalide.")
     try:
         body, status_code = await SeoService(db).render(target)
     except Exception as exc:

@@ -15,7 +15,7 @@ def get_bearer_token(request: Request) -> str:
     if not auth_header.startswith("Bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing or invalid Authorization header",
+            detail="Connectez-vous pour continuer.",
         )
     return auth_header.removeprefix("Bearer ").strip()
 
@@ -27,7 +27,7 @@ def get_current_user(request: Request) -> Dict[str, Any]:
         logger.warning("SECURITY unauthorized_access no_user_context")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated"
+            detail="Connectez-vous pour continuer."
         )
 
     user_id_raw = user.get("user_id")
@@ -36,7 +36,7 @@ def get_current_user(request: Request) -> Dict[str, Any]:
         logger.error("SECURITY missing_user_id_in_context")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication context"
+            detail="Votre session n'est plus valide. Reconnectez-vous."
         )
 
     try:
@@ -45,7 +45,7 @@ def get_current_user(request: Request) -> Dict[str, Any]:
         logger.error(f"SECURITY invalid_user_id_format value={user_id_raw}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token"
+            detail="Votre session n'est plus valide. Reconnectez-vous."
         )
 
     return {
@@ -64,7 +64,7 @@ def require_roles(*allowed_roles):
             )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions"
+                detail="Vous n'avez pas l'autorisation d'effectuer cette action."
             )
         return user
 

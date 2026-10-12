@@ -28,13 +28,13 @@ class TenantClient:
             logger.error(f"Tenant request failed tenant_id={tenant_id}: {exc}")
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Tenant service unavailable",
+                detail="Le service des boutiques est momentanément indisponible. Réessayez dans un instant.",
             ) from exc
 
         if response.status_code == status.HTTP_404_NOT_FOUND:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Tenant not found",
+                detail="Boutique introuvable.",
             )
 
         if response.status_code >= 400:
@@ -43,7 +43,7 @@ class TenantClient:
             )
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Tenant service error",
+                detail="Le service des boutiques ne répond pas correctement. Réessayez dans un instant.",
             )
 
         return TenantPublicSnapshot.model_validate(response.json())

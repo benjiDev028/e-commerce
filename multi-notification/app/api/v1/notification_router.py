@@ -60,7 +60,7 @@ async def get_notification(
     repository = NotificationRepository(db)
     notification = await repository.get_by_event_id(event_id)
     if not notification:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification introuvable.")
     return NotificationStatusResponse(
         id=notification.id,
         event_id=notification.event_id,

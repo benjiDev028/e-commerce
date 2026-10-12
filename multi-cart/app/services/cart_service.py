@@ -109,7 +109,7 @@ class CartService:
         if not cart:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Active cart not found",
+                detail="Votre panier est introuvable. Rechargez la page.",
             )
 
         return cart
@@ -266,7 +266,7 @@ class CartService:
         if not item:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Cart item not found",
+                detail="Cet article n'est plus dans votre panier.",
             )
 
         if qty == 0:
@@ -299,7 +299,7 @@ class CartService:
         if not item:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Cart item not found",
+                detail="Cet article n'est plus dans votre panier.",
             )
 
         logger.info(f"Removing cart item id={item.id} cart_id={cart.id}")
@@ -315,7 +315,7 @@ class CartService:
         if not guest_cart:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Guest cart not found",
+                detail="Votre panier a expiré. Rechargez la page pour en créer un nouveau.",
             )
 
         # get_or_create_cart commits its own transaction (user cart creation) — intentional.
@@ -389,7 +389,7 @@ class CartService:
             logger.error(f"Merge failed for cart_token={cart_token[:8]}…: {exc}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Merge failed, no changes were applied",
+                detail="Votre panier n'a pas pu être fusionné avec celui de votre compte. Réessayez.",
             ) from exc
 
         return CartMergeResponse(
@@ -414,7 +414,7 @@ class CartService:
         if not items:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Cart is empty",
+                detail="Votre panier est vide.",
             )
 
         grouped_items: dict[int, list[CartItem]] = {}
@@ -514,7 +514,7 @@ class CartService:
             await self._rollback_orders(created_order_ids)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Checkout failed. Stock and orders were rolled back.",
+                detail="La commande n'a pas pu être passée. Rien n'a été débité : réessayez dans un instant.",
             ) from exc
 
         await self.repository.update_status(cart, CartStatus.CHECKED_OUT.value)
@@ -566,7 +566,7 @@ def _resolve_variant(product, selected_attributes: dict[str, str], variant_id: U
     if missing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Missing product options: {', '.join(missing)}",
+            detail=f"Choisissez : {', '.join(missing)}.",
         )
 
     for variant in product.variants:
@@ -578,7 +578,7 @@ def _resolve_variant(product, selected_attributes: dict[str, str], variant_id: U
 
     raise HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,
-        detail="Invalid product options",
+        detail="Options du produit invalides : vérifiez votre sélection.",
     )
 
 

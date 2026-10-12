@@ -18,20 +18,20 @@ async def get_tenant_for_owner(bearer_token: str) -> dict:
         logger.error(f"tenant_client request_error: {e}")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Tenant service unavailable",
+            detail="Le service des boutiques est momentanément indisponible. Réessayez dans un instant.",
         )
 
     if resp.status_code == 404:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tenant associated with this account",
+            detail="Aucune boutique n'est associée à ce compte.",
         )
 
     if resp.status_code != 200:
         logger.error(f"tenant_client unexpected_status={resp.status_code} body={resp.text}")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Tenant service error",
+            detail="Le service des boutiques ne répond pas correctement. Réessayez dans un instant.",
         )
 
     return resp.json()

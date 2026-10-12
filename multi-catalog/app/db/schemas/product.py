@@ -270,7 +270,7 @@ class ImageInput(BaseModel):
     @classmethod
     def url_must_be_https(cls, v: str) -> str:
         if not v.startswith("https://"):
-            raise ValueError("Image URL must start with https://")
+            raise ValueError("L'adresse de l'image doit commencer par https://")
         return v
 
 
@@ -289,7 +289,7 @@ class PresignRequest(BaseModel):
     def must_be_image(cls, v: str) -> str:
         # Liste fermée : image/svg+xml (scriptable) et autres types refusés.
         if v not in ("image/jpeg", "image/png", "image/webp"):
-            raise ValueError("content_type must be image/jpeg, image/png or image/webp")
+            raise ValueError("Format de photo non pris en charge : JPEG, PNG ou WebP.")
         return v
 
 
