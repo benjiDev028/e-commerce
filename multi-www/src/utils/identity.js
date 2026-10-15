@@ -57,6 +57,40 @@ export function formatDrcMobile(value) {
   return d ? `+243 ${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5)}` : value ?? "";
 }
 
+// ─── Saisie d'un mobile RDC (champs PhoneInput / DrcPhoneInput) ──────────────
+
+// Chiffres nationaux tapés ou collés (9 max) : « 0812… », « +243 81… », « 00243… »
+function drcTypedDigits(raw) {
+  let d = (raw ?? "").replace(/\D/g, "");
+  if (d.startsWith("00243")) d = d.slice(5);
+  else if (d.startsWith("243") && d.length > 9) d = d.slice(3);
+  if (d.startsWith("0")) d = d.slice(1);
+  return d.slice(0, 9);
+}
+
+// Chiffres nationaux de la valeur du champ (« +243812345 » → « 812345 »).
+// Le préfixe +243 se retire tel quel : un numéro en cours de saisie (≤ 6 chiffres)
+// ne doit pas être relu comme « 243… » tapé par l'utilisateur.
+export function drcFieldDigits(value) {
+  if ((value ?? "").startsWith("+243")) return value.slice(4).replace(/\D/g, "").slice(0, 9);
+  return drcTypedDigits(value);
+}
+
+// « 812345678 » → « 81 234 5678 », au fil de la saisie
+export function drcFieldDisplay(digits) {
+  return [digits.slice(0, 2), digits.slice(2, 5), digits.slice(5)].filter(Boolean).join(" ");
+}
+
+// Chiffres après une frappe dans le champ. Effacer une espace de mise en forme
+// efface le chiffre qui la précède (sinon la touche ne fait rien).
+export function drcInputDigits(e, currentDigits) {
+  const raw = e.target.value;
+  const d = drcTypedDigits(raw);
+  if (d !== currentDigits || raw.length >= drcFieldDisplay(currentDigits).length) return d;
+  const before = raw.slice(0, e.target.selectionStart ?? raw.length).replace(/\D/g, "").length;
+  return before > 0 ? d.slice(0, before - 1) + d.slice(before) : d;
+}
+
 // Opérateur détecté d'après le numéro, ou null
 export function drcOperator(value) {
   const d = drcNationalDigits(value);

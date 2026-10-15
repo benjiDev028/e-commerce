@@ -1,19 +1,5 @@
 import { cn } from "../../utils/cn";
-import { OPERATOR_LABELS, drcOperator } from "../../utils/identity";
-
-// Chiffres nationaux tapés (9 max) : « 0812… », « +243 81… » ou un collage complet
-function nationalDigits(raw) {
-  let d = (raw ?? "").replace(/\D/g, "");
-  if (d.startsWith("00243")) d = d.slice(5);
-  else if (d.startsWith("243") && d.length > 9) d = d.slice(3);
-  if (d.startsWith("0")) d = d.slice(1);
-  return d.slice(0, 9);
-}
-
-// « 812345678 » → « 81 234 5678 », au fil de la saisie
-function display(d) {
-  return [d.slice(0, 2), d.slice(2, 5), d.slice(5)].filter(Boolean).join(" ");
-}
+import { OPERATOR_LABELS, drcOperator, drcFieldDigits, drcFieldDisplay, drcInputDigits } from "../../utils/identity";
 
 /**
  * Téléphone mobile RDC : préfixe +243 fixe, saisie mise en forme « 81 234 5678 ».
@@ -22,7 +8,8 @@ function display(d) {
  */
 export default function DrcPhoneInput({ id, value, onChange, invalid, showOperator = false, className, inputClassName, ...rest }) {
   const isDrc = !value || value.startsWith("+243");
-  const shown = isDrc ? display(nationalDigits(value)) : value;
+  const digits = isDrc ? drcFieldDigits(value) : "";
+  const shown = isDrc ? drcFieldDisplay(digits) : value;
   const operator = showOperator ? drcOperator(value) : null;
 
   return (
@@ -40,7 +27,7 @@ export default function DrcPhoneInput({ id, value, onChange, invalid, showOperat
           placeholder="81 234 5678"
           value={shown}
           onChange={(e) => {
-            const d = nationalDigits(e.target.value);
+            const d = isDrc ? drcInputDigits(e, digits) : drcFieldDigits(e.target.value);
             onChange(d ? `+243${d}` : "");
           }}
           className={cn("flex-1 min-w-0 px-3 py-2.5 text-sm text-stone-900 placeholder-stone-300 focus:outline-none bg-transparent", inputClassName)}

@@ -1,24 +1,10 @@
 import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "../../utils/cn";
-import { PHONE_COUNTRIES, countryOfPhone } from "../../utils/identity";
+import { PHONE_COUNTRIES, countryOfPhone, drcFieldDigits, drcFieldDisplay, drcInputDigits } from "../../utils/identity";
 
 const DRC = "243";
 const OTHER = "other";
-
-// Chiffres nationaux RDC tapés (9 max) : « 0812… », « +243 81… » ou un collage complet
-function drcDigits(raw) {
-  let d = (raw ?? "").replace(/\D/g, "");
-  if (d.startsWith("00243")) d = d.slice(5);
-  else if (d.startsWith("243") && d.length > 9) d = d.slice(3);
-  if (d.startsWith("0")) d = d.slice(1);
-  return d.slice(0, 9);
-}
-
-// « 812345678 » → « 81 234 5678 », au fil de la saisie
-function drcDisplay(d) {
-  return [d.slice(0, 2), d.slice(2, 5), d.slice(5)].filter(Boolean).join(" ");
-}
 
 function countryFromValue(value) {
   if (!value || !value.startsWith("+") || value.startsWith(`+${DRC}`)) return DRC;
@@ -44,13 +30,13 @@ export default function PhoneInput({ id, value, onChange, onBlur, invalid, disab
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const national =
-    country === DRC ? drcDisplay(drcDigits(value))
+    country === DRC ? drcFieldDisplay(drcFieldDigits(value))
     : country === OTHER ? value ?? ""
     : (value ?? "").startsWith(`+${country}`) ? value.slice(country.length + 1) : "";
 
   const encode = (raw, code = country) => {
     if (code === DRC) {
-      const d = drcDigits(raw);
+      const d = drcFieldDigits(raw);
       return d ? `+${DRC}${d}` : "";
     }
     if (code === OTHER) {
@@ -107,7 +93,7 @@ export default function PhoneInput({ id, value, onChange, onBlur, invalid, disab
       placeholder={country === DRC ? "81 234 5678" : country === OTHER ? "+44 7700 900123" : "Numéro"}
       value={national}
       disabled={disabled}
-      onChange={(e) => onChange(encode(e.target.value))}
+      onChange={(e) => onChange(encode(country === DRC ? drcInputDigits(e, drcFieldDigits(value)) : e.target.value))}
       onBlur={onBlur}
       className={cn(
         auth
