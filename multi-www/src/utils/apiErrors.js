@@ -62,7 +62,7 @@ function fieldMessage(item) {
 }
 
 // Message déjà destiné à l'utilisateur (français) ? Sinon on ne l'affiche pas tel quel.
-const FRENCH_HINT = /[éèêàâùûçôîœ]|\b(le|la|les|des|du|une?|vous|votre|vos|est|pas|aucun|impossible|introuvable|déjà|commande|panier|produit|boutique|paiement|compte)\b/i;
+const FRENCH_HINT = /[éèêàâùûçôîœ]|\b(le|la|les|des|du|une?|vous|votre|vos|est|pas|aucun|impossible|introuvable|déjà|commande|panier|produit|boutique|paiement|compte|connexion|invalide|incorrecte?|passe)\b/i;
 
 export function isUserFacing(detail) {
   return typeof detail === "string" && detail.length > 0 && detail.length < 300 && FRENCH_HINT.test(detail);

@@ -1,5 +1,5 @@
 // Messages d'erreur de l'API utilisateurs (en anglais ou techniques) → texte client.
-import { apiErrorMessage } from "./apiErrors";
+import { apiErrorMessage, isUserFacing } from "./apiErrors";
 
 const MESSAGES = {
   "Invalid credentials": "E-mail ou mot de passe incorrect.",
@@ -42,4 +42,15 @@ export function authErrorMessage(error, fallback = "Une erreur est survenue. Ré
   if (typeof detail === "string" && MESSAGES[detail]) return MESSAGES[detail];
   // Message inconnu : affiché s'il est rédigé pour l'utilisateur, sinon message générique
   return apiErrorMessage(error, fallback);
+}
+
+// Formulaire de connexion / bouton Google : un 401 n'y est jamais une « session expirée ».
+// Identifiants refusés → motif de l'API (ou fallback) ; 401 sur l'appel suivant
+// (profil lu juste après la connexion) → invitation à réessayer.
+export function loginErrorMessage(error, fallback) {
+  if (error?.response?.status !== 401) return authErrorMessage(error, fallback);
+  const detail = error.response.data?.detail;
+  if (!/\/auth\/(login|google)/.test(error.config?.url ?? "")) return "La connexion n'a pas abouti. Réessayez.";
+  if (typeof detail === "string" && MESSAGES[detail]) return MESSAGES[detail];
+  return isUserFacing(detail) ? detail : fallback;
 }
