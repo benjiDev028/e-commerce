@@ -38,6 +38,7 @@ const OrdersPage = lazy(() => import("../features/orders/pages/OrdersPage"));
 const OrderDetailPage = lazy(() => import("../features/orders/pages/OrderDetailPage"));
 const GuestOrderTrackingPage = lazy(() => import("../features/orders/pages/GuestOrderTrackingPage"));
 const UnsubscribePage = lazy(() => import("../pages/UnsubscribePage"));
+const LegalPage = lazy(() => import("../pages/legal/LegalPage"));
 const ProfilePage = lazy(() => import("../features/account/pages/ProfilePage"));
 const AddressesPage = lazy(() => import("../features/account/pages/AddressesPage"));
 const CustomerRegisterPage = lazy(() => import("../features/auth/pages/CustomerRegisterPage"));
@@ -248,6 +249,9 @@ export const router = createBrowserRouter([
       { path: "/shops/:shopSlug", element: <ShopPage /> },
       { path: "/shops/:shopSlug/:productId", element: <ProductPage /> },
       { path: "/cart", element: priv(<CartPage />) },
+      // Pages légales
+      ...["/mentions-legales", "/conditions-utilisation", "/conditions-vendeur", "/politique-confidentialite"]
+        .map((path) => ({ path, element: page(<LegalPage />) })),
       // Suivi de commande guest (F7) — accessible sans compte
       { path: "/orders/track", element: priv(page(<GuestOrderTrackingPage />)) },
       // Désinscription des relances (lien signé des emails) — sans compte
