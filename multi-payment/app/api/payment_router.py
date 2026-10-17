@@ -2,6 +2,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
+from app.core.rate_limit import RateLimit
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 
@@ -67,7 +68,8 @@ async def payment_link_data(token: str, db: AsyncSession = Depends(get_db)) -> d
     return await service.get_payment_link_data(token)
 
 
-@router.post("/paiement/{token}/initiate", include_in_schema=False)
+# Chaque appel peut envoyer une demande Mobile Money sur un téléphone : limité
+@router.post("/paiement/{token}/initiate", include_in_schema=False, dependencies=[Depends(RateLimit(5, 60))])
 async def initiate_delivery_payment(
     token: str,
     choice: DeliveryPaymentChoice | None = None,
@@ -132,7 +134,7 @@ async def payment_return_status(payment_id: UUID, db: AsyncSession = Depends(get
     )
 
 
-@router.post("/order/{order_id}/retry", response_model=PaymentRetryResponse)
+@router.post("/order/{order_id}/retry", response_model=PaymentRetryResponse, dependencies=[Depends(RateLimit(5, 60))])
 async def retry_order_payment(
     order_id: UUID,
     data: PaymentRetryRequest | None = None,
@@ -148,7 +150,7 @@ async def retry_order_payment(
     return await service.retry_payment(payment.id, data or PaymentRetryRequest(), actor)
 
 
-@router.post("/{payment_id}/retry", response_model=PaymentRetryResponse)
+@router.post("/{payment_id}/retry", response_model=PaymentRetryResponse, dependencies=[Depends(RateLimit(5, 60))])
 async def retry_payment(
     payment_id: UUID,
     data: PaymentRetryRequest | None = None,

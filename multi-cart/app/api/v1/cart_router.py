@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 
 from app.core.dependencies.auth import get_optional_current_user
+from app.core.rate_limit import RateLimit
 from app.db.database import get_db
 from app.db.models.cart_item import CartItem
 from app.db.schemas.cart import (
@@ -121,6 +122,7 @@ async def merge_guest_cart(
     "/checkout",
     response_model=CartCheckoutResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(RateLimit(10, 60))],   # anti-spam : commandes en rafale
 )
 async def checkout_cart(
     data: CartCheckoutRequest,

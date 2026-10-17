@@ -3,6 +3,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Header, Query, Response, status
+from app.core.rate_limit import RateLimit
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies.auth import get_current_user, get_order_create_actor, get_order_rollback_actor
@@ -118,7 +119,8 @@ async def list_tenant_orders(
     )
 
 
-@router.get("/guest/track", response_model=OrderRead)
+# Anti-devinette du couple code commande + e-mail
+@router.get("/guest/track", response_model=OrderRead, dependencies=[Depends(RateLimit(20, 60))])
 async def track_guest_order(
     order_code: str = Query(min_length=8, max_length=8),
     email: str = Query(min_length=3),
@@ -140,7 +142,7 @@ def _pdf_response(number: str, pdf: bytes) -> Response:
     )
 
 
-@router.get("/guest/invoice")
+@router.get("/guest/invoice", dependencies=[Depends(RateLimit(20, 60))])
 async def guest_invoice(
     order_code: str = Query(..., min_length=8, max_length=8),
     email: str = Query(..., min_length=3),

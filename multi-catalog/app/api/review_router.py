@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Query, status
+from app.core.rate_limit import RateLimit
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies.auth import get_current_user, require_roles
@@ -33,7 +34,7 @@ async def my_review(
     return await ReviewService(db).my_review(product_id, current_user["user_id"])
 
 
-@router.put("/products/{product_id}/reviews/me", response_model=ReviewRead)
+@router.put("/products/{product_id}/reviews/me", response_model=ReviewRead, dependencies=[Depends(RateLimit(20, 60))])
 async def upsert_my_review(
     product_id: uuid.UUID,
     data: ReviewUpsert,

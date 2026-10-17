@@ -34,6 +34,7 @@ import {
   titleName, titleNameLive,
 } from "../../../utils/identity";
 import { apiErrorMessage } from "../../../utils/apiErrors";
+import Honeypot, { useHoneypot } from "../../../components/common/Honeypot";
 
 const STEPS = ["Adresse", "Paiement", "Confirmation", "Terminé"];
 // Chaque étape a son adresse (?etape=…) : le retour du navigateur / du téléphone
@@ -66,6 +67,7 @@ const LIVE_FORMAT = { first_name: titleNameLive, last_name: titleNameLive, email
 
 function GuestAddressForm({ info, onChange, onSubmit }) {
   const [touched, setTouched] = useState({});
+  const trap = useHoneypot();
 
   const touch = (key) => setTouched((t) => ({ ...t, [key]: true }));
 
@@ -115,7 +117,7 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
 
   const handleSubmit = () => {
     setTouched({ first_name: true, last_name: true, email: true, street: true, city: true, commune: true });
-    if (isValid) onSubmit();
+    if (isValid && !trap.isBot()) onSubmit();
   };
 
   return (
@@ -197,6 +199,7 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
           ← Retour au panier
         </Link>
       </div>
+      <Honeypot trap={trap} />
     </div>
   );
 }

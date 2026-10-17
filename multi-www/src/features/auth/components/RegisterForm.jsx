@@ -21,6 +21,7 @@ import PasswordStrength from "../../../components/Passwordstrength";
 import GoogleSignInButton from "./GoogleSignInButton";
 import PhoneInput from "../../../components/ui/PhoneInput";
 import { authErrorMessage } from "../../../utils/authErrors";
+import Honeypot, { useHoneypot } from "../../../components/common/Honeypot";
 import {
   PHONE_ERROR, isValidPhone, liveFormat, normalizeEmail, normalizePhone, titleName, titleNameLive,
 } from "../../../utils/identity";
@@ -64,6 +65,7 @@ function Field({ label, id, error, icon: Icon, children }) {
 // ─── Main Form ────────────────────────────────────────────────────────────────
 export default function RegisterForm() {
   const { mutate: registerUser, isPending, error } = useRegister();
+  const trap = useHoneypot();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -82,6 +84,7 @@ export default function RegisterForm() {
   const passwordValue = watch("password", "");
 
   const onSubmit = (data) => {
+    if (trap.isBot()) return;
     const { confirm_password, ...payload } = data;
     registerUser(payload); // redirection gérée par useRegister
   };
@@ -95,6 +98,7 @@ export default function RegisterForm() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.18, duration: 0.45 }}
     >
+      <Honeypot trap={trap} />
       {/* Prénom + Nom */}
       <div className="auth-row">
         <Field label="Prénom" id="first_name" error={errors.first_name?.message} icon={User}>
