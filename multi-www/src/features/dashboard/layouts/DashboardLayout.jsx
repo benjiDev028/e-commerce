@@ -17,6 +17,7 @@ import {
   User,
   Menu,
   ArrowLeft,
+  PlayCircle,
 } from "lucide-react";
 import { SidebarBrand } from "../../../components/common/Brand";
 import NotificationDropdown from "../../../components/common/NotificationDropdown";
@@ -37,6 +38,7 @@ const NAV_ITEMS = [
   { label: "Statistiques",    to: ROUTES.DASHBOARD_STATS, icon: BarChart3 },
   { label: "Finances",        to: ROUTES.DASHBOARD_FINANCES, icon: Wallet },
   { label: "Notifications",   to: ROUTES.DASHBOARD_NOTIFICATIONS, icon: Bell },
+  { label: "Tutoriels",       to: ROUTES.DASHBOARD_HELP, icon: PlayCircle },
   { label: "Paramètres",      to: ROUTES.DASHBOARD_SETTINGS, icon: Settings },
   { label: "Profil",          to: ROUTES.DASHBOARD_PROFILE, icon: User },
 ];
@@ -56,6 +58,7 @@ const CRUMB_MAP = {
   notifications: "Notifications",
   settings:      "Paramètres",
   profile:       "Profil",
+  help:          "Tutoriels",
 };
 
 // ─── Tenant status pill ──────────────────────────────────────────────────────

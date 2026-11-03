@@ -490,6 +490,8 @@ services:
     volumes:
       # Photos produit servies directement par nginx (lecture seule)
       - catalog_uploads:/var/www/uploads:ro
+      # Vidéos tutoriel du dashboard vendeur (dossier tutorials/ à côté de ce fichier)
+      - ./tutorials:/var/www/tutorials:ro
     depends_on:
       - user_api
       - catalog_api

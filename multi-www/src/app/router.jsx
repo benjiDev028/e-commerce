@@ -55,6 +55,7 @@ const DashboardStatsPage = lazy(() => import("../features/dashboard/pages/Dashbo
 const DashboardRefundsPage = lazy(() => import("../features/dashboard/pages/DashboardRefundsPage"));
 const DashboardNotificationsPage = lazy(() => import("../features/dashboard/pages/DashboardNotificationsPage"));
 const DashboardProfilePage = lazy(() => import("../features/dashboard/pages/DashboardProfilePage"));
+const DashboardHelpPage = lazy(() => import("../features/dashboard/pages/DashboardHelpPage"));
 const AdminLayout = lazy(() => import("../features/admin/layouts/AdminLayout"));
 const AdminOverviewPage = lazy(() => import("../features/admin/pages/AdminOverviewPage"));
 const AdminUsersPage = lazy(() => import("../features/admin/pages/AdminUsersPage"));
@@ -192,6 +193,7 @@ export const router = createBrowserRouter([
       { path: "finances/refunds",                   element: page(<DashboardRefundsPage />) },
       { path: "notifications",                      element: page(<DashboardNotificationsPage />) },
       { path: "profile",                            element: page(<DashboardProfilePage />) },
+      { path: "help",                               element: page(<DashboardHelpPage />) },
       { path: "*",                                  element: priv(<NotFoundPage />) },
     ],
   },

@@ -57,6 +57,7 @@ export const ROUTES = {
   DASHBOARD_REFUNDS:      "/dashboard/finances/refunds",
   DASHBOARD_NOTIFICATIONS:"/dashboard/notifications",
   DASHBOARD_PROFILE:      "/dashboard/profile",
+  DASHBOARD_HELP:         "/dashboard/help",
 
   // Dashboard admin
   ADMIN:                  "/admin",
