@@ -7,6 +7,7 @@ import { ROUTES } from "../../../constants/routes";
 import { parseShopId, shopSegment, toSlug } from "../../../utils/toSlug";
 import { resolveTenantImageUrl } from "../../../utils/resolveImageUrl";
 import Seo from "../../../components/common/Seo";
+import ShareButton from "../../../components/ui/ShareButton";
 import ProductCard from "../../../components/ui/ProductCard";
 import { SortSelect, LoadMoreButton } from "../../../components/ui/ListingControls";
 import { useProductListing } from "../../../hooks/useProductListing";
@@ -126,12 +127,21 @@ export default function ShopPage() {
             )}
           </div>
 
-          {/* Compteur */}
-          {!productsLoading && (
-            <p className="text-xs text-stone-400 shrink-0 pb-1">
-              {total} produit{total !== 1 ? "s" : ""}
-            </p>
-          )}
+          {/* Compteur + partage */}
+          <div className="flex flex-col items-end gap-2 shrink-0 pb-1">
+            {shop?.id && (
+              <ShareButton
+                path={ROUTES.SHOP({ id: shop.id, name: shopName })}
+                title={shopName}
+                text={`Découvrez la boutique ${shopName} sur Zariha`}
+              />
+            )}
+            {!productsLoading && (
+              <p className="text-xs text-stone-400">
+                {total} produit{total !== 1 ? "s" : ""}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 

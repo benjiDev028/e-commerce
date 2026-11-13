@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
 from app.db.database import get_db
+from app.services.og_image import OgImageNotFound, og_image
 from app.services.seo_service import SeoService
 
 logger = get_logger("seo_router")
@@ -32,6 +33,17 @@ async def render_page(
         logger.error(f"seo_render_failed path={target[:200]} error={exc}")
         raise HTTPException(status_code=503, detail="SEO render unavailable")
     return HTMLResponse(body, status_code=status_code, headers=_NO_CACHE)
+
+
+@router.get("/og/{path:path}", include_in_schema=False)
+async def share_image(path: str):
+    """Image d'aperçu des liens partagés (JPEG 1200×630) — nginx sert /og/… ici."""
+    try:
+        jpeg = await og_image(path)
+    except OgImageNotFound:
+        raise HTTPException(status_code=404)
+    # Source au nom unique, jamais modifiée → cache long
+    return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 @router.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)

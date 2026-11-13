@@ -63,6 +63,48 @@ def test_inject_noindex_has_no_canonical():
     assert 'content="noindex, nofollow"' in out and "canonical" not in out and "og:url" not in out
 
 
+INDEX_WITH_GENERIC_PREVIEW = INDEX.replace("</head>", (
+    '<!-- Aperçu des liens partagés (WhatsApp, Facebook, X) : les robots ne lisent pas le JavaScript -->'
+    '<meta property="og:title" content="Zariha — générique" />'
+    '<meta property="og:image" content="https://zariha.cd/og-image.png" />'
+    '<meta property="og:url" content="https://zariha.cd/" />'
+    '<meta name="twitter:title" content="Zariha — générique" /></head>'))
+
+
+def test_inject_replaces_generic_preview_of_index():
+    """Bug : WhatsApp lisait l'aperçu générique de index.html, placé avant celui du produit."""
+    page = SeoPage(title="Robe — Zariha", description="Belle robe", path="/shops/12-x/robe-1",
+                   image="https://zariha.cd/og/uploads/products/1/a.jpg")
+    out = _svc().inject(INDEX_WITH_GENERIC_PREVIEW, page)
+    assert "générique" not in out and "Aperçu des liens" not in out
+    assert out.count('property="og:title"') == 1 and out.count('property="og:image"') == 1
+    assert out.count('property="og:url"') == 1 and 'content="https://zariha.cd/shops/12-x/robe-1"' in out
+    assert '<meta name="twitter:image" content="https://zariha.cd/og/uploads/products/1/a.jpg"/>' in out
+    assert '<meta property="og:image:width" content="1200"/>' in out
+
+
+def test_inject_without_image_uses_default_preview():
+    out = _svc().inject(INDEX, SeoPage(title="Catégories — Zariha", path="/categories"))
+    assert '<meta property="og:image" content="https://zariha.cd/og-image.png"/>' in out
+
+
+def test_qa_noindex_keeps_og_url_but_no_canonical(monkeypatch):
+    monkeypatch.setattr(seo.settings, "SEO_INDEXABLE", False)
+    out = _svc().inject(INDEX, SeoPage(title="Robe", path="/shops/1-x/robe-1"))
+    assert "canonical" not in out and 'content="noindex, nofollow"' in out
+    assert '<meta property="og:url" content="https://zariha.cd/shops/1-x/robe-1"/>' in out
+
+
+def test_share_image_converts_our_photos_to_jpeg_preview():
+    svc = _svc()
+    assert svc.share_image("/uploads/products/9f/abc.webp") == "https://zariha.cd/og/uploads/products/9f/abc.jpg"
+    assert svc.share_image("http://localhost:9002/uploads/products/9f/abc.webp") == \
+        "https://zariha.cd/og/uploads/products/9f/abc.jpg"
+    assert svc.share_image("/uploads/tenants/3/banner/b.png") == "https://zariha.cd/og/uploads/tenants/3/banner/b.jpg"
+    assert svc.share_image("https://cdn.example.com/a.webp") == "https://cdn.example.com/a.webp"
+    assert svc.share_image(None) is None
+
+
 def test_vendor_text_cannot_break_out():
     evil = 'Robe "wax" </script><script>alert(1)</script>'
     page = SeoPage(title=evil, description=evil, path="/p", json_ld=[{"@type": "Product", "name": evil}])

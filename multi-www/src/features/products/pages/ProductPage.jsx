@@ -12,6 +12,7 @@ import { parseProductId, toSlug } from "../../../utils/toSlug";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import WishlistButton from "../../../components/ui/WishlistButton";
+import ShareButton from "../../../components/ui/ShareButton";
 import RatingStars from "../../../components/ui/RatingStars";
 import VariantSelector, { findVariant } from "../components/VariantSelector";
 import { useRecentlyViewedStore } from "../../../store/recentlyViewedStore";
@@ -268,15 +269,22 @@ export default function ProductPage() {
 
         {/* ── Infos produit ── */}
         <div className="flex flex-col py-2">
-          {/* Boutique */}
-          {product.tenant_name && (
-            <Link
-              to={ROUTES.SHOP({ id: product.tenant_id, name: product.tenant_name })}
-              className="text-[11px] uppercase tracking-widest text-stone-400 hover:text-stone-700 transition-colors mb-3"
-            >
-              {product.tenant_name}
-            </Link>
-          )}
+          {/* Boutique + partage */}
+          <div className="flex items-center justify-between gap-4 mb-3">
+            {product.tenant_name ? (
+              <Link
+                to={ROUTES.SHOP({ id: product.tenant_id, name: product.tenant_name })}
+                className="text-[11px] uppercase tracking-widest text-stone-400 hover:text-stone-700 transition-colors"
+              >
+                {product.tenant_name}
+              </Link>
+            ) : <span />}
+            <ShareButton
+              path={ROUTES.PRODUCT(product)}
+              title={product.title}
+              text={`${product.title} — ${formatPrice(basePrice, product.currency ?? "USD")} sur Zariha`}
+            />
+          </div>
 
           {/* Titre */}
           <h1 className="text-3xl font-serif font-light text-stone-900 leading-snug mb-3">
