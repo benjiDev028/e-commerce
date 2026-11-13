@@ -73,14 +73,14 @@ jobs:
             ghcr.io/benjidev028/multi-www:${{ github.ref == 'refs/heads/master' && 'latest' || 'qa' }}
             ghcr.io/benjidev028/multi-www:${{ github.sha }}
           build-args: |
-            REACT_APP_API_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_API_URL || 'http://217.77.6.90:9100' }}
-            REACT_APP_CATALOG_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_CATALOG_URL || 'http://217.77.6.90:9102' }}
-            REACT_APP_TENANT_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_TENANT_URL || 'http://217.77.6.90:9101' }}
-            REACT_APP_CART_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_CART_URL || 'http://217.77.6.90:9103' }}
-            REACT_APP_ORDER_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_ORDER_URL || 'http://217.77.6.90:9104' }}
-            REACT_APP_PAYMENT_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_PAYMENT_URL || 'http://217.77.6.90:9106' }}
+            REACT_APP_API_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_API_URL || 'https://qa.zariha.com/api/user' }}
+            REACT_APP_CATALOG_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_CATALOG_URL || 'https://qa.zariha.com/api/catalog' }}
+            REACT_APP_TENANT_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_TENANT_URL || 'https://qa.zariha.com/api/tenant' }}
+            REACT_APP_CART_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_CART_URL || 'https://qa.zariha.com/api/cart' }}
+            REACT_APP_ORDER_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_ORDER_URL || 'https://qa.zariha.com/api/order' }}
+            REACT_APP_PAYMENT_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_PAYMENT_URL || 'https://qa.zariha.com/api/payment' }}
             REACT_APP_ENV=${{ github.ref == 'refs/heads/master' && 'production' || 'qa' }}
-            REACT_APP_SITE_URL=${{ github.ref == 'refs/heads/master' && (secrets.REACT_APP_SITE_URL || 'http://217.77.6.90:9005') || 'http://217.77.6.90:9105' }}
+            REACT_APP_SITE_URL=${{ github.ref == 'refs/heads/master' && (secrets.REACT_APP_SITE_URL || 'http://217.77.6.90:9005') || 'https://qa.zariha.com' }}
 
   deploy:
     if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/release/1.0.0-dev'

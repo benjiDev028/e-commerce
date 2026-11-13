@@ -1,5 +1,5 @@
 # ⚠️ FICHIER GÉNÉRÉ par scripts/gen_qa_compose.py depuis docker-compose.prod.yml — ne pas modifier à la main.
-# Environnement de test (QA) : http://217.77.6.90:9105 — dossier serveur /opt/e-commerce-qa
+# Environnement de test (QA) : https://qa.zariha.com (aussi http://217.77.6.90:9105) — dossier serveur /opt/e-commerce-qa
 name: multi-qa
 
 services:
@@ -144,7 +144,7 @@ services:
       RABBIT_WAIT_SECONDS: "60"
       ALLOWED_ORIGINS: '["http://localhost:9005"]'
       # SEO : adresse publique du site (à passer sur le domaine en https le moment venu)
-      PUBLIC_SITE_URL: http://217.77.6.90:9105
+      PUBLIC_SITE_URL: https://qa.zariha.com
       WWW_INDEX_URL: http://multi_www/index.html
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
@@ -331,7 +331,7 @@ services:
       RABBIT_WAIT_SECONDS: "60"
       ALLOWED_ORIGINS: '["http://localhost:9005"]'
       # Factures : lien et QR code de vérification (à passer en https://<domaine>)
-      SITE_URL: http://217.77.6.90:9105
+      SITE_URL: https://qa.zariha.com
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9104:9004"
@@ -396,7 +396,7 @@ services:
       TENANT_URL: http://tenant_api:9001/v1
       # Adresse publique du service : base des callbacks MaishaPay (sinon
       # localhost, injoignable). À passer en https://<domaine> avec le HTTPS.
-      PAYMENT_LINK_BASE_URL: http://217.77.6.90:9106
+      PAYMENT_LINK_BASE_URL: https://qa.zariha.com/api/payment
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9106:9006"
@@ -460,7 +460,7 @@ services:
       RABBIT_WAIT_SECONDS: "60"
       # Emails : nom d'expéditeur et liens des boutons (à passer en https://<domaine>)
       SMTP_FROM_NAME: Zariha
-      SITE_URL: http://217.77.6.90:9105
+      SITE_URL: https://qa.zariha.com
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "127.0.0.1:9017:9005"
