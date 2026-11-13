@@ -270,10 +270,12 @@ export default function AdminShopApplicationDetailPage() {
               ))}
             </div>
           </div>
-          <div className="flex items-start gap-4 py-3 border-b border-stone-50">
-            <span className="text-xs text-stone-400 w-36 shrink-0 pt-0.5">Motivation</span>
-            <p className="text-sm text-stone-800 flex-1 leading-relaxed">{app.motivation}</p>
-          </div>
+          {app.motivation && (
+            <div className="flex items-start gap-4 py-3 border-b border-stone-50">
+              <span className="text-xs text-stone-400 w-36 shrink-0 pt-0.5">Motivation</span>
+              <p className="text-sm text-stone-800 flex-1 leading-relaxed">{app.motivation}</p>
+            </div>
+          )}
           {app.phone && (
             <div className="flex items-start gap-4 py-3 border-b border-stone-50">
               <span className="text-xs text-stone-400 w-36 shrink-0 pt-0.5">Téléphone</span>

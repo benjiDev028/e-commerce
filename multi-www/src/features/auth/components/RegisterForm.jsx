@@ -3,7 +3,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   ArrowRight,
   Eye,
@@ -11,7 +11,6 @@ import {
   Loader2,
   Lock,
   Mail,
-  ShieldCheck,
   User,
   Users,
 } from "lucide-react";
@@ -32,17 +31,12 @@ const registerSchema = z
     last_name: z.string().transform(titleName).pipe(z.string().min(2, "Nom requis (min. 2 caractères)").max(50, "50 caractères maximum")),
     email: z.string().transform(normalizeEmail).pipe(z.string().email("Adresse e-mail invalide")),
     password: z.string().min(8, "Minimum 8 caractères requis").max(1024, "Mot de passe trop long"),
-    confirm_password: z.string(),
     number_phone: z
       .string()
       .trim()
       .min(1, "Numéro de téléphone requis")
       .refine(isValidPhone, PHONE_ERROR)
       .transform(normalizePhone),
-  })
-  .refine((data) => data.password === data.confirm_password, {
-    message: "Les mots de passe ne correspondent pas",
-    path: ["confirm_password"],
   });
 
 // ─── Field wrapper ────────────────────────────────────────────────────────────
@@ -63,10 +57,10 @@ function Field({ label, id, error, icon: Icon, children }) {
 
 // ─── Main Form ────────────────────────────────────────────────────────────────
 export default function RegisterForm() {
+  const location = useLocation();
   const { mutate: registerUser, isPending, error } = useRegister();
   const trap = useHoneypot();
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
 
   const {
     register,
@@ -84,8 +78,7 @@ export default function RegisterForm() {
 
   const onSubmit = (data) => {
     if (trap.isBot()) return;
-    const { confirm_password, ...payload } = data;
-    registerUser(payload); // redirection gérée par useRegister
+    registerUser(data); // redirection gérée par useRegister
   };
 
   return (
@@ -172,31 +165,6 @@ export default function RegisterForm() {
         {passwordValue && <PasswordStrength value={passwordValue} />}
       </Field>
 
-      {/* Confirmer le mot de passe */}
-      <Field
-        label="Confirmer le mot de passe"
-        id="confirm_password"
-        error={errors.confirm_password?.message}
-        icon={ShieldCheck}
-      >
-        <input
-          id="confirm_password"
-          type={showConfirm ? "text" : "password"}
-          placeholder="••••••••"
-          autoComplete="new-password"
-          className={`auth-field__input auth-field__input--icon${errors.confirm_password ? " auth-field__input--error" : ""}`}
-          {...register("confirm_password")}
-        />
-        <button
-          type="button"
-          onClick={() => setShowConfirm((v) => !v)}
-          aria-label={showConfirm ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 transition-colors"
-        >
-          {showConfirm ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
-        </button>
-      </Field>
-
       {/* Erreur API */}
       {error && (
         <p className="auth-error">
@@ -204,7 +172,7 @@ export default function RegisterForm() {
           {error.response?.status === 409 && (
             <>
               {" "}
-              <Link to={ROUTES.LOGIN} className="underline">Se connecter</Link> ou{" "}
+              <Link to={ROUTES.LOGIN} state={location.state} className="underline">Se connecter</Link> ou{" "}
               <Link to={ROUTES.FORGOT_PASSWORD} className="underline">mot de passe oublié ?</Link>
             </>
           )}
@@ -235,7 +203,7 @@ export default function RegisterForm() {
       {/* Lien connexion */}
       <p className="auth-footer">
         Vous avez déjà un compte ?{" "}
-        <Link to={ROUTES.LOGIN}>Se connecter</Link>
+        <Link to={ROUTES.LOGIN} state={location.state}>Se connecter</Link>
       </p>
     </motion.form>
   );

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
+from pydantic import BaseModel, Field, computed_field, field_validator
 from typing import Optional
 from datetime import datetime
 import uuid
@@ -15,19 +15,23 @@ class ShopApplicationCreate(BaseModel):
     description: Optional[str] = Field(None, max_length=500)
     categories: list[str] = Field(..., min_length=1, max_length=5)
     business_type: BusinessType
-    motivation: str = Field(..., min_length=30)
+    # Plus demandée dans le formulaire (2026-11) : gardée pour les anciennes demandes
+    motivation: str = Field("", max_length=2000)
     phone: Optional[str] = Field(None, max_length=20)
     website: Optional[str] = Field(None, max_length=255)
     id_document_type: IdDocumentType
-    # Registre du commerce : obligatoire pour une société.
+    # Registre du commerce : facultatif, même pour une société.
     rccm_number: Optional[str] = Field(None, max_length=64)
 
-    @model_validator(mode="after")
-    def rccm_required_for_company(self):
-        self.rccm_number = (self.rccm_number or "").strip() or None
-        if self.business_type == BusinessType.company and not self.rccm_number:
-            raise ValueError("Le numéro RCCM est obligatoire pour une société")
-        return self
+    @field_validator("rccm_number", "motivation", mode="before")
+    @classmethod
+    def strip_text(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("rccm_number")
+    @classmethod
+    def empty_rccm_is_none(cls, v):
+        return v or None
 
     @field_validator("phone", mode="before")
     @classmethod

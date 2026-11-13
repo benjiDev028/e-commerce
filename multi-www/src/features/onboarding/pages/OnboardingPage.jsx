@@ -12,10 +12,12 @@ import { SHOP_CATEGORIES } from "../../../constants/shopCategories";
 import { cn } from "../../../utils/cn";
 import { OnboardingBrand } from "../../../components/common/Brand";
 import PhoneInput from "../../../components/ui/PhoneInput";
-import { PHONE_ERROR, formatPhone, isValidPhone, normalizePhone } from "../../../utils/identity";
+import { PHONE_ERROR, isValidPhone, normalizePhone } from "../../../utils/identity";
 import { apiErrorMessage } from "../../../utils/apiErrors";
+import { authErrorMessage } from "../../../utils/authErrors";
+import { authApi } from "../../../lib/api/auth.api";
 
-const STEPS = ["Infos", "Catégories", "Business", "Récapitulatif"];
+const STEPS = ["Boutique", "Identité"];
 
 const ID_DOCUMENTS = [
   { value: "voter_card",     label: "Carte d'électeur",   twoSided: true },
@@ -111,10 +113,103 @@ function StepIndicator({ current }) {
   );
 }
 
-// ─── Étape 1 : Infos ─────────────────────────────────────────────────────────
+const inputCls = (error) =>
+  `w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors ${
+    error ? "border-red-400" : "border-stone-200"
+  }`;
 
-function Step1({ data, onChange, onNext }) {
+// ─── Vérification de l'e-mail, sans quitter la candidature ──────────────────
+
+function EmailCodeCard({ email, onVerified }) {
+  const [code, setCode] = useState("");
+  const [resendIn, setResendIn] = useState(0);
+  const send = useMutation({ mutationFn: () => authApi.sendVerification(email) });
+  const verify = useMutation({
+    mutationFn: () => authApi.verifyEmail({ email, code: code.trim().toUpperCase() }),
+    onSuccess: onVerified,
+  });
+
+  // Code envoyé dès l'arrivée ; renvoi possible après 60 s
+  useEffect(() => { send.mutate(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!send.isSuccess) return undefined;
+    setResendIn(60);
+    const t = setInterval(() => setResendIn((v) => (v <= 1 ? (clearInterval(t), 0) : v - 1)), 1000);
+    return () => clearInterval(t);
+  }, [send.isSuccess, send.submittedAt]);
+
+  const valid = /^[A-Z0-9]{8}$/i.test(code.trim());
+
+  return (
+    <div className="bg-white border border-stone-100 p-8 md:p-10">
+      <div className="flex items-center justify-center w-12 h-12 bg-stone-900 mb-8">
+        <Mail size={22} strokeWidth={1.5} className="text-white" />
+      </div>
+      <h1 className="text-2xl font-light text-stone-900 mb-1">Confirmez votre e-mail</h1>
+      <p className="text-sm text-stone-500 mb-8">
+        Nous avons envoyé un code à 8 caractères à{" "}
+        <span className="font-medium text-stone-700">{email}</span>.
+      </p>
+      <form
+        onSubmit={(e) => { e.preventDefault(); if (valid) verify.mutate(); }}
+        className="flex flex-col gap-5"
+      >
+        <Field label="Code de vérification" id="email_code" required>
+          <input
+            id="email_code"
+            type="text"
+            maxLength={8}
+            autoFocus
+            autoComplete="one-time-code"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="AB12CD34"
+            className={cn(inputCls(verify.error), "tracking-[0.3em] text-center uppercase")}
+          />
+        </Field>
+        {(verify.error || send.error) && (
+          <p className="text-xs text-red-500 bg-red-50 border border-red-100 px-4 py-3">
+            {verify.error
+              ? authErrorMessage(verify.error, "Code invalide ou expiré.")
+              : authErrorMessage(send.error, "L'envoi du code a échoué. Réessayez.")}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={!valid || verify.isPending}
+          className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 flex items-center justify-center gap-3"
+        >
+          {verify.isPending ? "Vérification…" : <>Continuer <ArrowRight size={14} strokeWidth={1.5} /></>}
+        </button>
+        <p className="text-xs text-center text-stone-400">
+          {resendIn > 0 ? (
+            <>Pas reçu ? Renvoyer dans {resendIn} s</>
+          ) : (
+            <button
+              type="button"
+              onClick={() => send.mutate()}
+              disabled={send.isPending}
+              className="underline underline-offset-2 hover:text-stone-900"
+            >
+              Renvoyer le code
+            </button>
+          )}
+        </p>
+      </form>
+    </div>
+  );
+}
+
+// ─── Étape 1 : la boutique (nom, description, catégories) ───────────────────
+
+function StepShop({ data, onChange, onNext }) {
   const [errors, setErrors] = useState({});
+  const selected = data.categories ?? [];
+
+  const toggle = (cat) => {
+    if (selected.includes(cat)) onChange("categories", selected.filter((c) => c !== cat));
+    else if (selected.length < 5) onChange("categories", [...selected, cat]);
+  };
 
   const validate = () => {
     const e = {};
@@ -122,11 +217,10 @@ function Step1({ data, onChange, onNext }) {
     else if (data.shop_name.trim().length < 2) e.shop_name = "Au moins 2 caractères";
     else if (data.shop_name.trim().length > 128) e.shop_name = "Maximum 128 caractères";
     if (data.description && data.description.length > 500) e.description = "Maximum 500 caractères";
+    if (selected.length < 1) e.categories = "Choisissez au moins 1 catégorie";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
-
-  const handleNext = () => { if (validate()) onNext(); };
 
   return (
     <div className="flex flex-col gap-5">
@@ -138,23 +232,19 @@ function Step1({ data, onChange, onNext }) {
           value={data.shop_name ?? ""}
           onChange={(e) => onChange("shop_name", e.target.value)}
           placeholder="ex : La Petite Épicerie"
-          className={`w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors ${
-            errors.shop_name ? "border-red-400" : "border-stone-200"
-          }`}
+          className={inputCls(errors.shop_name)}
         />
       </Field>
 
-      <Field label="Description" id="description" error={errors.description} hint="Décrivez votre boutique en quelques mots. (optionnel)">
+      <Field label="Description" id="description" error={errors.description} hint="Quelques mots sur ce que vous vendez. (facultatif)">
         <div className="relative">
           <textarea
             id="description"
-            rows={4}
+            rows={3}
             value={data.description ?? ""}
             onChange={(e) => onChange("description", e.target.value)}
             placeholder="Nous proposons des produits artisanaux fabriqués localement…"
-            className={`w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors resize-none ${
-              errors.description ? "border-red-400" : "border-stone-200"
-            }`}
+            className={cn(inputCls(errors.description), "resize-none")}
           />
           <span className="absolute bottom-2 right-3 text-xs text-stone-300 pointer-events-none">
             {(data.description ?? "").length}/500
@@ -162,46 +252,12 @@ function Step1({ data, onChange, onNext }) {
         </div>
       </Field>
 
-      <button
-        type="button"
-        onClick={handleNext}
-        className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors flex items-center justify-center gap-3 mt-2"
-      >
-        Continuer <ArrowRight size={14} strokeWidth={1.5} />
-      </button>
-    </div>
-  );
-}
-
-// ─── Étape 2 : Catégories ────────────────────────────────────────────────────
-
-function Step2({ data, onChange, onNext, onBack }) {
-  const [error, setError] = useState("");
-  const selected = data.categories ?? [];
-
-  const toggle = (cat) => {
-    if (selected.includes(cat)) {
-      onChange("categories", selected.filter((c) => c !== cat));
-    } else if (selected.length < 5) {
-      onChange("categories", [...selected, cat]);
-    }
-  };
-
-  const handleNext = () => {
-    if (selected.length < 1) { setError("Sélectionnez au moins 1 catégorie"); return; }
-    setError("");
-    onNext();
-  };
-
-  return (
-    <div className="flex flex-col gap-5">
       <div>
         <p className="text-sm text-stone-700 font-medium mb-1">
-          Catégories de votre boutique <span className="text-red-500">*</span>
+          Que allez-vous vendre ? <span className="text-red-500">*</span>
         </p>
-        <p className="text-xs text-stone-400 mb-4">
-          Sélectionnez de 1 à 5 catégories.{" "}
-          <span className="font-medium text-stone-600">{selected.length}/5</span>
+        <p className="text-xs text-stone-400 mb-3">
+          1 à 5 catégories · <span className="font-medium text-stone-600">{selected.length}/5</span>
         </p>
         <div className="grid grid-cols-2 gap-2">
           {SHOP_CATEGORIES.map((cat) => {
@@ -214,7 +270,7 @@ function Step2({ data, onChange, onNext, onBack }) {
                 onClick={() => toggle(cat)}
                 disabled={disabled}
                 className={cn(
-                  "text-left px-4 py-3 text-sm border transition-colors",
+                  "text-left px-3 py-2.5 text-sm border transition-colors",
                   checked
                     ? "bg-stone-900 text-white border-stone-900"
                     : disabled
@@ -227,46 +283,29 @@ function Step2({ data, onChange, onNext, onBack }) {
             );
           })}
         </div>
-        {error && <p className="text-xs text-red-500 mt-2">{error}</p>}
+        {errors.categories && <p className="text-xs text-red-500 mt-2">{errors.categories}</p>}
       </div>
 
-      <div className="flex gap-3 mt-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex items-center gap-2 px-5 py-3.5 text-xs font-medium text-stone-500 border border-stone-200 hover:border-stone-500 transition-colors"
-        >
-          <ArrowLeft size={14} strokeWidth={1.5} /> Retour
-        </button>
-        <button
-          type="button"
-          onClick={handleNext}
-          className="flex-1 bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors flex items-center justify-center gap-3"
-        >
-          Continuer <ArrowRight size={14} strokeWidth={1.5} />
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => { if (validate()) onNext(); }}
+        className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors flex items-center justify-center gap-3 mt-2"
+      >
+        Continuer <ArrowRight size={14} strokeWidth={1.5} />
+      </button>
     </div>
   );
 }
 
-// ─── Étape 3 : Business ──────────────────────────────────────────────────────
+// ─── Étape 2 : identité du responsable, puis envoi ──────────────────────────
 
-function Step3({ data, onChange, onNext, onBack, accountPhone }) {
+function StepIdentity({ data, onChange, onBack, onSubmit, isPending, submitError, accountPhone }) {
   const [errors, setErrors] = useState({});
 
   const validate = () => {
     const e = {};
     if (!data.business_type) e.business_type = "Sélectionnez un type";
-    if (!data.motivation?.trim()) e.motivation = "La motivation est requise";
-    else if (data.motivation.trim().length < 30) e.motivation = "Au moins 30 caractères";
     if (!accountPhone && data.phone && !isValidPhone(data.phone)) e.phone = PHONE_ERROR;
-    if (data.website && !/^https?:\/\//i.test(data.website)) {
-      e.website = "URL invalide (commencer par http:// ou https://)";
-    }
-    if (data.business_type === "company" && !data.rccm_number?.trim()) {
-      e.rccm_number = "Le numéro RCCM est obligatoire pour une entreprise";
-    }
     if (!data.id_document_type) e.id_document_type = "Sélectionnez une pièce";
     const front = fileError(data.id_front);
     if (front) e.id_front = front;
@@ -278,11 +317,9 @@ function Step3({ data, onChange, onNext, onBack, accountPhone }) {
     return Object.keys(e).length === 0;
   };
 
-  const handleNext = () => { if (validate()) onNext(); };
-
   return (
     <div className="flex flex-col gap-5">
-      <Field label="Type de profil" id="business_type" error={errors.business_type} required>
+      <Field label="Vous êtes" id="business_type" error={errors.business_type} required>
         <div className="flex gap-3">
           {[
             { value: "individual", label: "Particulier" },
@@ -303,41 +340,20 @@ function Step3({ data, onChange, onNext, onBack, accountPhone }) {
             </button>
           ))}
         </div>
-        {errors.business_type && <p className="text-xs text-red-500">{errors.business_type}</p>}
       </Field>
 
       {data.business_type === "company" && (
-        <Field label="Numéro RCCM" id="rccm_number" error={errors.rccm_number} required hint="Registre du commerce de votre entreprise.">
+        <Field label="Numéro RCCM" id="rccm_number" hint="Registre du commerce, si vous l'avez. (facultatif)">
           <input
             id="rccm_number"
             type="text"
             value={data.rccm_number ?? ""}
             onChange={(e) => onChange("rccm_number", e.target.value)}
             placeholder="CD/KIN/RCCM/24-B-01234"
-            className={`w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors ${
-              errors.rccm_number ? "border-red-400" : "border-stone-200"
-            }`}
+            className={inputCls(false)}
           />
         </Field>
       )}
-
-      <Field label="Votre motivation" id="motivation" error={errors.motivation} required hint="Pourquoi souhaitez-vous ouvrir une boutique ? (min. 30 caractères)">
-        <div className="relative">
-          <textarea
-            id="motivation"
-            rows={5}
-            value={data.motivation ?? ""}
-            onChange={(e) => onChange("motivation", e.target.value)}
-            placeholder="Je souhaite vendre mes créations artisanales et développer mon activité en ligne…"
-            className={`w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors resize-none ${
-              errors.motivation ? "border-red-400" : "border-stone-200"
-            }`}
-          />
-          <span className="absolute bottom-2 right-3 text-xs text-stone-300 pointer-events-none">
-            {(data.motivation ?? "").length} car.
-          </span>
-        </div>
-      </Field>
 
       {/* Pièce d'identité */}
       <div className="border border-stone-100 bg-stone-50/60 p-4 flex flex-col gap-4">
@@ -357,9 +373,7 @@ function Step3({ data, onChange, onNext, onBack, accountPhone }) {
               onChange("id_document_type", e.target.value);
               if (!isTwoSided(e.target.value)) onChange("id_back", null);
             }}
-            className={`w-full border px-4 py-3 text-sm text-stone-900 bg-white focus:outline-none focus:border-stone-500 transition-colors ${
-              errors.id_document_type ? "border-red-400" : "border-stone-200"
-            }`}
+            className={cn(inputCls(errors.id_document_type), "bg-white")}
           >
             <option value="" disabled>Sélectionnez…</option>
             {ID_DOCUMENTS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
@@ -387,7 +401,7 @@ function Step3({ data, onChange, onNext, onBack, accountPhone }) {
 
       {/* Téléphone déjà dans le compte : pas redemandé */}
       {!accountPhone && (
-        <Field label="Téléphone" id="phone" error={errors.phone} hint="Optionnel">
+        <Field label="Téléphone" id="phone" error={errors.phone} hint="Facultatif">
           <PhoneInput
             id="phone"
             value={data.phone ?? ""}
@@ -398,103 +412,13 @@ function Step3({ data, onChange, onNext, onBack, accountPhone }) {
         </Field>
       )}
 
-      <Field label="Site web" id="website" error={errors.website} hint="Optionnel">
-        <input
-          id="website"
-          type="url"
-          value={data.website ?? ""}
-          onChange={(e) => onChange("website", e.target.value)}
-          placeholder="https://mon-site.com"
-          className={`w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors ${
-            errors.website ? "border-red-400" : "border-stone-200"
-          }`}
-        />
-      </Field>
-
-      <div className="flex gap-3 mt-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex items-center gap-2 px-5 py-3.5 text-xs font-medium text-stone-500 border border-stone-200 hover:border-stone-500 transition-colors"
-        >
-          <ArrowLeft size={14} strokeWidth={1.5} /> Retour
-        </button>
-        <button
-          type="button"
-          onClick={handleNext}
-          className="flex-1 bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors flex items-center justify-center gap-3"
-        >
-          Voir le récap <ArrowRight size={14} strokeWidth={1.5} />
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// ─── Étape 4 : Récapitulatif ─────────────────────────────────────────────────
-
-function Step4({ data, onBack, onSubmit, isPending, submitError }) {
-  const BUSINESS_LABEL = { individual: "Particulier", company: "Entreprise" };
-
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="border border-stone-100 divide-y divide-stone-50">
-        <div className="px-5 py-4">
-          <p className="text-[10px] tracking-[0.2em] uppercase text-stone-400 mb-0.5">Boutique</p>
-          <p className="text-sm font-medium text-stone-900">{data.shop_name}</p>
-          {data.description && <p className="text-xs text-stone-400 mt-0.5">{data.description}</p>}
-        </div>
-        <div className="px-5 py-4">
-          <p className="text-[10px] tracking-[0.2em] uppercase text-stone-400 mb-1.5">Catégories</p>
-          <div className="flex flex-wrap gap-1.5">
-            {data.categories?.map((cat) => (
-              <span key={cat} className="text-[11px] bg-stone-100 text-stone-600 px-2 py-0.5">{cat}</span>
-            ))}
-          </div>
-        </div>
-        <div className="px-5 py-4">
-          <p className="text-[10px] tracking-[0.2em] uppercase text-stone-400 mb-0.5">Type</p>
-          <p className="text-sm text-stone-700">{BUSINESS_LABEL[data.business_type] ?? data.business_type}</p>
-        </div>
-        <div className="px-5 py-4">
-          <p className="text-[10px] tracking-[0.2em] uppercase text-stone-400 mb-0.5">Motivation</p>
-          <p className="text-sm text-stone-700 leading-relaxed">{data.motivation}</p>
-        </div>
-        <div className="px-5 py-4">
-          <p className="text-[10px] tracking-[0.2em] uppercase text-stone-400 mb-0.5">Pièce d'identité</p>
-          <p className="text-sm text-stone-700">
-            {ID_DOCUMENTS.find((d) => d.value === data.id_document_type)?.label}
-          </p>
-          <p className="text-xs text-stone-400 mt-0.5 truncate">
-            {[data.id_front?.name, data.id_back?.name].filter(Boolean).join(" · ")}
-          </p>
-          {data.rccm_number && <p className="text-xs text-stone-500 mt-1">RCCM : {data.rccm_number}</p>}
-        </div>
-        {(data.phone || data.website) && (
-          <div className="px-5 py-4 flex gap-6">
-            {data.phone && (
-              <div>
-                <p className="text-[10px] tracking-[0.2em] uppercase text-stone-400 mb-0.5">Téléphone</p>
-                <p className="text-sm text-stone-700">{formatPhone(data.phone)}</p>
-              </div>
-            )}
-            {data.website && (
-              <div>
-                <p className="text-[10px] tracking-[0.2em] uppercase text-stone-400 mb-0.5">Site web</p>
-                <p className="text-sm text-stone-700">{data.website}</p>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
       {submitError && (
         <p className="text-xs text-red-500 bg-red-50 border border-red-100 px-4 py-3">
           {errorMessage(submitError)}
         </p>
       )}
 
-      <div className="flex gap-3">
+      <div className="flex gap-3 mt-2">
         <button
           type="button"
           onClick={onBack}
@@ -505,7 +429,7 @@ function Step4({ data, onBack, onSubmit, isPending, submitError }) {
         </button>
         <button
           type="button"
-          onClick={onSubmit}
+          onClick={() => { if (validate()) onSubmit(); }}
           disabled={isPending}
           className="flex-1 bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-50 flex items-center justify-center gap-3"
         >
@@ -515,9 +439,7 @@ function Step4({ data, onBack, onSubmit, isPending, submitError }) {
               Envoi en cours…
             </>
           ) : (
-            <>
-              Envoyer ma demande <ArrowRight size={14} strokeWidth={1.5} />
-            </>
+            <>Envoyer ma demande <ArrowRight size={14} strokeWidth={1.5} /></>
           )}
         </button>
       </div>
@@ -531,12 +453,13 @@ export default function OnboardingPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
+  const setUser = useAuthStore((s) => s.setUser);
   const [step, setStep] = useState(0);
   const [reapply, setReapply] = useState(false);
   const [activating, setActivating] = useState(false);
   const [formData, setFormData] = useState({
     shop_name: "", description: "", categories: [],
-    business_type: "", motivation: "", phone: "", website: "",
+    business_type: "", phone: "",
     rccm_number: "", id_document_type: "", id_front: null, id_back: null,
   });
 
@@ -584,11 +507,9 @@ export default function OnboardingPage() {
       description: formData.description?.trim() || null,
       categories: formData.categories,
       business_type: formData.business_type,
-      motivation: formData.motivation.trim(),
       phone: normalizePhone(user?.phone_number || formData.phone),
-      website: formData.website?.trim() || null,
       id_document_type: formData.id_document_type,
-      rccm_number: formData.business_type === "company" ? formData.rccm_number.trim() : null,
+      rccm_number: formData.business_type === "company" ? formData.rccm_number.trim() || null : null,
     }));
     fd.append("id_front", formData.id_front);
     if (isTwoSided(formData.id_document_type) && formData.id_back) fd.append("id_back", formData.id_back);
@@ -735,25 +656,13 @@ export default function OnboardingPage() {
               </Link>
             </div>
           ) : emailUnverified ? (
-            <div className="bg-white border border-stone-100 p-10 text-center">
-              <div className="flex items-center justify-center mb-6">
-                <Mail size={48} strokeWidth={1.5} className="text-stone-400" />
-              </div>
-              <h2 className="text-2xl font-light text-stone-900 mb-2">Vérifiez votre email</h2>
-              <p className="text-sm text-stone-500 leading-relaxed mb-8">
-                Pour ouvrir une boutique, confirmez d'abord votre adresse{" "}
-                <span className="font-medium text-stone-700">{user.email}</span>.
-              </p>
-              <button
-                onClick={() => navigate(ROUTES.VERIFY_EMAIL, { state: { email: user.email } })}
-                className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors"
-              >
-                Recevoir mon code de vérification
-              </button>
-              <Link to={ROUTES.HOME} className="inline-block mt-6 text-xs text-stone-500 hover:text-stone-900 underline underline-offset-2">
-                Retour à l'accueil
-              </Link>
-            </div>
+            <EmailCodeCard
+              email={user.email}
+              onVerified={async () => {
+                try { setUser(await authApi.me()); }
+                catch { setUser({ ...user, email_verified: true }); }
+              }}
+            />
           ) : (
             /* Formulaire multi-étapes */
             <div className="bg-white border border-stone-100 p-8 md:p-10">
@@ -762,35 +671,25 @@ export default function OnboardingPage() {
               </div>
 
               <h1 className="text-2xl font-light text-stone-900 mb-1">
-                {step === 0 && "Votre boutique"}
-                {step === 1 && "Catégories"}
-                {step === 2 && "Votre profil"}
-                {step === 3 && "Récapitulatif"}
+                {step === 0 ? "Votre boutique" : "Votre identité"}
               </h1>
               <p className="text-sm text-stone-500 mb-8">
-                {step === 0 && (user?.first_name ? `Bienvenue ${user.first_name} — ` : "")}
-                {step === 0 && "Décrivez votre futur projet."}
-                {step === 1 && "Quels types de produits allez-vous vendre ?"}
-                {step === 2 && "Quelques informations supplémentaires."}
-                {step === 3 && "Vérifiez et envoyez votre candidature."}
+                {step === 0
+                  ? `${user?.first_name ? `Bienvenue ${user.first_name} — ` : ""}Présentez votre boutique.`
+                  : "Dernière étape avant l'envoi de votre demande."}
               </p>
 
-              {step === 0 && (
-                <Step1 data={formData} onChange={onChange} onNext={() => setStep(1)} />
-              )}
-              {step === 1 && (
-                <Step2 data={formData} onChange={onChange} onNext={() => setStep(2)} onBack={() => setStep(0)} />
-              )}
-              {step === 2 && (
-                <Step3 data={formData} onChange={onChange} onNext={() => setStep(3)} onBack={() => setStep(1)} accountPhone={user?.phone_number} />
-              )}
-              {step === 3 && (
-                <Step4
-                  data={{ ...formData, phone: user?.phone_number || formData.phone }}
-                  onBack={() => setStep(2)}
+              {step === 0 ? (
+                <StepShop data={formData} onChange={onChange} onNext={() => setStep(1)} />
+              ) : (
+                <StepIdentity
+                  data={formData}
+                  onChange={onChange}
+                  onBack={() => setStep(0)}
                   onSubmit={handleSubmit}
                   isPending={isPending}
                   submitError={error}
+                  accountPhone={user?.phone_number}
                 />
               )}
             </div>

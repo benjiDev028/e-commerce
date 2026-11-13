@@ -78,14 +78,23 @@ def test_resolve_refuses_path_traversal(private_dir):
 
 # ─── Schémas ─────────────────────────────────────────────────────────────────
 
-def test_company_requires_rccm(monkeypatch):
+def test_rccm_optional_even_for_company(monkeypatch):
     monkeypatch.setattr("app.db.schemas.shop_application.SHOP_CATEGORIES", ["mode"])
-    with pytest.raises(ValidationError):
-        ShopApplicationCreate.model_validate(_payload(categories=["mode"], business_type="company"))
+    no_rccm = ShopApplicationCreate.model_validate(
+        _payload(categories=["mode"], business_type="company", rccm_number="  ")
+    )
+    assert no_rccm.rccm_number is None
     ok = ShopApplicationCreate.model_validate(
         _payload(categories=["mode"], business_type="company", rccm_number=" CD/KIN/RCCM/24-B-1 ")
     )
     assert ok.rccm_number == "CD/KIN/RCCM/24-B-1"
+
+
+def test_motivation_no_longer_required(monkeypatch):
+    monkeypatch.setattr("app.db.schemas.shop_application.SHOP_CATEGORIES", ["mode"])
+    payload = _payload(categories=["mode"])
+    payload.pop("motivation", None)
+    assert ShopApplicationCreate.model_validate(payload).motivation == ""
 
 
 def test_read_never_exposes_storage_keys():
