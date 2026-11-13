@@ -61,7 +61,7 @@ function refreshSession() {
 }
 
 const isAuthEndpoint = (config) =>
-  /\/auth\/(login|google|refresh)/.test(config?.url ?? "");
+  /\/auth\/(login|refresh)/.test(config?.url ?? "");
 
 /** Intercepteur 401 → renouvellement → nouvel essai, pour n'importe quel client Axios. */
 export function applyRefreshInterceptor(axiosInstance) {

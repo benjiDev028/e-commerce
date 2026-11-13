@@ -11,7 +11,6 @@ from app.db.schemas.auth import (
     EmailVerificationRequest,
     ForgotPasswordRequest,
     ResetPasswordRequest,
-    GoogleLoginRequest,
 )
 from app.db.schemas.user import UserRead
 
@@ -77,46 +76,6 @@ async def login(
 
     except Exception as e:
         logger.error(f"AUTH login_error {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Une erreur est survenue de notre côté. Réessayez dans un instant."
-        )
-
-
-# =========================================================
-# 🟢 LOGIN GOOGLE
-# =========================================================
-@router.post("/google", response_model=AuthResponse)
-@limiter.limit("10/minute")
-async def login_google(
-    request: Request,
-    data: GoogleLoginRequest,
-    db: AsyncSession = Depends(get_db),
-):
-    if not settings.GOOGLE_CLIENT_ID:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Connexion Google non configurée",
-        )
-
-    service = AuthService(db)
-    try:
-        return await service.login_with_google(data.id_token)
-
-    except InvalidCredentials:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Connexion Google invalide",
-        )
-
-    except AccountDisabled:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Compte désactivé",
-        )
-
-    except Exception as e:
-        logger.error(f"AUTH google_login_error {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Une erreur est survenue de notre côté. Réessayez dans un instant."

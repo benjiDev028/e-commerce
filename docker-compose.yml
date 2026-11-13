@@ -93,7 +93,6 @@ services:
         REACT_APP_ORDER_URL: "http://localhost:9004"
         REACT_APP_NOTIFICATION_URL: "http://localhost:9005"
         REACT_APP_PAYMENT_URL: "http://localhost:9006"
-        REACT_APP_GOOGLE_CLIENT_ID: "${REACT_APP_GOOGLE_CLIENT_ID:-}"
 
     container_name: www_app
     ports:

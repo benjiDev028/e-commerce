@@ -44,13 +44,13 @@ export function authErrorMessage(error, fallback = "Une erreur est survenue. Ré
   return apiErrorMessage(error, fallback);
 }
 
-// Formulaire de connexion / bouton Google : un 401 n'y est jamais une « session expirée ».
+// Formulaire de connexion : un 401 n'y est jamais une « session expirée ».
 // Identifiants refusés → motif de l'API (ou fallback) ; 401 sur l'appel suivant
 // (profil lu juste après la connexion) → invitation à réessayer.
 export function loginErrorMessage(error, fallback) {
   if (error?.response?.status !== 401) return authErrorMessage(error, fallback);
   const detail = error.response.data?.detail;
-  if (!/\/auth\/(login|google)/.test(error.config?.url ?? "")) return "La connexion n'a pas abouti. Réessayez.";
+  if (!/\/auth\/login/.test(error.config?.url ?? "")) return "La connexion n'a pas abouti. Réessayez.";
   if (typeof detail === "string" && MESSAGES[detail]) return MESSAGES[detail];
   return isUserFacing(detail) ? detail : fallback;
 }

@@ -29,13 +29,6 @@ class LoginRequest(BaseModel):
 
 
 # -------------------------
-# GOOGLE LOGIN REQUEST (ID token Google Identity Services)
-# -------------------------
-class GoogleLoginRequest(BaseModel):
-    id_token: str = Field(..., min_length=20, max_length=4096)
-
-
-# -------------------------
 # REFRESH TOKEN REQUEST
 # -------------------------
 class RefreshRequest(BaseModel):

@@ -10,10 +10,6 @@ export const authApi = {
     }).then(r => r.data);
   },
 
-  // ID token « Sign in with Google » → nos propres tokens (même réponse que login)
-  googleLogin: (idToken) =>
-    client.post("/v1/auth/google", { id_token: idToken }).then((r) => r.data),
-
   register: (data) =>
     client.post("/v1/users/signup", {
       first_name: data.first_name,

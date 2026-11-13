@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import Stepper from "../../../components/ui/Stepper";
 import { savePendingCardPayments } from "../pendingCardPayments";
-import AddressAutocompleteInput from "../../../components/ui/AddressAutocompleteInput";
 import CommuneInput from "../../../components/ui/CommuneInput";
 import { isCommuneRequired } from "../../../constants/drcCommunes";
 import { useCartQuery } from "../../../hooks/useCart";
@@ -136,25 +135,15 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
           <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
             Adresse *
           </label>
-          <AddressAutocompleteInput
+          <input
+            type="text"
             value={info.street}
-            // Mises à jour fonctionnelles : ne jamais repartir d'une copie
+            // Mise à jour fonctionnelle : ne jamais repartir d'une copie
             // figée du formulaire (effaçait nom, prénom et email).
-            onChange={(val) => onChange((prev) => ({ ...prev, street: val }))}
-            onPlaceSelect={(parsed) => {
-              onChange((prev) => ({
-                ...prev,
-                street:      [parsed.number, parsed.street].filter(Boolean).join(" ") || prev.street,
-                city:        parsed.city        || prev.city,
-                commune:     parsed.commune     || (parsed.city && parsed.city !== prev.city ? "" : prev.commune),
-                province:    parsed.province    || prev.province,
-                postal_code: parsed.postal_code || prev.postal_code,
-              }));
-              touch("street");
-              if (parsed.city) touch("city");
-            }}
+            onChange={(e) => { const v = e.target.value; onChange((prev) => ({ ...prev, street: v })); }}
+            onBlur={() => touch("street")}
             placeholder="123 Avenue de la Paix"
-            inputClassName={cn(
+            className={cn(
               "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
               touched.street && errors.street
                 ? "border-red-400 focus:border-red-500"
@@ -184,7 +173,7 @@ function GuestAddressForm({ info, onChange, onSubmit }) {
         </div>
         <div className="grid grid-cols-2 gap-3">
           {field("province", "Province", "Kinshasa")}
-          {field("postal_code", "Code postal", "00243")}
+          {field("postal_code", "Code postal (facultatif)", "00243")}
         </div>
       </div>
 
@@ -253,23 +242,13 @@ function InlineAddressForm({ userId, onSelect, onNext }) {
         <label className="block text-[11px] font-medium text-stone-700 mb-1.5 uppercase tracking-wide">
           Adresse *
         </label>
-        <AddressAutocompleteInput
+        <input
+          type="text"
           value={info.street}
-          onChange={(val) => setInfo((i) => ({ ...i, street: val }))}
-          onPlaceSelect={(parsed) => {
-            setInfo((i) => ({
-              ...i,
-              street:      [parsed.number, parsed.street].filter(Boolean).join(" ") || i.street,
-              city:        parsed.city        || i.city,
-              commune:     parsed.commune     || (parsed.city && parsed.city !== i.city ? "" : i.commune),
-              province:    parsed.province    || i.province,
-              postal_code: parsed.postal_code || i.postal_code,
-            }));
-            touch("street");
-            if (parsed.city) touch("city");
-          }}
+          onChange={(e) => { const v = e.target.value; setInfo((i) => ({ ...i, street: v })); }}
+          onBlur={() => touch("street")}
           placeholder="123 Avenue de la Paix"
-          inputClassName={cn(
+          className={cn(
             "w-full border px-3 py-2.5 text-sm text-stone-900 focus:outline-none placeholder-stone-300",
             touched.street && errors.street
               ? "border-red-400 focus:border-red-500"

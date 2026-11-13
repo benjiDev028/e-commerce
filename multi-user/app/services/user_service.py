@@ -136,10 +136,10 @@ class UserService:
         if not user:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
         if not user.password_hash:
-            # Compte créé via Google : pas d'ancien mot de passe à vérifier.
+            # Compte sans mot de passe (ancien compte Google) : rien à vérifier.
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Ce compte se connecte avec Google : utilisez « Mot de passe oublié » pour définir un mot de passe.",
+                detail="Ce compte n'a pas de mot de passe : utilisez « Mot de passe oublié » pour définir un mot de passe.",
             )
         if not await verify_password_async(data.current_password, user.password_hash):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mot de passe actuel incorrect")

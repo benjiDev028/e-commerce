@@ -9,7 +9,7 @@ import { useCartStore } from "../../../store/cartStore";
 import { ROUTES } from "../../../constants/routes";
 
 /**
- * Suite commune à toute connexion réussie (mot de passe ou Google) :
+ * Suite commune à toute connexion réussie :
  * stockage des tokens, profil, fusion du panier guest, redirection par rôle.
  */
 export function usePostLogin() {

@@ -5,7 +5,6 @@ import { User, Mail, Phone, Shield, KeyRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { userApi } from "../../../lib/api/user.api";
 import { useAuthStore } from "../../../store/authStore";
-import GoogleLogo from "../../../components/ui/GoogleLogo";
 import { ROUTES } from "../../../constants/routes";
 import PhoneInput from "../../../components/ui/PhoneInput";
 import { authErrorMessage } from "../../../utils/authErrors";
@@ -161,12 +160,6 @@ export default function ProfilePage() {
 
         <Field label="Connexion">
           <div className="flex flex-wrap items-center gap-2">
-            {profile?.auth_providers?.includes("google") && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-gray-700 border border-gray-200 px-2.5 py-1 rounded-full">
-                <GoogleLogo size={13} />
-                Connecté avec Google
-              </span>
-            )}
             {profile?.has_password === false ? (
               <span className="text-xs text-gray-500">
                 Aucun mot de passe —{" "}

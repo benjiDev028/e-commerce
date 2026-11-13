@@ -8,7 +8,6 @@ import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { useLogin } from "../hooks/useLogin";
 import { ROUTES } from "../../../constants/routes";
 import { loginErrorMessage } from "../../../utils/authErrors";
-import GoogleSignInButton from "./GoogleSignInButton";
 
 const loginSchema = z.object({
   username: z.string().email("Email invalide"),
@@ -112,8 +111,6 @@ export default function LoginForm() {
           </>
         )}
       </motion.button>
-
-      <GoogleSignInButton text="signin_with" />
 
       <p className="auth-footer">
         Pas encore de compte ?{" "}

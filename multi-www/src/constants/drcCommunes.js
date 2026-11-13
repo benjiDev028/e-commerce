@@ -1,7 +1,6 @@
 // Communes des principales villes de RDC — SUGGESTIONS pour le champ « Commune ».
 // La saisie reste libre : territoires, secteurs et villes absentes de la liste
-// sont acceptés tels quels. Google Places pré-remplit la commune quand il la
-// connaît (Kinshasa, Mbuji-Mayi…) ; ailleurs (Lubumbashi, Goma…) il ne la donne pas.
+// sont acceptés tels quels.
 export const DRC_COMMUNES = {
   kinshasa: [
     "Bandalungwa", "Barumbu", "Bumbu", "Gombe", "Kalamu", "Kasa-Vubu", "Kimbanseke", "Kinshasa",

@@ -5,28 +5,20 @@ import string
 import time
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy.exc import IntegrityError
-
 from app.core.logging import get_logger
 from app.core.security import verify_password_async, create_access_token, hash_password_async
 from app.core.config import settings
 from app.core.notification_client import NotificationClient, notification_event_id
-from app.core.identity import title_name
-from app.core.google_auth import GoogleTokenError, verify_google_id_token
 
 from app.db.models.refresh_token import RefreshToken
 from app.db.models.email_verification import EmailVerification
 from app.db.models.password_reset import PasswordReset
 from app.db.models.user import User, UserRole
-from app.db.models.user_identity import UserIdentity
 
 from app.repositories.user_repository import UserRepository
 from app.repositories.refresh_token_repository import RefreshTokenRepository
 from app.repositories.email_verification_repository import EmailVerificationRepository
 from app.repositories.password_reset_repository import PasswordResetRepository
-from app.repositories.user_identity_repository import UserIdentityRepository
-
-GOOGLE_PROVIDER = "google"
 
 
 # =========================================================
@@ -73,7 +65,6 @@ class AuthService:
         self.tokens = RefreshTokenRepository(db)
         self.verifications = EmailVerificationRepository(db)
         self.resets = PasswordResetRepository(db)
-        self.identities = UserIdentityRepository(db)
         self.notifications = NotificationClient()
 
     # =========================================================
@@ -105,7 +96,7 @@ class AuthService:
         return await self._issue_tokens(user)
 
     # =========================================================
-    # 🎟 ÉMISSION DES TOKENS (login mot de passe & Google)
+    # 🎟 ÉMISSION DES TOKENS 
     # =========================================================
     async def _issue_tokens(self, user) -> dict:
         # 🔐 JWT enrichi
@@ -134,80 +125,6 @@ class AuthService:
             "refresh_token": refresh_raw,
             "token_type": "bearer"
         }
-
-    # =========================================================
-    # 🟢 LOGIN GOOGLE (ID token Google Identity Services)
-    # =========================================================
-    async def login_with_google(self, id_token: str) -> dict:
-        try:
-            claims = await verify_google_id_token(id_token)
-        except GoogleTokenError as e:
-            logger.warning(f"SECURITY google_token_invalid reason={e}")
-            raise InvalidCredentials("Invalid Google token") from e
-
-        # Sans email vérifié par Google, impossible de rattacher un compte sûrement.
-        if claims.get("email_verified") is not True:
-            logger.warning("SECURITY google_email_not_verified")
-            raise InvalidCredentials("Google email not verified")
-
-        sub = str(claims["sub"])
-        email = str(claims["email"]).strip().lower()
-
-        identity = await self.identities.get_by_provider(GOOGLE_PROVIDER, sub)
-        if identity:
-            user = await self.users.get_by_id(identity.user_id)
-        else:
-            try:
-                user = await self.users.get_by_email(email)
-                if user:
-                    await self._link_google_to_existing(user, sub, email)
-                else:
-                    user = await self._create_google_user(claims, sub, email)
-            except IntegrityError:
-                # Requête concurrente (double clic) : l'autre a déjà lié le compte.
-                identity = await self.identities.get_by_provider(GOOGLE_PROVIDER, sub)
-                if not identity:
-                    raise
-                user = await self.users.get_by_id(identity.user_id)
-
-        if not user or not user.is_active:
-            logger.warning(f"SECURITY google_login_inactive user_id={getattr(user, 'id', None)}")
-            raise AccountDisabled("Compte désactivé")
-
-        logger.info(f"AUDIT google_login_success user_id={user.id}")
-        return await self._issue_tokens(user)
-
-    async def _link_google_to_existing(self, user, sub: str, email: str) -> None:
-        # Pré-détournement de compte : quelqu'un a pu s'inscrire avec cet email
-        # sans le prouver. Google prouve que la personne en face possède l'email :
-        # on retire le mot de passe non vérifié et on coupe ses sessions.
-        if not user.email_verified:
-            logger.warning(f"SECURITY google_link_unverified_account_reset user_id={user.id}")
-            user.password_hash = None
-            await self.tokens.revoke_all_for_user(user.id)
-        user.email_verified = True
-        await self.users.update(user)
-        await self.identities.link(
-            UserIdentity(user_id=user.id, provider=GOOGLE_PROVIDER, provider_user_id=sub, email=email)
-        )
-        logger.info(f"AUDIT google_identity_linked user_id={user.id}")
-
-    async def _create_google_user(self, claims: dict, sub: str, email: str):
-        user = User(
-            email=email,
-            password_hash=None,
-            role=UserRole.customer,  # jamais owner/admin via un fournisseur externe
-            is_active=True,
-            email_verified=True,
-            first_name=(title_name(claims.get("given_name")) or "")[:50] or None,
-            last_name=(title_name(claims.get("family_name")) or "")[:50] or None,
-        )
-        await self.identities.link(
-            UserIdentity(provider=GOOGLE_PROVIDER, provider_user_id=sub, email=email),
-            user=user,
-        )
-        logger.info(f"AUDIT google_signup user_id={user.id}")
-        return user
 
     # =========================================================
     # 🔁 REFRESH TOKEN (ROTATION)

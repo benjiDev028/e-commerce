@@ -4,7 +4,6 @@ import { useAuthStore } from "../../../store/authStore";
 import { userApi } from "../../../lib/api/user.api";
 import { MapPin, Plus, Pencil, Trash2, Star } from "lucide-react";
 import Modal from "../../../components/ui/Modal";
-import AddressAutocompleteInput from "../../../components/ui/AddressAutocompleteInput";
 import CommuneInput from "../../../components/ui/CommuneInput";
 import { apiErrorMessage } from "../../../utils/apiErrors";
 
@@ -26,20 +25,6 @@ function AddressModal({ initial, onClose, onSubmit, isPending }) {
   const [form, setForm] = useState(initial ?? EMPTY_FORM);
 
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
-
-  // Quand l'utilisateur sélectionne une suggestion Google Places
-  const handlePlaceSelect = (parsed) => {
-    setForm((f) => ({
-      ...f,
-      number:       parsed.number       || f.number,
-      street:       parsed.street       || f.street,
-      city:         parsed.city         || f.city,
-      commune:      parsed.commune      || (parsed.city && parsed.city !== f.city ? "" : f.commune),
-      province:     parsed.province     || f.province,
-      postal_code:  parsed.postal_code  || f.postal_code,
-      country_code: parsed.country_code || "CD",
-    }));
-  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -67,7 +52,7 @@ function AddressModal({ initial, onClose, onSubmit, isPending }) {
             />
           </div>
 
-          {/* Numéro + Rue — la rue a l'autocomplétion Google Places */}
+          {/* Numéro + Rue */}
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Numéro</label>
@@ -80,12 +65,11 @@ function AddressModal({ initial, onClose, onSubmit, isPending }) {
             </div>
             <div className="col-span-2">
               <label className="block text-sm font-medium text-gray-700 mb-1">Rue</label>
-              <AddressAutocompleteInput
-                value={form.street}
-                onChange={(val) => setForm((f) => ({ ...f, street: val }))}
-                onPlaceSelect={handlePlaceSelect}
+              <input
+                className={inputCls}
                 placeholder="Rue de la Paix"
-                inputClassName={inputCls}
+                value={form.street}
+                onChange={set("street")}
               />
             </div>
           </div>
@@ -123,9 +107,8 @@ function AddressModal({ initial, onClose, onSubmit, isPending }) {
           {/* Code postal + Pays */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Code postal <span className="text-red-400">*</span></label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Code postal <span className="text-gray-400 font-normal">(facultatif)</span></label>
               <input
-                required
                 className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
                 placeholder="H1A 1A1"
                 value={form.postal_code}

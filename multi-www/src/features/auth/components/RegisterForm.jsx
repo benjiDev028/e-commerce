@@ -18,7 +18,6 @@ import {
 import { useRegister } from "../hooks/useRegister";
 import { ROUTES } from "../../../constants/routes";
 import PasswordStrength from "../../../components/Passwordstrength";
-import GoogleSignInButton from "./GoogleSignInButton";
 import PhoneInput from "../../../components/ui/PhoneInput";
 import { authErrorMessage } from "../../../utils/authErrors";
 import Honeypot, { useHoneypot } from "../../../components/common/Honeypot";
@@ -232,8 +231,6 @@ export default function RegisterForm() {
           </>
         )}
       </motion.button>
-
-      <GoogleSignInButton text="signup_with" />
 
       {/* Lien connexion */}
       <p className="auth-footer">

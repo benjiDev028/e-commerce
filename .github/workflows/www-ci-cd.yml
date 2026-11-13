@@ -45,8 +45,6 @@ jobs:
           REACT_APP_CART_URL: ${{ secrets.REACT_APP_CART_URL }}
           REACT_APP_ORDER_URL: ${{ secrets.REACT_APP_ORDER_URL }}
           REACT_APP_PAYMENT_URL: ${{ secrets.REACT_APP_PAYMENT_URL }}
-          REACT_APP_GOOGLE_MAPS_API_KEY: ${{ secrets.REACT_APP_GOOGLE_MAPS_API_KEY }}
-          REACT_APP_GOOGLE_CLIENT_ID: ${{ secrets.REACT_APP_GOOGLE_CLIENT_ID }}
 
   build_and_push:
     if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/release/1.0.0-dev'
@@ -81,8 +79,6 @@ jobs:
             REACT_APP_CART_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_CART_URL || 'http://217.77.6.90:9103' }}
             REACT_APP_ORDER_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_ORDER_URL || 'http://217.77.6.90:9104' }}
             REACT_APP_PAYMENT_URL=${{ github.ref == 'refs/heads/master' && secrets.REACT_APP_PAYMENT_URL || 'http://217.77.6.90:9106' }}
-            REACT_APP_GOOGLE_MAPS_API_KEY=${{ secrets.REACT_APP_GOOGLE_MAPS_API_KEY }}
-            REACT_APP_GOOGLE_CLIENT_ID=${{ secrets.REACT_APP_GOOGLE_CLIENT_ID }}
             REACT_APP_ENV=${{ github.ref == 'refs/heads/master' && 'production' || 'qa' }}
             REACT_APP_SITE_URL=${{ github.ref == 'refs/heads/master' && (secrets.REACT_APP_SITE_URL || 'http://217.77.6.90:9005') || 'http://217.77.6.90:9105' }}
 
