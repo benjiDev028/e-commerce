@@ -233,6 +233,16 @@ tentative (PIN tapé en retard, ancienne page carte toujours valide), le callbac
 Un paiement confirmé ainsi est marqué PAID même s'il était FAILED (l'argent est encaissé) ; seul l'échec de
 la tentative **en cours** fait échouer le paiement.
 
+## 9bis. Fiabilisation (audit du 13-11-2026)
+
+- **Réconciliation en arrière-plan** (`app/services/reconcile_worker.py`) : toutes les `RECONCILE_LOOP_SECONDS` (30 s), les paiements PENDING avec référence (moins de `RECONCILE_MAX_AGE_DAYS`, 10 j) sont vérifiés par lookup — toutes les 20 s la 1re heure, 15 min le 1er jour, puis 2 h. Verrou `FOR UPDATE SKIP LOCKED` (plusieurs workers uvicorn).
+- **Expiration des commandes** : avant d'annuler, multi-order appelle `GET /v1/internal/payments/order/{id}/status` (clé `X-Internal-Api-Key`, vérifie chez MaishaPay). Pas d'annulation si PAID, si service payment injoignable, ou si PENDING depuis moins de `ORDER_PAYMENT_PENDING_MAX_HOURS` (6 h).
+- **Remboursement requis** : commande CANCELLED + payment_status PAID → filtre « Remboursement requis » et bandeau dans l'admin (`/admin/orders?refund_required=true`).
+- **Montant contrôlé** : un lookup SUCCESS dont le montant (`order.amount`, `amount` ou `order.cost.amount`) est inférieur à l'attendu, ou la devise différente, n'est pas accepté (reste PENDING, `metadata_.amount_mismatch` + log ERROR). Lookup sans montant → accepté.
+- **Montant envoyé** : entier en CDF, 2 décimales en USD (`format_amount`).
+- **Lien « à la livraison »** : en PENDING, réconciliation puis nouveau push si numéro/opérateur changé ou dernier push plus vieux que `PAYMENT_RETRY_COOLDOWN_MINUTES`.
+- Messages d'erreur MaishaPay jamais montrés au client (logs uniquement) ; callbacks tolérants (valeurs non texte, corps non JSON) ; `returnUrl` retiré (non prévu par la doc) ; client Flutterwave supprimé ; polling front limité à 5 min.
+
 ## 10. Reste éventuel
 
 - Confirmer avec MaishaPay : M-Pesa en v2 pour la RDC ; comportement exact de la redirection carte.

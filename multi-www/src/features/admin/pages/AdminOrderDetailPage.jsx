@@ -271,6 +271,16 @@ export default function AdminOrderDetailPage() {
         </div>
       </div>
 
+      {order.status === "CANCELLED" && order.payment_status === "PAID" && (
+        <div className="bg-red-50 border border-red-100 px-4 py-3">
+          <p className="text-xs font-medium text-red-800">Remboursement requis</p>
+          <p className="text-[11px] text-red-700 mt-0.5 leading-relaxed">
+            Cette commande est annulée mais le paiement a été encaissé. Remboursez le client
+            depuis votre espace MaishaPay, puis notez-le dans la commande.
+          </p>
+        </div>
+      )}
+
       {/* Infos admin — Boutique + Customer */}
       <div className="grid grid-cols-2 gap-4">
         <div className="bg-white border border-stone-100 p-4 flex flex-col gap-2">

@@ -324,6 +324,7 @@ class AdminOrderListItem(BaseModel):
     tenant_id: int
     tenant_name: str | None = None
     status: OrderStatus
+    payment_status: str | None = None
     total: Decimal
     currency: str
     created_at: datetime

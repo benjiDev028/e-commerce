@@ -53,10 +53,18 @@ export default function PaymentLinkPage() {
       .catch((err) => setLoadError(LINK_ERRORS[err?.response?.status] ?? apiErrorMessage(err)));
   }, [refresh]);
 
-  // Attente de confirmation : statut relu toutes les 5 s
+  // Attente de confirmation : statut relu toutes les 5 s, 5 minutes au plus
+  // (ensuite la confirmation continue côté serveur, le client reçoit un email).
   useEffect(() => {
     if (data?.status !== "PENDING") return undefined;
-    pollRef.current = setInterval(() => { refresh().catch(() => {}); }, 5000);
+    const startedAt = Date.now();
+    pollRef.current = setInterval(() => {
+      if (Date.now() - startedAt > 5 * 60 * 1000) {
+        clearInterval(pollRef.current);
+        return;
+      }
+      refresh().catch(() => {});
+    }, 5000);
     return () => clearInterval(pollRef.current);
   }, [data?.status, refresh]);
 

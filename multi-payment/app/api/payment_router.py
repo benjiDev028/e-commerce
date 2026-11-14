@@ -93,7 +93,14 @@ async def mobile_money_callback(request: Request, db: AsyncSession = Depends(get
     transactionId, status, …}}. Matche par transaction_reference → confirme
     `payment.completed` si APPROVED.
     """
-    payload = await request.json()
+    try:
+        payload = await request.json()
+    except ValueError:
+        # Corps non JSON (form-urlencoded, vide…) : on tente le formulaire, sinon rien.
+        try:
+            payload = dict(await request.form())
+        except Exception:  # noqa: BLE001
+            payload = {}
     logger.info("Callback v2 mobile money reçu")
     service = PaymentService(db)
     await service.handle_mobile_money_callback(payload)

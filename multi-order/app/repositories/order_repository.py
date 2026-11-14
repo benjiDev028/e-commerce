@@ -133,6 +133,7 @@ class OrderRepository:
         status_filter: str | None,
         from_created_at: datetime | None,
         to_created_at: datetime | None,
+        refund_required: bool = False,
     ) -> int:
         statement = select(func.count(Order.id))
         statement = self._apply_admin_filters(
@@ -142,6 +143,7 @@ class OrderRepository:
             status_filter=status_filter,
             from_created_at=from_created_at,
             to_created_at=to_created_at,
+            refund_required=refund_required,
         )
 
         result = await self.db.execute(statement)
@@ -155,6 +157,7 @@ class OrderRepository:
         status_filter: str | None,
         from_created_at: datetime | None,
         to_created_at: datetime | None,
+        refund_required: bool = False,
         limit: int,
         offset: int,
     ) -> list[Order]:
@@ -166,6 +169,7 @@ class OrderRepository:
             status_filter=status_filter,
             from_created_at=from_created_at,
             to_created_at=to_created_at,
+            refund_required=refund_required,
         )
         statement = statement.order_by(Order.created_at.desc()).limit(limit).offset(offset)
 
@@ -251,7 +255,12 @@ class OrderRepository:
         status_filter: str | None,
         from_created_at: datetime | None,
         to_created_at: datetime | None,
+        refund_required: bool = False,
     ):
+        if refund_required:
+            # Payée mais annulée (paiement arrivé après l'expiration, annulation…) :
+            # l'argent est encaissé, le client doit être remboursé.
+            statement = statement.where(Order.status == "CANCELLED", Order.payment_status == "PAID")
         if tenant_id is not None:
             statement = statement.where(Order.tenant_id == tenant_id)
         if user_id is not None:

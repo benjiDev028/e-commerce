@@ -27,7 +27,7 @@ from decimal import Decimal
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.services.maishapay_client import MaishaPayClient, MaishaPayHTTPError
-from app.services.providers.base import FAILED, PAID, PENDING, PaymentProvider, ProviderResult
+from app.services.providers.base import FAILED, PAID, PENDING, PaymentProvider, ProviderResult, format_amount, lookup_amount
 
 logger = get_logger("mobile_money_collector")
 
@@ -66,7 +66,7 @@ class MobileMoneyCollector(PaymentProvider):
         payload = {
             "transactionReference": transaction_reference,
             "order": {
-                "amount":               str(float(amount)),
+                "amount":               format_amount(amount, currency),
                 "currency":             currency.upper(),
                 "customerFullName":     customer_name or "Client",
                 "customerEmailAdress":  customer_email or "",
@@ -82,7 +82,7 @@ class MobileMoneyCollector(PaymentProvider):
         resp = await self.client.post("/collect/v2/store/mobileMoney", payload)
         data = self.client.unwrap(resp)
 
-        status      = (data.get("transactionStatus") or data.get("statusDescription") or "").strip().upper()
+        status      = str(data.get("transactionStatus") or data.get("statusDescription") or "").strip().upper()
         tx_id       = data.get("transactionId") or data.get("transactionRefId")
         description = data.get("message") or data.get("transactionDescription") or ""
 
@@ -112,7 +112,7 @@ class MobileMoneyCollector(PaymentProvider):
     async def verify(self, transaction_reference: str) -> ProviderResult:
         payload = await self.client.lookup(transaction_reference)
         data = self.client.unwrap(payload)
-        status = (data.get("transactionStatus") or data.get("status") or "").strip().upper()
+        status = str(data.get("transactionStatus") or data.get("status") or "").strip().upper()
 
         if status == "ERROR":
             # Sentinel du client : lookup indisponible → statut INCONNU.
@@ -131,8 +131,11 @@ class MobileMoneyCollector(PaymentProvider):
             result_status = FAILED
         else:
             result_status = PENDING
+        amount, currency = lookup_amount(data)
         return ProviderResult(
             status=result_status,
             provider_reference=str(data.get("transactionId") or data.get("transactionRefId") or ""),
             description=str(data.get("message") or ""),
+            amount=amount,
+            currency=currency,
         )

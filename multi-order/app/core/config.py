@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     # ORDER_EXPIRY_SCAN_SECONDS.
     order_expiry_minutes: int = Field(default=60, alias="ORDER_EXPIRY_MINUTES")
     order_expiry_scan_seconds: int = Field(default=300, alias="ORDER_EXPIRY_SCAN_SECONDS")
+    # Paiement encore « en attente » chez MaishaPay : la commande n'est pas annulée
+    # avant ce délai (le client peut valider son PIN en retard).
+    order_payment_pending_max_hours: int = Field(default=6, alias="ORDER_PAYMENT_PENDING_MAX_HOURS")
     log_level: str = "INFO"
     environment: str = Field(default="development", validation_alias=AliasChoices("ENVIRONMENT", "ENV"))
     notification_url: str = "http://multi_notification:9005/v1"

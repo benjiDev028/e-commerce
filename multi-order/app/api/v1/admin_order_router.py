@@ -77,6 +77,7 @@ async def list_admin_orders(
     to_date: date | None = Query(default=None, alias="to"),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
+    refund_required: bool = Query(default=False),
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> AdminOrderListResponse:
@@ -89,4 +90,5 @@ async def list_admin_orders(
         to_date=to_date,
         page=page,
         limit=limit,
+        refund_required=refund_required,
     )

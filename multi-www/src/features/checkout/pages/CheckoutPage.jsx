@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -975,9 +975,11 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onE
   );
 }
 
+const PAY_NOW_POLL_MAX_MS = 5 * 60 * 1000;
+
 // ─── Step 3 — Résultat ───────────────────────────────────────────────────────
 
-function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest, onRetry, retrying }) {
+function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest, onRetry, retrying, pollTimedOut, onCheckAgain }) {
   const op = OPERATORS_MAP[payment?.operator];
 
   const isPaid       = paymentStatus === "PAID";
@@ -1113,10 +1115,23 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
 
       {isPending && (
         <div className="mx-auto max-w-xs bg-amber-50 border border-amber-200 px-4 py-3 mb-4 text-left">
-          <p className="text-[11px] text-amber-800 font-medium mb-1">Transaction en attente</p>
-          <p className="text-[10px] text-amber-700 leading-relaxed">
-            Si vous avez été débité mais la transaction n'est pas confirmée, conservez votre preuve de débit et contactez-nous.
+          <p className="text-[11px] text-amber-800 font-medium mb-1">
+            {pollTimedOut ? "Confirmation pas encore reçue" : "Transaction en attente"}
           </p>
+          <p className="text-[10px] text-amber-700 leading-relaxed">
+            {pollTimedOut
+              ? "Si vous avez validé le paiement sur votre téléphone, la commande sera confirmée automatiquement et vous recevrez un email. Vous pouvez fermer cette page."
+              : "Si vous avez été débité mais la transaction n'est pas confirmée, conservez votre preuve de débit et contactez-nous."}
+          </p>
+          {pollTimedOut && onCheckAgain && (
+            <button
+              type="button"
+              onClick={onCheckAgain}
+              className="mt-2 text-[10px] font-medium text-amber-900 underline underline-offset-2"
+            >
+              Vérifier à nouveau
+            </button>
+          )}
         </div>
       )}
 
@@ -1201,6 +1216,10 @@ export default function CheckoutPage() {
   // PAY_NOW : un paiement par commande (une par boutique) — { order_id, payment_id, status }
   const [payNowPayments, setPayNowPayments] = useState([]);
   const [retrying, setRetrying] = useState(false);
+  // Le polling s'arrête au bout de PAY_NOW_POLL_MAX_MS (la confirmation continue
+  // côté serveur : réconciliation en arrière-plan + email au client).
+  const pollStartRef = useRef(null);
+  const [pollTimedOut, setPollTimedOut] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
   const [guestInfo, setGuestInfo] = useState({
@@ -1404,6 +1423,11 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (!pollPayNow) return undefined;
+    if (pollStartRef.current === null) pollStartRef.current = Date.now();
+    if (Date.now() - pollStartRef.current > PAY_NOW_POLL_MAX_MS) {
+      setPollTimedOut(true);
+      return undefined;
+    }
     const timer = setInterval(async () => {
       const updated = await Promise.all(payNowPayments.map(async (p) => {
         if (!p.payment_id || p.status !== "PENDING") return p;
@@ -1423,6 +1447,8 @@ export default function CheckoutPage() {
   // Nouvelle tentative des paiements refusés (même numéro / même carte).
   const retryFailedPayments = async () => {
     setRetrying(true);
+    pollStartRef.current = null;
+    setPollTimedOut(false);
     let nextCardUrl = null;
     const updated = await Promise.all(payNowPayments.map(async (p) => {
       if (p.status !== "FAILED" && p.status !== "UNPAID") return p;
@@ -1566,6 +1592,8 @@ export default function CheckoutPage() {
               onRetry={retryFailedPayments}
               retrying={retrying}
               isGuest={isGuest}
+              pollTimedOut={pollTimedOut}
+              onCheckAgain={() => { pollStartRef.current = null; setPollTimedOut(false); setPayNowPayments((list) => [...list]); }}
             />
           )}
         </div>

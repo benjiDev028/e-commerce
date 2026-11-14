@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     # Intervalle (s) entre deux Transaction Lookup d'un même paiement PENDING
     # (réconciliation) — évite de marteler MaishaPay à chaque poll de 5s.
     RECONCILE_INTERVAL_SECONDS: int = 20
+    # Réconciliation en arrière-plan : cycle, et âge max des paiements PENDING vérifiés
+    RECONCILE_LOOP_SECONDS: int = 30
+    RECONCILE_MAX_AGE_DAYS: int = 10
 
     # ----------------------
     # Notification service (pour publier NotificationRequest)

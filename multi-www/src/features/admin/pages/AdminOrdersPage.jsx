@@ -21,7 +21,10 @@ const STATUS_LABELS = {
   CANCELLED: "Annulée",
 };
 
-const STATUSES = ["ALL", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
+const STATUSES = ["ALL", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED", "REFUND"];
+
+// Commande annulée alors que le paiement a été encaissé → à rembourser.
+const needsRefund = (o) => o.status === "CANCELLED" && o.payment_status === "PAID";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -45,7 +48,8 @@ export default function AdminOrdersPage() {
   useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
 
   const params = {
-    status: statusFilter !== "ALL" ? statusFilter : undefined,
+    status: statusFilter !== "ALL" && statusFilter !== "REFUND" ? statusFilter : undefined,
+    refund_required: statusFilter === "REFUND" ? true : undefined,
     tenant_id: tenantInput ? parseInt(tenantInput, 10) : undefined,
     page: parseInt(page, 10) || 1,
     limit: 20,
@@ -86,7 +90,7 @@ export default function AdminOrdersPage() {
                 : "bg-white text-stone-500 border-stone-200 hover:border-stone-400"
             )}
           >
-            {s === "ALL" ? "Toutes" : STATUS_LABELS[s]}
+            {s === "ALL" ? "Toutes" : s === "REFUND" ? "Remboursement requis" : STATUS_LABELS[s]}
           </button>
         ))}
       </div>
@@ -159,7 +163,14 @@ export default function AdminOrdersPage() {
                     {formatPrice(o.total, o.currency)}
                   </td>
                   <td className="px-5 py-3.5">
-                    <StatusBadge type="order" status={o.status} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge type="order" status={o.status} />
+                      {needsRefund(o) && (
+                        <span className="text-[10px] font-medium text-red-700 bg-red-50 border border-red-100 px-1.5 py-0.5">
+                          Payée · à rembourser
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td
                     className="px-5 py-3.5 text-xs text-stone-400"

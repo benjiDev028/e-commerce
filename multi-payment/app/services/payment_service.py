@@ -33,6 +33,13 @@ from app.services.providers import (
 
 logger = get_logger("payment_service")
 
+# Message montré au client quand MaishaPay refuse ou ne répond pas — le détail
+# technique (réponse brute, URL, clés) reste dans les logs.
+PROVIDER_ERROR_MESSAGE = (
+    "Le paiement n'a pas pu être lancé. Vérifiez le numéro et l'opérateur, "
+    "puis réessayez dans quelques instants."
+)
+
 # Normalisation des méthodes de paiement frontend → valeurs DB
 _METHOD_MAP = {
     "mobile_money": "MOBILE_MONEY",
@@ -57,11 +64,6 @@ def _remember_reference(payment: Payment, meta: dict) -> None:
     previous = list(meta.get("previous_references") or [])
     previous.append({"ref": payment.transaction_reference, "provider_ref": payment.provider_reference})
     meta["previous_references"] = previous[-10:]
-
-
-def _return_url(payment_id) -> str:
-    """Page où MaishaPay renvoie le client après la saisie de sa carte."""
-    return f"{settings.FRONTEND_URL}/paiement/retour/{payment_id}"
 
 
 def _split_full_name(full_name: str | None) -> tuple[str, str]:
@@ -320,7 +322,6 @@ class PaymentService:
                     transaction_reference=_make_transaction_reference(payment.id),
                     description=f"Commande {payment.order_code or payment.order_id[-8:]}",
                     card_type=data.card_type or "visa",
-                    return_url=_return_url(payment.id),
                     **customer,
                 )
             else:
@@ -328,12 +329,14 @@ class PaymentService:
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Téléphone requis pour le paiement Mobile Money immédiat",
                 )
+        except HTTPException:
+            raise
         except Exception as exc:
             # Non bloquant : le paiement reste UNPAID, l'utilisateur peut relancer.
             logger.error("Initiation MaishaPay v2/v3 échouée order_id=%s: %s", payment.order_id, exc)
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Le fournisseur de paiement a refusé ou est indisponible : {exc}",
+                detail=PROVIDER_ERROR_MESSAGE,
             ) from exc
 
         async with self.db.begin():
@@ -454,14 +457,13 @@ class PaymentService:
                     transaction_reference=reference,
                     description=description,
                     card_type=data.card_type or meta.get("card_type") or "visa",
-                    return_url=_return_url(payment.id),
                     **customer,
                 )
         except Exception as exc:
             logger.error("Nouvelle tentative échouée order_id=%s: %s", payment.order_id, exc)
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Le fournisseur de paiement a refusé ou est indisponible : {exc}",
+                detail=PROVIDER_ERROR_MESSAGE,
             ) from exc
 
         _remember_reference(payment, meta)
@@ -513,7 +515,6 @@ class PaymentService:
                     transaction_reference=payment.transaction_reference,
                     description=f"Commande {payment.order_code or payment.order_id[-8:]}",
                     card_type=data.card_type or "visa",
-                    return_url=_return_url(payment.id),
                     **customer,
                 )
                 payment.provider_reference = result.provider_reference
@@ -645,12 +646,24 @@ class PaymentService:
                 status_code=422,
                 detail="Choisissez Mobile Money ou carte pour payer.",
             )
-        if payment.status == PENDING and method == "MOBILE_MONEY" == payment.payment_method:
-            # Push déjà envoyé — retourner l'état pour que le front ré-affiche l'écran USSD.
-            return {"status": PENDING, "payment_method": method}
-
         phone = (choice.phone_number if choice else None) or payment.phone_number
         operator = (choice.operator if choice else None) or payment.operator
+
+        if payment.status == PENDING and method == "MOBILE_MONEY" == payment.payment_method:
+            # Push déjà envoyé : le client l'a peut-être validé entre-temps.
+            await self._maybe_reconcile(payment, force=True)
+            if payment.status == PAID:
+                return {"status": PAID}
+            if payment.status == PENDING:
+                last = (payment.metadata_ or {}).get("last_attempt_at") or payment.updated_at or payment.created_at
+                if isinstance(last, str):
+                    last = datetime.fromisoformat(last)
+                same_wallet = phone == payment.phone_number and operator == payment.operator
+                recent = datetime.now(timezone.utc) - last < timedelta(minutes=settings.PAYMENT_RETRY_COOLDOWN_MINUTES)
+                if same_wallet and recent:
+                    # Même numéro, push récent → on ré-affiche l'écran « validez sur votre téléphone ».
+                    return {"status": PENDING, "payment_method": method}
+                # Autre numéro/opérateur, ou push trop ancien (USSD expiré) → nouveau push.
         check_payment_rules(
             method=method, currency=payment.currency, amount=payment.amount,
             phone=phone, operator=operator if method == "MOBILE_MONEY" else None,
@@ -692,12 +705,13 @@ class PaymentService:
             logger.error("v2 livraison échouée order_id=%s: %s", payment.order_id, exc)
             raise HTTPException(
                 status_code=502,
-                detail=f"Le fournisseur de paiement a refusé : {exc}",
+                detail=PROVIDER_ERROR_MESSAGE,
             ) from exc
 
         if reference != payment.transaction_reference:
             _remember_reference(payment, meta)
         meta["txn_attempt"] = attempt + 1
+        meta["last_attempt_at"] = datetime.now(timezone.utc).isoformat()
         # Pas de « db.begin() » ici : la lecture du paiement a déjà ouvert la
         # transaction (« A transaction is already begun » → erreur 500 au clic).
         payment.transaction_reference = reference
@@ -734,7 +748,6 @@ class PaymentService:
                 transaction_reference=reference,
                 description=f"Commande {payment.order_code or payment.order_id[-8:]}",
                 card_type=meta.get("card_type") or "visa",
-                return_url=_return_url(payment.id),
                 **_customer_fields_from_payment(payment),
             )
         except Exception as exc:
@@ -766,12 +779,15 @@ class PaymentService:
         après vérification serveur par Transaction Lookup** — le callback n'est ni
         authentifié ni signé, et notre référence est lisible par le payeur via l'API,
         donc il peut être forgé. Même politique fail-safe que la carte (v3)."""
-        data = payload.get("data") or payload
-        reference    = (data.get("transactionReference")
-                        or data.get("originatingTransactionId")
-                        or data.get("transRefId") or "")
+        if not isinstance(payload, dict):
+            logger.warning("Callback v2 au format inattendu — ignoré")
+            return
+        data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+        reference    = str(data.get("transactionReference")
+                           or data.get("originatingTransactionId")
+                           or data.get("transRefId") or "").strip()
         tx_id        = str(data.get("transactionId") or data.get("transactionRefId") or "")
-        mp_status    = (data.get("status") or data.get("transactionStatus") or "").upper()
+        mp_status    = str(data.get("status") or data.get("transactionStatus") or "").upper()
 
         logger.info("Callback v2 référence=%s status=%s tx=%s", reference, mp_status, tx_id)
 
@@ -801,7 +817,7 @@ class PaymentService:
             await self.db.commit()
             return
 
-        verified = await self.mobile_money.verify(our_ref)
+        verified = await self._verify(self.mobile_money, our_ref, payment)
         if verified.status == PAID:
             # Y compris depuis FAILED : l'argent est encaissé (lookup), la commande
             # le reflète (remboursement signalé si elle a été annulée entre-temps).
@@ -826,9 +842,9 @@ class PaymentService:
         """Callback Carte v3 (GET). N'accepte JAMAIS un callback seul :
         on vérifie le statut réel par Transaction Lookup avant de marquer PAID."""
         status_code = params.get("status")
-        description = (params.get("description") or "").upper()
-        tx_ref_id   = params.get("transactionRefId") or ""
-        operator_ref = params.get("operatorRefId") or ""
+        description = str(params.get("description") or "").upper()
+        tx_ref_id   = str(params.get("transactionRefId") or "").strip()
+        operator_ref = str(params.get("operatorRefId") or "").strip()
 
         logger.info(
             "Callback v3 GET status=%s description=%s transactionRefId=%s",
@@ -848,7 +864,7 @@ class PaymentService:
         payment.raw_response = {"callback": params}
 
         # Vérification serveur — le callback GET est altérable en transit.
-        verified = await self.card.verify(our_ref or "")
+        verified = await self._verify(self.card, our_ref or "", payment)
 
         if verified.status == PAID and payment.status != PAID:
             # On préfère le transactionId retourné par le lookup (référence fiable)
@@ -868,6 +884,32 @@ class PaymentService:
 
     # ─── Réconciliation par Transaction Lookup ────────────────────────────────
 
+    async def _verify(self, provider, reference: str, payment: Payment):
+        """Transaction Lookup + contrôle du montant : un PAID dont le montant ou la
+        devise ne correspond pas au paiement attendu n'est pas accepté (reste
+        PENDING, signalé dans les logs et metadata_.amount_mismatch)."""
+        verified = await provider.verify(reference)
+        if verified.status != PAID or getattr(payment, "amount", None) is None:
+            return verified
+        expected = Decimal(str(payment.amount))
+        wrong_currency = bool(verified.currency) and verified.currency != (payment.currency or "").upper()
+        # CDF envoyé arrondi à l'unité (format_amount) → tolérance d'1 franc
+        tolerance = Decimal("1") if (payment.currency or "").upper() == "CDF" else Decimal("0.01")
+        too_low = verified.amount is not None and verified.amount < expected - tolerance
+        if wrong_currency or too_low:
+            logger.error(
+                "Montant MaishaPay incohérent order_id=%s ref=%s attendu=%s %s reçu=%s %s — non confirmé",
+                payment.order_id, reference, expected, payment.currency, verified.amount, verified.currency,
+            )
+            meta = dict(payment.metadata_ or {})
+            meta["amount_mismatch"] = {
+                "ref": reference, "amount": str(verified.amount), "currency": verified.currency,
+                "at": datetime.now(timezone.utc).isoformat(),
+            }
+            payment.metadata_ = meta
+            verified.status = PENDING
+        return verified
+
     async def _maybe_reconcile(self, payment: Payment, force: bool = False) -> None:
         """Vérifie le statut réel d'un paiement PENDING via Transaction Lookup.
 
@@ -880,7 +922,8 @@ class PaymentService:
         if payment.status != PENDING or not payment.transaction_reference:
             return
 
-        meta = payment.metadata_ or {}
+        # Copie : modifier le dict sur place ne serait pas enregistré par SQLAlchemy
+        meta = dict(payment.metadata_ or {})
         last = meta.get("last_reconcile_at")
         if last and not force:
             try:
@@ -894,11 +937,11 @@ class PaymentService:
 
         provider = self.card if payment.payment_method == "CARD" else self.mobile_money
         try:
-            verified = await provider.verify(payment.transaction_reference)
+            verified = await self._verify(provider, payment.transaction_reference, payment)
             if verified.status != PAID:
                 # Une tentative précédente a-t-elle finalement abouti ?
                 for previous in reversed(meta.get("previous_references") or []):
-                    older = await provider.verify(previous["ref"])
+                    older = await self._verify(provider, previous["ref"], payment)
                     if older.status == PAID:
                         verified = older
                         break
@@ -909,6 +952,9 @@ class PaymentService:
             )
             return
 
+        # _verify a pu signaler un montant incohérent : on ne l'écrase pas.
+        if "amount_mismatch" in (payment.metadata_ or {}):
+            meta["amount_mismatch"] = payment.metadata_["amount_mismatch"]
         # On mémorise la date même sans changement pour ne pas re-lookuper à chaque poll.
         meta["last_reconcile_at"] = datetime.now(timezone.utc).isoformat()
 

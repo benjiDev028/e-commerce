@@ -24,6 +24,35 @@ logger = logging.getLogger("order.expiry_worker")
 _task: asyncio.Task | None = None
 
 
+async def should_expire(order_id: str) -> bool:
+    """False si la commande ne doit pas (encore) être annulée :
+    - payée (le payment.completed arrive et la confirme) ;
+    - tentative de paiement encore en attente chez MaishaPay (moins de
+      ORDER_PAYMENT_PENDING_MAX_HOURS depuis la dernière tentative) ;
+    - service payment injoignable (impossible de savoir si le client a payé).
+    Au-delà, une tentative en attente n'empêche plus l'annulation (le stock ne reste pas bloqué indéfiniment ; un paiement
+    arrivé ensuite est signalé « remboursement requis »)."""
+    from app.core.payment_client import PaymentServiceUnavailable, fetch_order_payment_status
+
+    try:
+        info = await fetch_order_payment_status(order_id)
+    except PaymentServiceUnavailable as exc:
+        logger.warning("Expiration order_id=%s reportée — payment injoignable: %s", order_id, exc)
+        return False
+    status = info.get("status")
+    if status == "PAID":
+        logger.info("Expiration order_id=%s annulée — paiement confirmé chez MaishaPay", order_id)
+        return False
+    if status == "PENDING":
+        try:
+            last = datetime.fromisoformat(info.get("last_activity_at"))
+        except (TypeError, ValueError):
+            return False
+        if datetime.now(timezone.utc) - last < timedelta(hours=settings.order_payment_pending_max_hours):
+            return False
+    return True
+
+
 async def _expire_candidates_once() -> int:
     """Un seul passage : expire les commandes dues, retourne le nombre traité."""
     from app.core.catalog_client import restore_stock
@@ -43,6 +72,11 @@ async def _expire_candidates_once() -> int:
             candidates = await repo.find_expirable_pending_orders(before=before)
 
             for order in candidates:
+                # 0. Le client a peut-être payé (callback perdu, PIN validé tard) :
+                #    on demande au service payment, qui vérifie chez MaishaPay.
+                if not await should_expire(str(order.id)):
+                    continue
+
                 # 1. Restaurer le stock AVANT de verrouiller le statut (best-effort :
                 #    si le catalog est down, le stock sera restauré manuellement).
                 await restore_stock(

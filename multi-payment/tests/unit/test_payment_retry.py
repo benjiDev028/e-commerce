@@ -52,7 +52,7 @@ async def test_failed_card_payment_gets_new_reference_and_page(monkeypatch):
     kwargs = svc.card.initiate.await_args.kwargs
     assert kwargs["transaction_reference"] == "pay-p1-2"   # nouvelle référence MaishaPay
     assert kwargs["card_type"] == "mastercard"
-    assert kwargs["return_url"].endswith("/paiement/retour/p1")
+    assert "return_url" not in kwargs                    # MaishaPay ne le prévoit pas
     assert payment.metadata_["txn_attempt"] == 3
     svc.db.commit.assert_awaited()
 

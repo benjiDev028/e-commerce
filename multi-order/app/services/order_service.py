@@ -320,6 +320,7 @@ class OrderService:
         to_date: date | None = None,
         page: int = 1,
         limit: int = 20,
+        refund_required: bool = False,
     ) -> AdminOrderListResponse:
         self._require_roles(actor.get("role"), {UserRole.admin.value})
         from_dt = datetime.combine(from_date, datetime.min.time()) if from_date else None
@@ -332,6 +333,7 @@ class OrderService:
             status_filter=status_filter.value if status_filter else None,
             from_created_at=from_dt,
             to_created_at=to_dt,
+            refund_required=refund_required,
         )
         orders = await self.repository.list_for_admin(
             tenant_id=tenant_id,
@@ -339,6 +341,7 @@ class OrderService:
             status_filter=status_filter.value if status_filter else None,
             from_created_at=from_dt,
             to_created_at=to_dt,
+            refund_required=refund_required,
             limit=limit,
             offset=offset,
         )
@@ -352,6 +355,7 @@ class OrderService:
                     tenant_id=o.tenant_id,
                     tenant_name=o.tenant_name_snapshot,
                     status=OrderStatus(o.status),
+                    payment_status=o.payment_status,
                     total=o.total,
                     currency=o.currency,
                     created_at=o.created_at,
