@@ -472,7 +472,7 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail, currenc
   const accountPhone = userPhone && isValidPhone(userPhone) ? normalizePhone(userPhone) : null;
   const cardPhoneValid = !!accountPhone || isValidPhone(payment.contactPhone);
 
-  // À la livraison : rien à choisir ici (Mobile Money ou carte au moment de payer, ou espèces)
+  // À la livraison : rien à choisir ici (Mobile Money ou carte au moment de payer, avec le lien)
   const canContinue = isPayOnDelivery
     ? true
     : tab === "mobile_money"
@@ -500,7 +500,7 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail, currenc
               id:   "PAY_ON_DELIVERY",
               Icon: Truck,
               label: "À la livraison",
-              desc:  "En espèces au livreur, ou en ligne avec le lien reçu par email",
+              desc:  "En ligne avec le lien reçu par email, avant ou après la réception",
             },
           ].map(({ id, label, desc, Icon, disabled }) => (
             <button
@@ -549,8 +549,8 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail, currenc
               </p>
             </div>
             <p className="text-[11px] text-blue-700 leading-relaxed pl-5">
-              Vous paierez à la réception : en espèces au livreur, ou en ligne avec le lien reçu
-              par email (Mobile Money ou carte, au choix au moment de payer). Lien valable 7 jours.
+              Vous paierez en ligne avec le lien reçu par email (Mobile Money ou carte, au choix
+              au moment de payer), avant ou après la réception. Lien valable jusqu'à 7 jours après la livraison.
             </p>
             {customerEmail && (
               <p className="text-[11px] text-blue-600 pl-5 font-mono mt-0.5">
@@ -884,7 +884,7 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onE
               <div>
                 <p className="text-xs font-medium text-stone-900">À la livraison</p>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  En espèces au livreur, ou en ligne (Mobile Money ou carte) avec le lien envoyé par email — valable 7 jours
+                  En ligne (Mobile Money ou carte) avec le lien envoyé par email — valable jusqu'à 7 jours après la livraison
                 </p>
               </div>
             </div>
@@ -1066,7 +1066,7 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
         {isPending
           ? "Votre commande est enregistrée. Le paiement est en cours de confirmation."
           : isOnDelivery
-          ? "Merci pour votre commande. Vous paierez à la réception : en espèces au livreur, ou en ligne avec le lien envoyé par email."
+          ? "Merci pour votre commande. Vous la paierez en ligne avec le lien envoyé par email, avant ou après la réception."
           : "Merci pour votre achat. Vous allez recevoir un email de confirmation."}
       </p>
 
@@ -1109,8 +1109,8 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
         <div className="mx-auto max-w-xs bg-blue-50 border border-blue-100 px-4 py-3 mb-4 text-left">
           <p className="text-[11px] text-blue-800 font-medium mb-1">Lien de paiement envoyé par email</p>
           <p className="text-[10px] text-blue-700 leading-relaxed">
-            Le moment venu, ouvrez-le et choisissez Mobile Money ou carte. Il est valable 7 jours.
-            Vous pouvez aussi payer en espèces au livreur.
+            Le moment venu, ouvrez-le et choisissez Mobile Money ou carte. Il reste valable
+            jusqu'à 7 jours après la livraison.
           </p>
         </div>
       )}

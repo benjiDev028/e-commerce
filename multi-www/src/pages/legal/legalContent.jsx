@@ -220,9 +220,9 @@ export const LEGAL_PAGES = {
               du prestataire de paiement sont indiqués séparément.
             </p>
             <p>
-              Les paiements en ligne sont bloqués jusqu'à la livraison, puis versés au vendeur sur demande depuis
-              l'espace Finances. Pour un paiement en espèces à la livraison, le vendeur encaisse directement et la
-              commission due est déduite de ses versements suivants.
+              Tous les paiements se font en ligne (Mobile Money ou carte), y compris « à la livraison », où le client
+              paie avec le lien reçu par email. Les sommes sont bloquées jusqu'à la livraison, puis versées au vendeur
+              sur demande depuis l'espace Finances.
             </p>
           </>
         ),

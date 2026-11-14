@@ -60,7 +60,6 @@ export default function AdminRefundDetailPage() {
   const total = Number(r.order_total);
   const amountValue = amount === "" ? total : Number(amount);
   const amountValid = amountValue > 0 && amountValue <= total;
-  const isCash = r.payment_mode === "cash";
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -90,7 +89,7 @@ export default function AdminRefundDetailPage() {
           <Row label="Boutique">{r.tenant_name ?? `#${r.tenant_id}`}</Row>
           <Row label="Client">{r.customer_name ?? "—"}{r.customer_email ? ` · ${r.customer_email}` : ""}</Row>
           <Row label="Total payé">{formatPrice(total, r.currency)}</Row>
-          <Row label="Paiement">{isCash ? "Espèces au livreur" : "En ligne (MaishaPay)"}</Row>
+          <Row label="Paiement">En ligne (MaishaPay)</Row>
           <Row label="Statut commande">{r.order_status ? <StatusBadge type="order" status={r.order_status} /> : "—"}</Row>
         </div>
 
@@ -182,9 +181,7 @@ export default function AdminRefundDetailPage() {
         <div className="bg-white border border-blue-200 p-5 space-y-4">
           <h2 className="text-sm font-medium text-stone-900">Rembourser le client</h2>
           <p className="text-xs text-stone-600 leading-relaxed">
-            {isCash
-              ? `Payée en espèces : la boutique rembourse ${formatPrice(Number(r.amount_approved), r.currency)} au client. Notez ici comment c'est fait (ex. « remboursé en espèces par la boutique le 20/11 »).`
-              : `Envoyez ${formatPrice(Number(r.amount_approved), r.currency)} au client depuis votre espace MaishaPay (ou par Mobile Money), puis notez la référence de l'opération.`}
+            {`Envoyez ${formatPrice(Number(r.amount_approved), r.currency)} au client depuis votre espace MaishaPay (ou par Mobile Money), puis notez la référence de l'opération.`}
           </p>
           <div>
             <label htmlFor="refund-ref" className="block text-xs font-medium text-stone-700 mb-1">Référence du remboursement</label>

@@ -82,7 +82,8 @@ export default function DashboardOrdersPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["tenant-orders", statusFilter],
     queryFn: () => orderApi.getTenantOrders({
-      status: statusFilter !== "ALL" ? statusFilter : undefined,
+      status: statusFilter !== "ALL" && statusFilter !== "UNPAID" ? statusFilter : undefined,
+      unpaid_delivered: statusFilter === "UNPAID" ? true : undefined,
       sort: "newest",
       page: 1,
       limit: 50,
@@ -105,13 +106,13 @@ export default function DashboardOrdersPage() {
         <h1 className="text-2xl font-light text-stone-900 tracking-wide">Commandes</h1>
         <p className="text-sm text-stone-400 mt-1">
           {isLoading ? "Chargement…" : `${filtered.length} commande${filtered.length !== 1 ? "s" : ""}`}
-          {statusFilter !== "ALL" && ` · ${ORDER_STATUS[statusFilter]?.label}`}
+          {statusFilter !== "ALL" && ` · ${statusFilter === "UNPAID" ? "Livrées non payées" : ORDER_STATUS[statusFilter]?.label}`}
         </p>
       </div>
 
       {/* Filtres statut (pills) */}
       <div className="flex items-center gap-2 flex-wrap">
-        {["ALL", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"].map((s) => {
+        {["ALL", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED", "UNPAID"].map((s) => {
           const cfg = ORDER_STATUS[s];
           const isActive = statusFilter === s;
           return (
@@ -125,7 +126,7 @@ export default function DashboardOrdersPage() {
                   : "bg-white text-stone-500 border-stone-200 hover:border-stone-400 hover:text-stone-900"
               )}
             >
-              {s === "ALL" ? "Toutes" : cfg?.label}
+              {s === "ALL" ? "Toutes" : s === "UNPAID" ? "Livrées non payées" : cfg?.label}
             </button>
           );
         })}
@@ -216,7 +217,17 @@ export default function DashboardOrdersPage() {
                           {formatPrice(o.total, o.currency)}
                         </td>
                         <td className="px-5 py-3.5">
-                          <StatusPill status={o.status} />
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusPill status={o.status} />
+                            {o.status === "DELIVERED" && ["UNPAID", "PENDING"].includes(o.payment_status) && (
+                              <span
+                                className="text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5"
+                                title="Le client n'a pas encore payé avec son lien. Il est relancé automatiquement."
+                              >
+                                Non payée
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-5 py-3.5">
                           {action ? (

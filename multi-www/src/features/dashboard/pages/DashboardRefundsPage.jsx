@@ -75,9 +75,7 @@ function RefundCard({ r }) {
           )}
           {(r.status === "APPROVED" || r.status === "COMPLETED") && (
             <p className="text-xs text-stone-700 bg-stone-50 border border-stone-100 px-3 py-2">
-              {r.payment_mode === "cash"
-                ? `Payée en espèces : remboursez ${formatPrice(amount, r.currency)} au client, Zariha le note ensuite.`
-                : `Remboursement de ${formatPrice(amount, r.currency)} : votre part sur cette commande est réduite d'autant, en proportion.`}
+              {`Remboursement de ${formatPrice(amount, r.currency)} : votre part sur cette commande est réduite d'autant, en proportion.`}
             </p>
           )}
           {r.admin_note && <p className="text-xs text-stone-600">Décision de Zariha : {r.admin_note}</p>}

@@ -69,7 +69,6 @@ export default function RefundSection({ orderId, guest, orderStatus, className }
         {(request.status === "APPROVED" || request.status === "COMPLETED") && (
           <p className="text-[11px] mb-1">
             Montant remboursé : <strong>{formatPrice(Number(amount), request.currency)}</strong>
-            {request.payment_mode === "cash" && " — la boutique vous rembourse directement."}
           </p>
         )}
         {request.admin_note && <p className="text-[11px] mb-1">Message de Zariha : {request.admin_note}</p>}

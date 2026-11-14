@@ -217,8 +217,8 @@ export default function DashboardFinancesPage() {
         <div className="flex items-start gap-3 border border-amber-200 bg-amber-50 px-5 py-4">
           <AlertTriangle size={16} strokeWidth={1.5} className="text-amber-600 mt-0.5 shrink-0" />
           <p className="text-sm text-amber-800">
-            <strong>{formatPrice(commissionDue, currency)}</strong> de commissions dues sur des commandes payées
-            en espèces à la livraison. Ce montant est déduit automatiquement de vos prochains paiements en ligne.
+            <strong>{formatPrice(commissionDue, currency)}</strong> à reprendre suite à des remboursements clients
+            sur des sommes déjà débloquées. Ce montant est déduit automatiquement de vos prochains paiements.
           </p>
         </div>
       )}
@@ -239,9 +239,9 @@ export default function DashboardFinancesPage() {
           </dl>
         ) : <p className="text-xs text-stone-400">Chargement…</p>}
         <p className="text-xs text-stone-400 mt-4 leading-relaxed">
-          Paiement en ligne : vous recevez le prix moins la commission et les frais de paiement ; l'argent est
+          Tous les paiements sont en ligne (Mobile Money ou carte), y compris « à la livraison » via le lien
+          envoyé au client. Vous recevez le prix moins la commission et les frais de paiement ; l'argent est
           bloqué jusqu'à la livraison puis {holdDays ?? "quelques"} jours (réclamations client).
-          Paiement en espèces à la livraison : vous encaissez directement, seule la commission est due.
         </p>
       </div>
 

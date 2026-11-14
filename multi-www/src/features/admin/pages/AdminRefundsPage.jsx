@@ -108,7 +108,6 @@ export default function AdminRefundsPage() {
                   <td className="px-5 py-3.5 text-xs text-stone-500">{r.customer_name ?? r.customer_email ?? "—"}</td>
                   <td className="px-5 py-3.5 text-xs font-medium text-stone-900">
                     {formatPrice(Number(r.amount_approved ?? r.order_total), r.currency)}
-                    {r.payment_mode === "cash" && <span className="block text-[10px] font-normal text-stone-400">Espèces</span>}
                   </td>
                   <td className="px-5 py-3.5 text-xs text-stone-500 max-w-[160px] truncate" title={r.reason_label}>
                     {r.reason_label}

@@ -21,10 +21,13 @@ const STATUS_LABELS = {
   CANCELLED: "Annulée",
 };
 
-const STATUSES = ["ALL", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED", "REFUND"];
+const STATUSES = ["ALL", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED", "UNPAID", "REFUND"];
+const SPECIAL_FILTERS = { REFUND: "Remboursement requis", UNPAID: "Livrée non payée" };
 
 // Commande annulée alors que le paiement a été encaissé → à rembourser.
 const needsRefund = (o) => o.status === "CANCELLED" && o.payment_status === "PAID";
+// Livrée mais le client n'a pas encore utilisé son lien de paiement.
+const unpaidDelivered = (o) => o.status === "DELIVERED" && ["UNPAID", "PENDING"].includes(o.payment_status);
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -48,8 +51,9 @@ export default function AdminOrdersPage() {
   useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
 
   const params = {
-    status: statusFilter !== "ALL" && statusFilter !== "REFUND" ? statusFilter : undefined,
+    status: statusFilter !== "ALL" && !SPECIAL_FILTERS[statusFilter] ? statusFilter : undefined,
     refund_required: statusFilter === "REFUND" ? true : undefined,
+    unpaid_delivered: statusFilter === "UNPAID" ? true : undefined,
     tenant_id: tenantInput ? parseInt(tenantInput, 10) : undefined,
     page: parseInt(page, 10) || 1,
     limit: 20,
@@ -90,7 +94,7 @@ export default function AdminOrdersPage() {
                 : "bg-white text-stone-500 border-stone-200 hover:border-stone-400"
             )}
           >
-            {s === "ALL" ? "Toutes" : s === "REFUND" ? "Remboursement requis" : STATUS_LABELS[s]}
+            {s === "ALL" ? "Toutes" : SPECIAL_FILTERS[s] ?? STATUS_LABELS[s]}
           </button>
         ))}
       </div>
@@ -168,6 +172,11 @@ export default function AdminOrdersPage() {
                       {needsRefund(o) && (
                         <span className="text-[10px] font-medium text-red-700 bg-red-50 border border-red-100 px-1.5 py-0.5">
                           Payée · à rembourser
+                        </span>
+                      )}
+                      {unpaidDelivered(o) && (
+                        <span className="text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5">
+                          Livrée · non payée
                         </span>
                       )}
                     </div>
