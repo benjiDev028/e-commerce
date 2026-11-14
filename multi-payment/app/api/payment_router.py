@@ -86,7 +86,11 @@ async def initiate_delivery_payment(
 
 # ─── Callbacks MaishaPay (séparés v2 / v3, sans auth) ────────────────────────
 
+# MaishaPay ajoute parfois un « / » final (…/callback/card/?status=200…). Sans la
+# variante avec slash, FastAPI redirige (307) vers une adresse sans le préfixe
+# public /api/payment → page 404 pour le client. On accepte donc les deux.
 @router.post("/callback/mobile-money", status_code=200, include_in_schema=False)
+@router.post("/callback/mobile-money/", status_code=200, include_in_schema=False)
 async def mobile_money_callback(request: Request, db: AsyncSession = Depends(get_db)) -> dict[str, bool]:
     """
     Callback Mobile Money **v2** (POST). Body JSON : {data: {transactionReference,
@@ -108,6 +112,7 @@ async def mobile_money_callback(request: Request, db: AsyncSession = Depends(get
 
 
 @router.get("/callback/card", include_in_schema=False)
+@router.get("/callback/card/", include_in_schema=False)
 async def card_callback(request: Request, db: AsyncSession = Depends(get_db)) -> RedirectResponse:
     """
     Callback Carte **v3** (GET) : ?status=200&description=APPROVED&transactionRefId=…
