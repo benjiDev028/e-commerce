@@ -275,9 +275,15 @@ export default function AdminOrderDetailPage() {
         <div className="bg-red-50 border border-red-100 px-4 py-3">
           <p className="text-xs font-medium text-red-800">Remboursement requis</p>
           <p className="text-[11px] text-red-700 mt-0.5 leading-relaxed">
-            Cette commande est annulée mais le paiement a été encaissé. Remboursez le client
-            depuis votre espace MaishaPay, puis notez-le dans la commande.
+            Cette commande est annulée mais le paiement a été encaissé. Le remboursement est
+            dans la liste « À rembourser » : remboursez le client puis marquez-le remboursé.
           </p>
+          <Link
+            to={`${ROUTES.ADMIN_REFUNDS}?status=APPROVED`}
+            className="inline-block mt-1.5 text-[11px] font-medium text-red-800 underline underline-offset-2"
+          >
+            Voir les remboursements à faire
+          </Link>
         </div>
       )}
 

@@ -135,7 +135,7 @@ export const LEGAL_PAGES = {
           <>
             <p>
               Produit non reçu, abîmé ou non conforme : signalez-le à Zariha dans les
-              [À COMPLÉTER : nombre] jours suivant la livraison, avec des photos si possible. Nous contactons la
+              7 jours suivant la livraison, avec des photos si possible. Nous contactons la
               boutique et, si la réclamation est fondée, le produit est échangé ou remboursé.
             </p>
             <p>Une commande payée et annulée avant expédition est remboursée.</p>

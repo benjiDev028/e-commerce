@@ -14,6 +14,7 @@ import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
 import ReviewModal from "../../reviews/ReviewModal";
+import RefundSection from "../components/RefundSection";
 import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Statuts ──────────────────────────────────────────────────────────────────
@@ -336,6 +337,8 @@ export default function OrderDetailPage() {
           </div>
         </div>
       )}
+
+      <RefundSection orderId={order.id} orderStatus={order.status} />
 
       {/* Actions */}
       {canCancel && (

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -63,12 +63,11 @@ function ContextualActions({ order, onStatusChange, isMutating }) {
 
   if (order.status === "DELIVERED") {
     return (
-      <button
-        onClick={() => toast.info("Fonctionnalité remboursement disponible prochainement.")}
-        className="border border-stone-200 text-stone-600 px-5 py-2.5 text-xs font-medium hover:bg-stone-50 transition-colors"
-      >
-        Initier un remboursement
-      </button>
+      <p className="text-xs text-stone-500 leading-relaxed">
+        Commande livrée. Le client peut signaler un problème pendant 7 jours : les réclamations
+        apparaissent dans{" "}
+        <Link to={ROUTES.DASHBOARD_REFUNDS} className="underline underline-offset-2 text-stone-800">Remboursements</Link>.
+      </p>
     );
   }
 

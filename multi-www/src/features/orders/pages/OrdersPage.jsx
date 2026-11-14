@@ -17,7 +17,12 @@ const STATUS = {
   DELIVERED: { label: "Livrée",      cls: "bg-green-50 text-green-700" },
   CANCELLED: { label: "Annulée",     cls: "bg-red-50 text-red-600" },
   REFUNDED:  { label: "Remboursée",  cls: "bg-stone-100 text-stone-500" },
+  PART_REFUNDED: { label: "Remboursée en partie", cls: "bg-stone-100 text-stone-500" },
 };
+
+// Une commande remboursée l'affiche à la place de son statut
+const displayStatus = (order) =>
+  ["REFUNDED", "PART_REFUNDED"].includes(order.payment_status) ? order.payment_status : order.status;
 
 function fmtDate(iso) {
   return new Date(iso).toLocaleDateString("fr-CA", {
@@ -90,7 +95,7 @@ export default function OrdersPage() {
             {isLoading
               ? Array.from({ length: 3 }).map((_, i) => <OrderCardSkeleton key={i} />)
               : orders.map((order) => {
-                  const s = STATUS[order.status] ?? { label: order.status, cls: "bg-stone-100 text-stone-500" };
+                  const s = STATUS[displayStatus(order)] ?? { label: order.status, cls: "bg-stone-100 text-stone-500" };
                   const total = order.total ?? 0;
                   const date  = order.created_at ? fmtDate(order.created_at) : order.date ? fmtDate(order.date) : "—";
                   return (
@@ -142,7 +147,7 @@ export default function OrdersPage() {
                 {isLoading
                   ? Array.from({ length: 3 }).map((_, i) => <OrderRowSkeleton key={i} />)
                   : orders.map((order) => {
-                      const s = STATUS[order.status] ?? { label: order.status, cls: "bg-stone-100 text-stone-500" };
+                      const s = STATUS[displayStatus(order)] ?? { label: order.status, cls: "bg-stone-100 text-stone-500" };
                       const total = order.total ?? 0;
                       return (
                         <tr key={order.id} className="border-b border-stone-50 last:border-0 hover:bg-stone-50/50 transition-colors">

@@ -1,349 +1,171 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams, Link } from "react-router-dom";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { Link } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import {
-  ArrowLeft, AlertTriangle, Info, Plus, X, RefreshCw,
-} from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 import { cn } from "../../../utils/cn";
+import StatusBadge from "../../../components/ui/StatusBadge";
+import { refundApi } from "../../../lib/api/refund.api";
+import RefundPhotos from "../../orders/components/RefundPhotos";
 
-const ELIGIBLE_ORDERS = {};
-
-const REFUND_REASONS = [
-  { value: "defective",    label: "Produit défectueux" },
-  { value: "wrong_item",  label: "Erreur de commande" },
-  { value: "not_received", label: "Produit non reçu" },
-  { value: "other",       label: "Autre" },
+const FILTERS = [
+  { value: "ALL",       label: "Toutes" },
+  { value: "PENDING",   label: "En attente" },
+  { value: "APPROVED",  label: "Accordées" },
+  { value: "COMPLETED", label: "Remboursées" },
+  { value: "REJECTED",  label: "Refusées" },
 ];
 
-// ─── Palette statuts ──────────────────────────────────────────────────────────
+const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "");
 
-const STATUS_CONFIG = {
-  PENDING:   { label: "En attente",  bg: "bg-amber-50",  text: "text-amber-700"  },
-  APPROVED:  { label: "Approuvé",    bg: "bg-blue-50",   text: "text-blue-700"   },
-  REJECTED:  { label: "Refusé",      bg: "bg-red-50",    text: "text-red-700"    },
-  COMPLETED: { label: "Complété",    bg: "bg-green-50",  text: "text-green-700"  },
-};
+function RefundCard({ r }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [comment, setComment] = useState(r.seller_comment ?? "");
 
-function StatusPill({ status }) {
-  const cfg = STATUS_CONFIG[status] ?? { label: status, bg: "bg-stone-50", text: "text-stone-500" };
-  return (
-    <span className={cn("text-xs px-2.5 py-1 font-medium", cfg.bg, cfg.text)}>
-      {cfg.label}
-    </span>
-  );
-}
-
-function relativeDate(iso) {
-  const h = (Date.now() - new Date(iso).getTime()) / 3_600_000;
-  if (h < 1)  return "Il y a moins d'1h";
-  if (h < 24) return `Il y a ${Math.floor(h)}h`;
-  return `Il y a ${Math.floor(h / 24)}j`;
-}
-
-// ─── Validation formulaire ───────────────────────────────────────────────────
-
-const schema = z.object({
-  order_id: z.string().min(1, "Requis"),
-  amount: z.coerce
-    .number({ invalid_type_error: "Montant invalide" })
-    .positive("Doit être > 0"),
-  reason: z.enum(["defective", "wrong_item", "not_received", "other"], {
-    errorMap: () => ({ message: "Veuillez sélectionner un motif" }),
-  }),
-  note: z.string().max(300, "300 caractères max").optional().or(z.literal("")),
-});
-
-function Field({ label, id, error, hint, required, children }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-stone-700">
-        {label}
-        {required && <span className="text-red-400 ml-0.5">*</span>}
-      </label>
-      {children}
-      {hint && !error && <p className="text-xs text-stone-400">{hint}</p>}
-      {error && <p className="text-xs text-red-500">{error}</p>}
-    </div>
-  );
-}
-
-// ─── Formulaire nouvelle demande ─────────────────────────────────────────────
-
-function NewRefundForm({ onSuccess, onCancel, prefilledOrderId }) {
-  const {
-    register, handleSubmit, watch,
-    formState: { errors, isSubmitting },
-  } = useForm({
-    resolver: zodResolver(schema),
-    defaultValues: { order_id: prefilledOrderId },
+  const { mutate: save, isPending } = useMutation({
+    mutationFn: () => refundApi.comment(r.id, comment.trim()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tenant-refunds"] });
+      toast.success("Votre réponse a été transmise à Zariha");
+    },
+    onError: (err) => toast.error(apiErrorMessage(err, "Envoi impossible.")),
   });
 
-  const selectedOrderId = watch("order_id");
-  const selectedOrder   = ELIGIBLE_ORDERS[selectedOrderId];
-  const noteValue       = watch("note") ?? "";
-
-  const onSubmit = async () => {
-    toast.error("Fonctionnalité non disponible");
-  };
+  const amount = Number(r.amount_approved ?? r.order_total);
 
   return (
     <div className="bg-white border border-stone-100">
-      <div className="px-6 py-4 border-b border-stone-100 flex items-center justify-between">
-        <h2 className="text-sm font-medium text-stone-900">Nouvelle demande</h2>
-        <button onClick={onCancel} className="text-stone-400 hover:text-stone-700 transition-colors">
-          <X size={16} strokeWidth={1.5} />
-        </button>
-      </div>
-      <form onSubmit={handleSubmit(onSubmit)} className="px-6 py-6 flex flex-col gap-5">
-        <Field label="Commande" id="order_id" error={errors.order_id?.message} required>
-          <select
-            id="order_id"
-            defaultValue={prefilledOrderId}
-            className={cn(
-              "w-full border px-4 py-3 text-sm text-stone-900 bg-white focus:outline-none focus:border-stone-500 transition-colors appearance-none",
-              errors.order_id ? "border-red-400" : "border-stone-200"
-            )}
-            {...register("order_id")}
-          >
-            <option value="">Sélectionner une commande…</option>
-            {Object.values(ELIGIBLE_ORDERS).map((o) => (
-              <option key={o.id} value={o.id}>
-                #{o.id.slice(-8).toUpperCase()} — {formatPrice(o.total, o.currency)} ({o.date})
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        <Field
-          label="Montant à rembourser" id="amount" error={errors.amount?.message} required
-          hint={selectedOrder ? `Maximum : ${formatPrice(selectedOrder.total, selectedOrder.currency)}` : "Sélectionnez d'abord une commande"}
-        >
-          <input
-            id="amount" type="number" step="0.01" min="0.01" max={selectedOrder?.total}
-            placeholder="0.00" disabled={!selectedOrder}
-            className={cn(
-              "w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors disabled:bg-stone-50 disabled:text-stone-400",
-              errors.amount ? "border-red-400" : "border-stone-200"
-            )}
-            {...register("amount")}
-          />
-        </Field>
-
-        <Field label="Motif" id="reason" error={errors.reason?.message} required>
-          <select
-            id="reason" defaultValue=""
-            className={cn(
-              "w-full border px-4 py-3 text-sm text-stone-900 bg-white focus:outline-none focus:border-stone-500 transition-colors appearance-none",
-              errors.reason ? "border-red-400" : "border-stone-200"
-            )}
-            {...register("reason")}
-          >
-            <option value="" disabled>Sélectionner un motif…</option>
-            {REFUND_REASONS.map((r) => (
-              <option key={r.value} value={r.value}>{r.label}</option>
-            ))}
-          </select>
-        </Field>
-
-        <Field label="Note" id="note" error={errors.note?.message} hint="Optionnel — max 300 caractères">
-          <div className="relative">
-            <textarea
-              id="note" rows={3}
-              placeholder="Informations supplémentaires pour l'administrateur…"
-              className={cn(
-                "w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors resize-none",
-                errors.note ? "border-red-400" : "border-stone-200"
-              )}
-              {...register("note")}
-            />
-            <span className="absolute bottom-2 right-3 text-xs text-stone-300 pointer-events-none">
-              {noteValue.length}/300
-            </span>
-          </div>
-        </Field>
-
-        <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-100 px-4 py-3">
-          <AlertTriangle size={13} className="text-amber-500 mt-0.5 shrink-0" strokeWidth={1.5} />
-          <p className="text-xs text-amber-800">
-            Votre demande sera examinée par un administrateur avant tout traitement.
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-left hover:bg-stone-50"
+      >
+        <div>
+          <p className="text-sm font-medium text-stone-900">
+            Commande #{r.order_code ?? r.order_id.slice(-8).toUpperCase()}
           </p>
+          <p className="text-xs text-stone-500 mt-0.5">{r.reason_label} · {fmt(r.created_at)}</p>
         </div>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-medium text-stone-900">{formatPrice(amount, r.currency)}</span>
+          <StatusBadge type="refund" status={r.status} />
+        </div>
+      </button>
 
-        <div className="border-t border-stone-100 pt-3 flex items-center gap-3">
-          <button
-            type="submit" disabled={isSubmitting}
-            className="bg-stone-900 text-white px-6 py-2.5 text-xs font-medium tracking-[0.15em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-50 flex items-center gap-2"
-          >
-            {isSubmitting && (
-              <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-            )}
-            Soumettre la demande
-          </button>
-          <button type="button" onClick={onCancel}
-            className="px-4 py-2.5 text-xs text-stone-500 hover:text-stone-900 transition-colors">
-            Annuler
-          </button>
+      {open && (
+        <div className="px-5 pb-5 space-y-4 border-t border-stone-50 pt-4">
+          {r.message && (
+            <div>
+              <p className="text-[11px] uppercase tracking-wide text-stone-400 mb-1">
+                {r.source === "system" ? "Motif d'annulation" : "Message du client"}
+              </p>
+              <p className="text-sm text-stone-700 whitespace-pre-line">{r.message}</p>
+            </div>
+          )}
+          {r.source === "customer" && <RefundPhotos refundId={r.id} count={r.photo_count} />}
+
+          {r.status === "PENDING" && (
+            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-100 px-3 py-2">
+              Les fonds de cette commande restent bloqués jusqu'à la décision de Zariha.
+            </p>
+          )}
+          {(r.status === "APPROVED" || r.status === "COMPLETED") && (
+            <p className="text-xs text-stone-700 bg-stone-50 border border-stone-100 px-3 py-2">
+              {r.payment_mode === "cash"
+                ? `Payée en espèces : remboursez ${formatPrice(amount, r.currency)} au client, Zariha le note ensuite.`
+                : `Remboursement de ${formatPrice(amount, r.currency)} : votre part sur cette commande est réduite d'autant, en proportion.`}
+            </p>
+          )}
+          {r.admin_note && <p className="text-xs text-stone-600">Décision de Zariha : {r.admin_note}</p>}
+
+          {r.status === "PENDING" ? (
+            <div>
+              <label htmlFor={`comment-${r.id}`} className="block text-xs font-medium text-stone-700 mb-1">
+                Votre version (transmise à Zariha, pas au client)
+              </label>
+              <textarea
+                id={`comment-${r.id}`}
+                rows={3}
+                maxLength={2000}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                className="w-full border border-stone-200 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:border-stone-400 resize-none"
+              />
+              <button
+                onClick={() => save()}
+                disabled={!comment.trim() || isPending}
+                className="mt-2 text-xs text-white bg-stone-900 px-4 py-2 hover:bg-stone-800 disabled:opacity-40"
+              >
+                {isPending ? "Envoi…" : "Envoyer"}
+              </button>
+            </div>
+          ) : r.seller_comment ? (
+            <p className="text-xs text-stone-500">Votre réponse : {r.seller_comment}</p>
+          ) : null}
+
+          <Link to={ROUTES.DASHBOARD_ORDER_DETAIL(r.order_id)} className="inline-block text-xs text-stone-500 underline underline-offset-2 hover:text-stone-900">
+            Voir la commande
+          </Link>
         </div>
-      </form>
+      )}
     </div>
   );
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
-
 export default function DashboardRefundsPage() {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const prefilledOrderId = searchParams.get("order_id") ?? "";
-  const [showForm, setShowForm] = useState(!!prefilledOrderId);
-  const [refunds] = useState([]);
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const params = { status: statusFilter !== "ALL" ? statusFilter : undefined, limit: 50 };
 
-  const filtered = statusFilter === "ALL"
-    ? refunds
-    : refunds.filter((r) => r.status === statusFilter);
-
-  const handleNewSuccess = () => {
-    setShowForm(false);
-    toast.success("Demande envoyée — vous serez notifié de la décision.");
-  };
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["tenant-refunds", params],
+    queryFn: () => refundApi.listForTenant(params),
+  });
+  const refunds = data?.data ?? [];
 
   return (
-    <div className="flex flex-col gap-6 max-w-3xl">
-
-      {/* Titre */}
-      <div className="flex items-center gap-4">
-        <button
-          onClick={() => navigate(ROUTES.DASHBOARD_FINANCES)}
-          className="text-stone-400 hover:text-stone-900 transition-colors"
-        >
-          <ArrowLeft size={18} strokeWidth={1.5} />
-        </button>
-        <div className="flex-1">
-          <h1 className="text-2xl font-light text-stone-900 tracking-wide">Remboursements</h1>
-          <p className="text-sm text-stone-400 mt-1">Gérez les demandes de remboursement de vos clients.</p>
-        </div>
-        {!showForm && (
-          <button
-            onClick={() => setShowForm(true)}
-            className="flex items-center gap-1.5 bg-stone-900 text-white text-xs px-4 py-2.5 hover:bg-stone-700 transition-colors"
-          >
-            <Plus size={13} strokeWidth={1.5} />
-            Nouvelle demande
-          </button>
-        )}
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-lg font-semibold text-stone-900">Remboursements</h1>
+        <p className="text-xs text-stone-500 mt-0.5 max-w-2xl leading-relaxed">
+          Vos clients peuvent signaler un problème pendant 7 jours après la livraison. Zariha décide
+          après avoir lu votre version ; vos fonds sur la commande restent bloqués en attendant.
+        </p>
       </div>
 
-      {/* Formulaire (conditionnel) */}
-      {showForm && (
-        <NewRefundForm
-          prefilledOrderId={prefilledOrderId}
-          onSuccess={handleNewSuccess}
-          onCancel={() => setShowForm(false)}
-        />
-      )}
-
-      {/* Infos éligibilité */}
-      {!showForm && (
-        <div className="flex items-start gap-3 bg-blue-50 border border-blue-100 px-5 py-4">
-          <Info size={14} className="text-blue-500 mt-0.5 shrink-0" strokeWidth={1.5} />
-          <div>
-            <p className="text-xs font-medium text-blue-800 mb-1">Conditions d'éligibilité</p>
-            <ul className="text-xs text-blue-700 list-disc list-inside space-y-0.5">
-              <li>La commande doit être en statut <strong>Livrée</strong></li>
-              <li>Le délai de remboursement ne doit pas être dépassé (30 jours)</li>
-              <li>La validation est effectuée par un administrateur</li>
-            </ul>
-          </div>
-        </div>
-      )}
-
-      {/* Filtres statut */}
       <div className="flex items-center gap-2 flex-wrap">
-        {["ALL", "PENDING", "APPROVED", "REJECTED", "COMPLETED"].map((s) => (
+        {FILTERS.map((f) => (
           <button
-            key={s}
-            onClick={() => setStatusFilter(s)}
+            key={f.value}
+            onClick={() => setStatusFilter(f.value)}
             className={cn(
               "text-xs px-3.5 py-1.5 border transition-colors",
-              statusFilter === s
+              statusFilter === f.value
                 ? "bg-stone-900 text-white border-stone-900"
                 : "bg-white text-stone-500 border-stone-200 hover:border-stone-400"
             )}
           >
-            {s === "ALL" ? "Toutes" : STATUS_CONFIG[s]?.label}
+            {f.label}
           </button>
         ))}
       </div>
 
-      {/* Liste des demandes */}
-      <div className="bg-white border border-stone-100">
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <RefreshCw size={36} strokeWidth={1} className="text-stone-200 mb-4" />
-            <p className="text-sm font-medium text-stone-900 mb-1">Aucune demande</p>
-            <p className="text-xs text-stone-400">Cliquez sur "Nouvelle demande" pour en créer une.</p>
-          </div>
-        ) : (
-          <table className="table-cards w-full text-sm">
-            <thead>
-              <tr className="border-b border-stone-100 bg-stone-50">
-                {["ID", "Commande", "Client", "Montant", "Motif", "Statut", "Date"].map((h) => (
-                  <th key={h} className="text-left text-xs font-medium text-stone-500 px-5 py-3">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-50">
-              {filtered.map((r) => (
-                <tr key={r.id} className="hover:bg-stone-50 transition-colors">
-                  <td className="px-5 py-3.5">
-                    <span className="text-xs font-mono text-stone-600">#{r.id.slice(-6).toUpperCase()}</span>
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <Link
-                      to={ROUTES.DASHBOARD_ORDER_DETAIL(r.order_id)}
-                      className="text-xs font-mono text-stone-600 hover:text-stone-900 hover:underline transition-colors"
-                    >
-                      #{r.order_id.slice(-8).toUpperCase()}
-                    </Link>
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-xs font-medium text-stone-800">{r.customer_name}</span>
-                      <span className="text-[11px] text-stone-400">{r.customer_email}</span>
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5 text-xs font-medium text-stone-900">
-                    {formatPrice(r.amount, r.currency)}
-                  </td>
-                  <td className="px-5 py-3.5 text-xs text-stone-500 max-w-[120px] truncate" title={r.reason}>
-                    {r.reason}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <StatusPill status={r.status} />
-                  </td>
-                  <td className="px-5 py-3.5 text-xs text-stone-400" title={new Date(r.date).toLocaleString("fr-FR")}>
-                    {relativeDate(r.date)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      {/* Note admin si refus */}
-      {filtered.some((r) => r.status === "REJECTED" && r.admin_note) && (
-        <div className="flex items-start gap-2 bg-red-50 border border-red-100 px-4 py-3">
-          <AlertTriangle size={13} className="text-red-500 mt-0.5 shrink-0" strokeWidth={1.5} />
-          <p className="text-xs text-red-800 leading-relaxed">
-            Certaines demandes ont été refusées. Consultez la note admin en contactant le support.
-          </p>
+      {isLoading ? (
+        <p className="text-sm text-stone-400">Chargement…</p>
+      ) : isError ? (
+        <p className="text-sm text-red-600">Impossible de charger les réclamations.</p>
+      ) : refunds.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-20 text-center bg-white border border-stone-100">
+          <RefreshCw size={36} strokeWidth={1} className="text-stone-200 mb-4" />
+          <p className="text-sm font-medium text-stone-900 mb-1">Aucune réclamation</p>
+          <p className="text-xs text-stone-400">Tant mieux !</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {refunds.map((r) => <RefundCard key={r.id} r={r} />)}
         </div>
       )}
     </div>
