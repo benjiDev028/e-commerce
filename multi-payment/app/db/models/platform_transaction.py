@@ -57,6 +57,9 @@ class PlatformTransaction(Base):
     collection = Column(String(16), nullable=False, server_default="online")
     # Déblocage prévu : livraison + délai (null tant que non livrée).
     release_at = Column(DateTime(timezone=True), nullable=True)
+    # Remboursement client appliqué : montant rendu et part retirée à la boutique
+    refunded_amount = Column(Numeric(12, 2), nullable=True)
+    refund_cut = Column(Numeric(12, 2), nullable=False, server_default="0", default=0)
 
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     settled_at = Column(DateTime(timezone=True), nullable=True)

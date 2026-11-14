@@ -16,9 +16,17 @@ Cycle :
    commissions dues).
 3. Paiements « à la livraison » non payés en ligne dont la commande est
    livrée → encaissés en espèces par la boutique : commission due.
+
+Remboursements (réclamations gérées par order) :
+- réclamation en attente → les fonds de la boutique restent gelés (pas de
+  déblocage) ; le délai de réclamation (7 j) = la retenue des fonds (7 j) ;
+- remboursement accordé → part de la boutique réduite en proportion du montant
+  rendu (total : transaction annulée). Fonds déjà débloqués (cas rare) : la
+  somme est reprise sur le disponible, sinon elle devient une dette.
+- order injoignable → on ne débloque rien ce cycle (fail-safe).
 """
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from pydantic import TypeAdapter
 from sqlalchemy import select, text, update
@@ -26,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.logging import get_logger
-from app.core.order_client import fetch_order_payment_snapshot
+from app.core.order_client import fetch_order_payment_snapshot, fetch_refunds_for_settlement
 from app.db.models.payment import Payment
 from app.db.models.platform_transaction import PlatformTransaction
 from app.repositories.finance_repository import FinanceRepository
@@ -52,11 +60,20 @@ def _parse_dt(value) -> datetime | None:
         return None
 
 
+def refund_cut(tenant_net: Decimal, gross: Decimal, refunded: Decimal) -> Decimal:
+    """Part retirée à la boutique : proportionnelle au montant rendu au client."""
+    if gross <= 0 or refunded >= gross:
+        return tenant_net
+    return min(tenant_net, (tenant_net * refunded / gross).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
 class SettlementService:
-    def __init__(self, db: AsyncSession, fetch_order=fetch_order_payment_snapshot):
+    def __init__(self, db: AsyncSession, fetch_order=fetch_order_payment_snapshot,
+                 fetch_refunds=fetch_refunds_for_settlement):
         self.db = db
         self.repo = FinanceRepository(db)
         self.fetch_order = fetch_order
+        self.fetch_refunds = fetch_refunds
 
     async def run_cycle(self) -> None:
         locked = (await self.db.execute(text("SELECT pg_try_advisory_lock(:id)"), {"id": _LOCK_ID})).scalar()
@@ -66,7 +83,9 @@ class SettlementService:
             await self.reconcile_pending_payments()
             await self.heal_paid_payments()
             await self.sync_deliveries()
-            await self.release_due()
+            frozen = await self.apply_refunds()
+            if frozen is not None:          # order injoignable : rien n'est débloqué
+                await self.release_due(frozen)
             await self.collect_cash_on_delivery()
         finally:
             await self.db.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": _LOCK_ID})
@@ -169,19 +188,76 @@ class SettlementService:
                 await self.db.commit()
             elif status == "CANCELLED":
                 if await self.repo.transition_pending(tx.id, "cancelled"):
-                    await self.repo.cancel_pending(tx.tenant_id, Decimal(str(tx.tenant_net_amount)))
+                    remaining = Decimal(str(tx.tenant_net_amount)) - Decimal(str(getattr(tx, "refund_cut", 0) or 0))
+                    await self.repo.cancel_pending(tx.tenant_id, remaining)
                     logger.warning(
                         "règlement : commande %s annulée après paiement — %s %s à rembourser au client",
                         tx.order_id, tx.gross_amount, tx.currency,
                     )
                 await self.db.commit()
 
-    async def release_due(self, now: datetime | None = None) -> None:
+    async def apply_refunds(self) -> set[str] | None:
+        """Applique les remboursements accordés à la part des boutiques.
+        Retourne les commandes dont les fonds sont gelés (réclamation en attente),
+        ou None si order est injoignable."""
+        try:
+            data = await self.fetch_refunds()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("règlement : réclamations illisibles (%s) — aucun déblocage ce cycle", exc)
+            return None
+
+        for item in data.get("decided") or []:
+            if item.get("payment_mode") != "online" or not item.get("amount_approved"):
+                continue   # espèces : la boutique rembourse elle-même le client
+            try:
+                await self._apply_refund(item)
+            except Exception as exc:  # noqa: BLE001
+                await self.db.rollback()
+                logger.error("règlement : remboursement order=%s non appliqué : %s", item.get("order_id"), exc)
+        return set(data.get("frozen_order_ids") or [])
+
+    async def _apply_refund(self, item: dict) -> None:
+        tx = (await self.db.execute(
+            select(PlatformTransaction)
+            .where(
+                PlatformTransaction.order_id == str(item["order_id"]),
+                PlatformTransaction.collection == "online",
+                PlatformTransaction.refunded_amount.is_(None),
+            )
+            .with_for_update(skip_locked=True)
+        )).scalar_one_or_none()
+        if tx is None:
+            return                     # déjà appliqué, ou pas encore comptabilisé
+        refunded = Decimal(str(item["amount_approved"]))
+        net, gross = Decimal(str(tx.tenant_net_amount)), Decimal(str(tx.gross_amount))
+        cut = refund_cut(net, gross, refunded)
+
+        if tx.status == "pending":
+            if cut >= net:
+                tx.status, tx.settled_at = "cancelled", datetime.now(timezone.utc)
+            await self.repo.cancel_pending(tx.tenant_id, cut)
+        elif tx.status == "available":
+            # Déjà débloqués : repris sur le disponible, le reste devient une dette
+            await self.repo.add_commission_due(tx.tenant_id, cut, tx.currency)
+        else:
+            cut = Decimal("0")          # annulée : la boutique n'a rien touché
+        tx.refunded_amount, tx.refund_cut = refunded, cut
+        await self.db.commit()
+        logger.warning(
+            "règlement : remboursement %s %s order=%s — part boutique réduite de %s (tenant=%s)",
+            refunded, tx.currency, tx.order_id, cut, tx.tenant_id,
+        )
+
+    async def release_due(self, frozen: set[str] | frozenset = frozenset(), now: datetime | None = None) -> None:
         now = now or datetime.now(timezone.utc)
         for tx in await self.repo.list_due_for_release(now):
+            if str(tx.order_id) in frozen:
+                continue               # réclamation en attente : fonds gelés
             if await self.repo.transition_pending(tx.id, "available"):
-                await self.repo.release_pending(tx.tenant_id, Decimal(str(tx.tenant_net_amount)))
-                logger.info("règlement : %s %s débloqués tenant=%s", tx.tenant_net_amount, tx.currency, tx.tenant_id)
+                amount = Decimal(str(tx.tenant_net_amount)) - Decimal(str(getattr(tx, "refund_cut", 0) or 0))
+                if amount > 0:
+                    await self.repo.release_pending(tx.tenant_id, amount)
+                logger.info("règlement : %s %s débloqués tenant=%s", amount, tx.currency, tx.tenant_id)
             await self.db.commit()
 
     async def collect_cash_on_delivery(self) -> None:

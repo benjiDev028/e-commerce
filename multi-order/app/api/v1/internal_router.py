@@ -107,3 +107,52 @@ async def get_delivered_purchase(
     )
     order_id = (await db.execute(stmt)).scalar_one_or_none()
     return DeliveredPurchase(purchased=order_id is not None, order_id=order_id)
+
+
+class RefundSettlementItem(BaseModel):
+    order_id: str
+    status: str
+    amount_approved: Decimal | None = None
+    order_total: Decimal
+    currency: str
+    payment_mode: str
+
+
+class RefundSettlementResponse(BaseModel):
+    """Pour le règlement des boutiques (payment) :
+    - frozen_order_ids : réclamation en attente → fonds de la boutique gelés ;
+    - decided : remboursements accordés récemment → part de la boutique réduite."""
+    frozen_order_ids: list[str]
+    decided: list[RefundSettlementItem]
+
+
+@router.get("/refunds/settlement", response_model=RefundSettlementResponse)
+async def refunds_for_settlement(
+    days: int = 30,
+    _: None = Depends(require_internal_key),
+    db: AsyncSession = Depends(get_db),
+) -> RefundSettlementResponse:
+    from datetime import timedelta, timezone
+
+    from app.db.models.refund_request import RefundRequest
+
+    since = datetime.now(timezone.utc) - timedelta(days=max(1, min(days, 365)))
+    frozen = (await db.execute(
+        select(RefundRequest.order_id).where(RefundRequest.status == "PENDING")
+    )).scalars().all()
+    decided = (await db.execute(
+        select(RefundRequest).where(
+            RefundRequest.status.in_(("APPROVED", "COMPLETED")),
+            RefundRequest.decided_at >= since,
+        )
+    )).scalars().all()
+    return RefundSettlementResponse(
+        frozen_order_ids=list(frozen),
+        decided=[
+            RefundSettlementItem(
+                order_id=r.order_id, status=r.status, amount_approved=r.amount_approved,
+                order_total=r.order_total, currency=r.currency, payment_mode=r.payment_mode,
+            )
+            for r in decided
+        ],
+    )
