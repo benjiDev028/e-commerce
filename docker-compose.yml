@@ -279,6 +279,7 @@ services:
     ports:
       - "9004:9004"
     volumes:
+      - order_private_uploads:/app/private_uploads
       - ./multi-order:/app
     depends_on:
       postgres_order:
@@ -402,6 +403,8 @@ services:
       - multi_network
 
 volumes:
+  order_private_uploads:
+    driver: local
   pg_user_data:
   pg_tenant_data:
   pg_catalog_data:

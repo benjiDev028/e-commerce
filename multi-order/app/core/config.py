@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     # Paiement encore « en attente » chez MaishaPay : la commande n'est pas annulée
     # avant ce délai (le client peut valider son PIN en retard).
     order_payment_pending_max_hours: int = Field(default=6, alias="ORDER_PAYMENT_PENDING_MAX_HOURS")
+    # Réclamation (remboursement) possible pendant ce délai après la livraison —
+    # aligné sur la retenue des fonds vendeur (payout_hold_days côté payment).
+    refund_claim_days: int = Field(default=7, alias="REFUND_CLAIM_DAYS")
+    # Photos des réclamations : hors /uploads public, lues via l'API uniquement.
+    private_upload_dir: str = Field(default="/app/private_uploads", alias="PRIVATE_UPLOAD_DIR")
     log_level: str = "INFO"
     environment: str = Field(default="development", validation_alias=AliasChoices("ENVIRONMENT", "ENV"))
     notification_url: str = "http://multi_notification:9005/v1"

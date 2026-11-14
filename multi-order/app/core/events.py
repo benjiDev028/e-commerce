@@ -165,6 +165,15 @@ async def _consume_payment_events() -> None:
                                         db.add(event)
                                     await db.commit()
 
+                                    # Payée après annulation → remboursement accordé d'office
+                                    if order.status == "CANCELLED" and order.payment_status == "PAID":
+                                        try:
+                                            from app.services.refund_service import RefundService
+                                            await RefundService(db).ensure_cancellation_refund(order)
+                                        except Exception as exc:
+                                            await db.rollback()
+                                            logger.error("remboursement auto non créé order_id=%s: %s", order_id, exc)
+
                                     # PAY_NOW : la boutique n'est prévenue qu'une fois payée.
                                     if (
                                         was_pending

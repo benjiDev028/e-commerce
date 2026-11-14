@@ -455,6 +455,8 @@ class OrderService:
                 detail="Le statut n'a pas pu être mis à jour. Réessayez dans un instant.",
             ) from exc
 
+        if target_status == OrderStatus.CANCELLED:
+            await self._ensure_cancellation_refund(updated)
         await self._notify_order_status_changed(updated)
 
         return OrderStatusUpdateResponse(
@@ -517,6 +519,7 @@ class OrderService:
             for item in order.items
         ])
 
+        await self._ensure_cancellation_refund(updated)
         await self._notify_order_cancelled(updated)
 
         return OrderCancelDedicatedResponse(
@@ -566,6 +569,7 @@ class OrderService:
                     {"product_id": item.product_id, "qty": item.qty}
                     for item in order.items
                 ])
+            await self._ensure_cancellation_refund(saved)
             await self._notify_order_cancelled(saved)
         else:
             await self._notify_order_status_changed(saved)
@@ -807,6 +811,16 @@ class OrderService:
         metadata_reason = data.metadata.get("cancellation_reason") or data.metadata.get("reason")
         metadata_note = data.metadata.get("note")
         return data.cancellation_reason or metadata_reason or metadata_note or "Order cancelled"
+
+    async def _ensure_cancellation_refund(self, order: Order) -> None:
+        """Annulée alors que payée → remboursement accordé d'office (best-effort :
+        le filtre admin « Remboursement requis » reste le filet de sécurité)."""
+        try:
+            from app.services.refund_service import RefundService
+            await RefundService(self.db).ensure_cancellation_refund(order)
+        except Exception as exc:  # noqa: BLE001
+            await self.db.rollback()
+            logger.error("remboursement auto non créé order_id=%s: %s", order.id, exc)
 
     def _require_roles(self, role: str | None, allowed_roles: set[str]) -> None:
         if role not in allowed_roles:

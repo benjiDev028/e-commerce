@@ -7,6 +7,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.api.v1.admin_order_router import router as admin_order_router
 from app.api.v1.internal_router import router as internal_router
 from app.api.v1.order_router import router as order_router
+from app.api.v1.refund_router import router as refund_router
 from app.core.auth_middleware import AuthMiddleware
 from app.core.config import settings
 from app.core.events import start_consumer, stop_consumer
@@ -61,6 +62,8 @@ def create_app() -> FastAPI:
     async def v1_health() -> dict[str, str]:
         return {"status": "ok"}
 
+    # Avant order_router : /orders/guest/refund-request ne doit pas tomber sur /orders/{order_id}/…
+    app.include_router(refund_router)
     app.include_router(order_router)
     app.include_router(admin_order_router)
     app.include_router(internal_router)

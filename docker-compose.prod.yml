@@ -299,6 +299,9 @@ services:
       ALLOWED_ORIGINS: '["http://localhost:9005"]'
       # Factures : lien et QR code de vérification (à passer en https://<domaine>)
       SITE_URL: http://217.77.6.90:9005
+    volumes:
+      # Photos des réclamations (privées, lues via l'API)
+      - order_private_uploads:/app/private_uploads
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9004:9004"
@@ -457,6 +460,8 @@ services:
 
 
 volumes:
+  order_private_uploads:
+    driver: local
   pg_user_data:
     driver: local
   pg_tenant_data:

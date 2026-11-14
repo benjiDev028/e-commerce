@@ -53,7 +53,7 @@ class Order(Base):
             name="ck_orders_payment_timing",
         ),
         CheckConstraint(
-            "payment_status IN ('UNPAID','PENDING','PAID','FAILED','EXPIRED')",
+            "payment_status IN ('UNPAID','PENDING','PAID','FAILED','EXPIRED','REFUNDED','PART_REFUNDED')",
             name="ck_orders_payment_status",
         ),
         CheckConstraint("subtotal >= 0", name="ck_orders_subtotal_non_negative"),
