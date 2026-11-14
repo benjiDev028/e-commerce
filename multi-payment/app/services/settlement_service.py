@@ -49,6 +49,9 @@ _DELIVERY_LOOKBACK_DAYS = 60
 _RECONCILE_LOOKBACK = timedelta(days=2)
 _ORDER_SYNC_MAX_ATTEMPTS = 5
 _HEAL_GRACE = timedelta(minutes=2)
+# Une demande Mobile Money / page carte reste validable « quelques minutes »
+# (MaishaPay) : après 1 h, une autre tentative ne peut plus être encaissée.
+_DUPLICATE_WINDOW = timedelta(hours=1)
 _datetime = TypeAdapter(datetime)
 
 
@@ -83,6 +86,7 @@ class SettlementService:
         try:
             await self.reconcile_pending_payments()
             await self.heal_paid_payments()
+            await self.check_duplicate_charges()
             await self.sync_deliveries()
             frozen = await self.apply_refunds()
             if frozen is not None:          # order injoignable : rien n'est débloqué
@@ -174,6 +178,39 @@ class SettlementService:
                 })
                 logger.warning("règlement : commande %s pas encore marquée payée — événement republié", payment.order_id)
             await self.db.execute(update(Payment).where(Payment.id == payment.id).values(metadata_=meta))
+            await self.db.commit()
+
+    async def check_duplicate_charges(self, now: datetime | None = None) -> None:
+        """Double débit : MaishaPay n'annule pas une ancienne tentative quand on en
+        crée une nouvelle. Si le client valide les deux, le paiement est PAID par
+        l'une et l'autre est aussi encaissée. Le callback de la seconde peut se
+        perdre : on vérifie les autres références pendant _DUPLICATE_WINDOW."""
+        from app.services.payment_service import PaymentService  # import tardif (cycle)
+
+        now = now or datetime.now(timezone.utc)
+        rows = await self.db.execute(
+            select(Payment).where(
+                Payment.status == "PAID",
+                Payment.paid_at >= now - timedelta(days=2),
+            ).limit(200)
+        )
+        service = PaymentService(self.db)
+        for payment in list(rows.scalars().all()):
+            meta = payment.metadata_ or {}
+            if meta.get("dup_check_done") or meta.get("collected") == "cash":
+                continue
+            refs = service.other_references(payment)
+            provider = service.card if payment.payment_method == "CARD" else service.mobile_money
+            try:
+                for ref in refs:
+                    await service._check_duplicate(provider, payment, ref)
+            except Exception as exc:  # noqa: BLE001 — lookup indisponible : prochain cycle
+                await self.db.rollback()
+                logger.warning("règlement : contrôle double débit %s échoué : %s", payment.id, exc)
+                continue
+            paid_at = payment.paid_at or now
+            if not refs or now - paid_at >= _DUPLICATE_WINDOW:
+                payment.metadata_ = {**(payment.metadata_ or {}), "dup_check_done": True}
             await self.db.commit()
 
     async def sync_deliveries(self) -> None:

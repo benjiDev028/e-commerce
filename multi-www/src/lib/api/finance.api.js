@@ -46,4 +46,11 @@ export const adminFinanceApi = {
 
   reviewPayout: (id, data) =>
     paymentClient.patch(`/v1/admin/finances/payouts/${id}/review`, data).then((r) => r.data),
+
+  // Clients débités deux fois (deux tentatives validées) : à rembourser
+  getDuplicateCharges: () =>
+    paymentClient.get("/v1/admin/finances/duplicate-charges").then((r) => r.data),
+
+  markDuplicateRefunded: (paymentId, data) =>
+    paymentClient.post(`/v1/admin/finances/duplicate-charges/${paymentId}/refunded`, data).then((r) => r.data),
 };

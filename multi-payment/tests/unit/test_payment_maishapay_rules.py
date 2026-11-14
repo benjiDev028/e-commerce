@@ -80,7 +80,7 @@ async def test_late_success_on_previous_attempt_confirms_payment():
     svc = _service(payment, "pay-1", {"pay-1": ProviderResult(status=PAID, provider_reference="800")})
     await svc.handle_mobile_money_callback({"originatingTransactionId": "pay-1", "transactionStatus": "SUCCESS"})
     svc.mobile_money.verify.assert_awaited_once_with("pay-1")
-    svc._confirm_payment.assert_awaited_once_with(payment, "800")
+    svc._confirm_payment.assert_awaited_once_with(payment, "800", reference="pay-1")
 
 
 @pytest.mark.asyncio
@@ -123,4 +123,4 @@ async def test_reconcile_finds_success_on_previous_attempt():
                                    "pay-1": ProviderResult(status=PAID, provider_reference="800")})
     svc.repository.save = AsyncMock()
     await svc._maybe_reconcile(payment, force=True)
-    svc._confirm_payment.assert_awaited_once_with(payment, "800")
+    svc._confirm_payment.assert_awaited_once_with(payment, "800", reference="pay-1")

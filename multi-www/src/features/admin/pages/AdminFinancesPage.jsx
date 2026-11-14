@@ -15,6 +15,7 @@ import Modal from "../../../components/ui/Modal";
 import ExportPanel from "../../../components/ui/ExportPanel";
 import { exportApi } from "../../../lib/api/export.api";
 import { apiErrorMessage } from "../../../utils/apiErrors";
+import DuplicateChargesPanel from "../components/DuplicateChargesPanel";
 
 // L'overview agrège sans devise : la plateforme encaisse en USD.
 const CURRENCY = "USD";
@@ -307,6 +308,9 @@ export default function AdminFinancesPage() {
           </>
         )}
       </div>
+
+      {/* Clients débités deux fois (n'apparaît que s'il y en a) */}
+      <DuplicateChargesPanel />
 
       {/* Taux de commission */}
       <div className="bg-white border border-stone-100 p-6 flex items-center justify-between gap-4 flex-wrap">

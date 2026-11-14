@@ -813,8 +813,13 @@ class PaymentService:
         # (carte), on ne tranche JAMAIS sur la seule foi du callback : vérification
         # serveur par Transaction Lookup. Lookup indisponible / référence inconnue
         # → on reste PENDING/UNPAID (fail-safe), la réconciliation décidera.
-        if payment.status == PAID or not our_ref:
-            # Déjà payé (ou aucune référence vérifiable) : on persiste le raw seulement.
+        if not our_ref:
+            await self.db.commit()
+            return
+        if payment.status == PAID:
+            # Déjà payé : une AUTRE tentative validée aussi = client débité deux fois
+            # (MaishaPay n'annule pas l'ancienne demande quand on en crée une nouvelle).
+            await self._check_duplicate(self.mobile_money, payment, our_ref)
             await self.db.commit()
             return
 
@@ -823,7 +828,7 @@ class PaymentService:
             # Y compris depuis FAILED : l'argent est encaissé (lookup), la commande
             # le reflète (remboursement signalé si elle a été annulée entre-temps).
             ref = verified.provider_reference or payment.provider_reference
-            await self._confirm_payment(payment, ref)             # commit inclus
+            await self._confirm_payment(payment, ref, reference=our_ref)  # commit inclus
         elif verified.status == FAILED and our_ref == payment.transaction_reference \
                 and payment.status in ("PENDING", "UNPAID"):
             # Seul l'échec de la tentative EN COURS fait échouer le paiement.
@@ -864,14 +869,20 @@ class PaymentService:
 
         payment.raw_response = {"callback": params}
 
+        if payment.status == PAID:
+            if our_ref:
+                await self._check_duplicate(self.card, payment, our_ref)
+            await self.db.commit()
+            return payment
+
         # Vérification serveur — le callback GET est altérable en transit.
         verified = await self._verify(self.card, our_ref or "", payment)
 
-        if verified.status == PAID and payment.status != PAID:
+        if verified.status == PAID:
             # On préfère le transactionId retourné par le lookup (référence fiable)
             # au transactionRefId (potentiellement notre réf — ne pas écraser).
             ref = verified.provider_reference or payment.provider_reference
-            await self._confirm_payment(payment, ref)  # commit
+            await self._confirm_payment(payment, ref, reference=our_ref)  # commit
         elif verified.status == FAILED and our_ref == payment.transaction_reference \
                 and payment.status not in ("PAID", "FAILED"):
             await self._fail_payment(payment, "lookup_declined")  # commit
@@ -893,10 +904,12 @@ class PaymentService:
         if verified.status != PAID or getattr(payment, "amount", None) is None:
             return verified
         expected = Decimal(str(payment.amount))
-        wrong_currency = bool(verified.currency) and verified.currency != (payment.currency or "").upper()
+        # Strict : MaishaPay confirme que le lookup renvoie toujours montant et devise
+        # (order.cost.amount / currency). Absents = réponse anormale → pas de PAID.
+        wrong_currency = verified.currency != (payment.currency or "").upper()
         # CDF envoyé arrondi à l'unité (format_amount) → tolérance d'1 franc
         tolerance = Decimal("1") if (payment.currency or "").upper() == "CDF" else Decimal("0.01")
-        too_low = verified.amount is not None and verified.amount < expected - tolerance
+        too_low = verified.amount is None or verified.amount < expected - tolerance
         if wrong_currency or too_low:
             logger.error(
                 "Montant MaishaPay incohérent order_id=%s ref=%s attendu=%s %s reçu=%s %s — non confirmé",
@@ -910,6 +923,44 @@ class PaymentService:
             payment.metadata_ = meta
             verified.status = PENDING
         return verified
+
+    async def _check_duplicate(self, provider, payment: Payment, reference: str) -> bool:
+        """Paiement déjà PAID : la tentative `reference` (autre que celle payée)
+        a-t-elle AUSSI été encaissée ? Si oui → double débit enregistré dans
+        metadata_.duplicate_charges (à rembourser par l'admin). Ne commit pas."""
+        meta = dict(payment.metadata_ or {})
+        paid_ref = meta.get("paid_reference") or payment.transaction_reference
+        known = {d.get("ref") for d in meta.get("duplicate_charges") or []}
+        if not reference or reference == paid_ref or reference in known:
+            return False
+        verified = await provider.verify(reference)
+        if verified.status != PAID:
+            return False
+        duplicates = list(meta.get("duplicate_charges") or [])
+        duplicates.append({
+            "ref": reference,
+            "provider_ref": verified.provider_reference,
+            "amount": str(verified.amount) if verified.amount is not None else str(payment.amount),
+            "currency": verified.currency or payment.currency,
+            "detected_at": datetime.now(timezone.utc).isoformat(),
+            "refunded_at": None,
+            "refund_reference": None,
+        })
+        meta["duplicate_charges"] = duplicates
+        payment.metadata_ = meta
+        await self.repository.add_event(payment.id, "payment.duplicate_charge", {"ref": reference})
+        logger.error(
+            "DOUBLE DÉBIT order_id=%s payée par %s, encaissée aussi par %s — remboursement requis",
+            payment.order_id, paid_ref, reference,
+        )
+        return True
+
+    def other_references(self, payment: Payment) -> list[str]:
+        """Toutes nos références de ce paiement sauf celle qui l'a payé."""
+        meta = payment.metadata_ or {}
+        paid_ref = meta.get("paid_reference") or payment.transaction_reference
+        refs = [payment.transaction_reference] + [p.get("ref") for p in meta.get("previous_references") or []]
+        return [r for r in dict.fromkeys(refs) if r and r != paid_ref]
 
     async def _maybe_reconcile(self, payment: Payment, force: bool = False) -> None:
         """Vérifie le statut réel d'un paiement PENDING via Transaction Lookup.
@@ -937,6 +988,7 @@ class PaymentService:
                 pass
 
         provider = self.card if payment.payment_method == "CARD" else self.mobile_money
+        verified_ref = payment.transaction_reference
         try:
             verified = await self._verify(provider, payment.transaction_reference, payment)
             if verified.status != PAID:
@@ -944,7 +996,7 @@ class PaymentService:
                 for previous in reversed(meta.get("previous_references") or []):
                     older = await self._verify(provider, previous["ref"], payment)
                     if older.status == PAID:
-                        verified = older
+                        verified, verified_ref = older, previous["ref"]
                         break
         except Exception as exc:
             logger.warning(
@@ -962,6 +1014,7 @@ class PaymentService:
         if verified.status == PAID and payment.status in ("PENDING", "UNPAID"):
             await self._confirm_payment(
                 payment, verified.provider_reference or payment.provider_reference,
+                reference=verified_ref,
             )  # commit inclus
         elif verified.status == FAILED and payment.status not in ("PAID", "FAILED"):
             await self._fail_payment(payment, "reconcile_declined")  # commit inclus
@@ -974,14 +1027,21 @@ class PaymentService:
     # ─── Confirmation / échec communs (idempotents) ───────────────────────────
 
     async def _confirm_payment(
-        self, payment: Payment, provider_reference: str | None = None
+        self, payment: Payment, provider_reference: str | None = None,
+        reference: str | None = None,
     ) -> bool:
-        """Marque PAID, publie payment.completed (+ email client). Idempotent."""
+        """Marque PAID, publie payment.completed (+ email client). Idempotent.
+        `reference` : NOTRE référence de la tentative payée (défaut : la tentative
+        en cours) — sert à reconnaître un double débit sur une autre tentative."""
         if payment.status == PAID:
             return False
 
         if provider_reference:
             payment.provider_reference = provider_reference
+        payment.metadata_ = {
+            **(payment.metadata_ or {}),
+            "paid_reference": reference or payment.transaction_reference,
+        }
         payment.status = PAID
         payment.paid_at = datetime.now(timezone.utc)
         await self.repository.save(payment)

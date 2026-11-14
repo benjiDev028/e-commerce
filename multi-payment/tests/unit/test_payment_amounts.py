@@ -37,9 +37,10 @@ def _svc(result):
 
 
 @pytest.mark.asyncio
-async def test_lookup_without_amount_is_accepted():
+async def test_lookup_without_amount_is_refused():
+    """MaishaPay renvoie toujours montant + devise : sans eux, pas de PAID."""
     svc, provider, payment = _svc(ProviderResult(status=PAID))
-    assert (await svc._verify(provider, "ref", payment)).status == PAID
+    assert (await svc._verify(provider, "ref", payment)).status == PENDING
 
 
 @pytest.mark.asyncio
