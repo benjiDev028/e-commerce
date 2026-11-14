@@ -21,20 +21,20 @@ def _check(**over):
 
 
 @pytest.mark.parametrize("over", [
-    {}, {"currency": "CDF", "amount": Decimal("100")}, {"amount": Decimal("0.5")},
-    {"method": "CARD", "operator": None}, {"method": "CARD", "currency": "EUR"},
+    {}, {"amount": Decimal("0.5")}, {"method": "CARD", "operator": None},
 ])
 def test_valid_payments(over):
     _check(**over)
 
 
 @pytest.mark.parametrize("over, message", [
-    ({"currency": "EUR"}, "CDF"),                                # mobile money : CDF / USD seulement
+    ({"currency": "CDF"}, "dollars (USD)"),                      # tout en USD
+    ({"currency": "EUR"}, "dollars (USD)"),
     ({"amount": Decimal("0.49")}, "minimum 0.5 USD"),
-    ({"currency": "CDF", "amount": Decimal("99")}, "minimum 100 CDF"),
     ({"phone": None}, "Numéro Mobile Money requis"),
     ({"operator": None}, "opérateur"),
-    ({"method": "CARD", "currency": "CDF"}, "USD"),               # carte : USD / EUR seulement
+    ({"method": "CARD", "currency": "CDF"}, "dollars (USD)"),
+    ({"method": "CARD", "currency": "EUR"}, "dollars (USD)"),
     ({"method": "CARD", "phone": None}, "téléphone requis"),
 ])
 def test_refused_payments(over, message):

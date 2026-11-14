@@ -83,3 +83,21 @@ async def test_checkout_unknown_shop_is_refused():
         await svc.checkout(checkout_data=CartCheckoutRequest(**REQ, tenant_id=7), user_id=uuid.uuid4())
     assert getattr(exc.value, "status_code", None) == 400
     svc.order_client.create_order.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("item_currency, product_currency", [("CDF", None), ("USD", "CDF")])
+async def test_checkout_refuses_non_usd(item_currency, product_currency):
+    """Tout est en dollars : un article en CDF bloque la commande (sinon USD + CDF additionnés)."""
+    from fastapi import HTTPException
+
+    ok, other = _item(1), _item(1)
+    other.currency = item_currency
+    svc = _service([ok, other])
+    svc.catalog_client.get_active_product = AsyncMock(
+        return_value=SimpleNamespace(stock=99, title="Pagne", currency=product_currency))
+    with pytest.raises(HTTPException) as exc:
+        await svc.checkout(checkout_data=CartCheckoutRequest(**REQ, tenant_id=1), user_id=uuid.uuid4())
+    assert exc.value.status_code == 409 and "dollars" in exc.value.detail
+    svc.catalog_client.decrement_stock_batch.assert_not_awaited()
+    svc.order_client.create_order.assert_not_awaited()

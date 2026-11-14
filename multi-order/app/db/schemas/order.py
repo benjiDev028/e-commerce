@@ -109,6 +109,10 @@ class OrderCreateRequest(BaseModel):
             raise ValueError("total must equal subtotal + delivery_fee")
 
         self.currency = self.currency.upper()
+        # Tous les prix sont en dollars : une commande dans une autre devise
+        # viendrait d'un ancien produit ou d'un panier mélangé (total faux).
+        if self.currency != "USD":
+            raise ValueError("Les commandes se font en dollars (USD) uniquement.")
         return self
 
 

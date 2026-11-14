@@ -20,7 +20,7 @@ const createSchema = z.object({
   description: z.string().max(2000, "2000 caractères max").optional().or(z.literal("")),
   category_id: z.string().min(1, "Veuillez sélectionner une catégorie"),
   price: z.coerce.number({ invalid_type_error: "Prix invalide" }).positive("Doit être > 0"),
-  currency: z.enum(["USD", "CDF"]),
+  currency: z.literal("USD"),
   stock: z.coerce.number({ invalid_type_error: "Stock invalide" }).int("Entier requis").min(0, "≥ 0"),
 });
 
@@ -31,11 +31,7 @@ const editSchema = z.object({
   status: z.enum(["ACTIVE", "INACTIVE"]),
 });
 
-// Devises que MaishaPay encaisse en RDC (Mobile Money : CDF / USD ; carte : USD)
-const CURRENCIES = [
-  { code: "USD", label: "USD — dollar (Mobile Money et carte)" },
-  { code: "CDF", label: "CDF — franc congolais (Mobile Money)" },
-];
+// Tous les prix sont en dollars (une seule devise par commande et par solde)
 
 // ─── Composants ───────────────────────────────────────────────────────────────
 
@@ -654,22 +650,13 @@ export default function DashboardProductFormPage() {
                   />
                 </Field>
 
-                <Field label="Devise" id="currency" error={errors.currency?.message} required={!isEdit}>
-                  {isEdit ? (
-                    <div className="w-full border border-stone-100 bg-stone-50 px-4 py-3 text-sm text-stone-500">
-                      {product?.currency}
-                    </div>
-                  ) : (
-                    <select
-                      id="currency"
-                      className="w-full border border-stone-200 px-4 py-3 text-sm text-stone-900 bg-white focus:outline-none focus:border-stone-500 transition-colors appearance-none"
-                      {...register("currency")}
-                    >
-                      {CURRENCIES.map((c) => (
-                        <option key={c.code} value={c.code}>{c.label}</option>
-                      ))}
-                    </select>
-                  )}
+                <Field label="Devise" id="currency" error={errors.currency?.message}>
+                  <div className="w-full border border-stone-100 bg-stone-50 px-4 py-3 text-sm text-stone-500">
+                    {isEdit && product?.currency && product.currency !== "USD"
+                      ? `${product.currency} — plus vendable, recréez le produit en USD`
+                      : "USD — dollar"}
+                  </div>
+                  {!isEdit && <input type="hidden" value="USD" {...register("currency")} />}
                 </Field>
               </div>
 

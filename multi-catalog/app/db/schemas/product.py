@@ -82,9 +82,9 @@ class ProductCreate(BaseModel):
     @field_validator("currency")
     @classmethod
     def payable_currency(cls, v: Currency) -> Currency:
-        # Sinon le produit serait impayable : MaishaPay n'encaisse que CDF / USD en RDC
+        # Tous les prix sont en dollars (une seule devise par commande et par solde)
         if v not in SELLABLE_CURRENCIES:
-            raise ValueError("Devise non prise en charge : choisissez le dollar (USD) ou le franc congolais (CDF)")
+            raise ValueError("Les prix sont en dollars (USD) uniquement.")
         return v
 
 

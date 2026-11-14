@@ -11,6 +11,7 @@ class Currency(str, Enum):
     chf = "CHF"
 
 
-# Devises proposées aux vendeurs : celles que MaishaPay encaisse en RDC
-# (Mobile Money : CDF / USD ; carte : USD). Les autres restent lisibles en base.
-SELLABLE_CURRENCIES = {Currency.usd, Currency.cdf}
+# Tous les prix sont en dollars (décision du 2026-11-14) : une commande et un solde
+# vendeur n'ont ainsi qu'une devise. Les autres restent lisibles en base (anciens
+# produits) mais ne sont plus vendables.
+SELLABLE_CURRENCIES = {Currency.usd}

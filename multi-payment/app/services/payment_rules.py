@@ -10,12 +10,13 @@ from decimal import Decimal
 
 from fastapi import HTTPException, status
 
-# Mobile money en RDC : CDF ou USD ; carte : USD ou EUR (doc « [USD|EURO] »)
-MOBILE_MONEY_CURRENCIES = {"CDF", "USD"}
-CARD_CURRENCIES = {"USD", "EUR"}
+# Tout est en dollars (décision du 2026-11-14), même si MaishaPay accepte aussi
+# CDF (Mobile Money) et EUR (carte).
+MOBILE_MONEY_CURRENCIES = {"USD"}
+CARD_CURRENCIES = {"USD"}
 
 # Mobile money : minimum 100 en monnaie locale, 0,5 en USD
-MOBILE_MONEY_MINIMUM = {"CDF": Decimal("100"), "USD": Decimal("0.5")}
+MOBILE_MONEY_MINIMUM = {"USD": Decimal("0.5")}
 
 MOBILE_MONEY_OPERATORS = {"mpesa", "airtel", "orange"}
 
@@ -30,8 +31,7 @@ def check_payment_rules(
     currency = (currency or "").upper()
     if method == "MOBILE_MONEY":
         if currency not in MOBILE_MONEY_CURRENCIES:
-            _refuse(f"Le paiement Mobile Money accepte uniquement le franc congolais (CDF) et le dollar (USD), "
-                    f"pas {currency}.")
+            _refuse(f"Le paiement se fait en dollars (USD) uniquement, pas en {currency}.")
         minimum = MOBILE_MONEY_MINIMUM[currency]
         if Decimal(str(amount)) < minimum:
             _refuse(f"Montant trop faible pour le Mobile Money : minimum {minimum} {currency}.")
@@ -41,8 +41,7 @@ def check_payment_rules(
             _refuse("Choisissez votre opérateur Mobile Money (M-Pesa, Airtel Money ou Orange Money).")
     elif method == "CARD":
         if currency not in CARD_CURRENCIES:
-            _refuse(f"Le paiement par carte accepte uniquement le dollar (USD) et l'euro (EUR), pas {currency}. "
-                    "Choisissez le Mobile Money.")
+            _refuse(f"Le paiement se fait en dollars (USD) uniquement, pas en {currency}.")
         if Decimal(str(amount)) <= 0:
             _refuse("Montant invalide.")
         if not phone:

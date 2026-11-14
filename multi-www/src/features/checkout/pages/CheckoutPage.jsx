@@ -427,8 +427,8 @@ function AddressStep({ userId, selected, onSelect, onNext, isGuest, guestInfo, o
 
 // ─── Step 1 — Paiement ────────────────────────────────────────────────────────
 
-// Carte (MaishaPay v3) : USD ou EUR uniquement ; Mobile Money : CDF ou USD
-const CARD_CURRENCIES = ["USD", "EUR"];
+// Tout est en dollars (Mobile Money et carte)
+const CARD_CURRENCIES = ["USD"];
 
 function PaymentStep({ payment, onChange, onNext, onBack, customerEmail, currency, userPhone }) {
   const [tab, setTab] = useState(payment.type ?? "mobile_money");
@@ -1257,7 +1257,7 @@ export default function CheckoutPage() {
   const flatItems = shop?.items ?? [];
   const itemCount = flatItems.reduce((n, i) => n + i.qty, 0);
   const total    = shop?.subtotal ?? 0;
-  const currency = cart?.currency ?? "CDF";
+  const currency = cart?.currency ?? "USD";
   const hasOutOfStock = flatItems.some(
     (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty
   );

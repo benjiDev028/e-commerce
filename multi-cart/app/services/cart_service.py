@@ -28,6 +28,9 @@ from app.repositories.cart_repository import CartRepository
 from app.repositories.cart_item_repository import CartItemRepository
 from app.core.logging import logger
 
+# Devise unique des commandes (décision du 2026-11-14)
+CHECKOUT_CURRENCY = "USD"
+
 
 def split_checkout_items(items: list, tenant_id: int | None) -> tuple[list, list]:
     """(articles à commander, articles qui restent dans le panier)."""
@@ -451,6 +454,14 @@ class CartService:
 
         product_item_pairs = await asyncio.gather(*[_fetch(item) for item in items])
         for product, item in product_item_pairs:
+            # Tout est en dollars : additionner USD et CDF donnait un total faux.
+            currency = str(getattr(product, "currency", None) or item.currency or "").upper()
+            if currency != CHECKOUT_CURRENCY or str(item.currency or "").upper() != CHECKOUT_CURRENCY:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"« {product.title} » n'est plus vendu (prix en {currency or 'devise inconnue'}, "
+                           "les achats se font en dollars). Retirez-le du panier pour continuer.",
+                )
             stock = _stock_for_item(product, item)
             if stock < item.qty:
                 if stock == 0:

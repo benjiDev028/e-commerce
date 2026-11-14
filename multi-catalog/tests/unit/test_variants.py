@@ -49,9 +49,9 @@ def test_image_option_must_belong_to_product():
         check_image_option(ATTRS, "Vert")
 
 
-# ─── Devises payables (MaishaPay : CDF / USD) ────────────────────────────────
+# ─── Devise : USD uniquement ─────────────────────────────────────────────────
 
-@pytest.mark.parametrize("currency, ok", [("USD", True), ("CDF", True), ("EUR", False), ("GBP", False)])
+@pytest.mark.parametrize("currency, ok", [("USD", True), ("CDF", False), ("EUR", False), ("GBP", False)])
 def test_product_currency_must_be_payable(currency, ok):
     import uuid
     from pydantic import ValidationError
