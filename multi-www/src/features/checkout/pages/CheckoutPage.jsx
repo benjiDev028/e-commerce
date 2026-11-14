@@ -832,6 +832,7 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail, currenc
 // ─── Step 2 — Récap & confirmation ───────────────────────────────────────────
 
 function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onEdit, onConfirm, isProcessing, hasOutOfStock }) {
+  const itemCount = flatItems.reduce((n, i) => n + i.qty, 0);
   const op = OPERATORS_MAP[payment.operator];
   const isPayNowMobile = payment.payment_timing === "PAY_NOW" && payment.type === "mobile_money";
 
@@ -840,7 +841,7 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onE
       {/* Articles */}
       <div>
         <h2 className="text-sm font-medium text-stone-900 mb-3">
-          Récapitulatif ({flatItems.length} article{flatItems.length > 1 ? "s" : ""})
+          Récapitulatif ({itemCount} article{itemCount > 1 ? "s" : ""})
         </h2>
         <div className="border border-stone-100 divide-y divide-stone-50">
           {flatItems.map((item) => (
@@ -1254,6 +1255,7 @@ export default function CheckoutPage() {
   const shop      = resolveCheckoutGroup(cart?.tenants, location.state?.tenantId);
   const [orderedTenantId, setOrderedTenantId] = useState(null);
   const flatItems = shop?.items ?? [];
+  const itemCount = flatItems.reduce((n, i) => n + i.qty, 0);
   const total    = shop?.subtotal ?? 0;
   const currency = cart?.currency ?? "CDF";
   const hasOutOfStock = flatItems.some(
@@ -1561,7 +1563,7 @@ export default function CheckoutPage() {
           <div className="flex items-center justify-between mb-3 px-1">
             <span className="text-xs text-stone-400">
               {shop?.tenant_name ? `${shop.tenant_name} · ` : ""}
-              {flatItems.length} article{flatItems.length > 1 ? "s" : ""}
+              {itemCount} article{itemCount > 1 ? "s" : ""}
             </span>
             <span className="text-sm font-semibold text-stone-900">
               {formatPrice(total, currency)}

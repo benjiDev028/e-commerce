@@ -48,6 +48,8 @@ export default function CartPage() {
     (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty
   );
   const groups = !isError ? (data?.tenants ?? []) : [];
+  // Comme le badge du panier : nombre d'articles (quantités), pas de lignes
+  const itemCount = allItems.reduce((n, i) => n + i.qty, 0);
   // Un panier se commande boutique par boutique (une commande, un paiement chacune)
   const multiShop = groups.length > 1;
   const isOut = (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty;
@@ -165,7 +167,7 @@ export default function CartPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 sm:pt-14 pb-6 sm:pb-8 border-b border-stone-100">
         <p className="text-[11px] tracking-[0.3em] uppercase text-accent-500 mb-2">Mon panier</p>
         <h1 className="text-3xl sm:text-4xl font-serif font-light text-stone-900">
-          {allItems.length} article{allItems.length > 1 ? "s" : ""}
+          {itemCount} article{itemCount > 1 ? "s" : ""}
         </h1>
       </div>
 
