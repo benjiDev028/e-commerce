@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -15,6 +15,7 @@ import { useCartQuery } from "../../../hooks/useCart";
 import { useAuthStore } from "../../../store/authStore";
 import { userApi } from "../../../lib/api/user.api";
 import { cartApi } from "../../../lib/api/cart.api";
+import { resolveCheckoutGroup } from "../checkoutShop";
 import { paymentApi } from "../../../lib/api/payment.api";
 import { ROUTES } from "../../../constants/routes";
 import { useSuggestedProducts } from "../../../hooks/useSuggestedProducts";
@@ -979,7 +980,7 @@ const PAY_NOW_POLL_MAX_MS = 5 * 60 * 1000;
 
 // ─── Step 3 — Résultat ───────────────────────────────────────────────────────
 
-function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest, onRetry, retrying, pollTimedOut, onCheckAgain }) {
+function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest, onRetry, retrying, pollTimedOut, onCheckAgain, remainingShops = [] }) {
   const op = OPERATORS_MAP[payment?.operator];
 
   const isPaid       = paymentStatus === "PAID";
@@ -1135,6 +1136,17 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
         </div>
       )}
 
+      {remainingShops.length > 0 && (
+        <div className="mx-auto max-w-xs bg-stone-50 border border-stone-200 px-4 py-3 mb-4 text-left">
+          <p className="text-[11px] text-stone-800 font-medium mb-1">Il vous reste des articles dans votre panier</p>
+          <p className="text-[10px] text-stone-600 leading-relaxed mb-2">
+            Chez {remainingShops.map((t) => t.tenant_name).join(", ")}. Chaque boutique se commande séparément.
+          </p>
+          <Link to={ROUTES.CART} className="text-[11px] font-medium text-stone-900 underline underline-offset-2">
+            Retour au panier
+          </Link>
+        </div>
+      )}
 
       <div className="flex items-center justify-center gap-3 mt-4">
         {isGuest ? (
@@ -1238,8 +1250,11 @@ export default function CheckoutPage() {
     payment_timing: "PAY_ON_DELIVERY",
   });
 
-  const flatItems = cart?.tenants?.flatMap((t) => t.items) ?? [];
-  const total    = cart?.total ?? 0;
+  // Une commande = une boutique : le reste du panier attend son tour.
+  const shop      = resolveCheckoutGroup(cart?.tenants, location.state?.tenantId);
+  const [orderedTenantId, setOrderedTenantId] = useState(null);
+  const flatItems = shop?.items ?? [];
+  const total    = shop?.subtotal ?? 0;
   const currency = cart?.currency ?? "CDF";
   const hasOutOfStock = flatItems.some(
     (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty
@@ -1283,7 +1298,9 @@ export default function CheckoutPage() {
         customerSnapshot,
         paymentMethod,
         payment.payment_timing,
+        shop?.tenant_id,
       );
+      setOrderedTenantId(shop?.tenant_id ?? null);
 
       const allOrderIds = checkoutRes.orders?.map((o) => o.order_id) ?? [];
       setOrderId(allOrderIds.length === 1 ? allOrderIds[0] : allOrderIds);
@@ -1468,6 +1485,15 @@ export default function CheckoutPage() {
   };
 
   const cartGone = isError && error?.response?.status === 404;
+  // Boutiques encore dans le panier après cette commande
+  const remainingShops = completed
+    ? (cart?.tenants ?? []).filter((t) => t.tenant_id !== orderedTenantId)
+    : [];
+
+  // Plusieurs boutiques et aucune choisie (accès direct, nouvel onglet) → au panier
+  if (!isLoading && !shop && (cart?.tenants?.length ?? 0) > 1 && step < 3) {
+    return <Navigate to={ROUTES.CART} replace />;
+  }
 
   if (!isLoading && (cartGone || flatItems.length === 0) && step < 3) {
     return (
@@ -1534,6 +1560,7 @@ export default function CheckoutPage() {
         {step < 2 && flatItems.length > 0 && (
           <div className="flex items-center justify-between mb-3 px-1">
             <span className="text-xs text-stone-400">
+              {shop?.tenant_name ? `${shop.tenant_name} · ` : ""}
               {flatItems.length} article{flatItems.length > 1 ? "s" : ""}
             </span>
             <span className="text-sm font-semibold text-stone-900">
@@ -1593,6 +1620,7 @@ export default function CheckoutPage() {
               retrying={retrying}
               isGuest={isGuest}
               pollTimedOut={pollTimedOut}
+              remainingShops={remainingShops}
               onCheckAgain={() => { pollStartRef.current = null; setPollTimedOut(false); setPayNowPayments((list) => [...list]); }}
             />
           )}

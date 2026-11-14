@@ -7,6 +7,8 @@ import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { useSuggestedProducts } from "../../../hooks/useSuggestedProducts";
 import ProductRail from "../../../components/ui/ProductRail";
+import { cn } from "../../../utils/cn";
+import { setCheckoutShop } from "../../checkout/checkoutShop";
 
 export default function CartPage() {
   const navigate   = useNavigate();
@@ -44,6 +46,80 @@ export default function CartPage() {
   const currency = data?.currency ?? "USD";
   const hasOutOfStock = allItems.some(
     (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty
+  );
+  const groups = !isError ? (data?.tenants ?? []) : [];
+  // Un panier se commande boutique par boutique (une commande, un paiement chacune)
+  const multiShop = groups.length > 1;
+  const isOut = (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty;
+  const groupOutOfStock = (g) => g.items.some(isOut);
+  const goCheckout = (tenantId) => {
+    setCheckoutShop(tenantId);
+    navigate(ROUTES.CHECKOUT, { state: { tenantId } });
+  };
+
+  const renderItem = (item) => (
+    <div key={item.id} className="flex gap-5 py-6">
+
+      {/* Image produit */}
+      <div className="w-24 h-32 bg-stone-100 shrink-0 overflow-hidden">
+        {item.image_snapshot ? (
+          <img
+            src={resolveImageUrl(item.image_snapshot)}
+            alt={item.title_snapshot}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center">
+            <Package size={20} strokeWidth={1} className="text-stone-300" />
+          </div>
+        )}
+      </div>
+
+      {/* Infos */}
+      <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+        <p className="text-sm font-medium text-stone-900 truncate">{item.title_snapshot}</p>
+        {item.stock !== null && item.stock !== undefined && item.stock < item.qty && (
+          <p className="text-[11px] font-medium text-red-500">
+            {item.stock === 0 ? "Rupture de stock" : `Plus que ${item.stock} disponible${item.stock > 1 ? "s" : ""}`}
+          </p>
+        )}
+        <p className="text-sm font-medium text-stone-900 mt-auto">
+          {formatPrice(item.unit_price_snapshot * item.qty, item.currency ?? currency)}
+        </p>
+      </div>
+
+      {/* Contrôles */}
+      <div className="flex flex-col items-end justify-between shrink-0">
+        <button
+          onClick={() => handleRemove(item)}
+          className="w-11 h-11 flex items-center justify-center text-stone-300 hover:text-red-400 active:scale-95 transition-all"
+          aria-label={`Supprimer ${item.title_snapshot}`}
+        >
+          <X size={14} strokeWidth={1.5} />
+        </button>
+
+        <div className="flex items-center border border-stone-200">
+          <button
+            onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty - 1 })}
+            disabled={item.qty <= 1}
+            aria-label="Diminuer la quantité"
+            className="w-11 h-11 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 active:bg-stone-50 transition-colors"
+          >
+            <Minus size={11} strokeWidth={1.5} />
+          </button>
+          <span className="w-8 text-center text-xs font-medium text-stone-900">{item.qty}</span>
+          <button
+            onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty + 1 })}
+            disabled={item.stock !== null && item.stock !== undefined && item.qty >= item.stock}
+            aria-label="Augmenter la quantité"
+            className="w-11 h-11 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 active:bg-stone-50 transition-colors"
+          >
+            <Plus size={11} strokeWidth={1.5} />
+          </button>
+        </div>
+      </div>
+
+    </div>
   );
 
   if (isLoading) {
@@ -97,70 +173,30 @@ export default function CartPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-12 grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 sm:gap-12 items-start">
 
         {/* ── Liste articles ───────────────────────────────────────────── */}
-        <div className="divide-y divide-stone-100">
-          {allItems.map((item) => (
-            <div key={item.id} className="flex gap-5 py-6">
-
-              {/* Image produit */}
-              <div className="w-24 h-32 bg-stone-100 shrink-0 overflow-hidden">
-                {item.image_snapshot ? (
-                  <img
-                    src={resolveImageUrl(item.image_snapshot)}
-                    alt={item.title_snapshot}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <Package size={20} strokeWidth={1} className="text-stone-300" />
-                  </div>
-                )}
+        <div className="flex flex-col gap-8">
+          {groups.map((g) => (
+            <section key={g.tenant_id} className={cn(multiShop && "border border-stone-100")}>
+              {multiShop && (
+                <div className="flex items-center justify-between gap-3 px-4 py-3 bg-stone-50 border-b border-stone-100">
+                  <p className="text-xs font-medium text-stone-900 truncate">{g.tenant_name}</p>
+                  <p className="text-xs text-stone-500 shrink-0">{formatPrice(g.subtotal, currency)}</p>
+                </div>
+              )}
+              <div className={cn("divide-y divide-stone-100", multiShop && "px-4")}>
+                {g.items.map(renderItem)}
               </div>
-
-              {/* Infos */}
-              <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                <p className="text-sm font-medium text-stone-900 truncate">{item.title_snapshot}</p>
-                {item.stock !== null && item.stock !== undefined && item.stock < item.qty && (
-                  <p className="text-[11px] font-medium text-red-500">
-                    {item.stock === 0 ? "Rupture de stock" : `Plus que ${item.stock} disponible${item.stock > 1 ? "s" : ""}`}
-                  </p>
-                )}
-                <p className="text-sm font-medium text-stone-900 mt-auto">
-                  {formatPrice(item.unit_price_snapshot * item.qty, item.currency ?? currency)}
-                </p>
-              </div>
-
-              {/* Contrôles */}
-              <div className="flex flex-col items-end justify-between shrink-0">
-                <button
-                  onClick={() => handleRemove(item)}
-                  className="w-11 h-11 flex items-center justify-center text-stone-300 hover:text-red-400 active:scale-95 transition-all"
-                  aria-label={`Supprimer ${item.title_snapshot}`}
-                >
-                  <X size={14} strokeWidth={1.5} />
-                </button>
-
-                <div className="flex items-center border border-stone-200">
+              {multiShop && (
+                <div className="px-4 pb-4 pt-1">
                   <button
-                    onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty - 1 })}
-                    disabled={item.qty <= 1}
-                    aria-label="Diminuer la quantité"
-                    className="w-11 h-11 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 active:bg-stone-50 transition-colors"
+                    onClick={() => goCheckout(g.tenant_id)}
+                    disabled={groupOutOfStock(g)}
+                    className="w-full sm:w-auto bg-stone-900 text-white px-6 py-3 text-xs font-medium tracking-[0.15em] uppercase hover:bg-stone-800 transition-colors disabled:bg-stone-300 disabled:cursor-not-allowed"
                   >
-                    <Minus size={11} strokeWidth={1.5} />
-                  </button>
-                  <span className="w-8 text-center text-xs font-medium text-stone-900">{item.qty}</span>
-                  <button
-                    onClick={() => updateQty.mutate({ itemId: item.id, qty: item.qty + 1 })}
-                    disabled={item.stock !== null && item.stock !== undefined && item.qty >= item.stock}
-                    aria-label="Augmenter la quantité"
-                    className="w-11 h-11 flex items-center justify-center text-stone-400 hover:text-stone-900 disabled:opacity-30 active:bg-stone-50 transition-colors"
-                  >
-                    <Plus size={11} strokeWidth={1.5} />
+                    Commander chez {g.tenant_name}
                   </button>
                 </div>
-              </div>
-
-            </div>
+              )}
+            </section>
           ))}
         </div>
 
@@ -201,13 +237,20 @@ export default function CartPage() {
               Certains articles ne sont plus disponibles. Retirez-les pour continuer.
             </p>
           )}
-          <button
-            onClick={() => navigate(ROUTES.CHECKOUT)}
-            disabled={hasOutOfStock}
-            className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 active:bg-stone-700 active:scale-[0.99] transition-all disabled:bg-stone-300 disabled:cursor-not-allowed"
-          >
-            Commander
-          </button>
+          {multiShop ? (
+            <p className="text-[11px] text-stone-600 leading-relaxed bg-white border border-stone-200 px-3 py-2.5">
+              Vos articles viennent de {groups.length} boutiques. Chaque boutique livre séparément :
+              commandez-les une par une avec le bouton sous chaque boutique.
+            </p>
+          ) : (
+            <button
+              onClick={() => goCheckout(groups[0]?.tenant_id)}
+              disabled={hasOutOfStock}
+              className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 active:bg-stone-700 active:scale-[0.99] transition-all disabled:bg-stone-300 disabled:cursor-not-allowed"
+            >
+              Commander
+            </button>
+          )}
 
           <Link
             to={ROUTES.SHOPS}

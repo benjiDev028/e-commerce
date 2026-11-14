@@ -9,6 +9,7 @@ import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { useSuggestedProducts } from "../../../hooks/useSuggestedProducts";
+import { setCheckoutShop } from "../../checkout/checkoutShop";
 
 export default function CartDrawer() {
   const { isOpen, close } = useCartDrawerStore();
@@ -52,6 +53,7 @@ export default function CartDrawer() {
   };
 
   const allItems = !isError ? (data?.tenants?.flatMap((t) => t.items) ?? []) : [];
+  const shopCount = !isError ? (data?.tenants?.length ?? 0) : 0;
   // Suggestions chargées seulement quand le tiroir est ouvert et vide
   const suggested = useSuggestedProducts({ enabled: isOpen && !isLoading && allItems.length === 0 });
   const total    = !isError ? (data?.total ?? 0) : 0;
@@ -242,13 +244,32 @@ export default function CartDrawer() {
               </p>
             )}
 
-            <button
-              onClick={() => { close(); navigate(ROUTES.CHECKOUT); }}
-              disabled={hasOutOfStock}
-              className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors flex items-center justify-center gap-2 disabled:bg-stone-300 disabled:cursor-not-allowed"
-            >
-              Commander <ArrowRight size={12} strokeWidth={1.5} />
-            </button>
+            {shopCount > 1 ? (
+              <>
+                <p className="text-[11px] text-stone-500 leading-relaxed">
+                  Vos articles viennent de {shopCount} boutiques : chacune se commande et se paie séparément.
+                </p>
+                <button
+                  onClick={() => { close(); navigate(ROUTES.CART); }}
+                  className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors flex items-center justify-center gap-2"
+                >
+                  Choisir la boutique <ArrowRight size={12} strokeWidth={1.5} />
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => {
+                  const tenantId = data?.tenants?.[0]?.tenant_id;
+                  setCheckoutShop(tenantId);
+                  close();
+                  navigate(ROUTES.CHECKOUT, { state: { tenantId } });
+                }}
+                disabled={hasOutOfStock}
+                className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors flex items-center justify-center gap-2 disabled:bg-stone-300 disabled:cursor-not-allowed"
+              >
+                Commander <ArrowRight size={12} strokeWidth={1.5} />
+              </button>
+            )}
             <Link
               to={ROUTES.CART}
               onClick={close}

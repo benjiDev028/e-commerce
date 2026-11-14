@@ -41,7 +41,7 @@ export default function CheckoutGate({ children }) {
           Créer un compte
         </Link>
         <button
-          onClick={() => navigate(ROUTES.CHECKOUT, { state: { isGuest: true }, replace: true })}
+          onClick={() => navigate(ROUTES.CHECKOUT, { state: { ...location.state, isGuest: true }, replace: true })}
           className="w-full py-3 text-stone-400 text-xs font-medium tracking-[0.18em] uppercase hover:text-stone-700 transition-colors"
         >
           Continuer sans compte →

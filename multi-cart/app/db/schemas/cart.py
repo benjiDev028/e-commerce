@@ -73,6 +73,10 @@ class CartCheckoutRequest(BaseModel):
     pickup_info: dict | None = None
     payment_method: dict | None = None
     payment_timing: str = "PAY_ON_DELIVERY"
+    # Boutique à commander : un panier se commande (et se paie) boutique par
+    # boutique ; les articles des autres boutiques restent dans le panier.
+    # Absent → tout le panier (anciens clients front).
+    tenant_id: int | None = None
 
     @model_validator(mode="after")
     def validate_delivery_details(self):

@@ -29,6 +29,24 @@ from app.repositories.cart_item_repository import CartItemRepository
 from app.core.logging import logger
 
 
+def split_checkout_items(items: list, tenant_id: int | None) -> tuple[list, list]:
+    """(articles à commander, articles qui restent dans le panier)."""
+    if tenant_id is None:
+        return list(items), []
+    return ([i for i in items if i.tenant_id == tenant_id],
+            [i for i in items if i.tenant_id != tenant_id])
+
+
+def checkout_idempotency_key(cart_id, tenant_id: int, items: list) -> str:
+    """Même panier + même boutique + mêmes articles → même clé (double clic,
+    nouvel essai réseau). Le panier restant actif, une 2e commande de la même
+    boutique plus tard (autres articles) doit avoir une autre clé."""
+    digest = hashlib.sha256(
+        ",".join(sorted(f"{i.id}:{i.qty}" for i in items)).encode()
+    ).hexdigest()[:16]
+    return f"{cart_id}-{tenant_id}-{digest}"
+
+
 class CartService:
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -409,12 +427,14 @@ class CartService:
         checkout_data: CartCheckoutRequest,
     ) -> CartCheckoutResponse:
         cart = await self.resolve_active_cart(user_id=user_id, cart_token=cart_token, lock=True)
-        items = await self.item_repository.list_by_cart(str(cart.id))
+        cart_items = await self.item_repository.list_by_cart(str(cart.id))
+        items, remaining = split_checkout_items(cart_items, checkout_data.tenant_id)
 
         if not items:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Votre panier est vide.",
+                detail="Votre panier est vide." if not cart_items
+                else "Cette boutique n'a plus d'articles dans votre panier.",
             )
 
         grouped_items: dict[int, list[CartItem]] = {}
@@ -490,7 +510,7 @@ class CartService:
                 }
                 order = await self.order_client.create_order(
                     payload,
-                    idempotency_key=f"{cart.id}-{tenant_id}",
+                    idempotency_key=checkout_idempotency_key(cart.id, tenant_id, tenant_items),
                 )
                 created_order_ids.append(order.order_id)
                 created_orders.append(
@@ -517,7 +537,14 @@ class CartService:
                 detail="La commande n'a pas pu être passée. Rien n'a été débité : réessayez dans un instant.",
             ) from exc
 
-        await self.repository.update_status(cart, CartStatus.CHECKED_OUT.value)
+        if remaining:
+            # Commande d'une seule boutique : on retire ses articles, le panier
+            # reste actif avec ceux des autres boutiques.
+            for item in items:
+                await self.db.delete(item)
+            await self.db.commit()
+        else:
+            await self.repository.update_status(cart, CartStatus.CHECKED_OUT.value)
 
         return CartCheckoutResponse(
             cart_id=cart.id,
