@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SITE, PAYMENT = "http://217.77.6.90:9105", "http://217.77.6.90:9106"
+SITE, PAYMENT = "https://qa.zariha.com", "https://qa.zariha.com/api/payment"
 EMAIL_REDIRECT_TO = "benjaminilunga011@gmail.com"
 
 src = (ROOT / "docker-compose.prod.yml").read_text()
@@ -62,7 +62,7 @@ for svc, lines in QA_ENV.items():
     assert n == 1, f"bloc environment introuvable pour {svc}"
 
 banner = ("# ⚠️ FICHIER GÉNÉRÉ par scripts/gen_qa_compose.py depuis docker-compose.prod.yml — ne pas modifier à la main.\n"
-          "# Environnement de test (QA) : http://217.77.6.90:9105 — dossier serveur /opt/e-commerce-qa\n"
+          "# Environnement de test (QA) : https://qa.zariha.com (aussi http://217.77.6.90:9105) — dossier serveur /opt/e-commerce-qa\n"
           "name: multi-qa\n\n")
 (ROOT / "docker-compose.qa.yml").write_text(banner + out.lstrip())
 print("docker-compose.qa.yml généré")
