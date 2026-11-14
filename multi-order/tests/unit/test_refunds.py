@@ -48,10 +48,15 @@ def test_claim_needs_delivery_and_single_request():
     ("PAY_NOW", None, "online"),
     ("PAY_ON_DELIVERY", {"method": "mobile_money"}, "online"),
     ("PAY_ON_DELIVERY", {"method": "card"}, "online"),
-    ("PAY_ON_DELIVERY", None, "cash"),
+    ("PAY_ON_DELIVERY", None, "online"),   # pas d'espèces : toujours via le lien
 ])
 def test_payment_mode(timing, method, expected):
     assert payment_mode(_order(payment_timing=timing, payment_method=method)) == expected
+
+
+def test_claim_needs_payment():
+    """Livrée mais pas encore payée (lien pas utilisé) : rien à rembourser."""
+    assert "payée" in claim_unavailable_reason(_order(payment_status="UNPAID"), None)
 
 
 def test_refunded_payment_status():
@@ -220,7 +225,7 @@ def test_refund_email_variables():
     )
     v = rs.refund_email_variables(refund)
     assert v["reason_label"] == "Produit abîmé" and v["refund_amount"] == "20.00"
-    assert v["is_cash"] is True and v["refund_reference"] == ""
+    assert "is_cash" not in v and v["refund_reference"] == ""
 
 
 @pytest.mark.asyncio

@@ -1,4 +1,4 @@
-"""Règlement : déblocage après livraison + délai, annulation, espèces à la livraison."""
+"""Règlement : déblocage après livraison + délai, annulation, liens de paiement à la livraison."""
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
@@ -95,25 +95,86 @@ async def test_due_funds_released_once(monkeypatch):
     svc.repo.release_pending.assert_awaited_once_with(7, Decimal("89.00"))
 
 
-@pytest.mark.asyncio
-async def test_unpaid_delivered_pay_on_delivery_is_cash(monkeypatch):
-    svc, finance = _service(monkeypatch, {"status": "DELIVERED"})
-    payment = SimpleNamespace(
-        id="p1", order_id="o1", tenant_id=7, amount=Decimal("100.00"), currency="USD", metadata_=None,
+def _pod_payment(**meta):
+    return SimpleNamespace(
+        id="p1", order_id="o1", order_code="AB12CD34", tenant_id=7, amount=Decimal("100.00"),
+        currency="USD", payment_link_token="tok", metadata_={"customer_email": "c@x.cd", **meta},
     )
+
+
+def _run_links(svc, payment):
     found = MagicMock()
     found.scalars.return_value.all.return_value = [payment]
-    marked = MagicMock()
-    marked.scalar_one_or_none.return_value = "p1"
-    svc.db.execute = AsyncMock(side_effect=[found, marked])
+    svc.db.execute = AsyncMock(side_effect=[found, MagicMock()])
+
+
+def _update_values(svc):
+    stmt = svc.db.execute.await_args_list[1].args[0]
+    return {c.key: v.value for c, v in stmt._values.items()}
+
+
+@pytest.mark.asyncio
+async def test_delivered_unpaid_is_never_counted_as_cash(monkeypatch):
+    """Pas d'espèces : une commande livrée non payée reste non payée, son lien reste ouvert."""
+    delivered = datetime(2026, 11, 10, 12, tzinfo=timezone.utc)
+    svc, finance = _service(monkeypatch, {"status": "DELIVERED", "delivered_at": delivered.isoformat()})
+    _run_links(svc, _pod_payment())
+    monkeypatch.setattr("app.core.events.publish_notification_request", AsyncMock())
+
+    await svc.follow_delivery_links(now=delivered + timedelta(hours=2))
+
+    finance.handle_payment_completed.assert_not_awaited()
+    values = _update_values(svc)
+    assert "status" not in values
+    assert values["payment_link_expires_at"] == delivered + timedelta(days=7)
+
+
+@pytest.mark.asyncio
+async def test_reminder_sent_once_on_day_one(monkeypatch):
+    delivered = datetime(2026, 11, 10, 12, tzinfo=timezone.utc)
+    svc, _ = _service(monkeypatch, {"status": "DELIVERED"})
+    _run_links(svc, _pod_payment(delivered_at=delivered.isoformat()))
     publish = AsyncMock()
-    monkeypatch.setattr("app.core.events.publish_event", publish)
+    monkeypatch.setattr("app.core.events.publish_notification_request", publish)
 
-    await svc.collect_cash_on_delivery()
+    await svc.follow_delivery_links(now=delivered + timedelta(days=1, hours=1))
 
-    kwargs = finance.handle_payment_completed.await_args.kwargs
-    assert kwargs["collection"] == "cash" and kwargs["payment_id"] == "p1"
-    publish.assert_awaited_once()
+    payload = publish.await_args.args[0]
+    assert payload["template_key"] == "payment_reminder"
+    assert payload["variables"]["payment_link"].endswith("/paiement/tok")
+    assert _update_values(svc)["metadata_"]["reminders_sent"] == [1]
+
+    # Même jour, relance déjà envoyée : rien de plus
+    svc2, _ = _service(monkeypatch, {"status": "DELIVERED"})
+    _run_links(svc2, _pod_payment(delivered_at=delivered.isoformat(), reminders_sent=[1]))
+    publish.reset_mock()
+    await svc2.follow_delivery_links(now=delivered + timedelta(days=1, hours=5))
+    publish.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_old_delivery_gets_no_late_reminders(monkeypatch):
+    """Commande livrée il y a longtemps (données existantes) : aucun e-mail rattrapé."""
+    delivered = datetime(2026, 10, 5, tzinfo=timezone.utc)
+    svc, _ = _service(monkeypatch, {"status": "DELIVERED", "delivered_at": delivered.isoformat()})
+    _run_links(svc, _pod_payment())
+    publish = AsyncMock()
+    monkeypatch.setattr("app.core.events.publish_notification_request", publish)
+
+    await svc.follow_delivery_links(now=datetime(2026, 11, 14, tzinfo=timezone.utc))
+
+    publish.assert_not_awaited()
+    assert _update_values(svc)["metadata_"]["reminders_done"] is True
+
+
+@pytest.mark.asyncio
+async def test_cancelled_order_closes_link(monkeypatch):
+    svc, _ = _service(monkeypatch, {"status": "CANCELLED"})
+    _run_links(svc, _pod_payment())
+
+    await svc.follow_delivery_links()
+
+    assert _update_values(svc)["status"] == "EXPIRED"
 
 
 @pytest.mark.asyncio

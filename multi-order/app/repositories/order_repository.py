@@ -8,6 +8,9 @@ from sqlalchemy.orm import selectinload
 from app.db.models.order import Order
 from app.db.models.order_item import OrderItem
 
+# Livrée mais pas encore payée (le client paie avec son lien, jamais en espèces)
+UNPAID_DELIVERED = (Order.status == "DELIVERED", Order.payment_status.in_(("UNPAID", "PENDING")))
+
 
 class OrderRepository:
     def __init__(self, db: AsyncSession):
@@ -61,11 +64,15 @@ class OrderRepository:
         result = await self.db.execute(statement)
         return int(result.scalar_one())
 
-    async def count_by_tenant(self, tenant_id: int, status_filter: str | None = None) -> int:
+    async def count_by_tenant(
+        self, tenant_id: int, status_filter: str | None = None, unpaid_delivered: bool = False,
+    ) -> int:
         statement = select(func.count(Order.id)).where(Order.tenant_id == tenant_id)
 
         if status_filter:
             statement = statement.where(Order.status == status_filter)
+        if unpaid_delivered:
+            statement = statement.where(*UNPAID_DELIVERED)
 
         result = await self.db.execute(statement)
         return int(result.scalar_one())
@@ -109,6 +116,7 @@ class OrderRepository:
         limit: int,
         offset: int,
         sort: str,
+        unpaid_delivered: bool = False,
     ) -> list[Order]:
         order_by = Order.created_at.asc() if sort == "oldest" else Order.created_at.desc()
         statement = (
@@ -121,6 +129,8 @@ class OrderRepository:
         )
         if status_filter:
             statement = statement.where(Order.status == status_filter)
+        if unpaid_delivered:
+            statement = statement.where(*UNPAID_DELIVERED)
 
         result = await self.db.execute(statement)
         return list(result.scalars().all())
@@ -134,10 +144,12 @@ class OrderRepository:
         from_created_at: datetime | None,
         to_created_at: datetime | None,
         refund_required: bool = False,
+        unpaid_delivered: bool = False,
     ) -> int:
         statement = select(func.count(Order.id))
         statement = self._apply_admin_filters(
             statement,
+            unpaid_delivered=unpaid_delivered,
             tenant_id=tenant_id,
             user_id=user_id,
             status_filter=status_filter,
@@ -158,12 +170,14 @@ class OrderRepository:
         from_created_at: datetime | None,
         to_created_at: datetime | None,
         refund_required: bool = False,
+        unpaid_delivered: bool = False,
         limit: int,
         offset: int,
     ) -> list[Order]:
         statement = select(Order)
         statement = self._apply_admin_filters(
             statement,
+            unpaid_delivered=unpaid_delivered,
             tenant_id=tenant_id,
             user_id=user_id,
             status_filter=status_filter,
@@ -256,7 +270,10 @@ class OrderRepository:
         from_created_at: datetime | None,
         to_created_at: datetime | None,
         refund_required: bool = False,
+        unpaid_delivered: bool = False,
     ):
+        if unpaid_delivered:
+            statement = statement.where(*UNPAID_DELIVERED)
         if refund_required:
             # Payée mais annulée (paiement arrivé après l'expiration, annulation…) :
             # l'argent est encaissé, le client doit être remboursé.

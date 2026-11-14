@@ -45,7 +45,9 @@ class Settings(BaseSettings):
     # Payment link (PAY_ON_DELIVERY)
     # ----------------------
     PAYMENT_LINK_BASE_URL: str = "http://localhost:9006"   # URL publique du service payment
-    PAYMENT_LINK_EXPIRY_DAYS: int = 7
+    PAYMENT_LINK_EXPIRY_DAYS: int = 7      # compté à partir de la livraison
+    # Relances du client (jours après la livraison) tant que la commande n'est pas payée
+    PAYMENT_REMINDER_DAYS: list[int] = [1, 3]
     # Intervalle (s) entre deux Transaction Lookup d'un même paiement PENDING
     # (réconciliation) — évite de marteler MaishaPay à chaque poll de 5s.
     RECONCILE_INTERVAL_SECONDS: int = 20

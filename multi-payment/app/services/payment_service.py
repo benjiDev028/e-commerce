@@ -496,12 +496,12 @@ class PaymentService:
           qui redirige vers le paymentPage.
         """
         token = secrets.token_urlsafe(32)
-        expires_at = datetime.now(timezone.utc) + timedelta(
-            days=settings.PAYMENT_LINK_EXPIRY_DAYS
-        )
 
         payment.payment_link_token = token
-        payment.payment_link_expires_at = expires_at
+        # Pas d'échéance avant la livraison : le client peut payer avant ou après
+        # avoir reçu sa commande. Le règlement fixe l'échéance à la livraison
+        # (+ PAYMENT_LINK_EXPIRY_DAYS) et ferme le lien si la commande est annulée.
+        payment.payment_link_expires_at = None
         payment.transaction_reference = _make_transaction_reference(payment.id)
 
         if payment.payment_method == "CARD":
@@ -577,8 +577,8 @@ class PaymentService:
             )
 
         logger.info(
-            "Lien de livraison prêt order_id=%s method=%s token=%s expires=%s",
-            payment.order_id, payment.payment_method, token, expires_at.date(),
+            "Lien de livraison prêt order_id=%s method=%s",
+            payment.order_id, payment.payment_method,
         )
 
     # ─── Page de paiement publique (/paiement/{token}) ────────────────────────
@@ -592,7 +592,8 @@ class PaymentService:
         # Un essai en ligne raté (FAILED) ne clôt pas le lien : le client peut
         # réessayer ou changer de moyen tant que le lien est valide.
         if payment.status == "EXPIRED":
-            raise HTTPException(status_code=410, detail="Lien de paiement expiré")
+            # Commande annulée (ou ancien lien expiré) : on n'encaisse plus.
+            raise HTTPException(status_code=410, detail="Ce lien n'est plus valable : la commande a été annulée ou le délai est dépassé.")
         return payment
 
     async def get_payment_link_data(self, token: str) -> dict:

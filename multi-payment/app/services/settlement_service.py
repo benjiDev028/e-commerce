@@ -14,8 +14,9 @@ Cycle :
    livraison + délai ; commande annulée → fonds retirés du solde bloqué.
 2. Déblocages arrivés à échéance → solde disponible (après remboursement des
    commissions dues).
-3. Paiements « à la livraison » non payés en ligne dont la commande est
-   livrée → encaissés en espèces par la boutique : commission due.
+3. Paiements « à la livraison » (toujours en ligne, jamais en espèces) : lien
+   fermé si la commande est annulée ; une fois livrée, lien valable 7 jours
+   à partir de la livraison et relances du client par e-mail.
 
 Remboursements (réclamations gérées par order) :
 - réclamation en attente → les fonds de la boutique restent gelés (pas de
@@ -44,7 +45,7 @@ logger = get_logger("settlement")
 
 # Verrou applicatif : un seul worker uvicorn exécute le cycle à la fois.
 _LOCK_ID = 7_402_611
-_CASH_LOOKBACK_DAYS = 60
+_DELIVERY_LOOKBACK_DAYS = 60
 _RECONCILE_LOOKBACK = timedelta(days=2)
 _ORDER_SYNC_MAX_ATTEMPTS = 5
 _HEAL_GRACE = timedelta(minutes=2)
@@ -86,7 +87,7 @@ class SettlementService:
             frozen = await self.apply_refunds()
             if frozen is not None:          # order injoignable : rien n'est débloqué
                 await self.release_due(frozen)
-            await self.collect_cash_on_delivery()
+            await self.follow_delivery_links()
         finally:
             await self.db.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": _LOCK_ID})
             await self.db.commit()
@@ -152,7 +153,7 @@ class SettlementService:
                     tenant_id=payment.tenant_id,
                     gross_amount=Decimal(str(payment.amount)),
                     currency=payment.currency,
-                    collection="cash" if meta.get("collected") == "cash" else "online",
+                    collection="online",
                 )
                 logger.warning("règlement : paiement %s comptabilisé en rattrapage", payment.id)
 
@@ -260,54 +261,84 @@ class SettlementService:
                 logger.info("règlement : %s %s débloqués tenant=%s", amount, tx.currency, tx.tenant_id)
             await self.db.commit()
 
-    async def collect_cash_on_delivery(self) -> None:
-        since = datetime.now(timezone.utc) - timedelta(days=_CASH_LOOKBACK_DAYS)
+    async def follow_delivery_links(self, now: datetime | None = None) -> None:
+        """Paiements « à la livraison » encore ouverts. Il n'y a pas d'espèces : le
+        client paie toujours avec son lien (Mobile Money ou carte), souvent après
+        avoir reçu la commande.
+        - commande annulée → lien fermé (EXPIRED) : on n'encaisse plus pour elle ;
+        - commande livrée → lien valable PAYMENT_LINK_EXPIRY_DAYS jours à partir de
+          la livraison, et relances par e-mail (PAYMENT_REMINDER_DAYS)."""
+        from app.core.events import publish_notification_request  # import tardif (cycle)
+
+        now = now or datetime.now(timezone.utc)
+        since = now - timedelta(days=_DELIVERY_LOOKBACK_DAYS)
         rows = await self.db.execute(
             select(Payment)
             .where(
                 Payment.payment_timing == "PAY_ON_DELIVERY",
-                Payment.status.in_(("UNPAID", "PENDING")),
+                Payment.status.in_(("UNPAID", "PENDING", "FAILED")),
+                Payment.payment_link_token.is_not(None),
                 Payment.created_at >= since,
             )
             .limit(200)
         )
         for payment in list(rows.scalars().all()):
+            meta = dict(payment.metadata_ or {})
+            if meta.get("reminders_done"):
+                continue
             order = await self._order(payment.order_id)
-            if not order or order.get("status") != "DELIVERED":
+            if not order:
                 continue
-            # Livrée sans paiement en ligne : la boutique a encaissé en espèces.
-            marked = await self.db.execute(
+            status = order.get("status")
+            values: dict = {}
+            if status == "CANCELLED":
+                values = {"status": "EXPIRED", "payment_link_expires_at": now}
+                logger.info("règlement : lien de paiement fermé, commande %s annulée", payment.order_id)
+            elif status == "DELIVERED":
+                delivered = _parse_dt(meta.get("delivered_at")) or _parse_dt(order.get("delivered_at")) or now
+                if not meta.get("delivered_at"):
+                    meta["delivered_at"] = delivered.isoformat()
+                    values["payment_link_expires_at"] = delivered + timedelta(days=settings.PAYMENT_LINK_EXPIRY_DAYS)
+                sent = list(meta.get("reminders_sent") or [])
+                due = [d for d in settings.PAYMENT_REMINDER_DAYS
+                       if d not in sent and delivered + timedelta(days=d) <= now < delivered + timedelta(days=d + 1)]
+                if due:
+                    await self._send_reminder(payment, order, delivered, publish_notification_request)
+                    sent.extend(due)
+                    meta["reminders_sent"] = sent
+                if now >= delivered + timedelta(days=max(settings.PAYMENT_REMINDER_DAYS, default=0) + 1):
+                    meta["reminders_done"] = True   # plus rien à faire : on ne relit plus la commande
+                values["metadata_"] = meta
+            else:
+                continue
+            await self.db.execute(
                 update(Payment)
-                .where(Payment.id == payment.id, Payment.status.in_(("UNPAID", "PENDING")))
-                .values(
-                    status="PAID",
-                    paid_at=datetime.now(timezone.utc),
-                    metadata_={**(payment.metadata_ or {}), "collected": "cash"},
-                )
-                .returning(Payment.id)
+                .where(Payment.id == payment.id, Payment.status.in_(("UNPAID", "PENDING", "FAILED")))
+                .values(**values)
             )
-            if marked.scalar_one_or_none() is None:
-                await self.db.commit()
-                continue
-            # Commit inclus ; la transaction « cash » existe avant l'événement,
-            # le consumer finance l'ignorera donc (idempotence par payment_id).
-            await FinanceService(self.db).handle_payment_completed(
-                payment_id=str(payment.id),
-                order_id=str(payment.order_id),
-                tenant_id=payment.tenant_id,
-                gross_amount=Decimal(str(payment.amount)),
-                currency=payment.currency,
-                collection="cash",
-            )
-            from app.core.events import publish_event  # import tardif (cycle d'import)
+            await self.db.commit()
 
-            await publish_event(
-                "payment.completed",
-                {
-                    "order_id": str(payment.order_id),
-                    "payment_id": str(payment.id),
-                    "amount": str(payment.amount),
-                    "currency": payment.currency,
-                },
-            )
-            logger.info("règlement : commande %s encaissée en espèces", payment.order_id)
+    @staticmethod
+    async def _send_reminder(payment: Payment, order: dict, delivered: datetime, publish) -> None:
+        meta = payment.metadata_ or {}
+        email = meta.get("customer_email")
+        if not email or not payment.payment_link_token:
+            return
+        expires = delivered + timedelta(days=settings.PAYMENT_LINK_EXPIRY_DAYS)
+        await publish({
+            "event_type": "payment.reminder",
+            "template_key": "payment_reminder",
+            "locale": "fr",
+            "channels": ["email"],
+            "recipients": {"email": [email]},
+            "variables": {
+                "customer_name": meta.get("customer_name") or "Client",
+                "order_number": payment.order_code or str(payment.order_id)[-8:].upper(),
+                "order_id": str(payment.order_id),
+                "amount": str(payment.amount),
+                "currency": payment.currency,
+                "payment_link": f"{settings.FRONTEND_URL}/paiement/{payment.payment_link_token}",
+                "expires_on": expires.strftime("%d/%m/%Y"),
+            },
+        })
+        logger.info("règlement : relance de paiement envoyée commande %s", payment.order_id)

@@ -247,6 +247,7 @@ class OrderService:
         page: int,
         limit: int,
         sort: str,
+        unpaid_delivered: bool = False,
     ) -> TenantOrderListResponse:
         tenant_id = await self._resolve_owner_tenant_id(actor)
         status_value = status_filter.value if status_filter else None
@@ -255,6 +256,7 @@ class OrderService:
         total = await self.repository.count_by_tenant(
             tenant_id=tenant_id,
             status_filter=status_value,
+            unpaid_delivered=unpaid_delivered,
         )
         orders = await self.repository.list_by_tenant(
             tenant_id=tenant_id,
@@ -262,6 +264,7 @@ class OrderService:
             limit=limit,
             offset=offset,
             sort=sort,
+            unpaid_delivered=unpaid_delivered,
         )
 
         return TenantOrderListResponse(
@@ -278,6 +281,8 @@ class OrderService:
                     delivery_fee=order.delivery_fee,
                     total=order.total,
                     currency=order.currency,
+                    payment_status=order.payment_status,
+                    payment_timing=order.payment_timing,
                     items=order.items,
                     created_at=order.created_at,
                 )
@@ -321,6 +326,7 @@ class OrderService:
         page: int = 1,
         limit: int = 20,
         refund_required: bool = False,
+        unpaid_delivered: bool = False,
     ) -> AdminOrderListResponse:
         self._require_roles(actor.get("role"), {UserRole.admin.value})
         from_dt = datetime.combine(from_date, datetime.min.time()) if from_date else None
@@ -334,6 +340,7 @@ class OrderService:
             from_created_at=from_dt,
             to_created_at=to_dt,
             refund_required=refund_required,
+            unpaid_delivered=unpaid_delivered,
         )
         orders = await self.repository.list_for_admin(
             tenant_id=tenant_id,
@@ -342,6 +349,7 @@ class OrderService:
             from_created_at=from_dt,
             to_created_at=to_dt,
             refund_required=refund_required,
+            unpaid_delivered=unpaid_delivered,
             limit=limit,
             offset=offset,
         )

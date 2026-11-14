@@ -1,0 +1,39 @@
+{{> layout_start}}
+                  <tr>
+                    <td style="padding:0;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F5F1EB;font-size:1px;line-height:1px;">Votre commande #{{order_number}} est livrée : il reste à la régler.</div>
+
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:36px 40px 18px;">
+<div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#C26840;font-weight:600;margin:0 0 10px;">Rappel de paiement</div>
+<h1 class="z-h1" style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:500;color:#1C1917;">Votre commande attend son paiement</h1>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;">Bonjour {{customer_name}}, votre commande <strong>#{{order_number}}</strong> vous a été livrée mais nous n'avons pas encore reçu son paiement. Réglez-la en ligne, par Mobile Money ou par carte, via notre partenaire sécurisé MaishaPay.</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:4px 40px 22px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #EAE4DC;"><tr><td colspan="2" style="padding:12px 18px;background:#FAF7F3;border-bottom:1px solid #EAE4DC;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#78716C;font-weight:600;">Paiement</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Commande</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">#{{order_number}}</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Montant</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">{{amount}} {{currency}}</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Lien valable jusqu'au</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">{{expires_on}}</td></tr></table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:6px 40px 22px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#C26840" style="background:#C26840;"><a href="{{payment_link}}" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Payer ma commande</a></td></tr></table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;"><span style="font-size:13px;color:#78716C;">Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br><a href="{{payment_link}}" style="color:#A55330;word-break:break-all;">{{payment_link}}</a></span></p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 22px;">
+<div style="padding:14px 16px;background:#FDF7F3;border:1px solid #F0DDD1;font-size:13px;line-height:1.6;color:#A55330;">Vous avez déjà payé ? Ignorez ce message : la confirmation peut prendre quelques minutes.</div>
+                    </td>
+                  </tr>
+{{> layout_end}}

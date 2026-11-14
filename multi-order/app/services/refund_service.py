@@ -56,12 +56,10 @@ def claim_deadline(order: Order) -> datetime | None:
 
 
 def payment_mode(order: Order) -> str:
-    """online : payé via MaishaPay (argent détenu par la plateforme) ;
-    cash : payé en espèces au livreur (encaissé par la boutique)."""
-    if order.payment_timing == "PAY_NOW":
-        return "online"
-    method = (order.payment_method or {}).get("method") if isinstance(order.payment_method, dict) else None
-    return "online" if method in ("mobile_money", "card") else "cash"
+    """Toujours « online » : tout paiement passe par MaishaPay (Mobile Money ou
+    carte), y compris « à la livraison » via le lien. Il n'y a pas d'espèces.
+    La colonne reste pour les anciennes demandes."""
+    return "online"
 
 
 def claim_unavailable_reason(order: Order, existing: RefundRequest | None, now: datetime | None = None) -> str | None:
@@ -70,6 +68,8 @@ def claim_unavailable_reason(order: Order, existing: RefundRequest | None, now: 
         return "Une demande existe déjà pour cette commande."
     if order.status != "DELIVERED":
         return "Une réclamation est possible une fois la commande livrée."
+    if order.payment_status != "PAID":
+        return "Une réclamation est possible une fois la commande payée."
     deadline = claim_deadline(order)
     if deadline is None or (now or utc_now()) > deadline:
         return f"Le délai de réclamation ({settings.refund_claim_days} jours après la livraison) est dépassé."
@@ -325,7 +325,6 @@ def refund_email_variables(refund: RefundRequest) -> dict:
         "refund_amount": f"{Decimal(str(amount)):.2f}",
         "refund_note": refund.admin_note or "",
         "refund_reference": refund.refund_reference or "",
-        "is_cash": refund.payment_mode == "cash",
     }
 
 

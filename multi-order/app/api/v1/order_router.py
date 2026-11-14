@@ -107,6 +107,7 @@ async def list_tenant_orders(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
     sort: str = Query(default="newest", pattern="^(newest|oldest)$"),
+    unpaid_delivered: bool = Query(default=False),
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> TenantOrderListResponse:
@@ -116,6 +117,7 @@ async def list_tenant_orders(
         page=page,
         limit=limit,
         sort=sort,
+        unpaid_delivered=unpaid_delivered,
     )
 
 
