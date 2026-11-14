@@ -209,3 +209,38 @@ async def test_cancellation_refund_only_when_paid():
     svc.db.execute = AsyncMock(return_value=MagicMock(scalar_one_or_none=MagicMock(return_value="r1")))
     assert await svc.ensure_cancellation_refund(_order(status="CANCELLED")) is True
     svc.db.commit.assert_awaited()
+
+
+# ── E-mails ──────────────────────────────────────────────────────────────────
+
+def test_refund_email_variables():
+    refund = SimpleNamespace(
+        reason="DAMAGED", message="Cassé", amount_approved=Decimal("20"), order_total=Decimal("50"),
+        admin_note="Un article sur deux", refund_reference=None, payment_mode="cash",
+    )
+    v = rs.refund_email_variables(refund)
+    assert v["reason_label"] == "Produit abîmé" and v["refund_amount"] == "20.00"
+    assert v["is_cash"] is True and v["refund_reference"] == ""
+
+
+@pytest.mark.asyncio
+async def test_customer_and_shop_emailed_on_new_claim(monkeypatch):
+    sent = MagicMock(send_order_email=AsyncMock(), send_tenant_email=AsyncMock())
+    owner = SimpleNamespace(email="jean@atelier.cd", first_name="Jean", last_name=None)
+    fake = MagicMock(notifications=sent, _get_tenant_owner_contact=AsyncMock(return_value=(object(), owner)))
+    monkeypatch.setattr("app.services.order_service.OrderService", lambda db: fake)
+    refund = SimpleNamespace(id="r1", reason="DAMAGED", message="Cassé", amount_approved=None,
+                             order_total=Decimal("50"), admin_note=None, refund_reference=None, payment_mode="online")
+    await rs.notify_refund(MagicMock(), refund, _order(), "received")
+    assert sent.send_order_email.await_args.kwargs["template_key"] == "refund_request_received"
+    assert sent.send_tenant_email.await_args.kwargs["recipient"] == "jean@atelier.cd"
+
+
+@pytest.mark.asyncio
+async def test_email_failure_never_raises(monkeypatch):
+    def boom(db):
+        raise RuntimeError("notification down")
+    monkeypatch.setattr("app.services.order_service.OrderService", boom)
+    refund = SimpleNamespace(id="r1", reason="DAMAGED", message=None, amount_approved=None,
+                             order_total=Decimal("50"), admin_note=None, refund_reference=None, payment_mode="online")
+    await rs.notify_refund(MagicMock(), refund, _order(), "completed")   # ne lève pas

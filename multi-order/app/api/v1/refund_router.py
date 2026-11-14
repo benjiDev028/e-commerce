@@ -24,6 +24,7 @@ from app.services.refund_service import (
     RefundService,
     claim_deadline,
     claim_unavailable_reason,
+    notify_refund,
     to_read,
 )
 
@@ -83,9 +84,10 @@ async def guest_create_refund(
 ) -> RefundEligibility:
     tracked = await OrderService(db).track_guest_order(order_code, email)
     order = await OrderService(db).get_order(UUID(tracked.id))
-    await RefundService(db).create_customer_request(
+    refund = await RefundService(db).create_customer_request(
         order, user_id=None, reason=reason, message=message, photo_files=photos,
     )
+    await notify_refund(db, refund, order, "received")
     return await _eligibility(db, order)
 
 
@@ -149,9 +151,10 @@ async def my_create_refund(
     db: AsyncSession = Depends(get_db),
 ) -> RefundEligibility:
     order = await _customer_order(db, order_id, current_user)
-    await RefundService(db).create_customer_request(
+    refund = await RefundService(db).create_customer_request(
         order, user_id=str(current_user["user_id"]), reason=reason, message=message, photo_files=photos,
     )
+    await notify_refund(db, refund, order, "received")
     return await _eligibility(db, order)
 
 
@@ -223,6 +226,7 @@ async def admin_refund_decision(
         note=body.note, admin_id=str(current_user["user_id"]),
     )
     order = await OrderService(db).get_order(UUID(refund.order_id))
+    await notify_refund(db, refund, order, "approved" if refund.status == "APPROVED" else "rejected")
     return to_read(refund, order, internal=True)
 
 
@@ -238,4 +242,5 @@ async def admin_refund_complete(
         str(refund_id), reference=body.reference, note=body.note, admin_id=str(current_user["user_id"]),
     )
     order = await OrderService(db).get_order(UUID(refund.order_id))
+    await notify_refund(db, refund, order, "completed")
     return to_read(refund, order, internal=True)

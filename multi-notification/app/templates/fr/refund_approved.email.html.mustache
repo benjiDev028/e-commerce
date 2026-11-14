@@ -1,0 +1,34 @@
+{{> layout_start}}
+                  <tr>
+                    <td style="padding:0;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F5F1EB;font-size:1px;line-height:1px;">Votre demande de remboursement est acceptée.</div>
+
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:36px 40px 18px;">
+<div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#C26840;font-weight:600;margin:0 0 10px;">Remboursement accordé</div>
+<h1 class="z-h1" style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:500;color:#1C1917;">Votre demande est acceptée</h1>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;">Bonjour {{first_name}}, votre demande pour la commande <strong>#{{order_number}}</strong> chez <strong>{{tenant_name}}</strong> est acceptée.</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:4px 40px 22px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #EAE4DC;"><tr><td colspan="2" style="padding:12px 18px;background:#FAF7F3;border-bottom:1px solid #EAE4DC;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#78716C;font-weight:600;">Récapitulatif</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Commande</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">#{{order_number}}</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Boutique</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">{{tenant_name}}</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Montant remboursé</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">{{refund_amount}} {{currency}}</td></tr>{{#refund_note}}<tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Message</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">{{refund_note}}</td></tr>{{/refund_note}}</table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 22px;">
+<div style="padding:14px 16px;background:#FDF7F3;border:1px solid #F0DDD1;font-size:13px;line-height:1.6;color:#A55330;">{{#is_cash}}Vous aviez payé en espèces : la boutique vous contacte pour vous rembourser.{{/is_cash}}{{^is_cash}}Le remboursement est envoyé sur le moyen de paiement utilisé (Mobile Money ou carte). Vous recevrez un e-mail dès qu'il est effectué.{{/is_cash}}</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:6px 40px 22px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#C26840" style="background:#C26840;"><a href="{{site_url}}/account/orders" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Voir ma commande</a></td></tr></table>
+                    </td>
+                  </tr>
+{{> layout_end}}

@@ -305,3 +305,51 @@ def to_read(refund: RefundRequest, order: Order | Any, *, internal: bool) -> dic
             "order_status": getattr(order, "status", None),
         }
     return data
+
+
+# ── E-mails (best-effort : un e-mail perdu ne bloque jamais la réclamation) ──
+
+_CUSTOMER_TEMPLATES = {
+    "received": ("refund.request_received", "refund_request_received"),
+    "approved": ("refund.approved", "refund_approved"),
+    "rejected": ("refund.rejected", "refund_rejected"),
+    "completed": ("refund.completed", "refund_completed"),
+}
+
+
+def refund_email_variables(refund: RefundRequest) -> dict:
+    amount = refund.amount_approved if refund.amount_approved is not None else refund.order_total
+    return {
+        "reason_label": REASON_LABELS.get(refund.reason, refund.reason),
+        "refund_message": refund.message or "",
+        "refund_amount": f"{Decimal(str(amount)):.2f}",
+        "refund_note": refund.admin_note or "",
+        "refund_reference": refund.refund_reference or "",
+        "is_cash": refund.payment_mode == "cash",
+    }
+
+
+async def notify_refund(db: AsyncSession, refund: RefundRequest, order: Order, event: str) -> None:
+    """event : received | approved | rejected | completed (client) ;
+    received déclenche aussi l'e-mail à la boutique."""
+    from app.services.order_service import OrderService
+
+    try:
+        service = OrderService(db)
+        event_type, template_key = _CUSTOMER_TEMPLATES[event]
+        variables = refund_email_variables(refund)
+        await service.notifications.send_order_email(
+            order=order, event_type=event_type, template_key=template_key,
+            variables=variables, event_suffix=refund.id,
+        )
+        if event == "received":
+            _contact, owner = await service._get_tenant_owner_contact(order)
+            if owner and owner.email:
+                owner_name = " ".join(p for p in [owner.first_name, owner.last_name] if p) or None
+                await service.notifications.send_tenant_email(
+                    order=order, recipient=str(owner.email), owner_name=owner_name,
+                    event_type="tenant.refund_request", template_key="tenant_refund_request",
+                    event_suffix=refund.id, variables=variables,
+                )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("e-mail réclamation %s non envoyé order_id=%s: %s", event, order.id, exc)

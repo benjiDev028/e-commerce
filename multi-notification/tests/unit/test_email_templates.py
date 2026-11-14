@@ -29,6 +29,9 @@ SAMPLE = {
     "tenant_id": 5, "is_active": True, "is_suspended": False, "is_deleted": False,
     "email": "marie@example.com", "code": "A1B2C3D4", "expires_in_minutes": 15,
     "role": "owner", "is_owner": True, "is_admin": False,
+    "reason_label": "Produit abîmé", "refund_message": "Le sac est arrivé déchiré.",
+    "refund_amount": "135.00", "refund_note": "Remboursement total accordé", "refund_reference": "MP-883421",
+    "is_cash": False,
 }
 
 

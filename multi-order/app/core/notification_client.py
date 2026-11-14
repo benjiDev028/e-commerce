@@ -80,6 +80,31 @@ class NotificationClient:
             }
         )
 
+    async def send_tenant_email(
+        self, *, order: Order, recipient: str, owner_name: str | None,
+        event_type: str, template_key: str, event_suffix: str, variables: dict | None = None,
+    ) -> None:
+        """E-mail au propriétaire de la boutique (ex. nouvelle réclamation)."""
+        if not recipient:
+            return
+        await self._send(
+            {
+                "event_id": f"{event_type}-{order.id}-{event_suffix}",
+                "event_type": event_type,
+                "template_key": template_key,
+                "locale": settings.notification_locale,
+                "channels": ["email"],
+                "recipients": {"email": [recipient]},
+                "variables": _order_variables(order) | {"owner_name": owner_name or "vendeur"} | (variables or {}),
+                "metadata": {
+                    "source": settings.project_name,
+                    "order_id": str(order.id),
+                    "tenant_id": order.tenant_id,
+                    "recipient_type": "tenant_owner",
+                },
+            }
+        )
+
     async def _send(self, payload: dict) -> None:
         if not self.enabled:
             logger.info("notification skipped because notification_enabled=false")
