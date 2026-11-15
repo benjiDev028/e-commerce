@@ -81,6 +81,9 @@ class Settings(BaseSettings):
     # tentative restée « en attente » est tenue pour morte après ce délai (secours).
     PAYMENT_ATTEMPT_MAX_OPEN_MINUTES: int = 30
     PAYMENT_CARD_PAGE_MAX_OPEN_MINUTES: int = 15
+    # Réponse MaishaPay perdue au lancement (délai dépassé) : demande peut-être
+    # jamais créée → libérée plus tôt si elle reste « en attente ».
+    PAYMENT_UNCONFIRMED_ATTEMPT_MINUTES: int = 10
     # Adresses prévenues à chaque double débit (JSON : ["a@x.com","b@x.com"]). Vide = pas d'alerte.
     ADMIN_ALERT_EMAILS: list[str] = []
     # Rattrapage des paiements PAID non comptabilisés : jamais avant cette date

@@ -227,3 +227,100 @@ async def test_no_admin_alert_without_addresses(monkeypatch):
         status=PAID, provider_reference="800", amount=Decimal("34"), currency="USD")})
     await svc._check_duplicate(svc.mobile_money, payment, "pay-p1")
     sent.assert_not_awaited()
+
+
+# ─── Réponse MaishaPay perdue au lancement (référence enregistrée avant l'appel) ─
+
+import httpx  # noqa: E402
+
+from app.services.maishapay_client import MaishaPayHTTPError  # noqa: E402
+
+
+def _failed_mm():
+    return _payment(status=FAILED, metadata_={"txn_attempt": 2, "customer_email": "j@d.cd"})
+
+
+@pytest.mark.asyncio
+async def test_reference_saved_before_calling_maishapay(monkeypatch):
+    payment = _failed_mm()
+    svc = _service(monkeypatch, payment, {"pay-p1": ProviderResult(status=FAILED)})
+
+    async def initiate(**kwargs):
+        # Au moment de l'appel, la référence est déjà en base (commit fait)
+        assert payment.transaction_reference == kwargs["transaction_reference"] == "pay-p1-2"
+        assert payment.status == PENDING
+        svc.db.commit.assert_awaited()
+        return ProviderResult(status=PENDING, provider_reference="mp-9")
+    svc.mobile_money.initiate = AsyncMock(side_effect=initiate)
+
+    out = await svc.retry_payment("p1", PaymentRetryRequest(), None)
+    assert out["status"] == PENDING
+    assert payment.provider_reference == "mp-9"
+    assert "attempt_unconfirmed" not in payment.metadata_
+
+
+@pytest.mark.asyncio
+async def test_lost_mobile_money_response_keeps_attempt_pending(monkeypatch):
+    payment = _failed_mm()
+    svc = _service(monkeypatch, payment, {"pay-p1": ProviderResult(status=FAILED)})
+    svc.mobile_money.initiate = AsyncMock(side_effect=httpx.ReadTimeout("60s"))
+
+    out = await svc.retry_payment("p1", PaymentRetryRequest(), None)
+
+    assert out["status"] == PENDING                      # « validez si vous recevez la demande »
+    assert payment.transaction_reference == "pay-p1-2"   # le callback la retrouvera
+    assert payment.metadata_["attempt_unconfirmed"] is True
+    assert payment.metadata_["previous_references"][-1]["ref"] == "pay-p1"
+
+
+@pytest.mark.asyncio
+async def test_clear_refusal_restores_previous_state_and_burns_reference(monkeypatch):
+    payment = _failed_mm()
+    svc = _service(monkeypatch, payment, {"pay-p1": ProviderResult(status=FAILED)})
+    svc.mobile_money.initiate = AsyncMock(side_effect=MaishaPayHTTPError("Validation error"))
+
+    with pytest.raises(HTTPException) as exc:
+        await svc.retry_payment("p1", PaymentRetryRequest(), None)
+
+    assert exc.value.status_code == 502
+    assert (payment.status, payment.transaction_reference) == (FAILED, "pay-p1")
+    assert payment.metadata_["txn_attempt"] == 3          # pay-p1-2 jamais réutilisée
+    assert "previous_references" not in payment.metadata_
+
+
+@pytest.mark.asyncio
+async def test_lost_card_response_is_not_kept_open(monkeypatch):
+    # La page n'a jamais été montrée au client : impayable, on ne bloque rien.
+    payment = _payment(status=FAILED, payment_method="CARD", phone_number=None, operator=None,
+                       metadata_={"txn_attempt": 2})
+    svc = _service(monkeypatch, payment, {"pay-p1": ProviderResult(status=FAILED)})
+    svc.card.initiate = AsyncMock(side_effect=httpx.ReadTimeout("60s"))
+    with pytest.raises(HTTPException) as exc:
+        await svc.retry_payment("p1", PaymentRetryRequest(), None)
+    assert exc.value.status_code == 502
+    assert (payment.status, payment.transaction_reference) == (FAILED, "pay-p1")
+
+
+@pytest.mark.asyncio
+async def test_callback_during_launch_is_not_overwritten(monkeypatch):
+    payment = _failed_mm()
+    svc = _service(monkeypatch, payment, {"pay-p1": ProviderResult(status=FAILED)})
+    calls = {"n": 0}
+
+    async def lock(p):
+        calls["n"] += 1
+        if calls["n"] == 2:          # verrou après l'appel : le callback a confirmé
+            p.status = PAID
+        return p
+    svc.repository.lock = AsyncMock(side_effect=lock)
+    await svc.retry_payment("p1", PaymentRetryRequest(), None)
+    assert payment.status == PAID
+
+
+@pytest.mark.asyncio
+async def test_unconfirmed_attempt_released_sooner(monkeypatch):
+    late = (NOW - timedelta(minutes=ps.settings.PAYMENT_UNCONFIRMED_ATTEMPT_MINUTES + 1)).isoformat()
+    payment = _payment(metadata_={"last_attempt_at": late, "attempt_unconfirmed": True})
+    svc = _service(monkeypatch, payment, {"pay-p1": ProviderResult(status=PENDING)})
+    assert await svc._open_attempt(payment) is None
+    svc.mobile_money.verify.assert_not_awaited()

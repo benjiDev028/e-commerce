@@ -23,12 +23,14 @@ from app.db.schemas.payment import (
     PaymentListResponse,
 )
 from app.repositories.payment_repository import PaymentRepository
+from app.services.maishapay_client import MaishaPayHTTPError
 from app.services.providers import (
     FAILED,
     PAID,
     PENDING,
     CardCollector,
     MobileMoneyCollector,
+    ProviderResult,
 )
 
 logger = get_logger("payment_service")
@@ -69,6 +71,8 @@ def _remember_reference(payment: Payment, meta: dict) -> None:
         "method": payment.payment_method,
         "phone": payment.phone_number,
         "at": _attempt_started(payment, meta).isoformat(),
+        # Réponse MaishaPay perdue au lancement : demande peut-être jamais créée
+        **({"unconfirmed": True} if meta.get("attempt_unconfirmed") else {}),
     })
     meta["previous_references"] = previous[-10:]
 
@@ -88,9 +92,12 @@ def _attempt_started(payment: Payment, meta: dict) -> datetime:
     return _parse_dt(meta.get("last_attempt_at")) or payment.created_at
 
 
-def _open_window(method: str | None) -> timedelta:
+def _open_window(method: str | None, unconfirmed: bool = False) -> timedelta:
     """Durée au-delà de laquelle une demande restée « en attente » chez MaishaPay
     est tenue pour expirée (secours si MaishaPay ne la passe jamais en échec)."""
+    if unconfirmed:
+        # Réponse perdue au lancement : peut-être jamais créée, attente plus courte
+        return timedelta(minutes=settings.PAYMENT_UNCONFIRMED_ATTEMPT_MINUTES)
     if method == "CARD":
         return timedelta(minutes=settings.PAYMENT_CARD_PAGE_MAX_OPEN_MINUTES)
     return timedelta(minutes=settings.PAYMENT_ATTEMPT_MAX_OPEN_MINUTES)
@@ -358,72 +365,36 @@ class PaymentService:
         """Initie le paiement immédiat. Plus d'appel synchrone 120s (v1) :
         v2/v3 renvoient PENDING et la confirmation arrive par callback."""
         customer = _customer_fields_from_request(data)
-        try:
-            if payment.payment_method == "MOBILE_MONEY" and data.phone_number:
-                result = await self.mobile_money.initiate(
-                    amount=data.amount,
-                    currency=data.currency.upper(),
-                    phone=data.phone_number,
-                    operator=data.operator,
-                    transaction_reference=_make_transaction_reference(payment.id),
-                    description=f"Commande {payment.order_code or payment.order_id[-8:]}",
-                    customer_name=f"{customer['customer_firstname']} {customer['customer_lastname']}".strip(),
-                    customer_email=customer["customer_email"],
-                )
-            elif payment.payment_method == "CARD":
-                # v3 : la saisie de la carte se fait SUR la paymentPage (CyberSource).
-                # On n'envoie jamais du PAN/CVV — seulement l'identité du client.
-                result = await self.card.initiate(
-                    amount=data.amount,
-                    currency=data.currency.upper(),
-                    transaction_reference=_make_transaction_reference(payment.id),
-                    description=f"Commande {payment.order_code or payment.order_id[-8:]}",
-                    card_type=data.card_type or "visa",
-                    **customer,
-                )
-            else:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Téléphone requis pour le paiement Mobile Money immédiat",
-                )
-        except HTTPException:
-            raise
-        except Exception as exc:
-            # Non bloquant : le paiement reste UNPAID, l'utilisateur peut relancer.
-            logger.error("Initiation MaishaPay v2/v3 échouée order_id=%s: %s", payment.order_id, exc)
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=PROVIDER_ERROR_MESSAGE,
-            ) from exc
-
-        async with self.db.begin():
-            payment.transaction_reference = _make_transaction_reference(payment.id)
-            payment.metadata_ = {
-                **(payment.metadata_ or {}),
-                "last_attempt_at": datetime.now(timezone.utc).isoformat(),
-            }
-            payment.provider_reference = result.provider_reference
-            payment.payment_page_url = result.payment_page_url
-            payment.raw_request = {
-                "path": "collect/v2/store/mobileMoney"
-                if payment.payment_method == "MOBILE_MONEY"
-                else "collect/v3/store/card",
-                "amount": str(data.amount),
-                "currency": data.currency.upper(),
-                "method": payment.payment_method,
-                "redacted": True,
-            }
-            payment.raw_response = result.raw_response
-            # Single-writer : on ne persiste jamais PAID directement depuis l'initiation.
-            # `_confirm_payment` (appelé ci-dessous) est l'unique autrice de la
-            # transition → PAID + payment.completed (idem callback v3 lookup).
-            payment.status = PENDING if result.status == PAID else result.status
-            await self.repository.save(payment)
-            await self.repository.add_event(
-                payment.id,
-                f"payment.{result.status.lower()}",
-                {"provider_reference": result.provider_reference},
+        reference = _make_transaction_reference(payment.id)
+        description = f"Commande {payment.order_code or payment.order_id[-8:]}"
+        if payment.payment_method == "MOBILE_MONEY" and data.phone_number:
+            call = lambda: self.mobile_money.initiate(  # noqa: E731
+                amount=data.amount,
+                currency=data.currency.upper(),
+                phone=data.phone_number,
+                operator=data.operator,
+                transaction_reference=reference,
+                description=description,
+                customer_name=f"{customer['customer_firstname']} {customer['customer_lastname']}".strip(),
+                customer_email=customer["customer_email"],
             )
+        elif payment.payment_method == "CARD":
+            # v3 : la saisie de la carte se fait SUR la paymentPage (CyberSource).
+            # On n'envoie jamais du PAN/CVV — seulement l'identité du client.
+            call = lambda: self.card.initiate(  # noqa: E731
+                amount=data.amount,
+                currency=data.currency.upper(),
+                transaction_reference=reference,
+                description=description,
+                card_type=data.card_type or "visa",
+                **customer,
+            )
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Téléphone requis pour le paiement Mobile Money immédiat",
+            )
+        result = await self._launch(payment, dict(payment.metadata_ or {}), reference, 2, call)
 
         # Le paiement reste PENDING tant que le callback n'a pas confirmé (v2/v3).
         # On publie payment.pending (info) — l'auto-confirmation de la commande se
@@ -497,49 +468,27 @@ class PaymentService:
         reference = _make_transaction_reference(payment.id, attempt)
         customer = _customer_fields_from_payment(payment)
         description = f"Commande {payment.order_code or payment.order_id[-8:]}"
-        try:
-            if payment.payment_method == "MOBILE_MONEY":
-                result = await self.mobile_money.initiate(
-                    amount=payment.amount,
-                    currency=payment.currency,
-                    phone=payment.phone_number,
-                    operator=payment.operator,
-                    transaction_reference=reference,
-                    description=description,
-                    customer_name=f"{customer['customer_firstname']} {customer['customer_lastname']}".strip(),
-                    customer_email=customer["customer_email"],
-                )
-            else:
-                result = await self.card.initiate(
-                    amount=payment.amount,
-                    currency=payment.currency,
-                    transaction_reference=reference,
-                    description=description,
-                    card_type=data.card_type or meta.get("card_type") or "visa",
-                    **customer,
-                )
-        except Exception as exc:
-            logger.error("Nouvelle tentative échouée order_id=%s: %s", payment.order_id, exc)
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=PROVIDER_ERROR_MESSAGE,
-            ) from exc
-
-        _remember_reference(payment, meta)
-        meta["txn_attempt"] = attempt + 1
-        meta["last_attempt_at"] = datetime.now(timezone.utc).isoformat()
-        meta.pop("last_reconcile_at", None)
-        payment.transaction_reference = reference
-        payment.provider_reference = result.provider_reference
-        payment.payment_page_url = result.payment_page_url
-        payment.raw_response = result.raw_response
-        payment.metadata_ = meta
-        # Single-writer : `_confirm_payment` est l'unique autrice de PAID.
-        payment.status = PENDING if result.status == PAID else result.status
-        await self.repository.save(payment)
-        await self.repository.add_event(payment.id, "payment.retry", {"attempt": attempt})
-        await self.db.commit()
-
+        if payment.payment_method == "MOBILE_MONEY":
+            call = lambda: self.mobile_money.initiate(  # noqa: E731
+                amount=payment.amount,
+                currency=payment.currency,
+                phone=payment.phone_number,
+                operator=payment.operator,
+                transaction_reference=reference,
+                description=description,
+                customer_name=f"{customer['customer_firstname']} {customer['customer_lastname']}".strip(),
+                customer_email=customer["customer_email"],
+            )
+        else:
+            call = lambda: self.card.initiate(  # noqa: E731
+                amount=payment.amount,
+                currency=payment.currency,
+                transaction_reference=reference,
+                description=description,
+                card_type=data.card_type or meta.get("card_type") or "visa",
+                **customer,
+            )
+        result = await self._launch(payment, meta, reference, attempt + 1, call)
         if result.status == PAID:
             await self._confirm_payment(payment, result.provider_reference)
         return {"status": payment.status, "payment_page_url": payment.payment_page_url}
@@ -673,7 +622,9 @@ class PaymentService:
         meta = payment.metadata_ or {}
         open_until = None
         if payment.status == PENDING:
-            open_until = _attempt_started(payment, meta) + _open_window(payment.payment_method)
+            open_until = _attempt_started(payment, meta) + _open_window(
+                payment.payment_method, bool(meta.get("attempt_unconfirmed")),
+            )
         return {
             "order_ref": payment.order_code or str(payment.order_id)[-8:].upper(),
             "order_id": payment.order_id,
@@ -759,90 +710,123 @@ class PaymentService:
 
         attempt = int(meta.get("txn_attempt", 1))
         reference = _make_transaction_reference(payment.id, attempt)
-
         customer = _customer_fields_from_payment(payment)
-        try:
-            result = await self.mobile_money.initiate(
-                amount=payment.amount,
-                currency=payment.currency,
-                phone=payment.phone_number or "",
-                operator=payment.operator,
-                transaction_reference=reference,
-                description=f"Commande {payment.order_code or payment.order_id[-8:]}",
-                customer_name=f"{customer['customer_firstname']} {customer['customer_lastname']}".strip(),
-                customer_email=customer["customer_email"],
-            )
-        except Exception as exc:
-            logger.error("v2 livraison échouée order_id=%s: %s", payment.order_id, exc)
-            raise HTTPException(
-                status_code=502,
-                detail=PROVIDER_ERROR_MESSAGE,
-            ) from exc
-
-        if reference != payment.transaction_reference:
-            _remember_reference(payment, meta)
-        meta["txn_attempt"] = attempt + 1
-        meta["last_attempt_at"] = datetime.now(timezone.utc).isoformat()
-        # Pas de « db.begin() » ici : la lecture du paiement a déjà ouvert la
-        # transaction (« A transaction is already begun » → erreur 500 au clic).
-        payment.transaction_reference = reference
-        payment.provider_reference = result.provider_reference
-        payment.raw_response = result.raw_response
-        payment.raw_request = {
-            "path": "collect/v2/store/mobileMoney",
-            "amount": str(payment.amount),
-            "currency": payment.currency,
-            "redacted": True,
-        }
-        payment.metadata_ = meta
-        # Single-writer : `_confirm_payment` est l'unique autrice de PAID.
-        payment.status = PENDING if result.status == PAID else result.status
-        await self.repository.save(payment)
-        await self.repository.add_event(
-            payment.id, f"payment.{result.status.lower()}", {"attempt": attempt},
+        call = lambda: self.mobile_money.initiate(  # noqa: E731
+            amount=payment.amount,
+            currency=payment.currency,
+            phone=payment.phone_number or "",
+            operator=payment.operator,
+            transaction_reference=reference,
+            description=f"Commande {payment.order_code or payment.order_id[-8:]}",
+            customer_name=f"{customer['customer_firstname']} {customer['customer_lastname']}".strip(),
+            customer_email=customer["customer_email"],
         )
-        await self.db.commit()
-
+        result = await self._launch(payment, meta, reference, attempt + 1, call)
         if result.status == PAID:
             await self._confirm_payment(payment, result.provider_reference)
             return {"status": PAID}
-        return {"status": result.status, "payment_method": "MOBILE_MONEY"}
+        return {"status": PENDING, "payment_method": "MOBILE_MONEY"}
 
     async def _initiate_delivery_card(self, payment: Payment, meta: dict) -> dict:
         """Lien à la livraison, carte : page MaishaPay v3 créée au moment de payer."""
         attempt = int(meta.get("txn_attempt", 1))
         reference = _make_transaction_reference(payment.id, attempt)
-        try:
-            result = await self.card.initiate(
-                amount=payment.amount,
-                currency=payment.currency,
-                transaction_reference=reference,
-                description=f"Commande {payment.order_code or payment.order_id[-8:]}",
-                card_type=meta.get("card_type") or "visa",
-                **_customer_fields_from_payment(payment),
-            )
-        except Exception as exc:
-            logger.error("v3 (carte livraison) échouée order_id=%s: %s", payment.order_id, exc)
-            raise HTTPException(
-                status_code=502,
-                detail="Le paiement par carte est momentanément indisponible. Réessayez ou payez par Mobile Money.",
-            ) from exc
-
-        if reference != payment.transaction_reference:
-            _remember_reference(payment, meta)
-        meta["txn_attempt"] = attempt + 1
-        meta["last_attempt_at"] = datetime.now(timezone.utc).isoformat()
         meta.pop("payment_page_failed", None)
-        payment.transaction_reference = reference
-        payment.provider_reference = result.provider_reference
-        payment.payment_page_url = result.payment_page_url
-        payment.raw_response = result.raw_response
-        payment.metadata_ = meta
-        payment.status = PENDING if result.status == PAID else result.status
-        await self.repository.save(payment)
-        await self.repository.add_event(payment.id, "payment.card_page_created", {"attempt": attempt})
-        await self.db.commit()
+        call = lambda: self.card.initiate(  # noqa: E731
+            amount=payment.amount,
+            currency=payment.currency,
+            transaction_reference=reference,
+            description=f"Commande {payment.order_code or payment.order_id[-8:]}",
+            card_type=meta.get("card_type") or "visa",
+            **_customer_fields_from_payment(payment),
+        )
+        result = await self._launch(
+            payment, meta, reference, attempt + 1, call,
+            error_message="Le paiement par carte est momentanément indisponible. Réessayez ou payez par Mobile Money.",
+        )
         return {"status": payment.status, "payment_method": "CARD", "payment_page_url": result.payment_page_url}
+
+    async def _launch(
+        self, payment: Payment, meta: dict, reference: str, next_attempt: int, call,
+        error_message: str = PROVIDER_ERROR_MESSAGE,
+    ) -> ProviderResult:
+        """Lance une demande MaishaPay en enregistrant SA RÉFÉRENCE AVANT l'appel.
+
+        Sans ça, une réponse perdue (délai dépassé, 5xx) alors que MaishaPay a bien
+        envoyé la demande laissait une référence inconnue : le client validait son
+        PIN, le callback était « introuvable » et la commande s'annulait, payée.
+        - refus net (MaishaPayHTTPError : refus, paramètres, MaishaPay injoignable)
+          → la demande n'existe pas : état d'avant remis, référence grillée ;
+        - réponse perdue, Mobile Money → la demande a peut-être été envoyée : reste
+          PENDING sous cette référence (callback et vérification la retrouvent) ;
+        - réponse perdue, carte → la page n'a jamais été montrée, donc impayable :
+          état d'avant remis.
+        `meta` : copie des metadata à enregistrer (préparée par l'appelant)."""
+        before = (
+            payment.status, payment.transaction_reference, payment.provider_reference,
+            payment.payment_page_url, dict(payment.metadata_ or {}),
+        )
+        if payment.transaction_reference and reference != payment.transaction_reference:
+            _remember_reference(payment, meta)
+        meta["txn_attempt"] = next_attempt
+        meta["last_attempt_at"] = datetime.now(timezone.utc).isoformat()
+        meta["attempt_unconfirmed"] = True
+        meta.pop("last_reconcile_at", None)
+        payment.transaction_reference = reference
+        payment.provider_reference = None
+        payment.payment_page_url = None
+        payment.metadata_ = meta
+        payment.status = PENDING
+        await self.repository.save(payment)
+        await self.repository.add_event(payment.id, "payment.attempt_started", {"ref": reference})
+        await self.db.commit()   # référence durable avant l'appel (libère aussi le verrou)
+
+        try:
+            result = await call()
+        except Exception as exc:  # noqa: BLE001
+            lost = not isinstance(exc, MaishaPayHTTPError)
+            if lost and payment.payment_method != "CARD":
+                logger.error(
+                    "Réponse MaishaPay perdue order_id=%s ref=%s: %r — demande gardée en attente",
+                    payment.order_id, reference, exc,
+                )
+                return ProviderResult(status=PENDING)
+            logger.error("Demande MaishaPay non créée order_id=%s ref=%s: %s", payment.order_id, reference, exc)
+            payment = await self.repository.lock(payment)
+            if payment.transaction_reference == reference and payment.status == PENDING:
+                old_status, old_ref, old_provider_ref, old_page, old_meta = before
+                old_meta["txn_attempt"] = next_attempt   # référence grillée : jamais réutilisée
+                payment.status, payment.transaction_reference = old_status, old_ref
+                payment.provider_reference, payment.payment_page_url = old_provider_ref, old_page
+                payment.metadata_ = old_meta
+                await self.repository.save(payment)
+                await self.repository.add_event(
+                    payment.id, "payment.attempt_rejected", {"ref": reference, "reason": str(exc)[:200]},
+                )
+            await self.db.commit()
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=error_message) from exc
+
+        # Un callback a pu passer pendant l'appel : on relit sous verrou.
+        payment = await self.repository.lock(payment)
+        if payment.transaction_reference == reference:
+            meta = dict(payment.metadata_ or {})
+            meta.pop("attempt_unconfirmed", None)
+            payment.metadata_ = meta
+            payment.provider_reference = result.provider_reference or payment.provider_reference
+            payment.payment_page_url = result.payment_page_url
+            payment.raw_response = result.raw_response
+            payment.raw_request = {
+                "method": payment.payment_method, "amount": str(payment.amount),
+                "currency": payment.currency, "redacted": True,
+            }
+            # Single-writer : `_confirm_payment` est l'unique autrice de PAID.
+            await self.repository.save(payment)
+            await self.repository.add_event(
+                payment.id, f"payment.{result.status.lower()}",
+                {"ref": reference, "provider_reference": result.provider_reference},
+            )
+        await self.db.commit()
+        return result
 
     # ─── Callbacks (v2 POST / v3 GET) ─────────────────────────────────────────
 
@@ -1024,6 +1008,7 @@ class PaymentService:
                 "ref": payment.transaction_reference, "current": True,
                 "method": payment.payment_method, "phone": payment.phone_number,
                 "at": _attempt_started(payment, meta),
+                "unconfirmed": bool(meta.get("attempt_unconfirmed")),
             })
         for previous in reversed(meta.get("previous_references") or []):
             at = _parse_dt(previous.get("at"))
@@ -1032,11 +1017,12 @@ class PaymentService:
                     "ref": previous["ref"], "current": False,
                     "method": previous.get("method") or payment.payment_method,
                     "phone": previous.get("phone"), "at": at,
+                    "unconfirmed": bool(previous.get("unconfirmed")),
                 })
 
         open_attempt = None
         for c in candidates:
-            until = c["at"] + _open_window(c["method"])
+            until = c["at"] + _open_window(c["method"], c["unconfirmed"])
             if now >= until:
                 continue
             provider = self.card if c["method"] == "CARD" else self.mobile_money

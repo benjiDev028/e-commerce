@@ -998,10 +998,10 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
           <XCircle size={28} strokeWidth={1.5} className="text-red-500" />
         </div>
         <h2 className="text-lg font-light text-stone-900 tracking-wide mb-2">
-          Paiement refusé
+          Paiement non abouti
         </h2>
         <p className="text-xs text-stone-500 mb-1">
-          Votre commande a été créée mais le paiement n'a pas abouti.
+          Votre commande a été créée mais le paiement n'a pas été confirmé.
         </p>
         {orderId && (
           <div className="flex flex-wrap justify-center gap-1.5 mb-4">
@@ -1015,7 +1015,8 @@ function SuccessStep({ orderId, orderCodes = {}, payment, paymentStatus, isGuest
         <div className="mx-auto max-w-xs bg-red-50 border border-red-100 px-4 py-3 mb-6 text-left">
           <p className="text-[11px] text-red-800 font-medium mb-1.5">Que faire ?</p>
           <ul className="text-[10px] text-red-700 space-y-1 list-disc list-inside leading-relaxed">
-            <li>Vérifiez votre numéro et le solde de votre compte, puis réessayez</li>
+            <li>Une demande est quand même arrivée sur votre téléphone ? Validez-la : la commande sera confirmée automatiquement</li>
+            <li>Sinon, vérifiez votre numéro et le solde de votre compte, puis réessayez</li>
             <li>Sans paiement, la commande est annulée automatiquement au bout d'une heure</li>
             <li>Contactez le support si le problème persiste</li>
           </ul>
