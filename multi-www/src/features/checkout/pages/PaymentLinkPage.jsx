@@ -144,6 +144,14 @@ export default function PaymentLinkPage() {
                 <button type="button" onClick={() => setChoosing(true)} className="block mx-auto mt-5 text-xs text-stone-500 underline hover:text-stone-900">
                   Payer autrement
                 </button>
+                {/* Une seule demande à la fois : MaishaPay n'annule pas la précédente. */}
+                <p className="text-[11px] text-stone-400 mt-3 leading-relaxed">
+                  {`Pour changer de numéro ou de moyen, ${data.payment_method === "CARD"
+                    ? "abandonnez d'abord la page de paiement"
+                    : "refusez d'abord la demande sur votre téléphone"}${data.open_until
+                    ? ` (ou attendez ${new Date(data.open_until).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })})`
+                    : ""}, pour ne pas être débité deux fois.`}
+                </p>
               </div>
             )}
 

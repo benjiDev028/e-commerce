@@ -31,7 +31,7 @@ SAMPLE = {
     "role": "owner", "is_owner": True, "is_admin": False,
     "reason_label": "Produit abîmé", "refund_message": "Le sac est arrivé déchiré.",
     "refund_amount": "135.00", "refund_note": "Remboursement total accordé", "refund_reference": "MP-883421",
-    "is_cash": False, "expires_on": "21/11/2026",
+    "is_cash": False, "expires_on": "21/11/2026", "method": "Mobile Money",
 }
 
 

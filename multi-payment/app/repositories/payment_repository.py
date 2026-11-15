@@ -23,6 +23,19 @@ class PaymentRepository:
         )
         return result.scalar_one_or_none()
 
+    async def lock(self, payment: Payment) -> Payment:
+        """Verrouille la ligne du paiement (SELECT … FOR UPDATE) jusqu'au prochain
+        commit/rollback et relit son état : deux requêtes simultanées sur le même
+        paiement (double clic, deux onglets, callback + poll) passent l'une après
+        l'autre et la seconde voit ce qu'a fait la première."""
+        result = await self.db.execute(
+            select(Payment)
+            .where(Payment.id == payment.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return result.scalar_one()
+
     async def get_by_order_id(self, order_id: str) -> Payment | None:
         result = await self.db.execute(
             select(Payment).where(Payment.order_id == order_id)

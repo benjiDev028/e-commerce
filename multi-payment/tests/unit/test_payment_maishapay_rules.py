@@ -1,4 +1,5 @@
 """Règles de la doc MaishaPay et historique des références de paiement."""
+from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -50,16 +51,21 @@ def test_american_express_supported():
 # ─── Historique des références (nouvelle tentative) ──────────────────────────
 
 def test_previous_reference_remembered():
-    payment = SimpleNamespace(transaction_reference="pay-1", provider_reference="777")
-    meta = {}
+    payment = SimpleNamespace(transaction_reference="pay-1", provider_reference="777",
+                              payment_method="MOBILE_MONEY", phone_number="+243810000001",
+                              created_at=datetime(2026, 11, 14, 10, 0, tzinfo=timezone.utc))
+    meta = {"last_attempt_at": "2026-11-14T10:05:00+00:00"}
     ps._remember_reference(payment, meta)
-    assert meta["previous_references"] == [{"ref": "pay-1", "provider_ref": "777"}]
+    assert meta["previous_references"] == [{
+        "ref": "pay-1", "provider_ref": "777", "method": "MOBILE_MONEY",
+        "phone": "+243810000001", "at": "2026-11-14T10:05:00+00:00",
+    }]
 
 
 def _service(payment, our_ref, lookup):
     svc = ps.PaymentService.__new__(ps.PaymentService)
     svc.db = MagicMock(commit=AsyncMock())
-    svc.repository = MagicMock(find_by_any_reference=AsyncMock(return_value=(payment, our_ref)))
+    svc.repository = MagicMock(find_by_any_reference=AsyncMock(return_value=(payment, our_ref)), lock=AsyncMock(side_effect=lambda p: p))
     svc.mobile_money = MagicMock(verify=AsyncMock(side_effect=lambda ref: lookup[ref]))
     svc.card = svc.mobile_money
     svc._confirm_payment = AsyncMock()

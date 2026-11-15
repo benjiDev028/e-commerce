@@ -5,7 +5,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import HTTPException, status
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -62,8 +62,58 @@ def _remember_reference(payment: Payment, meta: dict) -> None:
     if not payment.transaction_reference:
         return
     previous = list(meta.get("previous_references") or [])
-    previous.append({"ref": payment.transaction_reference, "provider_ref": payment.provider_reference})
+    previous.append({
+        "ref": payment.transaction_reference,
+        "provider_ref": payment.provider_reference,
+        # Pour savoir si cette demande peut encore être payée (voir _open_attempt)
+        "method": payment.payment_method,
+        "phone": payment.phone_number,
+        "at": _attempt_started(payment, meta).isoformat(),
+    })
     meta["previous_references"] = previous[-10:]
+
+
+def _parse_dt(value) -> datetime | None:
+    if isinstance(value, datetime):
+        return value
+    try:
+        return datetime.fromisoformat(value) if value else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _attempt_started(payment: Payment, meta: dict) -> datetime:
+    """Début de la tentative en cours."""
+    # Pas updated_at : il bouge à chaque écriture et garderait la tentative « fraîche ».
+    return _parse_dt(meta.get("last_attempt_at")) or payment.created_at
+
+
+def _open_window(method: str | None) -> timedelta:
+    """Durée au-delà de laquelle une demande restée « en attente » chez MaishaPay
+    est tenue pour expirée (secours si MaishaPay ne la passe jamais en échec)."""
+    if method == "CARD":
+        return timedelta(minutes=settings.PAYMENT_CARD_PAGE_MAX_OPEN_MINUTES)
+    return timedelta(minutes=settings.PAYMENT_ATTEMPT_MAX_OPEN_MINUTES)
+
+
+def _attempt_conflict(open_attempt: dict) -> HTTPException:
+    """Refus d'une nouvelle demande tant qu'une autre peut encore être payée."""
+    minutes = max(1, int((open_attempt["until"] - datetime.now(timezone.utc)).total_seconds() // 60) + 1)
+    if open_attempt["method"] == "CARD":
+        where = "Une page de paiement par carte est encore ouverte pour cette commande."
+        what = "Terminez le paiement sur cette page"
+    else:
+        phone = open_attempt.get("phone") or ""
+        end = f" (numéro se terminant par {phone[-3:]})" if len(phone) >= 3 else ""
+        where = f"Une demande Mobile Money est encore active{end}."
+        what = "Validez-la ou refusez-la sur le téléphone"
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail=(
+            f"{where} {what}, pour ne pas être débité deux fois. "
+            f"Sans réponse, une nouvelle demande sera possible dans {minutes} min au plus tard."
+        ),
+    )
 
 
 def _split_full_name(full_name: str | None) -> tuple[str, str]:
@@ -235,6 +285,13 @@ class PaymentService:
             created = await self.repository.create(payment)
             await self.repository.add_event(created.id, "payment.created")
             await self.db.commit()
+        except IntegrityError as exc:
+            # Double clic : la requête jumelle a créé le paiement (order_id unique).
+            await self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Un paiement existe déjà pour cette commande",
+            ) from exc
         except SQLAlchemyError as exc:
             await self.db.rollback()
             logger.error("Erreur DB création paiement order_id=%s: %s", data.order_id, exc)
@@ -341,6 +398,10 @@ class PaymentService:
 
         async with self.db.begin():
             payment.transaction_reference = _make_transaction_reference(payment.id)
+            payment.metadata_ = {
+                **(payment.metadata_ or {}),
+                "last_attempt_at": datetime.now(timezone.utc).isoformat(),
+            }
             payment.provider_reference = result.provider_reference
             payment.payment_page_url = result.payment_page_url
             payment.raw_request = {
@@ -397,22 +458,20 @@ class PaymentService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Paiement à la livraison : utilisez le lien reçu par email",
             )
+        # Verrou jusqu'au commit : un double clic attend la fin du premier.
+        payment = await self.repository.lock(payment)
         if payment.status == PAID:
             return {"status": PAID, "payment_page_url": None}
 
+        open_attempt = await self._open_attempt(payment)
+        if open_attempt and open_attempt["status"] == PAID:
+            return {"status": PAID, "payment_page_url": None}
+        if open_attempt:
+            if open_attempt["current"] and open_attempt["method"] == "CARD" and payment.payment_page_url:
+                # Deux onglets / retour arrière : la même page, payable une seule fois.
+                return {"status": PENDING, "payment_page_url": payment.payment_page_url}
+            raise _attempt_conflict(open_attempt)
         meta = dict(payment.metadata_ or {})
-        if payment.status == PENDING:
-            await self._maybe_reconcile(payment, force=True)
-            if payment.status == PAID:
-                return {"status": PAID, "payment_page_url": None}
-            last = meta.get("last_attempt_at") or payment.created_at.isoformat()
-            if payment.status == PENDING and datetime.now(timezone.utc) - datetime.fromisoformat(last) < timedelta(
-                minutes=settings.PAYMENT_RETRY_COOLDOWN_MINUTES
-            ):
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Un paiement est en cours de validation. Réessayez dans quelques minutes.",
-                )
 
         # La commande doit être encore payable (ni annulée, ni expirée).
         snapshot = await fetch_order_payment_snapshot(payment.order_id)
@@ -520,6 +579,10 @@ class PaymentService:
                 payment.provider_reference = result.provider_reference
                 payment.payment_page_url = result.payment_page_url
                 payment.raw_response = result.raw_response
+                payment.metadata_ = {
+                    **(payment.metadata_ or {}),
+                    "last_attempt_at": datetime.now(timezone.utc).isoformat(),
+                }
             except Exception as exc:
                 # La commande reste créée ; le lien interne affichera une erreur.
                 logger.error(
@@ -608,6 +671,9 @@ class PaymentService:
         await self._maybe_reconcile(payment)
 
         meta = payment.metadata_ or {}
+        open_until = None
+        if payment.status == PENDING:
+            open_until = _attempt_started(payment, meta) + _open_window(payment.payment_method)
         return {
             "order_ref": payment.order_code or str(payment.order_id)[-8:].upper(),
             "order_id": payment.order_id,
@@ -622,6 +688,8 @@ class PaymentService:
             "operator": payment.operator,
             "status": payment.status,                       # UNPAID | PENDING | PAID...
             "expires_at": payment.payment_link_expires_at,
+            # Une autre demande (autre numéro, autre moyen) est possible au plus tard à cette heure.
+            "open_until": open_until,
             # Carte : lien MaishaPay réutilisable à ouvrir dans le navigateur.
             "payment_page_url": payment.payment_page_url,
             # Carte : échec de génération du paymentPage (à signaler à l'utilisateur).
@@ -638,6 +706,8 @@ class PaymentService:
         Chaque nouvelle tentative a sa propre transaction_reference (metadata_).
         """
         payment = await self._load_link_payment(token)
+        # Verrou jusqu'au commit : un double clic attend la fin du premier.
+        payment = await self.repository.lock(payment)
         if payment.status == PAID:
             return {"status": PAID}
 
@@ -650,21 +720,21 @@ class PaymentService:
         phone = (choice.phone_number if choice else None) or payment.phone_number
         operator = (choice.operator if choice else None) or payment.operator
 
-        if payment.status == PENDING and method == "MOBILE_MONEY" == payment.payment_method:
-            # Push déjà envoyé : le client l'a peut-être validé entre-temps.
-            await self._maybe_reconcile(payment, force=True)
-            if payment.status == PAID:
-                return {"status": PAID}
-            if payment.status == PENDING:
-                last = (payment.metadata_ or {}).get("last_attempt_at") or payment.updated_at or payment.created_at
-                if isinstance(last, str):
-                    last = datetime.fromisoformat(last)
-                same_wallet = phone == payment.phone_number and operator == payment.operator
-                recent = datetime.now(timezone.utc) - last < timedelta(minutes=settings.PAYMENT_RETRY_COOLDOWN_MINUTES)
-                if same_wallet and recent:
-                    # Même numéro, push récent → on ré-affiche l'écran « validez sur votre téléphone ».
-                    return {"status": PENDING, "payment_method": method}
-                # Autre numéro/opérateur, ou push trop ancien (USSD expiré) → nouveau push.
+        # Une seule demande payable à la fois, tous moyens confondus.
+        open_attempt = await self._open_attempt(payment)
+        if open_attempt and open_attempt["status"] == PAID:
+            return {"status": PAID}
+        if open_attempt:
+            same = open_attempt["current"] and method == open_attempt["method"]
+            if same and method == "MOBILE_MONEY" and phone == payment.phone_number \
+                    and operator == payment.operator:
+                # Même numéro : on ré-affiche « validez sur votre téléphone ».
+                return {"status": PENDING, "payment_method": method}
+            if same and method == "CARD" and payment.payment_page_url:
+                # La même page de paiement, payable une seule fois.
+                return {"status": PENDING, "payment_method": method,
+                        "payment_page_url": payment.payment_page_url}
+            raise _attempt_conflict(open_attempt)
         check_payment_rules(
             method=method, currency=payment.currency, amount=payment.amount,
             phone=phone, operator=operator if method == "MOBILE_MONEY" else None,
@@ -761,6 +831,7 @@ class PaymentService:
         if reference != payment.transaction_reference:
             _remember_reference(payment, meta)
         meta["txn_attempt"] = attempt + 1
+        meta["last_attempt_at"] = datetime.now(timezone.utc).isoformat()
         meta.pop("payment_page_failed", None)
         payment.transaction_reference = reference
         payment.provider_reference = result.provider_reference
@@ -803,6 +874,9 @@ class PaymentService:
         if not payment:
             logger.warning("Callback v2 référence=%s introuvable", reference)
             return
+        # Verrou : callback en double, ou callback + poll en même temps → une seule
+        # confirmation (et un seul e-mail).
+        payment = await self.repository.lock(payment)
 
         payment.raw_response = payload if isinstance(payload, dict) else payment.raw_response
 
@@ -866,6 +940,7 @@ class PaymentService:
         if not payment:
             logger.warning("Callback v3 GET transactionRefId=%s introuvable", tx_ref_id)
             return None
+        payment = await self.repository.lock(payment)
 
         payment.raw_response = {"callback": params}
 
@@ -924,6 +999,65 @@ class PaymentService:
             verified.status = PENDING
         return verified
 
+    async def _open_attempt(self, payment: Payment) -> dict | None:
+        """À appeler sous verrou, avant toute nouvelle demande MaishaPay.
+
+        MaishaPay n'annule pas une ancienne demande : on interroge chaque tentative
+        récente (Transaction Lookup).
+        - l'une a abouti → paiement confirmé, renvoie {"status": PAID} ;
+        - l'une est encore en attente → {"status": PENDING, "current", "method",
+          "phone", "until"} : pas de nouvelle demande ;
+        - toutes échouées / expirées → None : nouvelle demande possible.
+        Une tentative n'est libérée que si MaishaPay la dit échouée, ou passé
+        _open_window (secours si elle reste « en attente » pour toujours).
+        Ne commit pas, sauf confirmation."""
+        now = datetime.now(timezone.utc)
+        meta = payment.metadata_ or {}
+        candidates = []
+        # Tentative en cours : une demande a réellement été créée chez MaishaPay
+        # (PENDING, ou page carte créée à la commande pour un paiement à la livraison).
+        if payment.transaction_reference and (
+            payment.status == PENDING
+            or (payment.status == "UNPAID" and (payment.provider_reference or payment.payment_page_url))
+        ):
+            candidates.append({
+                "ref": payment.transaction_reference, "current": True,
+                "method": payment.payment_method, "phone": payment.phone_number,
+                "at": _attempt_started(payment, meta),
+            })
+        for previous in reversed(meta.get("previous_references") or []):
+            at = _parse_dt(previous.get("at"))
+            if at and previous.get("ref"):
+                candidates.append({
+                    "ref": previous["ref"], "current": False,
+                    "method": previous.get("method") or payment.payment_method,
+                    "phone": previous.get("phone"), "at": at,
+                })
+
+        open_attempt = None
+        for c in candidates:
+            until = c["at"] + _open_window(c["method"])
+            if now >= until:
+                continue
+            provider = self.card if c["method"] == "CARD" else self.mobile_money
+            try:
+                verified = await self._verify(provider, c["ref"], payment)
+            except Exception as exc:  # noqa: BLE001 — statut inconnu = peut-être encore payable
+                logger.warning("Lookup tentative %s impossible: %s", c["ref"], exc)
+                verified = None
+            if verified is not None and verified.status == PAID:
+                await self._confirm_payment(
+                    payment, verified.provider_reference or payment.provider_reference,
+                    reference=c["ref"],
+                )
+                return {"status": PAID}
+            if (verified is None or verified.status == PENDING) and open_attempt is None:
+                open_attempt = {
+                    "status": PENDING, "current": c["current"], "method": c["method"],
+                    "phone": c["phone"], "until": until,
+                }
+        return open_attempt
+
     async def _check_duplicate(self, provider, payment: Payment, reference: str) -> bool:
         """Paiement déjà PAID : la tentative `reference` (autre que celle payée)
         a-t-elle AUSSI été encaissée ? Si oui → double débit enregistré dans
@@ -953,7 +1087,32 @@ class PaymentService:
             "DOUBLE DÉBIT order_id=%s payée par %s, encaissée aussi par %s — remboursement requis",
             payment.order_id, paid_ref, reference,
         )
+        await self._send_duplicate_email(payment, duplicates[-1])
         return True
+
+    async def _send_duplicate_email(self, payment: Payment, duplicate: dict) -> None:
+        """Prévient le client qu'il a été débité deux fois et sera remboursé."""
+        meta = payment.metadata_ or {}
+        email = meta.get("customer_email")
+        if not email:
+            return
+        try:
+            await publish_notification_request({
+                "event_type": "payment.duplicate_charge",
+                "template_key": "payment_duplicate",
+                "locale": "fr",
+                "channels": ["email"],
+                "recipients": {"email": [email]},
+                "variables": {
+                    "customer_name": meta.get("customer_name") or "Client",
+                    "order_number": payment.order_code or str(payment.order_id)[-8:].upper(),
+                    "amount": duplicate["amount"],
+                    "currency": duplicate["currency"],
+                    "method": "carte bancaire" if payment.payment_method == "CARD" else "Mobile Money",
+                },
+            })
+        except Exception as exc:  # noqa: BLE001 — l'admin voit le cas dans Finances
+            logger.warning("E-mail double débit non envoyé order_id=%s: %s", payment.order_id, exc)
 
     def other_references(self, payment: Payment) -> list[str]:
         """Toutes nos références de ce paiement sauf celle qui l'a payé."""
@@ -988,7 +1147,7 @@ class PaymentService:
                 pass
 
         provider = self.card if payment.payment_method == "CARD" else self.mobile_money
-        verified_ref = payment.transaction_reference
+        verified_ref = started_ref = payment.transaction_reference
         try:
             verified = await self._verify(provider, payment.transaction_reference, payment)
             if verified.status != PAID:
@@ -1005,11 +1164,14 @@ class PaymentService:
             )
             return
 
-        # _verify a pu signaler un montant incohérent : on ne l'écrase pas.
-        if "amount_mismatch" in (payment.metadata_ or {}):
-            meta["amount_mismatch"] = payment.metadata_["amount_mismatch"]
+        # Verrou puis relecture : une relance ou un callback a pu passer pendant le
+        # lookup. On repart des données à jour (sinon on effacerait leur metadata_).
+        payment = await self.repository.lock(payment)
+        meta = dict(payment.metadata_ or {})
         # On mémorise la date même sans changement pour ne pas re-lookuper à chaque poll.
         meta["last_reconcile_at"] = datetime.now(timezone.utc).isoformat()
+        if verified.status != PAID and payment.transaction_reference != started_ref:
+            verified.status = PENDING   # nouvelle tentative lancée entre-temps : rien à trancher
 
         if verified.status == PAID and payment.status in ("PENDING", "UNPAID"):
             await self._confirm_payment(

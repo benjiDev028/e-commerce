@@ -76,8 +76,11 @@ class Settings(BaseSettings):
     MAISHAPAY_FEE_PCT: float = 3.0
     # Fréquence du règlement (déblocage des fonds, paiements en espèces)
     SETTLEMENT_INTERVAL_SECONDS: int = 180
-    # Délai avant de pouvoir relancer une tentative encore « en cours » (anti double débit)
-    PAYMENT_RETRY_COOLDOWN_MINUTES: int = 5
+    # Anti double débit : MaishaPay n'annule pas une ancienne demande. Une nouvelle
+    # tentative n'est lancée que si MaishaPay dit les précédentes échouées ; une
+    # tentative restée « en attente » est tenue pour morte après ce délai (secours).
+    PAYMENT_ATTEMPT_MAX_OPEN_MINUTES: int = 30
+    PAYMENT_CARD_PAGE_MAX_OPEN_MINUTES: int = 15
     # Rattrapage des paiements PAID non comptabilisés : jamais avant cette date
     # (exclut les paiements sandbox de juillet 2026, volontairement non comptés).
     FINANCE_HEAL_SINCE: str = "2026-10-04T00:00:00+00:00"

@@ -78,7 +78,7 @@ def _link_payment(**over):
 def _link_service(payment):
     svc = ps.PaymentService.__new__(ps.PaymentService)
     svc.db = MagicMock(commit=AsyncMock())
-    svc.repository = MagicMock(get_by_payment_link_token=AsyncMock(return_value=payment),
+    svc.repository = MagicMock(get_by_payment_link_token=AsyncMock(return_value=payment), lock=AsyncMock(side_effect=lambda p: p),
                                save=AsyncMock(), add_event=AsyncMock())
     svc.card = MagicMock(initiate=AsyncMock(return_value=ProviderResult(
         status=PENDING, provider_reference="mp-1", payment_page_url="https://pay/1")))

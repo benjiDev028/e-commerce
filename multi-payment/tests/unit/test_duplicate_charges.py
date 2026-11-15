@@ -25,7 +25,7 @@ def _paid_payment(**meta):
 def _service(payment, our_ref, lookup):
     svc = ps.PaymentService.__new__(ps.PaymentService)
     svc.db = MagicMock(commit=AsyncMock(), rollback=AsyncMock())
-    svc.repository = MagicMock(find_by_any_reference=AsyncMock(return_value=(payment, our_ref)),
+    svc.repository = MagicMock(find_by_any_reference=AsyncMock(return_value=(payment, our_ref)), lock=AsyncMock(side_effect=lambda p: p),
                                add_event=AsyncMock())
     verify = AsyncMock(side_effect=lambda ref: lookup[ref])
     svc.mobile_money = MagicMock(verify=verify)
