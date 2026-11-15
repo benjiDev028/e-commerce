@@ -10,6 +10,7 @@ import LoginLayout from "../layouts/LoginLayout";
 
 import HomePage from "../pages/HomePage";
 import SearchPage from "../pages/SearchPage";
+import NewArrivalsPage from "../pages/NewArrivalsPage";
 import CategoryPage from "../pages/CategoryPage";
 import AllCategoriesPage from "../pages/AllCategoriesPage";
 import ShopsPage from "../features/shops/pages/ShopsPage";
@@ -245,6 +246,7 @@ export const router = createBrowserRouter([
         )),
       },
       { path: "/search", element: <SearchPage /> },
+      { path: "/nouveautes", element: <NewArrivalsPage /> },
       { path: "/shops", element: <ShopsPage /> },
       { path: "/categories", element: <AllCategoriesPage /> },
       { path: "/categories/:slug", element: <CategoryPage /> },

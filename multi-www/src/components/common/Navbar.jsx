@@ -180,7 +180,7 @@ export function Navbar({ variant = "default", className }) {
 
   // ── Liens nav centraux ───────────────────────────────────────────────────────
   const navLinks = [
-    { label: "Nouveautés",  to: ROUTES.SHOPS },
+    { label: "Nouveautés",  to: ROUTES.NEW_ARRIVALS },
     { label: "Boutiques",   to: ROUTES.SHOPS },
   ];
 
@@ -526,7 +526,7 @@ export function Navbar({ variant = "default", className }) {
         {/* Liens et catégories */}
         <nav className="flex-1 overflow-y-auto px-5 py-4">
           <Link
-            to={ROUTES.SHOPS}
+            to={ROUTES.NEW_ARRIVALS}
             className="block py-3 text-xs tracking-[0.15em] uppercase text-stone-700 border-b border-stone-100"
           >
             Nouveautés
