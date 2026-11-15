@@ -156,3 +156,51 @@ async def refunds_for_settlement(
             for r in decided
         ],
     )
+
+
+class TenantClosureCheck(BaseModel):
+    """Ce qui empêche de fermer une boutique côté commandes."""
+    orders_in_progress: int        # en attente, confirmées ou expédiées
+    recently_delivered: int        # livrées depuis moins de REFUND_CLAIM_DAYS (réclamation possible)
+    open_refunds: int              # réclamations en attente ou accordées non terminées
+
+
+@router.get("/tenants/{tenant_id}/closure-check", response_model=TenantClosureCheck)
+async def tenant_closure_check(
+    tenant_id: int,
+    _: None = Depends(require_internal_key),
+    db: AsyncSession = Depends(get_db),
+) -> TenantClosureCheck:
+    """Appelé par tenant-service avant de fermer une boutique."""
+    from datetime import timedelta, timezone
+
+    from sqlalchemy import func
+    from sqlalchemy.orm import selectinload
+
+    from app.db.models.refund_request import RefundRequest
+
+    in_progress = (await db.execute(
+        select(func.count()).select_from(Order).where(
+            Order.tenant_id == tenant_id,
+            Order.status.in_((OrderStatus.PENDING.value, OrderStatus.CONFIRMED.value, OrderStatus.SHIPPED.value)),
+        )
+    )).scalar_one()
+
+    since = datetime.now(timezone.utc) - timedelta(days=settings.refund_claim_days)
+    delivered = (await db.execute(
+        select(Order).options(selectinload(Order.events)).where(
+            Order.tenant_id == tenant_id,
+            Order.status == OrderStatus.DELIVERED.value,
+            Order.updated_at >= since,
+        )
+    )).scalars().all()
+    recent = sum(1 for o in delivered if (_delivered_at(o) or o.updated_at) >= since)
+
+    refunds = (await db.execute(
+        select(func.count()).select_from(RefundRequest).where(
+            RefundRequest.tenant_id == tenant_id,
+            RefundRequest.status.in_(("PENDING", "APPROVED")),
+        )
+    )).scalar_one()
+
+    return TenantClosureCheck(orders_in_progress=in_progress, recently_delivered=recent, open_refunds=refunds)

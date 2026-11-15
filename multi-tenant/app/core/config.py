@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     NOTIFICATION_LOCALE: str = "fr"
     NOTIFICATION_API_KEY: str = ""
     USER_URL: str = "http://multi_user:9000/v1"
+    # Vérifications avant de fermer une boutique (argent dû, commandes en cours)
+    ORDER_URL: str = "http://order_api:9004"
+    PAYMENT_URL: str = "http://payment_api:9006"
     USER_SERVICE_JWT_ISSUER: str = "identity-service"
     USER_SERVICE_JWT_AUDIENCE: str = "identity-service-users"
 

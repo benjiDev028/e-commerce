@@ -3,6 +3,7 @@ import secrets
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -30,3 +31,25 @@ async def order_payment_status(order_id: UUID, db: AsyncSession = Depends(get_db
     meta = payment.metadata_ or {}
     last = meta.get("last_attempt_at") or (payment.updated_at or payment.created_at).isoformat()
     return {"status": payment.status, "last_activity_at": last}
+
+
+@router.get("/tenants/{tenant_id}/closure-check", dependencies=[Depends(require_internal_key)])
+async def tenant_closure_check(tenant_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+    """Argent encore dû à une boutique : appelé par tenant-service avant de la fermer."""
+    from app.db.models.payout_request import PayoutRequest
+    from app.db.models.tenant_balance import TenantBalance
+
+    balance = (await db.execute(
+        select(TenantBalance).where(TenantBalance.tenant_id == tenant_id)
+    )).scalar_one_or_none()
+    payouts = (await db.execute(
+        select(func.count()).select_from(PayoutRequest).where(
+            PayoutRequest.tenant_id == tenant_id, PayoutRequest.status == "pending",
+        )
+    )).scalar_one()
+    return {
+        "available_amount": str(balance.available_amount if balance else 0),
+        "pending_amount": str(balance.pending_amount if balance else 0),
+        "currency": (balance.currency if balance else "USD"),
+        "pending_payouts": payouts,
+    }

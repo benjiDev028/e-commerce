@@ -46,6 +46,16 @@ async def get_tenant(
     return await service.get_tenant_by_id(tenant_id)
 
 
+@router.get("/{user_id}/closure-check")
+async def closure_check(
+    user_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.admin)),
+):
+    """Raisons qui empêchent de fermer la boutique (liste vide = fermeture possible)."""
+    return await AdminService(db).get_closure_check(user_id)
+
+
 @router.patch("/{user_id}/status", response_model=TenantRead)
 async def update_tenant_status(
     user_id: UUID,

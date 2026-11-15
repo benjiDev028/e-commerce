@@ -60,6 +60,10 @@ export const adminTenantApi = {
     tenantClient
       .patch(`/v1/admin/tenants/${userId}/status`, { status })
       .then((r) => r.data),
+
+  // Raisons qui empêchent de fermer la boutique ({ can_close, blockers })
+  closureCheck: (userId) =>
+    tenantClient.get(`/v1/admin/tenants/${userId}/closure-check`).then((r) => r.data),
 };
 
 // ─── Categories ───────────────────────────────────────────────────────────────

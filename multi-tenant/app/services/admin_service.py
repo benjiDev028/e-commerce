@@ -17,6 +17,7 @@ from app.enums.application_status import ApplicationStatus
 from app.db.models.tenant import Tenant
 from app.core.notification_client import NotificationClient
 from app.core.user_client import UserClient
+from app.core import closure_client
 from app.core.storage.private import delete_document, resolve_document
 from app.repositories.admin_repository import AdminRepository
 from app.repositories.shop_application_repository import ShopApplicationRepository
@@ -63,6 +64,14 @@ class AdminService:
             )
         return TenantRead.model_validate(tenant)
 
+    async def get_closure_check(self, user_id: UUID) -> dict:
+        """Ce qui empêche de fermer la boutique (affiché avant de confirmer)."""
+        tenant = await self.repo.get_tenant_by_user_id(user_id)
+        if not tenant:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Boutique introuvable.")
+        blockers = await closure_client.closure_blockers(tenant.id)
+        return {"can_close": not blockers, "blockers": blockers}
+
     async def update_tenant_status_by_admin(self, user_id: UUID, tenant_data: TenantUpdateStatus) -> TenantRead:
         logger.info(f"Update tenant status user_id={user_id} status={tenant_data.status}")
 
@@ -74,6 +83,15 @@ class AdminService:
                 detail="Boutique introuvable."
             )
         previous_status = tenant.status.value if hasattr(tenant.status, "value") else str(tenant.status)
+        # Fermeture : refusée tant que de l'argent est dû ou qu'une commande est en cours
+        # (le vendeur n'aurait plus accès à sa boutique pour être payé ou servir ses clients).
+        if tenant_data.status == AccountStatus.deleted and previous_status != AccountStatus.deleted.value:
+            blockers = await closure_client.closure_blockers(tenant.id)
+            if blockers:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Fermeture impossible : " + " ; ".join(blockers) + ".",
+                )
         tenant.status = tenant_data.status
 
         updated = await self.repo.update(tenant)

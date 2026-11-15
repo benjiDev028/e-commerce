@@ -14,11 +14,13 @@ import { cn } from "../../../utils/cn";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import { TableSkeleton } from "../../../components/ui/Skeleton";
 import Modal from "../../../components/ui/Modal";
+import { apiErrorMessage } from "../../../utils/apiErrors";
+import { useShopClosureCheck, ShopClosureBlockers } from "../components/ShopClosureCheck";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const STATUS_LABEL = {
-  active: "Active", pending: "En attente", suspended: "Suspendue", deleted: "Supprimée",
+  active: "Active", pending: "En attente", suspended: "Suspendue", deleted: "Fermée",
 };
 
 function fmtDate(iso) {
@@ -86,7 +88,7 @@ function ActionMenu({ tenant, onAction }) {
             <>
               <div className="border-t border-stone-100 my-1" />
               <button role="menuitem" onClick={() => act("delete")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
-                <Trash2 size={12} strokeWidth={1.5} /> Supprimer
+                <Trash2 size={12} strokeWidth={1.5} /> Fermer
               </button>
             </>
           )}
@@ -102,16 +104,20 @@ function ConfirmModal({ action, tenant, onConfirm, onCancel, isPending }) {
   const cfg = {
     reject:  { title: "Rejeter la boutique",    body: `Rejeter "${tenant?.name}" ? Elle sera suspendue.`,                btn: "Rejeter",    cls: "bg-red-600 hover:bg-red-700" },
     suspend: { title: "Suspendre la boutique",  body: `Suspendre "${tenant?.name}" ? Les ventes seront bloquées.`,      btn: "Suspendre",  cls: "bg-amber-600 hover:bg-amber-700" },
-    delete:  { title: "Supprimer la boutique",  body: `Supprimer définitivement "${tenant?.name}" ? Action irréversible.`, btn: "Supprimer",  cls: "bg-red-600 hover:bg-red-700" },
+    delete:  { title: "Fermer la boutique",     body: `Fermer "${tenant?.name}" ? Ses produits ne seront plus visibles. Les commandes, paiements et l'historique sont conservés.`, btn: "Fermer",  cls: "bg-red-600 hover:bg-red-700" },
   };
+  const isClosing = action === "delete";
+  const check = useShopClosureCheck(tenant?.user_id, isClosing);
+  const blocked = isClosing && (check.isLoading || check.isError || !check.data?.can_close);
   const c = cfg[action]; if (!c) return null;
   return (
     <Modal title={c.title} onClose={onCancel} size="sm">
       <div className="p-6">
         <h3 className="text-sm font-semibold text-stone-900">{c.title}</h3>
         <p className="text-xs text-stone-500 mt-2 leading-relaxed">{c.body}</p>
+        {isClosing && <ShopClosureBlockers check={check} />}
         <div className="flex items-center gap-3 mt-5">
-          <button onClick={onConfirm} disabled={isPending} className={cn("text-white text-xs px-4 py-2 transition-colors disabled:opacity-50", c.cls)}>
+          <button onClick={onConfirm} disabled={isPending || blocked} className={cn("text-white text-xs px-4 py-2 transition-colors disabled:opacity-50", c.cls)}>
             {isPending ? "En cours…" : c.btn}
           </button>
           <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">Annuler</button>
@@ -161,13 +167,13 @@ export default function AdminTenantsPage() {
   const statusMutation = useMutation({
     mutationFn: ({ userId, status }) => adminTenantApi.updateStatus(userId, status),
     onSuccess: (_, vars) => {
-      const labels = { active: "activée", suspended: "suspendue", deleted: "supprimée" };
+      const labels = { active: "activée", suspended: "suspendue", deleted: "fermée" };
       toast.success(`Boutique ${labels[vars.status] ?? "mise à jour"}`);
       qc.invalidateQueries({ queryKey: ["admin-tenants"] });
       qc.invalidateQueries({ queryKey: ["admin-tenant-stats"] });
       setModal(null);
     },
-    onError: () => { toast.error("Échec de la mise à jour"); setModal(null); },
+    onError: (err) => { toast.error(apiErrorMessage(err, "Échec de la mise à jour")); setModal(null); },
   });
 
   const handleAction = (tenant, action) => {
