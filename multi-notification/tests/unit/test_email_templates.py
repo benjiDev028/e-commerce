@@ -31,7 +31,7 @@ SAMPLE = {
     "role": "owner", "is_owner": True, "is_admin": False,
     "reason_label": "Produit abîmé", "refund_message": "Le sac est arrivé déchiré.",
     "refund_amount": "135.00", "refund_note": "Remboursement total accordé", "refund_reference": "MP-883421",
-    "is_cash": False, "expires_on": "21/11/2026", "method": "Mobile Money",
+    "is_cash": False, "expires_on": "21/11/2026", "method": "Mobile Money", "customer_contact": "+243810000111", "provider_ref": "MP-800", "admin_link": "https://zariha.cd/admin/finances",
 }
 
 

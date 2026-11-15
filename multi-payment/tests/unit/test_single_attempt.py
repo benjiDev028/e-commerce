@@ -199,3 +199,31 @@ async def test_duplicate_charge_emails_customer(monkeypatch):
     assert msg["template_key"] == "payment_duplicate"
     assert msg["recipients"] == {"email": ["j@d.cd"]}
     assert msg["variables"]["amount"] == "34" and msg["variables"]["method"] == "Mobile Money"
+
+
+@pytest.mark.asyncio
+async def test_duplicate_charge_alerts_admins(monkeypatch):
+    sent = AsyncMock()
+    monkeypatch.setattr(ps, "publish_notification_request", sent)
+    monkeypatch.setattr(ps.settings, "ADMIN_ALERT_EMAILS", ["admin@zariha.com"])
+    payment = _payment(status=PAID, metadata_={"paid_reference": "pay-p1-2"})   # client sans e-mail
+    svc = _service(monkeypatch, payment, {"pay-p1": ProviderResult(
+        status=PAID, provider_reference="800", amount=Decimal("34"), currency="USD")})
+    await svc._check_duplicate(svc.mobile_money, payment, "pay-p1")
+    msg = sent.await_args.args[0]
+    assert msg["template_key"] == "admin_duplicate_charge"
+    assert msg["recipients"] == {"email": ["admin@zariha.com"]}
+    assert msg["variables"]["customer_contact"] == "+243810000111"
+    assert msg["variables"]["admin_link"].endswith("/admin/finances")
+
+
+@pytest.mark.asyncio
+async def test_no_admin_alert_without_addresses(monkeypatch):
+    sent = AsyncMock()
+    monkeypatch.setattr(ps, "publish_notification_request", sent)
+    monkeypatch.setattr(ps.settings, "ADMIN_ALERT_EMAILS", [])
+    payment = _payment(status=PAID, metadata_={"paid_reference": "pay-p1-2"})
+    svc = _service(monkeypatch, payment, {"pay-p1": ProviderResult(
+        status=PAID, provider_reference="800", amount=Decimal("34"), currency="USD")})
+    await svc._check_duplicate(svc.mobile_money, payment, "pay-p1")
+    sent.assert_not_awaited()

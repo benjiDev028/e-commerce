@@ -81,6 +81,8 @@ class Settings(BaseSettings):
     # tentative restée « en attente » est tenue pour morte après ce délai (secours).
     PAYMENT_ATTEMPT_MAX_OPEN_MINUTES: int = 30
     PAYMENT_CARD_PAGE_MAX_OPEN_MINUTES: int = 15
+    # Adresses prévenues à chaque double débit (JSON : ["a@x.com","b@x.com"]). Vide = pas d'alerte.
+    ADMIN_ALERT_EMAILS: list[str] = []
     # Rattrapage des paiements PAID non comptabilisés : jamais avant cette date
     # (exclut les paiements sandbox de juillet 2026, volontairement non comptés).
     FINANCE_HEAL_SINCE: str = "2026-10-04T00:00:00+00:00"

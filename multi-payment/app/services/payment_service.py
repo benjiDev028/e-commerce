@@ -1088,7 +1088,34 @@ class PaymentService:
             payment.order_id, paid_ref, reference,
         )
         await self._send_duplicate_email(payment, duplicates[-1])
+        await self._alert_admins_duplicate(payment, duplicates[-1])
         return True
+
+    async def _alert_admins_duplicate(self, payment: Payment, duplicate: dict) -> None:
+        """Alerte e-mail aux admins : un client attend son remboursement."""
+        if not settings.ADMIN_ALERT_EMAILS:
+            return
+        meta = payment.metadata_ or {}
+        try:
+            await publish_notification_request({
+                "event_type": "payment.duplicate_charge_admin",
+                "template_key": "admin_duplicate_charge",
+                "locale": "fr",
+                "channels": ["email"],
+                "recipients": {"email": list(settings.ADMIN_ALERT_EMAILS)},
+                "variables": {
+                    "order_number": payment.order_code or str(payment.order_id)[-8:].upper(),
+                    "amount": duplicate["amount"],
+                    "currency": duplicate["currency"],
+                    "method": "Carte bancaire" if payment.payment_method == "CARD" else "Mobile Money",
+                    "customer_name": meta.get("customer_name") or "Client",
+                    "customer_contact": payment.phone_number or meta.get("customer_email") or "—",
+                    "provider_ref": duplicate.get("provider_ref") or duplicate["ref"],
+                    "admin_link": f"{settings.FRONTEND_URL}/admin/finances",
+                },
+            })
+        except Exception as exc:  # noqa: BLE001 — le cas reste visible dans Finances
+            logger.warning("Alerte admin double débit non envoyée order_id=%s: %s", payment.order_id, exc)
 
     async def _send_duplicate_email(self, payment: Payment, duplicate: dict) -> None:
         """Prévient le client qu'il a été débité deux fois et sera remboursé."""

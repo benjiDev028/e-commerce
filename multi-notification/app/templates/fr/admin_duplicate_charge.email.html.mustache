@@ -1,0 +1,23 @@
+{{> layout_start}}
+                  <tr>
+                    <td class="z-pad" style="padding:36px 40px 18px;">
+<div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#B91C1C;font-weight:600;margin:0 0 10px;">Action requise</div>
+<h1 class="z-h1" style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:500;color:#1C1917;">Client débité deux fois</h1>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:4px 40px 22px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #EAE4DC;"><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Commande</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">#{{order_number}}</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">À rembourser</td><td align="right" style="padding:10px 18px;font-size:14px;color:#B91C1C;font-weight:600;border-bottom:1px solid #F3EFE9;">{{amount}} {{currency}}</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Moyen</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">{{method}}</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">Client</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">{{customer_name}} · {{customer_contact}}</td></tr><tr><td style="padding:10px 18px;font-size:14px;color:#78716C;">Référence MaishaPay</td><td align="right" style="padding:10px 18px;font-size:13px;color:#1C1917;font-family:monospace;">{{provider_ref}}</td></tr></table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;">Renvoyez le montant depuis l'espace marchand MaishaPay, puis cliquez sur « Marquer remboursé » dans le bloc « Payés deux fois » avec la référence du remboursement. Le client a été prévenu.</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:6px 40px 22px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#1C1917" style="background:#1C1917;"><a href="{{admin_link}}" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Ouvrir Finances</a></td></tr></table>
+                    </td>
+                  </tr>
+{{> layout_end}}
