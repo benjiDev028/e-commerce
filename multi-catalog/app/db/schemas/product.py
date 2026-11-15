@@ -253,6 +253,8 @@ class ProductListResponse(BaseModel):
     total: int
     page: int
     limit: int
+    # Recherche : aucun résultat exact, ce sont des articles proches (faute de frappe)
+    approximate: bool = False
 
 
 class TenantProductCount(BaseModel):

@@ -38,7 +38,7 @@ async def list_products(
     min_price: Optional[Decimal] = Query(None, gt=0),
     max_price: Optional[Decimal] = Query(None, gt=0),
     currency: Optional[Currency] = Query(None),
-    sort: str = Query("newest", pattern="^(price_asc|price_desc|newest|popular)$"),
+    sort: str = Query("newest", pattern="^(price_asc|price_desc|newest|popular|relevance)$"),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),

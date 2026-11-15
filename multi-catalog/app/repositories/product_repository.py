@@ -18,6 +18,17 @@ from app.core.logging import get_logger
 
 logger = get_logger("product_repository")
 
+# Recherche : seuil de ressemblance (pg_trgm) pour proposer des articles proches
+# quand rien ne correspond exactement (faute de frappe : « ifone » → « iphone »).
+FUZZY_THRESHOLD = 0.3
+_SEARCH_MAX_WORDS = 6
+
+
+def _search_words(q: str) -> list[str]:
+    """Mots de la recherche, sans les jokers SQL (% _) ni la ponctuation."""
+    cleaned = "".join(ch if ch.isalnum() else " " for ch in q.lower())
+    return [w for w in cleaned.split() if w][:_SEARCH_MAX_WORDS]
+
 _SORT_MAP = {
     "price_asc": asc(Product.price),
     "price_desc": desc(Product.price),
@@ -656,11 +667,24 @@ class ProductRepository:
             conditions.append(Product.tenant_id == tenant_id)
         if category_id is not None:
             conditions.append(Product.category_id.in_(_subtree_ids(Category.id == category_id)))
-        if q:
-            pattern = f"%{q}%"
-            conditions.append(
-                or_(Product.title.ilike(pattern), Product.description.ilike(pattern))
+        # Recherche : 1) tous les mots présents (accents et majuscules ignorés) dans le
+        # titre, la description ou la catégorie ; 2) sinon, articles proches (fautes de frappe).
+        words = _search_words(q) if q else []
+        relevance = None
+        approximate = False
+        if q and not words:
+            return [], 0, False
+        if words:
+            category_name = (
+                select(Category.name).where(Category.id == Product.category_id).correlate(Product).scalar_subquery()
             )
+            haystack = func.f_unaccent(func.lower(
+                func.concat_ws(" ", Product.title, Product.description, category_name)
+            ))
+            title_cat = func.f_unaccent(func.lower(func.concat_ws(" ", Product.title, category_name)))
+            needle = func.f_unaccent(" ".join(words))
+            relevance = func.word_similarity(needle, title_cat)
+            search_cond = and_(*[haystack.like(func.concat("%", func.f_unaccent(w), "%")) for w in words])
         if min_price is not None:
             conditions.append(Product.price >= min_price)
         if max_price is not None:
@@ -669,14 +693,25 @@ class ProductRepository:
             conditions.append(Product.currency == currency)
 
         try:
-            count_stmt = (
-                select(func.count())
-                .select_from(Product)
-                .where(*conditions)
-            )
-            total: int = (await self.db.execute(count_stmt)).scalar_one()
+            async def _count(conds) -> int:
+                return (await self.db.execute(
+                    select(func.count()).select_from(Product).where(*conds)
+                )).scalar_one()
 
-            order_col = _SORT_MAP.get(sort, desc(Product.created_at))
+            if words:
+                total: int = await _count([*conditions, search_cond])
+                if total == 0:
+                    search_cond = relevance >= FUZZY_THRESHOLD
+                    total = await _count([*conditions, search_cond])
+                    approximate = total > 0
+                conditions.append(search_cond)
+            else:
+                total = await _count(conditions)
+
+            if relevance is not None and (sort == "relevance" or approximate):
+                order_col = desc(relevance)
+            else:
+                order_col = _SORT_MAP.get(sort, desc(Product.created_at))
 
             min_variant_price_sq = (
                 select(func.min(ProductVariant.price))
@@ -718,7 +753,7 @@ class ProductRepository:
             )
 
             rows = (await self.db.execute(stmt)).mappings().all()
-            return [dict(r) for r in rows], total
+            return [dict(r) for r in rows], total, approximate
 
         except SQLAlchemyError as e:
             logger.error(f"Erreur get_listing: {e}")

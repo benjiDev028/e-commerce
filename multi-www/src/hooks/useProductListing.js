@@ -11,11 +11,15 @@ export const SORT_OPTIONS = [
   { value: "price_desc", label: "Prix décroissant" },
 ];
 
+// Recherche : la pertinence (articles les plus proches des mots tapés) en premier
+export const SEARCH_SORT_OPTIONS = [{ value: "relevance", label: "Pertinence" }, ...SORT_OPTIONS];
+
 // Listing paginé (« Voir plus ») ; le tri vit dans l'URL (?sort=) : partageable,
 // et conservé au retour arrière.
-export function useProductListing(params, { enabled = true } = {}) {
-  const [sort, setSort] = useSearchParamState("sort", "newest");
-  const safeSort = SORT_OPTIONS.some((o) => o.value === sort) ? sort : "newest";
+export function useProductListing(params, { enabled = true, sortOptions = SORT_OPTIONS } = {}) {
+  const defaultSort = sortOptions[0].value;
+  const [sort, setSort] = useSearchParamState("sort", defaultSort);
+  const safeSort = sortOptions.some((o) => o.value === sort) ? sort : defaultSort;
 
   const query = useInfiniteQuery({
     queryKey: ["product-listing", params, safeSort],
@@ -35,6 +39,8 @@ export function useProductListing(params, { enabled = true } = {}) {
   return {
     products,
     total:        pages[0]?.total ?? 0,
+    // Recherche sans résultat exact : articles proches (faute de frappe)
+    approximate:  !!pages[0]?.approximate,
     isLoading:    query.isLoading,
     hasMore:      !!query.hasNextPage,
     loadMore:     query.fetchNextPage,

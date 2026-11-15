@@ -481,7 +481,7 @@ class ProductService:
         page: int,
         limit: int,
     ) -> ProductListResponse:
-        rows, total = await self.repo.get_listing(
+        rows, total, approximate = await self.repo.get_listing(
             tenant_id=tenant_id,
             category_id=category_id,
             q=q,
@@ -531,7 +531,7 @@ class ProductService:
                 )
             )
 
-        return ProductListResponse(data=data, total=total, page=page, limit=limit)
+        return ProductListResponse(data=data, total=total, page=page, limit=limit, approximate=approximate)
 
     # ------------------------------------------------------------------
     # GET /products/tenant-ids

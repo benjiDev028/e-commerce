@@ -1,7 +1,7 @@
 import { ChevronDown, Loader2 } from "lucide-react";
 import { SORT_OPTIONS } from "../../hooks/useProductListing";
 
-export function SortSelect({ value, onChange }) {
+export function SortSelect({ value, onChange, options = SORT_OPTIONS }) {
   return (
     <label className="relative inline-flex items-center gap-2 text-xs text-stone-500">
       <span className="hidden sm:inline">Trier par</span>
@@ -10,7 +10,7 @@ export function SortSelect({ value, onChange }) {
         onChange={(e) => onChange(e.target.value)}
         className="appearance-none bg-white border border-stone-200 rounded-full pl-4 pr-9 py-2 text-xs font-medium text-stone-900 focus:outline-none focus:border-stone-900 cursor-pointer"
       >
-        {SORT_OPTIONS.map((o) => (
+        {options.map((o) => (
           <option key={o.value} value={o.value}>{o.label}</option>
         ))}
       </select>

@@ -1,6 +1,11 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { Search, ArrowRight, ChevronRight } from "lucide-react";
-import { useProductListing } from "../hooks/useProductListing";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Search, ArrowRight, ChevronRight, Store } from "lucide-react";
+import { useProductListing, SEARCH_SORT_OPTIONS } from "../hooks/useProductListing";
+import { shopApi } from "../lib/api/shop.api";
+import { searchShops } from "../utils/fuzzySearch";
+import { resolveTenantImageUrl } from "../utils/resolveImageUrl";
 import { SortSelect, LoadMoreButton } from "../components/ui/ListingControls";
 import ProductCard from "../components/ui/ProductCard";
 import { ROUTES } from "../constants/routes";
@@ -21,8 +26,17 @@ export default function SearchPage() {
   const [searchParams] = useSearchParams();
   const q = searchParams.get("q")?.trim() ?? "";
 
-  const listing = useProductListing({ q }, { enabled: q.length > 0 });
-  const { products, total, isLoading } = listing;
+  const listing = useProductListing({ q }, { enabled: q.length > 0, sortOptions: SEARCH_SORT_OPTIONS });
+  const { products, total, isLoading, approximate } = listing;
+
+  // Boutiques : liste publique, filtrée ici (accents et fautes de frappe tolérés)
+  const { data: shopsRes } = useQuery({
+    queryKey: ["nav-shops-suggest"],
+    queryFn: shopApi.getAll,
+    enabled: q.length > 0,
+    staleTime: 5 * 60_000,
+  });
+  const shops = useMemo(() => (q ? searchShops(shopsRes?.data, q, 6) : []), [shopsRes, q]);
 
 
   return (
@@ -58,8 +72,9 @@ export default function SearchPage() {
         {!isLoading && q && (
           <p className="text-sm text-stone-400 mt-2">
             {total > 0
-              ? `${total} résultat${total > 1 ? "s" : ""}`
-              : "Aucun résultat"}
+              ? `${total} article${total > 1 ? "s" : ""}${approximate ? " proche" + (total > 1 ? "s" : "") : ""}`
+              : shops.length > 0 ? "Aucun article" : "Aucun résultat"}
+            {shops.length > 0 && ` · ${shops.length} boutique${shops.length > 1 ? "s" : ""}`}
           </p>
         )}
       </div>
@@ -82,7 +97,7 @@ export default function SearchPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-12">
             {Array.from({ length: 8 }).map((_, i) => <ProductSkeleton key={i} />)}
           </div>
-        ) : products.length === 0 ? (
+        ) : products.length === 0 && shops.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-center">
             <Search size={44} strokeWidth={1} className="text-stone-200 mb-6" />
             <p className="text-sm font-medium text-stone-900 mb-2">
@@ -100,9 +115,46 @@ export default function SearchPage() {
           </div>
         ) : (
           <>
+            {shops.length > 0 && (
+              <section className="mb-10 sm:mb-14">
+                <p className="text-[11px] tracking-[0.25em] uppercase text-stone-400 mb-4">Boutiques</p>
+                <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
+                  {shops.map((s) => (
+                    <Link
+                      key={s.id}
+                      to={ROUTES.SHOP(s)}
+                      className="flex items-center gap-3 border border-stone-200 rounded-full pl-2 pr-5 py-2 shrink-0 hover:border-stone-900 transition-colors"
+                    >
+                      <span className="w-9 h-9 rounded-full bg-accent-100 flex items-center justify-center shrink-0 overflow-hidden">
+                        {s.logo_url ? (
+                          <img src={resolveTenantImageUrl(s.logo_url)} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <Store size={14} strokeWidth={1.5} className="text-accent-600" />
+                        )}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-stone-900 truncate max-w-[180px]">{s.name}</span>
+                        <span className="block text-[11px] text-stone-400 truncate max-w-[180px]">
+                          {(s.categories ?? []).slice(0, 2).join(" · ") || "Boutique"}
+                        </span>
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {products.length > 0 && approximate && (
+              <p className="text-sm text-stone-500 mb-6">
+                Aucun article ne correspond exactement à «&nbsp;{q}&nbsp;». Voici les plus proches :
+              </p>
+            )}
+
+            {products.length > 0 && (
             <div className="flex justify-end mb-6 sm:mb-8">
-              <SortSelect value={listing.sort} onChange={listing.setSort} />
+              <SortSelect value={listing.sort} onChange={listing.setSort} options={SEARCH_SORT_OPTIONS} />
             </div>
+            )}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-12">
               {products.map((p, i) => (
                 <ProductCard key={p.id} product={p} index={i} animate={false} />

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { searchShops } from "../../utils/fuzzySearch";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Store, Search, ShoppingBag } from "lucide-react";
@@ -30,7 +31,7 @@ export default function SearchSuggestions({ open, query, inputRef, onPick }) {
   // Produits — même endpoint que SearchPage (param `search`)
   const { data: prodRes, isFetching: productsFetching } = useQuery({
     queryKey: ["search-suggest", debQ],
-    queryFn:  () => productApi.getAll({ q: debQ, limit: 4 }),
+    queryFn:  () => productApi.getAll({ q: debQ, limit: 4, sort: "relevance" }),
     enabled:  active && debQ.length >= 2,
     staleTime: 60_000,
     retry: 1,
@@ -49,12 +50,7 @@ export default function SearchSuggestions({ open, query, inputRef, onPick }) {
   const shops = useMemo(() => {
     const list = shopsRes?.data ?? [];
     if (!debQ) return [];
-    const needle = debQ.toLowerCase();
-    return list
-      .filter((s) =>
-        `${s.name} ${(s.categories ?? []).join(" ")}`.toLowerCase().includes(needle)
-      )
-      .slice(0, 3);
+    return searchShops(list, debQ, 3);
   }, [shopsRes, debQ]);
 
   // Feuille fusionnée pour la navigation clavier (produits puis boutiques)
