@@ -30,6 +30,7 @@ from app.core.logging import logger
 
 # Devise unique des commandes (décision du 2026-11-14)
 CHECKOUT_CURRENCY = "USD"
+UNAVAILABLE_TENANT_NAME = "Boutique indisponible"
 
 
 def split_checkout_items(items: list, tenant_id: int | None) -> tuple[list, list]:
@@ -227,7 +228,18 @@ class CartService:
         product_map = {pid: p for pid, p in zip(unique_pids, fetched)}
 
         for tenant_id, tenant_items in grouped_items.items():
-            tenant = await self.tenant_client.get_public_tenant(tenant_id)
+            # Boutique fermée/suspendue depuis l'ajout : le panier reste lisible,
+            # ses articles passent en rupture (le client peut les retirer).
+            tenant_closed = False
+            try:
+                tenant = await self.tenant_client.get_public_tenant(tenant_id)
+                tenant_name = tenant.name
+            except HTTPException as exc:
+                if exc.status_code != status.HTTP_404_NOT_FOUND:
+                    raise
+                tenant_closed = True
+                tenant_name = UNAVAILABLE_TENANT_NAME
+                logger.info(f"Cart {cart.id}: tenant {tenant_id} unavailable, items shown out of stock")
             response_items: list[CartTenantItemRead] = []
             tenant_subtotal = Decimal("0.00")
 
@@ -236,7 +248,10 @@ class CartService:
                 tenant_subtotal += item_subtotal
                 product = product_map.get(item.product_id)
                 try:
-                    stock = _stock_for_item(product, item) if product is not None else None
+                    if tenant_closed:
+                        stock = 0
+                    else:
+                        stock = _stock_for_item(product, item) if product is not None else None
                 except HTTPException:
                     # Variant deleted/changed since item was added — treat as out of stock
                     stock = 0
@@ -258,8 +273,8 @@ class CartService:
             total += tenant_subtotal
             tenant_groups.append(
                 CartTenantGroupRead(
-                    tenant_id=tenant.id,
-                    tenant_name=tenant.name,
+                    tenant_id=tenant_id,
+                    tenant_name=tenant_name,
                     subtotal=_money_to_float(tenant_subtotal),
                     items=response_items,
                 )
