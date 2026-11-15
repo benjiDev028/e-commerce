@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     MAISHAPAY_SECRET_KEY: str = ""
     MAISHAPAY_BASE_URL: str = "https://marchand.maishapay.online/api"
     MAISHAPAY_GATEWAY_MODE: int = 0  # 0=sandbox, 1=production
+    # Exception explicite (QA) : production avec MaishaPay en mode test autorisée
+    MAISHAPAY_ALLOW_SANDBOX: bool = False
     # Transaction Lookup — doc MaishaPay §3 : POST /transaction/rest/v2/check.
     # Avec ?useRef=1, envoyez transactionId = NOTRE ref (originatingTransactionId).
     # Si le lookup échoue, les callbacks GET carte ne marquent PAS PAID (sécurité).
@@ -131,6 +133,13 @@ class Settings(BaseSettings):
             if self.MAISHAPAY_SECRET_KEY.strip() in _placeholders:
                 raise RuntimeError(
                     "MAISHAPAY_SECRET_KEY must be set to a real key in production"
+                )
+            # Mode test MaishaPay = aucun argent réel encaissé : interdit en
+            # production, sauf exception explicite (environnement QA).
+            if int(self.MAISHAPAY_GATEWAY_MODE) != 1 and not self.MAISHAPAY_ALLOW_SANDBOX:
+                raise RuntimeError(
+                    "MAISHAPAY_GATEWAY_MODE must be 1 (live) in production "
+                    "(set MAISHAPAY_ALLOW_SANDBOX=1 for a QA environment)"
                 )
 
 
