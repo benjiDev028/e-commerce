@@ -30,6 +30,10 @@ export const orderApi = {
   getTenantOrders: (params) =>
     orderClient.get("/orders/tenant", { params }).then((r) => r.data),
 
+  // Compteurs « à traiter » (pastilles du tableau de bord)
+  getTenantAttention: () =>
+    orderClient.get("/orders/tenant/attention").then((r) => r.data),
+
   getMyStats: () =>
     orderClient.get("/orders/tenant/stats").then((r) => r.data),
 

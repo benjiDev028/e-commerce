@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useNavigate, useLocation, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { useNotificationStore } from "../../../store/notificationStore";
 import {
   LayoutDashboard,
   Package,
@@ -20,7 +19,9 @@ import {
   PlayCircle,
 } from "lucide-react";
 import { SidebarBrand } from "../../../components/common/Brand";
-import NotificationDropdown from "../../../components/common/NotificationDropdown";
+import TodoDropdown from "../../../components/common/TodoDropdown";
+import NavBadge from "../../../components/common/NavBadge";
+import { useOwnerAttention } from "../../../hooks/useAttention";
 import { ROUTES } from "../../../constants/routes";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { authApi } from "../../../lib/api/auth.api";
@@ -143,6 +144,8 @@ export default function DashboardLayout() {
     retry: false,
   });
 
+  const attention = useOwnerAttention(tenant?.status === "active" ? tenant.id : null);
+
   // Owner sans boutique (ancien parcours, candidature non approuvée) →
   // la candidature, plutôt qu'un dashboard vide.
   useEffect(() => {
@@ -238,6 +241,7 @@ export default function DashboardLayout() {
             >
               <Icon size={15} strokeWidth={1.5} />
               {label}
+              <NavBadge count={attention.badges[to]} />
             </NavLink>
           ))}
         </nav>
@@ -310,12 +314,7 @@ export default function DashboardLayout() {
           </div>
 
           {/* Bell */}
-          <NotificationDropdown
-            useStore={useNotificationStore}
-            allNotificationsRoute={ROUTES.DASHBOARD_NOTIFICATIONS}
-            title="Notifications boutique"
-            emptyMessage="Aucune notification pour votre boutique"
-          />
+          <TodoDropdown attention={attention} />
         </header>
 
         {/* Status banner */}

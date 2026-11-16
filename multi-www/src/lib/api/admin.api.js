@@ -154,6 +154,10 @@ export const adminOrderApi = {
   getStats: (params) =>
     orderClient.get("/admin/orders/stats", { params }).then((r) => r.data),
 
+  // Compteurs « à traiter » (pastilles et cloche)
+  getAttention: () =>
+    orderClient.get("/admin/orders/attention").then((r) => r.data),
+
   getById: (id) =>
     orderClient.get(`/orders/${id}`).then((r) => r.data),
 

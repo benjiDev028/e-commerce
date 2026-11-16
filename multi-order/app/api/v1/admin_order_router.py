@@ -54,6 +54,18 @@ async def export_admin_orders(
     return export_response(format, export_filename(dataset, from_date, to_date), columns, rows, title)
 
 
+@router.get("/attention")
+async def get_admin_attention(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Compteurs « à traiter » de l'admin (pastilles et cloche)."""
+    from app.services.attention_service import admin_attention
+
+    OrderService(db)._require_roles(current_user.get("role"), {"admin"})
+    return await admin_attention(db)
+
+
 @router.get("/stats", response_model=AdminOrderStatsResponse)
 async def get_admin_order_stats(
     from_date: date | None = Query(default=None, alias="from"),

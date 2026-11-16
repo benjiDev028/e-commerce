@@ -71,6 +71,18 @@ async def get_tenant_order_stats(
     return await OrderService(db).get_tenant_order_stats(actor=current_user)
 
 
+@router.get("/tenant/attention")
+async def get_tenant_attention(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Compteurs « à traiter » de la boutique (pastilles du tableau de bord)."""
+    from app.services.attention_service import tenant_attention
+
+    tenant_id = await OrderService(db)._resolve_owner_tenant_id(current_user)
+    return await tenant_attention(db, tenant_id)
+
+
 @router.get("/tenant/analytics")
 async def tenant_sales_analytics(
     days: int = Query(default=30, ge=7, le=365),
