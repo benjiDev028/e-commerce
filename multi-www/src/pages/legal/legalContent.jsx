@@ -58,7 +58,8 @@ export const LEGAL_PAGES = {
         id: "contact",
         body: (
           <>
-            <p>Clients (commandes, réclamations, données personnelles) : {CONTACT.support}.</p>
+            <p>Clients (commandes, données personnelles) : {CONTACT.support}.</p>
+            <p>Réclamations et remboursements : {CONTACT.refunds}.</p>
             <p>Vendeurs (boutique, versements) : {CONTACT.sellers}.</p>
             <p>Partenaires et presse : {CONTACT.general}.</p>
             <p>Réponse sous 24 h, 7 jours sur 7.</p>

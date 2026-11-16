@@ -353,6 +353,7 @@ async def notify_refund(db: AsyncSession, refund: RefundRequest, order: Order, e
             await service.notifications.send_admin_alert(
                 event_id=f"admin.refund_request-{order.id}-{refund.id}",
                 event_type="admin.refund_request",
+                recipients=settings.refund_alert_emails,
                 variables={
                     "title": f"Nouvelle réclamation : commande #{order.order_code}",
                     "intro": "Un client signale un problème. La boutique a été prévenue ; la décision revient à l'admin.",

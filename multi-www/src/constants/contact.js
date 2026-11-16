@@ -1,7 +1,8 @@
 // Adresses officielles (alias qui arrivent chez la bonne personne de l'équipe)
 export const CONTACT = {
-  support: "support@zariha.com",   // clients : commandes, réclamations
-  sellers: "vendeurs@zariha.com",  // vendeurs : boutique, versements
+  support: "support@zariha.com",   // clients : commandes, questions
+  refunds: "refund@zariha.com",    // réclamations et remboursements
+  sellers: "owner@zariha.com",     // vendeurs : boutique, versements
   general: "contact@zariha.com",   // partenaires, presse
 };
 

@@ -1,7 +1,8 @@
 """Public de chaque e-mail : décide l'adresse de réponse et le contact affiché.
 
-- client  → support@ (questions, commandes, réclamations)
-- vendeur → vendeurs@ (boutique, candidature, versements)
+- client  → support@ (questions, commandes)
+- vendeur → owner@ (boutique, candidature, versements)
+- réclamation / remboursement (client ou vendeur) → refund@
 - admin   → admin@ (alertes internes)
 """
 from app.core.config import settings
@@ -19,7 +20,12 @@ SELLER_TEMPLATES = frozenset({
 })
 
 
+REFUND_TEMPLATES = frozenset({"tenant_refund_request"})
+
+
 def audience(template_key: str) -> str:
+    if template_key.startswith("refund_") or template_key in REFUND_TEMPLATES:
+        return "refund"
     if template_key.startswith("admin_"):
         return "admin"
     if template_key in SELLER_TEMPLATES or template_key.startswith("tenant_"):
@@ -32,6 +38,8 @@ def contact_email(template_key: str) -> str:
     who = audience(template_key)
     if who == "admin":
         return settings.admin_email or settings.support_email
+    if who == "refund":
+        return settings.refund_email or settings.support_email
     if who == "seller":
         return settings.seller_support_email or settings.support_email
     return settings.support_email

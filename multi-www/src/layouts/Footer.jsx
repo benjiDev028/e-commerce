@@ -93,6 +93,7 @@ export default function Footer() {
             <ul className="mt-5 space-y-1.5">
               {[
                 { label: "Clients", email: CONTACT.support },
+                { label: "Remboursements", email: CONTACT.refunds },
                 { label: "Vendeurs", email: CONTACT.sellers },
               ].map(({ label, email }) => (
                 <li key={email} className="text-[11px] text-stone-500">

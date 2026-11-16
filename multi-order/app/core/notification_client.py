@@ -105,9 +105,12 @@ class NotificationClient:
             }
         )
 
-    async def send_admin_alert(self, *, event_id: str, event_type: str, variables: dict) -> None:
-        """Alerte à l'équipe admin (modèle admin_alert : title, intro, rows, action_label, admin_path)."""
-        recipients = list(dict.fromkeys(settings.admin_alert_emails))
+    async def send_admin_alert(
+        self, *, event_id: str, event_type: str, variables: dict, recipients: list[str] | None = None,
+    ) -> None:
+        """Alerte à l'équipe (modèle admin_alert : title, intro, rows, action_label, admin_path).
+        Destinataires : admin@ par défaut, ou la liste donnée (ex. refund@)."""
+        recipients = list(dict.fromkeys(settings.admin_alert_emails if recipients is None else recipients))
         if not recipients:
             return
         await self._send(

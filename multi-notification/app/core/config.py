@@ -32,7 +32,8 @@ class Settings(BaseSettings):
     brand_name: str = "Zariha"
     site_url: str = "http://localhost:3000"
     support_email: str = ""            # clients (support@)
-    seller_support_email: str = ""     # vendeurs (vendeurs@) ; vide = support_email
+    seller_support_email: str = ""     # vendeurs (owner@) ; vide = support_email
+    refund_email: str = ""             # réclamations et remboursements (refund@) ; vide = support_email
     admin_email: str = ""              # alertes internes (admin@) ; vide = support_email
 
     email_provider: str = "log"
