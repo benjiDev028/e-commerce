@@ -115,6 +115,8 @@ async def _expiry_loop() -> None:
     while True:
         try:
             await _expire_candidates_once()
+            from app.core.confirmation_reminder import remind_unconfirmed_once
+            await remind_unconfirmed_once()
         except asyncio.CancelledError:
             logger.info("Worker expiration commandes arrêté")
             raise

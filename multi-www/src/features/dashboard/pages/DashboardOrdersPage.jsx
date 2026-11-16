@@ -191,7 +191,9 @@ export default function DashboardOrdersPage() {
               {isLoading
                 ? Array.from({ length: 4 }).map((_, i) => <RowSkeleton key={i} />)
                 : filtered.map((o) => {
-                    const action = QUICK_ACTION[o.status];
+                    // « Payer maintenant » pas encore payé : rien à faire pour la boutique
+                    const awaitingPayment = o.payment_timing === "PAY_NOW" && o.payment_status !== "PAID";
+                    const action = o.status === "PENDING" && awaitingPayment ? null : QUICK_ACTION[o.status];
                     return (
                       <tr
                         key={o.id}
@@ -219,6 +221,22 @@ export default function DashboardOrdersPage() {
                         <td className="px-5 py-3.5">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <StatusPill status={o.status} />
+                            {o.status === "PENDING" && o.payment_status === "PAID" && (
+                              <span
+                                className="text-[10px] font-medium text-green-800 bg-green-50 border border-green-200 px-1.5 py-0.5"
+                                title="Le client a payé : confirmez la commande, ou annulez-la (le client sera remboursé)."
+                              >
+                                Payée · à confirmer
+                              </span>
+                            )}
+                            {o.status === "PENDING" && awaitingPayment && (
+                              <span
+                                className="text-[10px] font-medium text-stone-500 bg-stone-50 border border-stone-200 px-1.5 py-0.5"
+                                title="Le client n'a pas encore payé. Ne préparez rien pour l'instant."
+                              >
+                                Paiement en attente
+                              </span>
+                            )}
                             {o.status === "DELIVERED" && ["UNPAID", "PENDING"].includes(o.payment_status) && (
                               <span
                                 className="text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5"

@@ -29,6 +29,7 @@ const STATUS = {
 
 const EVENT_LABEL = {
   CREATED:   { label: "Commande passée",     Icon: Clock },
+  PAID:      { label: "Paiement reçu",       Icon: CheckCircle },
   CONFIRMED: { label: "Commande confirmée",  Icon: CheckCircle },
   SHIPPED:   { label: "Colis expédié",       Icon: Truck },
   DELIVERED: { label: "Commande livrée",     Icon: CheckCircle },
@@ -157,7 +158,9 @@ export default function OrderDetailPage() {
   const addr = order.address_snapshot ?? {};
   const events = [...(order.events ?? [])].reverse();
   const isCancelled = order.status === "CANCELLED";
-  const canCancel = order.status === "PENDING";
+  // Déjà payée : l'annulation passe par refund@ (remboursement manuel)
+  const paidAwaitingShop = order.status === "PENDING" && order.payment_status === "PAID";
+  const canCancel = order.status === "PENDING" && !paidAwaitingShop;
   const awaitingPayment =
     order.status === "PENDING" && order.payment_timing === "PAY_NOW" && order.payment_status !== "PAID";
 
@@ -339,6 +342,14 @@ export default function OrderDetailPage() {
       )}
 
       <RefundSection orderId={order.id} orderStatus={order.status} />
+
+      {paidAwaitingShop && (
+        <p className="text-xs text-green-800 bg-green-50 border border-green-200 px-4 py-3 leading-relaxed">
+          Paiement reçu. La boutique doit maintenant confirmer votre commande : vous serez prévenu
+          par e-mail. Pour l'annuler, écrivez à{" "}
+          <a href="mailto:refund@zariha.com" className="underline">refund@zariha.com</a>.
+        </p>
+      )}
 
       {/* Actions */}
       {canCancel && (

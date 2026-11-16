@@ -68,7 +68,13 @@ def _payment_details(order: Order) -> tuple[str, datetime | None]:
         label += f" ({OPERATORS.get(method['operator'], method['operator'])})"
     if order.payment_timing == "PAY_ON_DELIVERY":
         label += " — à la livraison"
-    paid_at = _event_date(order, "CONFIRMED", "payment-service") or _event_date(order, "DELIVERED")
+    # PAID : heure du paiement ; CONFIRMED par payment-service : anciennes commandes
+    # (auto-confirmées avant le 2026-11-16).
+    paid_at = (
+        _event_date(order, "PAID")
+        or _event_date(order, "CONFIRMED", "payment-service")
+        or _event_date(order, "DELIVERED")
+    )
     return label, paid_at
 
 

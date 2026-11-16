@@ -440,6 +440,7 @@ class OrderService:
 
         triggered_by = self._actor_user_id(actor)
         if target_status == OrderStatus.CANCELLED:
+            self._ensure_customer_may_cancel(order, role)
             self._apply_cancellation(
                 order=order,
                 cancellation_reason=self._status_update_cancellation_reason(data),
@@ -493,6 +494,7 @@ class OrderService:
         role = await self._validate_dedicated_cancel_actor(order=order, actor=actor)
         current_status = OrderStatus(order.status)
         self._validate_dedicated_cancel_rule(current_status=current_status, role=role)
+        self._ensure_customer_may_cancel(order, role)
 
         triggered_by = self._actor_user_id(actor)
         self._apply_cancellation(
@@ -552,6 +554,7 @@ class OrderService:
         triggered_by = data.triggered_by or self._actor_user_id(actor)
 
         if target_status == OrderStatus.CANCELLED:
+            self._ensure_customer_may_cancel(order, actor.get("role") if actor else None)
             self._apply_cancellation(
                 order=order,
                 cancellation_reason=data.cancellation_reason,
@@ -605,6 +608,16 @@ class OrderService:
             metadata=cancel_data.metadata,
         )
         return await self.transition_order(order_id, request, actor=actor)
+
+    @staticmethod
+    def _ensure_customer_may_cancel(order: Order, role: str | None) -> None:
+        """Commande déjà payée : le client passe par une réclamation (remboursement
+        manuel), il ne l'annule pas lui-même. La boutique et l'admin le peuvent."""
+        if role == UserRole.customer.value and order.payment_status == "PAID":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cette commande est déjà payée : contactez refund@zariha.com pour l'annuler et être remboursé.",
+            )
 
     def _apply_cancellation(
         self,

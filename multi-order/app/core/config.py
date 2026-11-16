@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     # ORDER_EXPIRY_SCAN_SECONDS.
     order_expiry_minutes: int = Field(default=60, alias="ORDER_EXPIRY_MINUTES")
     order_expiry_scan_seconds: int = Field(default=300, alias="ORDER_EXPIRY_SCAN_SECONDS")
+    # Commande payée non confirmée par la boutique : rappel au vendeur, puis alerte admin
+    order_confirm_reminder_hours: int = Field(default=24, alias="ORDER_CONFIRM_REMINDER_HOURS")
+    order_confirm_admin_alert_hours: int = Field(default=48, alias="ORDER_CONFIRM_ADMIN_ALERT_HOURS")
     # Paiement encore « en attente » chez MaishaPay : la commande n'est pas annulée
     # avant ce délai (le client peut valider son PIN en retard).
     order_payment_pending_max_hours: int = Field(default=6, alias="ORDER_PAYMENT_PENDING_MAX_HOURS")

@@ -16,6 +16,7 @@ const CONFIG = {
   // ── Commandes ─────────────────────────────────────────────────────────────
   order: {
     PENDING:   { label: "En attente",  cls: "bg-amber-50  text-amber-800"  },
+    PAID:      { label: "Paiement reçu", cls: "bg-green-50 text-green-800" }, // étape de l'historique
     CONFIRMED: { label: "Confirmée",   cls: "bg-blue-50   text-blue-800"   },
     SHIPPED:   { label: "Expédiée",    cls: "bg-indigo-50 text-indigo-800" },
     DELIVERED: { label: "Livrée",      cls: "bg-green-50  text-green-800"  },

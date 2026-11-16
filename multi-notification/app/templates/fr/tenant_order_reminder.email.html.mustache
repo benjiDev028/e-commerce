@@ -1,0 +1,19 @@
+{{> layout_start}}
+                  <tr>
+                    <td class="z-pad" style="padding:36px 40px 18px;">
+<div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#B45309;font-weight:600;margin:0 0 10px;">Rappel</div>
+<h1 class="z-h1" style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:500;color:#1C1917;">Commande #{{order_number}} à confirmer</h1>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0 0 12px;font-size:15px;line-height:1.7;color:#44403C;">Bonjour {{owner_name}}, la commande #{{order_number}} ({{total}} {{currency}}) est payée depuis plus de {{hours}} h et attend toujours votre confirmation.</p>
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;">Confirmez-la pour la préparer, ou annulez-la si vous ne pouvez pas la servir : le client sera remboursé.</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:6px 40px 22px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#C26840" style="background:#C26840;"><a href="{{site_url}}/dashboard/orders" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Confirmer la commande</a></td></tr></table>
+                    </td>
+                  </tr>
+{{> layout_end}}

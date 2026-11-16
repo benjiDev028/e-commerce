@@ -78,8 +78,14 @@ function ContextualActions({ order, onStatusChange, isMutating }) {
     <div className="flex flex-col gap-4">
       {awaitingPayment && (
         <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-4 py-3">
-          En attente du paiement du client. Ne préparez pas la commande avant sa confirmation :
-          elle sera confirmée automatiquement dès que le paiement aboutit.
+          En attente du paiement du client. Ne préparez pas la commande : vous pourrez la
+          confirmer dès que le paiement aboutit.
+        </p>
+      )}
+      {order.status === "PENDING" && order.payment_status === "PAID" && (
+        <p className="text-xs text-green-800 bg-green-50 border border-green-200 px-4 py-3">
+          Paiement reçu. Confirmez la commande pour la préparer, ou annulez-la si vous ne pouvez pas
+          la servir : le client sera remboursé.
         </p>
       )}
       <div className="flex items-center gap-3">
@@ -383,7 +389,7 @@ export default function DashboardOrderDetailPage() {
           <div className="px-6 py-5 flex flex-col gap-3">
             {[...order.events].reverse().map((ev) => {
               const label = {
-                CREATED: "Commande reçue", CONFIRMED: "Commande confirmée",
+                CREATED: "Commande reçue", PAID: "Paiement reçu", CONFIRMED: "Commande confirmée",
                 SHIPPED: "Colis expédié", DELIVERED: "Livraison confirmée",
                 CANCELLED: "Commande annulée",
               }[ev.event_type] ?? ev.event_type;
