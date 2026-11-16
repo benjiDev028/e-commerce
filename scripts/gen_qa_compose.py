@@ -16,7 +16,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE, PAYMENT = "https://qa.zariha.com", "https://qa.zariha.com/api/payment"
-EMAIL_REDIRECT_TO = "benjaminilunga011@gmail.com"
 
 src = (ROOT / "docker-compose.prod.yml").read_text()
 out = src
@@ -51,7 +50,8 @@ out = out.replace("PAYMENT_LINK_BASE_URL: http://217.77.6.90:9006", f"PAYMENT_LI
 # Réglages propres au test, ajoutés en tête de chaque bloc « environment » des API
 QA_ENV = {
     "catalog_api": ['UVICORN_WORKERS: "1"', 'SEO_INDEXABLE: "false"'],
-    "multi_notification": [f"EMAIL_REDIRECT_TO: {EMAIL_REDIRECT_TO}", "SMS_PROVIDER: log"],
+    # E-mails envoyés aux vrais destinataires (plus de renvoi vers l'admin, 2026-11-16)
+    "multi_notification": ["SMS_PROVIDER: log"],
 }
 for svc in ("user_api", "tenant_api", "cart_api", "order_api", "payment_api"):
     QA_ENV[svc] = ['UVICORN_WORKERS: "1"']

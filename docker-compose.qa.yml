@@ -452,7 +452,6 @@ services:
       - .env.notification
     environment:
       # QA
-      EMAIL_REDIRECT_TO: benjaminilunga011@gmail.com
       SMS_PROVIDER: log
       # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
       HOME: /tmp
