@@ -21,6 +21,7 @@ class UserContact(BaseModel):
     last_name: str | None = None
     role: str | None = None
     email_verified: bool = False
+    is_active: bool = True
 
 
 class UserClient:

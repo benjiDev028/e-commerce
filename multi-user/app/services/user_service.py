@@ -148,14 +148,23 @@ class UserService:
         logger.info(f"Mot de passe changé user_id={user_id}")
 
     async def delete_user(self, user_id: UUID) -> None:
-        """Suppression définitive d'un utilisateur (admin seulement)."""
+        """Suppression d'un compte (admin) : données personnelles effacées, compte gardé.
+
+        Les commandes, paiements et factures restent rattachés à ce compte
+        (pièces comptables : 10 ans, OHADA). L'e-mail est libéré : la personne peut
+        recréer un compte neuf. Refusé tant que sa boutique est ouverte."""
+        from app.core.account_deletion import anonymize, ensure_no_open_shop
+
         user = await self.repo.get_by_id(user_id)
         if not user:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
-        deleted = await self.repo.delete(user_id)
-        if not deleted:
-            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Suppression échouée")
-        logger.info(f"Utilisateur supprimé id={user_id}")
+        if user.deleted_at:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ce compte est déjà supprimé")
+        if user.role == UserRole.admin:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Un compte admin ne peut pas être supprimé ici")
+        await ensure_no_open_shop(user_id)
+        await anonymize(self.repo.db, user)
+        logger.info(f"AUDIT compte supprimé (anonymisé) id={user_id}")
 
     async def get_admin_stats(self) -> dict:
         """Statistiques globales utilisateurs pour le dashboard admin."""

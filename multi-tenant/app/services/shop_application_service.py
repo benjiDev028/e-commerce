@@ -52,7 +52,7 @@ class ShopApplicationService:
                 detail="Vérifiez votre adresse email avant de déposer une candidature",
             )
 
-        if await self.tenant_repo.name_taken(data.shop_name):
+        if await self.tenant_repo.name_taken(data.shop_name, exclude_user_id=user_id):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Ce nom de boutique est déjà utilisé, choisissez-en un autre.",

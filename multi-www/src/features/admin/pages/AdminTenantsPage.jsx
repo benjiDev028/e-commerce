@@ -84,6 +84,11 @@ function ActionMenu({ tenant, onAction }) {
               <RefreshCw size={12} strokeWidth={1.5} /> Réactiver
             </button>
           )}
+          {tenant.status === "deleted" && (
+            <button role="menuitem" onClick={() => act("reopen")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-green-700 hover:bg-green-50">
+              <RefreshCw size={12} strokeWidth={1.5} /> Rouvrir
+            </button>
+          )}
           {tenant.status !== "deleted" && (
             <>
               <div className="border-t border-stone-100 my-1" />
@@ -105,6 +110,7 @@ function ConfirmModal({ action, tenant, onConfirm, onCancel, isPending }) {
     reject:  { title: "Rejeter la boutique",    body: `Rejeter "${tenant?.name}" ? Elle sera suspendue.`,                btn: "Rejeter",    cls: "bg-red-600 hover:bg-red-700" },
     suspend: { title: "Suspendre la boutique",  body: `Suspendre "${tenant?.name}" ? Les ventes seront bloquées.`,      btn: "Suspendre",  cls: "bg-amber-600 hover:bg-amber-700" },
     delete:  { title: "Fermer la boutique",     body: `Fermer "${tenant?.name}" ? Ses produits ne seront plus visibles. Les commandes, paiements et l'historique sont conservés.`, btn: "Fermer",  cls: "bg-red-600 hover:bg-red-700" },
+    reopen:  { title: "Rouvrir la boutique",    body: `Rouvrir "${tenant?.name}" ? Elle retrouve ses avis et son historique. Ses articles restent masqués : le vendeur les remet en ligne après avoir vérifié prix et stock.`, btn: "Rouvrir", cls: "bg-green-700 hover:bg-green-800" },
   };
   const isClosing = action === "delete";
   const check = useShopClosureCheck(tenant?.user_id, isClosing);
@@ -181,11 +187,12 @@ export default function AdminTenantsPage() {
     if (action === "reject")   return setModal({ type: "reject",  tenant });
     if (action === "suspend")  return setModal({ type: "suspend", tenant });
     if (action === "delete")   return setModal({ type: "delete",  tenant });
+    if (action === "reopen")   return setModal({ type: "reopen",  tenant });
   };
 
   const handleConfirm = () => {
     const { type, tenant } = modal;
-    const statusMap = { reject: "suspended", suspend: "suspended", delete: "deleted" };
+    const statusMap = { reject: "suspended", suspend: "suspended", delete: "deleted", reopen: "active" };
     statusMutation.mutate({ userId: tenant.user_id, status: statusMap[type] });
   };
 

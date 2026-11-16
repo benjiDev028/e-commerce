@@ -7,12 +7,18 @@ from app.core.config import settings
 from app.enums.notification import NotificationChannel
 from app.providers.base import DeliveryMessage, DeliveryResult
 
+# Adresses des comptes supprimés (voir multi-user app/core/account_deletion.py)
+DELETED_ACCOUNT_DOMAIN = "deleted.zariha.com"
+
 
 class SmtpEmailProvider:
     name = "smtp"
     channel = NotificationChannel.EMAIL
 
     async def send(self, message: DeliveryMessage) -> DeliveryResult:
+        if message.recipient.lower().endswith("@" + DELETED_ACCOUNT_DOMAIN):
+            # Compte supprimé (anonymisé) : jamais d'e-mail
+            return DeliveryResult(provider=self.name, raw_response={"skipped": "deleted_account"})
         await anyio.to_thread.run_sync(self._send_sync, message)
         return DeliveryResult(provider=self.name)
 

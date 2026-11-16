@@ -152,6 +152,11 @@ export default function DashboardLayout() {
     if (tenantError?.response?.status === 404) navigate(ROUTES.ONBOARDING, { replace: true });
   }, [tenantError, navigate]);
 
+  // Boutique fermée : le vendeur peut refaire une demande (elle sera rouverte)
+  useEffect(() => {
+    if (tenant?.status === "deleted") navigate(ROUTES.ONBOARDING, { replace: true });
+  }, [tenant?.status, navigate]);
+
   // Persiste tenantId en mémoire/localStorage dès qu'on le reçoit
   useEffect(() => {
     if (tenant?.id) {

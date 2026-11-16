@@ -122,3 +122,23 @@ async def lookup_products(
         )
         for r in rows
     ]
+
+
+@router.post("/tenants/{tenant_id}/deactivate-products")
+async def deactivate_tenant_products(
+    tenant_id: int,
+    _: None = Depends(require_internal_key),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Boutique rouverte : ses anciens articles repassent masqués (INACTIVE).
+    Le vendeur vérifie prix et stock avant de les remettre en ligne. Appelé par tenant."""
+    from sqlalchemy import update
+
+    result = await db.execute(
+        update(Product)
+        .where(Product.tenant_id == tenant_id, Product.status == ProductStatus.active, Product.deleted_at.is_(None))
+        .values(status=ProductStatus.inactive)
+    )
+    await db.commit()
+    logger.info(f"deactivate_tenant_products tenant_id={tenant_id} count={result.rowcount}")
+    return {"deactivated": result.rowcount}

@@ -35,9 +35,11 @@ class AdminRepository:
             logger.error(f"Erreur get_by_id: {e}")
             raise RuntimeError("Database error while fetching tenant by id") from e
 
-    async def name_taken(self, name: str) -> bool:
+    async def name_taken(self, name: str, exclude_user_id: UUID | None = None) -> bool:
         """Nom déjà porté par une boutique (même fermée), sans tenir compte de la casse."""
         stmt = select(Tenant.id).where(func.lower(func.trim(Tenant.name)) == name.strip().lower())
+        if exclude_user_id is not None:
+            stmt = stmt.where(Tenant.user_id != exclude_user_id)
         return (await self.db.execute(stmt.limit(1))).first() is not None
 
     async def get_active_by_user_id(self, user_id: UUID) -> Tenant | None:
@@ -56,15 +58,30 @@ class AdminRepository:
 
     async def get_tenant_by_user_id(self,user_id) ->Tenant | None :
         try:
-            stmt = select(Tenant).where(
-                Tenant.user_id  ==user_id
+            # Plusieurs boutiques possibles pour un compte (anciennes recréations) :
+            # la boutique ouverte d'abord, sinon la plus récente.
+            stmt = (
+                select(Tenant)
+                .where(Tenant.user_id == user_id)
+                .order_by(Tenant.status == AccountStatus.deleted, Tenant.id.desc())
+                .limit(1)
             )
             result = await self.db.execute(stmt)
-            return result.scalar_one_or_none()
+            return result.scalars().first()
         except SQLAlchemyError as e:
             logger.error(f"Erreu get tnant by user id {e}")
             raise
 
+
+    async def get_closed_by_user_id(self, user_id) -> Tenant | None:
+        """Ancienne boutique fermée du compte (la plus récente), à rouvrir."""
+        stmt = (
+            select(Tenant)
+            .where(Tenant.user_id == user_id, Tenant.status == AccountStatus.deleted)
+            .order_by(Tenant.id.desc())
+            .limit(1)
+        )
+        return (await self.db.execute(stmt)).scalars().first()
 
     async def get_stats(self) -> dict[str, int]:
         try:

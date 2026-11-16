@@ -33,6 +33,7 @@ function ConfirmModal({ action, tenant, onConfirm, onCancel, isPending }) {
     suspend: { title: "Suspendre la boutique",  body: `Suspendre "${tenant?.name}" ? Les ventes seront bloquées.`,          btn: "Suspendre",  cls: "bg-amber-600 hover:bg-amber-700" },
     delete:  { title: "Fermer la boutique",     body: `Fermer "${tenant?.name}" ? Ses produits ne seront plus visibles. Les commandes, paiements et l'historique sont conservés.`, btn: "Fermer",  cls: "bg-red-600 hover:bg-red-700" },
     reject:  { title: "Rejeter la boutique",    body: `Rejeter "${tenant?.name}" ? Elle sera marquée comme suspendue.`,     btn: "Rejeter",    cls: "bg-red-600 hover:bg-red-700" },
+    reopen:  { title: "Rouvrir la boutique",    body: `Rouvrir "${tenant?.name}" ? Elle retrouve ses avis et son historique. Ses articles restent masqués : le vendeur les remet en ligne après avoir vérifié prix et stock.`, btn: "Rouvrir", cls: "bg-green-700 hover:bg-green-800" },
   };
   const isClosing = action === "delete";
   const check = useShopClosureCheck(tenant?.user_id, isClosing);
@@ -112,7 +113,7 @@ export default function AdminTenantDetailPage() {
   });
 
   const handleConfirm = () => {
-    const statusMap = { reject: "suspended", suspend: "suspended", delete: "deleted" };
+    const statusMap = { reject: "suspended", suspend: "suspended", delete: "deleted", reopen: "active" };
     statusMutation.mutate(statusMap[modal]);
   };
 
@@ -185,6 +186,12 @@ export default function AdminTenantDetailPage() {
               <button onClick={() => statusMutation.mutate("active")} disabled={statusMutation.isPending}
                 className="flex items-center gap-1.5 border border-green-200 text-green-700 text-xs px-3 py-2 hover:bg-green-50 transition-colors disabled:opacity-50">
                 <RefreshCw size={13} strokeWidth={1.5} /> Réactiver
+              </button>
+            )}
+            {t.status === "deleted" && (
+              <button onClick={() => setModal("reopen")} disabled={statusMutation.isPending}
+                className="flex items-center gap-1.5 border border-green-200 text-green-700 text-xs px-3 py-2 hover:bg-green-50 transition-colors disabled:opacity-50">
+                <RefreshCw size={13} strokeWidth={1.5} /> Rouvrir
               </button>
             )}
             {t.status !== "deleted" && (

@@ -56,6 +56,16 @@ async def closure_check(
     return await AdminService(db).get_closure_check(user_id)
 
 
+@router.get("/{user_id}/shop-status")
+async def shop_status(
+    user_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_roles(UserRole.admin)),
+):
+    """État de la boutique d'un compte (404 = aucune). Utilisé avant de supprimer un compte."""
+    return await AdminService(db).get_shop_status(user_id)
+
+
 @router.patch("/{user_id}/status", response_model=TenantRead)
 async def update_tenant_status(
     user_id: UUID,

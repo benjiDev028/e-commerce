@@ -472,9 +472,17 @@ export default function OnboardingPage() {
     meta: { silentError: true },
   });
 
+  // Boutique fermée : le vendeur refait une demande, l'ancienne boutique sera rouverte
+  const closedShop = existingTenant?.status === "deleted" ? existingTenant : null;
+
   useEffect(() => {
-    if (existingTenant) navigate(ROUTES.DASHBOARD, { replace: true });
+    if (existingTenant && existingTenant.status !== "deleted") navigate(ROUTES.DASHBOARD, { replace: true });
   }, [existingTenant, navigate]);
+
+  // Propose l'ancien nom de la boutique fermée
+  useEffect(() => {
+    if (closedShop) setFormData((prev) => (prev.shop_name ? prev : { ...prev, shop_name: closedShop.name }));
+  }, [closedShop]);
 
   const { data: myApplications, isLoading: checkingApplications } = useQuery({
     queryKey: ["my-applications"],
@@ -489,7 +497,8 @@ export default function OnboardingPage() {
   )[0];
   const pendingApplication = latest?.status === "pending" ? latest : null;
   const rejectedApplication = latest?.status === "rejected" && !reapply ? latest : null;
-  const approvedApplication = latest?.status === "approved" ? latest : null;
+  // Ancienne demande approuvée d'une boutique depuis fermée : on peut en refaire une
+  const approvedApplication = latest?.status === "approved" && !closedShop ? latest : null;
 
   const onChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -678,6 +687,14 @@ export default function OnboardingPage() {
                   ? `${user?.first_name ? `Bienvenue ${user.first_name} — ` : ""}Présentez votre boutique.`
                   : "Dernière étape avant l'envoi de votre demande."}
               </p>
+
+              {closedShop && step === 0 && (
+                <p className="text-xs text-green-800 bg-green-50 border border-green-200 px-4 py-3 mb-6 leading-relaxed">
+                  Vous aviez la boutique « {closedShop.name} ». Si votre demande est acceptée, elle sera
+                  rouverte avec ses avis et son historique. Vos anciens articles resteront masqués : vous
+                  les remettrez en ligne après avoir vérifié prix et stock.
+                </p>
+              )}
 
               {step === 0 ? (
                 <StepShop data={formData} onChange={onChange} onNext={() => setStep(1)} />

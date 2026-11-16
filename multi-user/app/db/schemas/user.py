@@ -36,6 +36,7 @@ class UserRead(BaseModel):
     last_name: Optional[str] = None
     phone_number: Optional[str] = None
     marketing_emails: bool = True
+    deleted_at: Optional[datetime] = None
 
     created_at: datetime
     updated_at: datetime

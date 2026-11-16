@@ -68,11 +68,16 @@ class TenantRepository:
 
     async def get_tenant_by_user_id(self,user_id) ->Tenant | None :
         try:
-            stmt = select(Tenant).where(
-                Tenant.user_id  ==user_id
+            # Plusieurs boutiques possibles pour un compte (anciennes recréations) :
+            # la boutique ouverte d'abord, sinon la plus récente.
+            stmt = (
+                select(Tenant)
+                .where(Tenant.user_id == user_id)
+                .order_by(Tenant.status == AccountStatus.deleted, Tenant.id.desc())
+                .limit(1)
             )
             result = await self.db.execute(stmt)
-            return result.scalar_one_or_none()
+            return result.scalars().first()
         except SQLAlchemyError as e:
             logger.error(f"Erreu get tnant by user id {e}")
             raise

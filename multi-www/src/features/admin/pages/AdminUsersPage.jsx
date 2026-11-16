@@ -119,7 +119,7 @@ function ActionMenu({ user, onAction }) {
 
 function ConfirmModal({ action, user, onConfirm, onCancel, isPending }) {
   const cfg = {
-    delete:          { title: "Supprimer l'utilisateur",   body: `Supprimer définitivement ${user?.first_name ?? user?.email} ? Action irréversible.`, btn: "Supprimer",  cls: "bg-red-600 hover:bg-red-700" },
+    delete:          { title: "Supprimer le compte",   body: `Supprimer le compte de ${user?.first_name ?? user?.email} ? Ses informations personnelles (nom, e-mail, téléphone, adresses) sont effacées et il ne pourra plus se connecter. Ses commandes et factures sont conservées. Refusé si sa boutique est encore ouverte.`, btn: "Supprimer",  cls: "bg-red-600 hover:bg-red-700" },
     ban:             { title: "Bannir l'utilisateur",      body: `Bannir ${user?.first_name ?? user?.email} ? Le compte sera désactivé de façon permanente.`, btn: "Bannir", cls: "bg-red-600 hover:bg-red-700" },
     suspend:         { title: "Suspendre l'utilisateur",   body: `Suspendre temporairement ${user?.first_name ?? user?.email} ?`, btn: "Suspendre", cls: "bg-amber-600 hover:bg-amber-700" },
     "promote-admin": { title: "Promouvoir administrateur", body: `Accorder les droits admin à ${user?.first_name ?? user?.email} ? Accès complet à la plateforme.`, btn: "Promouvoir", cls: "bg-stone-900 hover:bg-stone-700" },
@@ -232,11 +232,8 @@ export default function AdminUsersPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (userId) => adminUserApi.delete(userId),
-    onSuccess: () => { toast.success("Utilisateur supprimé"); qc.invalidateQueries({ queryKey: ["admin-users"] }); setModal(null); },
-    onError: (err) => {
-      if (err.message === "not_implemented") toast.error("Non disponible — backend en cours de développement");
-      else toast.error("Échec de la suppression");
-    },
+    onSuccess: () => { toast.success("Compte supprimé"); qc.invalidateQueries({ queryKey: ["admin-users"] }); setModal(null); },
+    onError: (err) => { toast.error(apiErrorMessage(err, "Échec de la suppression")); setModal(null); },
   });
 
   const updateMutation = useMutation({
@@ -350,7 +347,7 @@ export default function AdminUsersPage() {
                       {initials(u)}
                     </div>
                     <span className="text-xs font-medium text-stone-900">
-                      {u.first_name || u.last_name ? `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() : "—"}
+                      {u.deleted_at ? "Utilisateur supprimé" : u.first_name || u.last_name ? `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() : "—"}
                     </span>
                   </div>
                 </td>
@@ -359,7 +356,9 @@ export default function AdminUsersPage() {
                   <StatusBadge type="role" status={u.role} />
                 </td>
                 <td className="px-5 py-3.5">
-                  <StatusBadge type="active" status={u.is_active} />
+                  {u.deleted_at
+                    ? <span className="text-[10px] font-medium px-2 py-0.5 bg-stone-100 text-stone-500">Supprimé</span>
+                    : <StatusBadge type="active" status={u.is_active} />}
                 </td>
                 <td className="px-5 py-3.5 text-xs text-stone-400">{fmtDate(u.created_at)}</td>
                 <td className="px-5 py-3.5">
@@ -368,7 +367,7 @@ export default function AdminUsersPage() {
                       className="flex items-center gap-0.5 text-[10px] text-stone-400 hover:text-stone-900 transition-colors">
                       Détail <ChevronRight size={11} />
                     </Link>
-                    <ActionMenu user={u} onAction={handleAction} />
+                    {!u.deleted_at && <ActionMenu user={u} onAction={handleAction} />}
                   </div>
                 </td>
               </tr>

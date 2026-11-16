@@ -201,7 +201,7 @@ def _admin_service(application, existing_tenant=None):
     svc.app_repo.get_by_id = AsyncMock(return_value=application)
     svc.app_repo.update = AsyncMock(side_effect=lambda a: a)
     svc.app_repo.db = MagicMock(add=MagicMock(), flush=AsyncMock())
-    svc.repo = MagicMock(get_active_by_user_id=AsyncMock(return_value=existing_tenant), name_taken=AsyncMock(return_value=False))
+    svc.repo = MagicMock(get_active_by_user_id=AsyncMock(return_value=existing_tenant), name_taken=AsyncMock(return_value=False), get_closed_by_user_id=AsyncMock(return_value=None))
     svc.users = MagicMock(get_user_contact=AsyncMock(return_value=None), promote_to_owner=AsyncMock())
     svc.notifications = MagicMock(send_application_approved=AsyncMock(), send_application_rejected=AsyncMock())
     return svc
@@ -297,3 +297,20 @@ async def test_approve_with_taken_name_gives_clear_409():
             7, ShopApplicationReview(status="approved", identity_verified=True), ADMIN
         )
     assert exc.value.status_code == 409 and "déjà pris" in exc.value.detail
+
+
+@pytest.mark.asyncio
+async def test_approve_reopens_closed_shop(monkeypatch):
+    """Ancienne boutique fermée : rouverte (même id), articles masqués, pas de nouvelle boutique."""
+    from app.core import catalog_client
+
+    deactivate = AsyncMock(return_value=3)
+    monkeypatch.setattr(catalog_client, "deactivate_products", deactivate)
+    closed = SimpleNamespace(id=42, name="Ancien nom", description=None, categories=[], status="deleted")
+    app = _application()
+    svc = _admin_service(app)
+    svc.repo.get_closed_by_user_id = AsyncMock(return_value=closed)
+    await svc.review_shop_application(7, ShopApplicationReview(status="approved", identity_verified=True), ADMIN)
+    deactivate.assert_awaited_once_with(42)
+    assert closed.status == "active" and closed.name == app.shop_name and app.tenant_id == 42
+    svc.app_repo.db.add.assert_not_called()

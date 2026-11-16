@@ -67,6 +67,9 @@ class User(Base):
     # Relances (panier abandonné, alertes favoris) — désinscription en 1 clic
     marketing_emails = Column(Boolean, nullable=False, server_default=text("true"))
 
+    # Compte supprimé : données personnelles effacées, ligne gardée pour l'historique
+    deleted_at = Column(DateTime(timezone=True), nullable=True)
+
     created_at = Column(
         DateTime(timezone=True),
         nullable=False,

@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     # ----------------------
     CART_SERVICE_URL: str = "http://multi_cart_api:9003"
     CATALOG_SERVICE_URL: str = "http://multi_catalog_api:9002"
+    TENANT_SERVICE_URL: str = "http://tenant_api:9001"
     # Secret partagé des endpoints /internal des autres services
     INTERNAL_API_KEY: str = ""
     ENGAGEMENT_JOBS_ENABLED: bool = True
