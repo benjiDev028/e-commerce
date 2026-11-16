@@ -171,6 +171,33 @@ class NotificationClient:
             }
         )
 
+    async def send_admin_new_application(self, *, application: ShopApplication, owner_email: str | None) -> None:
+        """Prévient l'équipe admin qu'une candidature vendeur attend une décision."""
+        if not settings.ADMIN_ALERT_EMAILS:
+            return
+        await self._send(
+            {
+                "event_id": f"admin-application-received-{application.id}",
+                "event_type": "admin.application_received",
+                "template_key": "admin_alert",
+                "locale": settings.NOTIFICATION_LOCALE,
+                "channels": ["email"],
+                "recipients": {"email": list(dict.fromkeys(settings.ADMIN_ALERT_EMAILS))},
+                "variables": {
+                    "title": f"Nouvelle candidature vendeur : {application.shop_name}",
+                    "intro": "Une boutique attend votre décision. Vérifiez la pièce d'identité puis approuvez ou refusez.",
+                    "rows": [
+                        {"label": "Boutique", "value": application.shop_name},
+                        {"label": "Candidat", "value": owner_email or "—"},
+                        {"label": "Candidature", "value": f"n° {application.id}"},
+                    ],
+                    "action_label": "Examiner la candidature",
+                    "admin_path": "/admin/demandes",
+                },
+                "metadata": {"source": settings.PROJECT_NAME, "application_id": application.id},
+            }
+        )
+
     async def _send(self, payload: dict) -> None:
         if not self.enabled:
             return

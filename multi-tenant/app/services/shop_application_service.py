@@ -106,6 +106,10 @@ class ShopApplicationService:
             application=created,
             owner_email=current_user.get("email"),
         )
+        await self.notifications.send_admin_new_application(
+            application=created,
+            owner_email=current_user.get("email"),
+        )
 
         return ShopApplicationRead.model_validate(created)
 

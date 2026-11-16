@@ -4,6 +4,7 @@ from pathlib import Path
 
 import chevron
 
+from app.core.audience import contact_email
 from app.core.config import settings
 from app.enums.notification import NotificationChannel
 
@@ -35,18 +36,18 @@ class TemplateRenderer:
 
     def _render(self, template_key: str, locale: str, suffix: str, variables: dict) -> str:
         path = self._find_template(template_key, locale, suffix)
-        return self._render_file(path, variables)
+        return self._render_file(path, variables, template_key)
 
     def _render_optional(self, template_key: str, locale: str, suffix: str, variables: dict) -> str | None:
         path = self._find_template(template_key, locale, suffix, required=False)
         if not path:
             return None
-        return self._render_file(path, variables)
+        return self._render_file(path, variables, template_key)
 
-    def _render_file(self, path: Path, variables: dict) -> str:
+    def _render_file(self, path: Path, variables: dict, template_key: str = "") -> str:
         # Mise en page commune ({{> layout_start}}, {{> layout_end}}…) dans
         # <locale>/partials ; variables communes (marque, liens) surchargeables.
-        context = {**self._common_variables(), **(variables or {})}
+        context = {**self._common_variables(template_key), **(variables or {})}
         # Email client utilisable dans un lien (suivi de commande + facture)
         if context.get("customer_email"):
             context["customer_email_url"] = quote(str(context["customer_email"]), safe="")
@@ -58,12 +59,13 @@ class TemplateRenderer:
         )
 
     @staticmethod
-    def _common_variables() -> dict:
+    def _common_variables(template_key: str = "") -> dict:
         site_url = settings.site_url.rstrip("/")
         return {
             "brand_name": settings.brand_name,
             "site_url": site_url,
-            "support_email": settings.support_email,
+            # Contact du bon public : support@ (client), vendeurs@ (vendeur), admin@
+            "support_email": contact_email(template_key),
             "year": datetime.now(timezone.utc).year,
         }
 

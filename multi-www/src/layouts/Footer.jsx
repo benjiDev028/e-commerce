@@ -2,6 +2,10 @@ import { Link } from "react-router-dom";
 import { ROUTES } from "../constants/routes";
 import { Mail, MapPin, ShieldCheck, Truck } from "lucide-react";
 import { FooterBrand } from "../components/common/Brand";
+import SocialIcon from "../components/common/SocialIcon";
+import { CONTACT, SOCIAL } from "../constants/contact";
+
+const SOCIAL_LINKS = SOCIAL.filter((s) => s.url);
 
 const NAV = [
   {
@@ -86,6 +90,36 @@ export default function Footer() {
               <MapPin size={11} strokeWidth={1.5} className="text-stone-600 shrink-0" />
               <p className="text-[11px] text-stone-600">Congo Kinshasa</p>
             </div>
+            <ul className="mt-5 space-y-1.5">
+              {[
+                { label: "Clients", email: CONTACT.support },
+                { label: "Vendeurs", email: CONTACT.sellers },
+              ].map(({ label, email }) => (
+                <li key={email} className="text-[11px] text-stone-500">
+                  {label} :{" "}
+                  <a href={`mailto:${email}`} className="text-stone-400 hover:text-white transition-colors break-all">
+                    {email}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            {SOCIAL_LINKS.length > 0 && (
+              <div className="flex items-center gap-3 mt-5">
+                {SOCIAL_LINKS.map((s) => (
+                  <a
+                    key={s.key}
+                    href={s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={s.label}
+                    title={s.label}
+                    className="text-stone-500 hover:text-white transition-colors"
+                  >
+                    <SocialIcon name={s.key} />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Colonnes nav */}

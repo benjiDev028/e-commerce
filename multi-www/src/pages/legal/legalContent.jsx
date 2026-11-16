@@ -1,3 +1,5 @@
+import { CONTACT } from "../../constants/contact";
+
 // Contenu des pages légales. Modèle à faire relire par un juriste avant la mise en production.
 // Les mentions [À COMPLÉTER] sont des informations ou des choix à fournir par l'éditeur.
 
@@ -6,7 +8,7 @@ export const LEGAL_UPDATED = "16 octobre 2026";
 const EDITOR = {
   name: "[À COMPLÉTER : nom et prénom de l'éditeur]",
   address: "[À COMPLÉTER : adresse postale]",
-  email: "[À COMPLÉTER : e-mail de contact]",
+  email: CONTACT.general,
 };
 
 const HOST = "Contabo GmbH, Aschauer Straße 32a, 81549 Munich, Allemagne — contabo.com";
@@ -55,10 +57,12 @@ export const LEGAL_PAGES = {
         title: "Contact",
         id: "contact",
         body: (
-          <p>
-            Pour toute question, réclamation ou demande concernant vos données : {EDITOR.email}.
-            Réponse sous 24 h, 7 jours sur 7.
-          </p>
+          <>
+            <p>Clients (commandes, réclamations, données personnelles) : {CONTACT.support}.</p>
+            <p>Vendeurs (boutique, versements) : {CONTACT.sellers}.</p>
+            <p>Partenaires et presse : {CONTACT.general}.</p>
+            <p>Réponse sous 24 h, 7 jours sur 7.</p>
+          </>
         ),
       },
     ],

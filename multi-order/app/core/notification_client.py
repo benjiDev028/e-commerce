@@ -105,6 +105,24 @@ class NotificationClient:
             }
         )
 
+    async def send_admin_alert(self, *, event_id: str, event_type: str, variables: dict) -> None:
+        """Alerte à l'équipe admin (modèle admin_alert : title, intro, rows, action_label, admin_path)."""
+        recipients = list(dict.fromkeys(settings.admin_alert_emails))
+        if not recipients:
+            return
+        await self._send(
+            {
+                "event_id": event_id,
+                "event_type": event_type,
+                "template_key": "admin_alert",
+                "locale": settings.notification_locale,
+                "channels": ["email"],
+                "recipients": {"email": recipients},
+                "variables": variables,
+                "metadata": {"source": settings.project_name, "recipient_type": "admin"},
+            }
+        )
+
     async def _send(self, payload: dict) -> None:
         if not self.enabled:
             logger.info("notification skipped because notification_enabled=false")

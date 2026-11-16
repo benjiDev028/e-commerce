@@ -1,5 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audience import contact_email
 from app.core.config import settings
 from app.core.logging import logger
 from app.db.models.notification import Notification
@@ -88,6 +89,7 @@ class NotificationService:
                         subject=subject,
                         text=text,
                         html=html,
+                        reply_to=contact_email(request.template_key) or None,
                     )
                 )
                 await self.repository.mark_delivery_sent(

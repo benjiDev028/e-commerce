@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     notification_enabled: bool = True
     notification_timeout_seconds: float = 5.0
     notification_locale: str = "fr"
+    # Alertes internes (nouvelle réclamation…) : adresse admin@ (alias vers l'équipe)
+    admin_alert_emails: list[str] = Field(default=["admin@zariha.com"], alias="ADMIN_ALERT_EMAILS")
     notification_api_key: str = Field(default="", alias="NOTIFICATION_API_KEY")
     catalog_public_url: str = "http://localhost:9002"
     # Site public : QR code et lien de vérification imprimés sur les factures

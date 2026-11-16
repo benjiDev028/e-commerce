@@ -29,6 +29,8 @@ class SmtpEmailProvider:
         email["From"] = f"{settings.smtp_from_name} <{settings.smtp_from_email}>"
         email["To"] = recipient
         email["Subject"] = subject
+        if message.reply_to:
+            email["Reply-To"] = message.reply_to
         email.set_content(message.text)
         if message.html:
             email.add_alternative(message.html, subtype="html")

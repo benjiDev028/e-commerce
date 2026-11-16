@@ -84,8 +84,9 @@ class Settings(BaseSettings):
     # Réponse MaishaPay perdue au lancement (délai dépassé) : demande peut-être
     # jamais créée → libérée plus tôt si elle reste « en attente ».
     PAYMENT_UNCONFIRMED_ATTEMPT_MINUTES: int = 10
-    # Adresses prévenues à chaque double débit (JSON : ["a@x.com","b@x.com"]). Vide = pas d'alerte.
-    ADMIN_ALERT_EMAILS: list[str] = []
+    # Alertes internes (double débit, demande de versement) : admin@ (alias vers l'équipe).
+    # JSON : ["a@x.com","b@x.com"]. [] = pas d'alerte.
+    ADMIN_ALERT_EMAILS: list[str] = ["admin@zariha.com"]
     # Rattrapage des paiements PAID non comptabilisés : jamais avant cette date
     # (exclut les paiements sandbox de juillet 2026, volontairement non comptés).
     FINANCE_HEAL_SINCE: str = "2026-10-04T00:00:00+00:00"

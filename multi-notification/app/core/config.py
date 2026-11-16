@@ -31,7 +31,9 @@ class Settings(BaseSettings):
     # Variables communes à tous les emails (liens, pied de page)
     brand_name: str = "Zariha"
     site_url: str = "http://localhost:3000"
-    support_email: str = ""
+    support_email: str = ""            # clients (support@)
+    seller_support_email: str = ""     # vendeurs (vendeurs@) ; vide = support_email
+    admin_email: str = ""              # alertes internes (admin@) ; vide = support_email
 
     email_provider: str = "log"
     smtp_host: str | None = None
@@ -40,7 +42,7 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     smtp_use_tls: bool = True
     smtp_from_email: str = "no-reply@example.com"
-    smtp_from_name: str = "Notifications"
+    smtp_from_name: str = "Zariha"
     smtp_timeout_seconds: float = 10.0
     # Environnement de test (QA) : tous les e-mails partent vers cette adresse,
     # jamais vers les vrais destinataires. Vide en production.

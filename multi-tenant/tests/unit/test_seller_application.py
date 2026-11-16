@@ -132,7 +132,7 @@ def _submit_service(email_verified=True, contact=True, pending=None):
     svc.repo.create = AsyncMock(side_effect=_persist)
     svc.tenant_repo = MagicMock()
     svc.tenant_repo.get_active_by_user_id = AsyncMock(return_value=None)
-    svc.notifications = MagicMock(send_application_received=AsyncMock())
+    svc.notifications = MagicMock(send_application_received=AsyncMock(), send_admin_new_application=AsyncMock())
     return svc
 
 

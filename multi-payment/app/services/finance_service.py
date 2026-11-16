@@ -368,4 +368,34 @@ class FinanceService:
             ) from exc
         await self.db.commit()
         await self.db.refresh(payout)
+        await self._alert_admins_payout(payout)
         return PayoutRequestRead.model_validate(payout)
+
+    async def _alert_admins_payout(self, payout: PayoutRequest) -> None:
+        """Prévient l'équipe admin qu'un vendeur attend son versement (best-effort)."""
+        if not settings.ADMIN_ALERT_EMAILS:
+            return
+        from app.core.events import publish_notification_request
+
+        try:
+            await publish_notification_request({
+                "event_id": f"admin-payout-request-{payout.id}",
+                "event_type": "admin.payout_request",
+                "template_key": "admin_alert",
+                "locale": "fr",
+                "channels": ["email"],
+                "recipients": {"email": list(dict.fromkeys(settings.ADMIN_ALERT_EMAILS))},
+                "variables": {
+                    "title": f"Demande de versement : {payout.amount} {payout.currency}",
+                    "intro": "Un vendeur demande le versement de son solde. Envoyez le montant puis validez la demande.",
+                    "rows": [
+                        {"label": "Boutique", "value": f"n° {payout.tenant_id}"},
+                        {"label": "Montant", "value": f"{payout.amount} {payout.currency}"},
+                        {"label": "Numéro Mobile Money", "value": payout.phone_number or "—"},
+                    ],
+                    "action_label": "Ouvrir Finances",
+                    "admin_path": "/admin/finances",
+                },
+            })
+        except Exception as exc:  # noqa: BLE001 — la demande reste visible dans Finances
+            logger.warning("Alerte admin versement non envoyée payout_id=%s: %s", payout.id, exc)

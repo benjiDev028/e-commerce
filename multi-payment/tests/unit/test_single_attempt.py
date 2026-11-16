@@ -195,8 +195,7 @@ async def test_duplicate_charge_emails_customer(monkeypatch):
     svc = _service(monkeypatch, payment, {"pay-p1": ProviderResult(
         status=PAID, provider_reference="800", amount=Decimal("34"), currency="USD")})
     assert await svc._check_duplicate(svc.mobile_money, payment, "pay-p1") is True
-    msg = sent.await_args.args[0]
-    assert msg["template_key"] == "payment_duplicate"
+    msg = next(c.args[0] for c in sent.await_args_list if c.args[0]["template_key"] == "payment_duplicate")
     assert msg["recipients"] == {"email": ["j@d.cd"]}
     assert msg["variables"]["amount"] == "34" and msg["variables"]["method"] == "Mobile Money"
 
@@ -324,3 +323,20 @@ async def test_unconfirmed_attempt_released_sooner(monkeypatch):
     svc = _service(monkeypatch, payment, {"pay-p1": ProviderResult(status=PENDING)})
     assert await svc._open_attempt(payment) is None
     svc.mobile_money.verify.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_payout_request_alerts_admins(monkeypatch):
+    """Demande de versement d'un vendeur → alerte admin@ (modèle admin_alert)."""
+    from types import SimpleNamespace
+    from app.core import events
+    from app.services.finance_service import FinanceService
+
+    sent = AsyncMock()
+    monkeypatch.setattr(events, "publish_notification_request", sent)
+    monkeypatch.setattr(ps.settings, "ADMIN_ALERT_EMAILS", ["admin@zariha.com"])
+    payout = SimpleNamespace(id=7, tenant_id=5, amount=Decimal("45.00"), currency="USD", phone_number="+243810000111")
+    await FinanceService.__new__(FinanceService)._alert_admins_payout(payout)
+    msg = sent.await_args.args[0]
+    assert msg["template_key"] == "admin_alert" and msg["recipients"] == {"email": ["admin@zariha.com"]}
+    assert "45.00 USD" in msg["variables"]["title"]

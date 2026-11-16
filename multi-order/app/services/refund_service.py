@@ -350,5 +350,21 @@ async def notify_refund(db: AsyncSession, refund: RefundRequest, order: Order, e
                     event_type="tenant.refund_request", template_key="tenant_refund_request",
                     event_suffix=refund.id, variables=variables,
                 )
+            await service.notifications.send_admin_alert(
+                event_id=f"admin.refund_request-{order.id}-{refund.id}",
+                event_type="admin.refund_request",
+                variables={
+                    "title": f"Nouvelle réclamation : commande #{order.order_code}",
+                    "intro": "Un client signale un problème. La boutique a été prévenue ; la décision revient à l'admin.",
+                    "rows": [
+                        {"label": "Commande", "value": f"#{order.order_code}"},
+                        {"label": "Boutique", "value": order.tenant_name_snapshot},
+                        {"label": "Motif", "value": variables["reason_label"]},
+                        {"label": "Montant", "value": f"{variables['refund_amount']} {order.currency}"},
+                    ],
+                    "action_label": "Voir les réclamations",
+                    "admin_path": "/admin/finances/refunds",
+                },
+            )
     except Exception as exc:  # noqa: BLE001
         logger.warning("e-mail réclamation %s non envoyé order_id=%s: %s", event, order.id, exc)
