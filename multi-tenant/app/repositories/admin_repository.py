@@ -35,6 +35,11 @@ class AdminRepository:
             logger.error(f"Erreur get_by_id: {e}")
             raise RuntimeError("Database error while fetching tenant by id") from e
 
+    async def name_taken(self, name: str) -> bool:
+        """Nom déjà porté par une boutique (même fermée), sans tenir compte de la casse."""
+        stmt = select(Tenant.id).where(func.lower(func.trim(Tenant.name)) == name.strip().lower())
+        return (await self.db.execute(stmt.limit(1))).first() is not None
+
     async def get_active_by_user_id(self, user_id: UUID) -> Tenant | None:
         try:
             stmt = select(Tenant).where(

@@ -186,6 +186,14 @@ class AdminService:
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail="Confirmez avoir vérifié la pièce d'identité avant d'approuver",
                 )
+            if await self.repo.name_taken(application.shop_name):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"Le nom « {application.shop_name} » est déjà pris par une autre boutique : "
+                        "refusez la demande pour que le candidat en choisisse un autre."
+                    ),
+                )
             if await self.repo.get_active_by_user_id(application.user_id):
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,

@@ -52,6 +52,12 @@ class ShopApplicationService:
                 detail="Vérifiez votre adresse email avant de déposer une candidature",
             )
 
+        if await self.tenant_repo.name_taken(data.shop_name):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ce nom de boutique est déjà utilisé, choisissez-en un autre.",
+            )
+
         # Vérifier qu'il n'a pas déjà une application pending
         existing_pending = await self.repo.get_pending_by_user_id(user_id)
         if existing_pending:

@@ -120,6 +120,13 @@ class TenantService:
                 detail="Boutique introuvable."
             )
         if tenant_data.name is not None:
+            if tenant_data.name.strip().lower() != tenant.name.strip().lower() and await self.repo.name_taken(
+                tenant_data.name, exclude_user_id=user_id
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ce nom de boutique est déjà utilisé, choisissez-en un autre.",
+                )
             tenant.name = tenant_data.name
         if tenant_data.description is not None:
             tenant.description = tenant_data.description

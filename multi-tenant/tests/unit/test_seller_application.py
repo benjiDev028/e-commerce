@@ -132,6 +132,7 @@ def _submit_service(email_verified=True, contact=True, pending=None):
     svc.repo.create = AsyncMock(side_effect=_persist)
     svc.tenant_repo = MagicMock()
     svc.tenant_repo.get_active_by_user_id = AsyncMock(return_value=None)
+    svc.tenant_repo.name_taken = AsyncMock(return_value=False)
     svc.notifications = MagicMock(send_application_received=AsyncMock(), send_admin_new_application=AsyncMock())
     return svc
 
@@ -200,7 +201,7 @@ def _admin_service(application, existing_tenant=None):
     svc.app_repo.get_by_id = AsyncMock(return_value=application)
     svc.app_repo.update = AsyncMock(side_effect=lambda a: a)
     svc.app_repo.db = MagicMock(add=MagicMock(), flush=AsyncMock())
-    svc.repo = MagicMock(get_active_by_user_id=AsyncMock(return_value=existing_tenant))
+    svc.repo = MagicMock(get_active_by_user_id=AsyncMock(return_value=existing_tenant), name_taken=AsyncMock(return_value=False))
     svc.users = MagicMock(get_user_contact=AsyncMock(return_value=None), promote_to_owner=AsyncMock())
     svc.notifications = MagicMock(send_application_approved=AsyncMock(), send_application_rejected=AsyncMock())
     return svc
@@ -283,3 +284,16 @@ def test_application_phone_normalized():
     assert ShopApplicationCreate(**base, phone="+33 6 12 34 56 78").phone == "+33612345678"
     with pytest.raises(ValidationError):
         ShopApplicationCreate(**base, phone="0612345678")   # national non RDC, sans indicatif
+
+
+@pytest.mark.asyncio
+async def test_approve_with_taken_name_gives_clear_409():
+    """Bug QA 2026-11-16 : nom déjà pris → erreur 500 « service indisponible »."""
+    app = _application()
+    svc = _admin_service(app)
+    svc.repo.name_taken = AsyncMock(return_value=True)
+    with pytest.raises(HTTPException) as exc:
+        await svc.review_shop_application(
+            7, ShopApplicationReview(status="approved", identity_verified=True), ADMIN
+        )
+    assert exc.value.status_code == 409 and "déjà pris" in exc.value.detail
