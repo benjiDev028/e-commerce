@@ -19,13 +19,6 @@ export default function RegisterPage() {
       features={FEATURES}
       cardTitle="Créer un compte"
       cardSubtitle="Rejoignez Zariha et découvrez nos boutiques."
-      legal={
-        <>
-          En créant un compte, vous acceptez nos{" "}
-          <a href="/conditions-utilisation">Conditions d'utilisation</a> et notre{" "}
-          <a href="/politique-confidentialite">Politique de confidentialité</a>.
-        </>
-      }
     >
       <RegisterForm />
     </AuthLayout>

@@ -54,6 +54,16 @@ class Settings(BaseSettings):
     INTERNAL_API_KEY: str = ""
 
     # ----------------------
+    # Notifications (alertes stock bas / rupture aux boutiquaires)
+    # ----------------------
+    PROJECT_NAME: str = "multi-catalog"
+    NOTIFICATION_URL: str = "http://multi_notification:9005/v1"
+    NOTIFICATION_ENABLED: bool = True
+    NOTIFICATION_TIMEOUT_SECONDS: float = 5.0
+    NOTIFICATION_LOCALE: str = "fr"
+    NOTIFICATION_API_KEY: str = ""
+
+    # ----------------------
     # URL publique du service catalog (pour construire les URLs d'images locales)
     # En local : http://localhost:9002 | En prod : l'adresse du serveur via variable d'env
     # ----------------------

@@ -58,6 +58,28 @@ async def get_tenant_public(tenant_id: int) -> dict | None:
     return resp.json()
 
 
+async def get_notification_contact(tenant_id: int) -> dict | None:
+    """{tenant_id, tenant_name, owner_user_id, owner_email, status} ou None si injoignable/introuvable.
+    Service-to-service : nécessite INTERNAL_API_KEY."""
+    url = f"{settings.TENANT_SERVICE_URL}/v1/tenants/{tenant_id}/notification-contact"
+    headers = {"X-Internal-Api-Key": settings.INTERNAL_API_KEY}
+
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(url, headers=headers)
+    except httpx.RequestError as e:
+        logger.error(f"tenant_client get_notification_contact request_error tenant_id={tenant_id}: {e}")
+        return None
+
+    if resp.status_code != 200:
+        logger.error(
+            f"tenant_client get_notification_contact unexpected_status={resp.status_code} tenant_id={tenant_id}"
+        )
+        return None
+
+    return resp.json()
+
+
 async def list_public_tenants(max_pages: int = 50) -> list[dict]:
     """Toutes les boutiques actives (liste publique paginée) ; [] si le service est injoignable."""
     tenants: list[dict] = []

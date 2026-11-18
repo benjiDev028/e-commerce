@@ -37,6 +37,9 @@ const registerSchema = z
       .min(1, "Numéro de téléphone requis")
       .refine(isValidPhone, PHONE_ERROR)
       .transform(normalizePhone),
+    terms_accepted: z.literal(true, {
+      errorMap: () => ({ message: "Vous devez accepter les conditions d'utilisation." }),
+    }),
   });
 
 // ─── Field wrapper ────────────────────────────────────────────────────────────
@@ -164,6 +167,31 @@ export default function RegisterForm() {
         </button>
         {passwordValue && <PasswordStrength value={passwordValue} />}
       </Field>
+
+      {/* CGU */}
+      <div className="auth-field">
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-stone-900 shrink-0"
+            {...register("terms_accepted")}
+          />
+          <span className="text-xs text-stone-500 leading-relaxed">
+            J'accepte les{" "}
+            <a href="/conditions-utilisation" target="_blank" rel="noreferrer" className="underline">
+              Conditions d'utilisation
+            </a>{" "}
+            et la{" "}
+            <a href="/politique-confidentialite" target="_blank" rel="noreferrer" className="underline">
+              Politique de confidentialité
+            </a>
+            .
+          </span>
+        </label>
+        {errors.terms_accepted && (
+          <p className="auth-field__error">{errors.terms_accepted.message}</p>
+        )}
+      </div>
 
       {/* Erreur API */}
       {error && (

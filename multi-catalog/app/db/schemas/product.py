@@ -78,6 +78,8 @@ class ProductCreate(BaseModel):
     status: ProductStatus = ProductStatus.active
     attributes: list[AttributeSchema] = Field(default_factory=list)
     variants: list[ProductVariantIn] = Field(default_factory=list)
+    # Seuil sous lequel un email d'alerte stock bas est envoyé au vendeur (NULL = désactivé)
+    low_stock_threshold: Optional[int] = Field(None, ge=0)
 
     @field_validator("currency")
     @classmethod
@@ -102,6 +104,7 @@ class ProductUpdate(BaseModel):
     status: Optional[ProductStatus] = None
     attributes: Optional[list[AttributeSchema]] = None
     variants: Optional[list[ProductVariantIn]] = None
+    low_stock_threshold: Optional[int] = Field(None, ge=0)
 
 
 class ProductRead(BaseModel):
@@ -113,6 +116,7 @@ class ProductRead(BaseModel):
     currency: Currency
     stock: int
     status: ProductStatus
+    low_stock_threshold: Optional[int] = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -148,6 +152,7 @@ class ProductDetail(BaseModel):
     currency: Currency
     stock: int
     status: ProductStatus
+    low_stock_threshold: Optional[int] = None
     main_image: Optional[str] = None
     images: list[ProductImageRead]
     attributes: list[Any] = []

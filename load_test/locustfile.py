@@ -140,6 +140,7 @@ class AuthenticatedFlow(TaskSet):
             "password": TEST_USER_PASSWORD,
             "first_name": "Load",
             "last_name": "Tester",
+            "terms_accepted": True,
         }
         with self.client.post(
             f"{BASE_USER}/v1/users/signup",

@@ -67,6 +67,10 @@ class User(Base):
     # Relances (panier abandonné, alertes favoris) — désinscription en 1 clic
     marketing_emails = Column(Boolean, nullable=False, server_default=text("true"))
 
+    # Preuve légale de consentement aux CGU/CGV (horodatage + version acceptée)
+    terms_accepted_at = Column(DateTime(timezone=True), nullable=True)
+    terms_version = Column(String(20), nullable=True)
+
     # Compte supprimé : données personnelles effacées, ligne gardée pour l'historique
     deleted_at = Column(DateTime(timezone=True), nullable=True)
 

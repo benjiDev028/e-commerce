@@ -1,7 +1,7 @@
 from uuid import UUID
 from typing import Optional
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -110,6 +110,7 @@ class AdminRepository:
         user_id: Optional[UUID],
         page: int,
         limit: int,
+        search: Optional[str] = None,
     ) -> tuple[list[Tenant], int]:
         try:
             stmt = select(Tenant)
@@ -117,6 +118,11 @@ class AdminRepository:
                 stmt = stmt.where(Tenant.status == status)
             if user_id is not None:
                 stmt = stmt.where(Tenant.user_id == user_id)
+            if search:
+                pattern = f"%{search.strip()}%"
+                stmt = stmt.where(
+                    or_(Tenant.name.ilike(pattern), Tenant.description.ilike(pattern))
+                )
 
             count_stmt = select(func.count()).select_from(stmt.subquery())
             total_result = await self.db.execute(count_stmt)
@@ -126,7 +132,7 @@ class AdminRepository:
             result = await self.db.execute(stmt)
             tenants = list(result.scalars().all())
 
-            logger.debug(f"get_all_paginated status={status} user_id={user_id} page={page} limit={limit} total={total}")
+            logger.debug(f"get_all_paginated status={status} user_id={user_id} search={search} page={page} limit={limit} total={total}")
             return tenants, total
 
         except SQLAlchemyError as e:

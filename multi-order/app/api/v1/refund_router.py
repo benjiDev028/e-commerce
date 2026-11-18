@@ -1,4 +1,5 @@
 """Réclamations / remboursements : client, invité, boutique, admin."""
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
@@ -184,6 +185,8 @@ async def refund_photo(
 async def admin_refunds(
     status_filter: str | None = Query(default=None, alias="status"),
     tenant_id: int | None = Query(default=None),
+    date_from: date | None = Query(default=None),
+    date_to: date | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
     current_user: dict = Depends(get_current_user),
@@ -193,7 +196,7 @@ async def admin_refunds(
     service = RefundService(db)
     rows, total = await service.list_requests(
         status_filter=status_filter if status_filter in _STATUSES else None,
-        tenant_id=tenant_id, page=page, limit=limit,
+        tenant_id=tenant_id, date_from=date_from, date_to=date_to, page=page, limit=limit,
     )
     return RefundListResponse(
         data=[to_read(r, o, internal=True) for r, o in rows], total=total, page=page, limit=limit,

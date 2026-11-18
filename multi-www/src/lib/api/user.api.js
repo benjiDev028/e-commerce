@@ -7,6 +7,12 @@ export const userApi = {
   updateProfile: (data) =>
     client.put("/v1/users/me", data).then((r) => r.data),
 
+  requestEmailChange: ({ new_email, current_password }) =>
+    client.post("/v1/users/me/email/request", { new_email, current_password }).then((r) => r.data),
+
+  confirmEmailChange: (code) =>
+    client.post("/v1/users/me/email/confirm", { code }).then((r) => r.data),
+
   // Adresses
   getAddresses: (userId) =>
     client.get(`/v1/addresses/${userId}`).then((r) => r.data.data ?? r.data),

@@ -313,6 +313,7 @@ function StepIdentity({ data, onChange, onBack, onSubmit, isPending, submitError
       const back = fileError(data.id_back);
       if (back) e.id_back = back;
     }
+    if (!data.seller_terms_accepted) e.seller_terms_accepted = "Vous devez accepter les conditions vendeur";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -412,6 +413,28 @@ function StepIdentity({ data, onChange, onBack, onSubmit, isPending, submitError
         </Field>
       )}
 
+      {/* Conditions vendeur */}
+      <div>
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-stone-900 shrink-0"
+            checked={data.seller_terms_accepted}
+            onChange={(e) => onChange("seller_terms_accepted", e.target.checked)}
+          />
+          <span className="text-xs text-stone-500 leading-relaxed">
+            J'ai lu et j'accepte les{" "}
+            <a href="/conditions-vendeur" target="_blank" rel="noreferrer" className="underline">
+              Conditions vendeur
+            </a>
+            .
+          </span>
+        </label>
+        {errors.seller_terms_accepted && (
+          <p className="text-xs text-red-500 mt-1">{errors.seller_terms_accepted}</p>
+        )}
+      </div>
+
       {submitError && (
         <p className="text-xs text-red-500 bg-red-50 border border-red-100 px-4 py-3">
           {errorMessage(submitError)}
@@ -461,6 +484,7 @@ export default function OnboardingPage() {
     shop_name: "", description: "", categories: [],
     business_type: "", phone: "",
     rccm_number: "", id_document_type: "", id_front: null, id_back: null,
+    seller_terms_accepted: false,
   });
 
   // Owner ayant déjà une boutique → dashboard. Un client n'a pas accès à /tenants/me.
@@ -519,6 +543,7 @@ export default function OnboardingPage() {
       phone: normalizePhone(user?.phone_number || formData.phone),
       id_document_type: formData.id_document_type,
       rccm_number: formData.business_type === "company" ? formData.rccm_number.trim() || null : null,
+      seller_terms_accepted: formData.seller_terms_accepted,
     }));
     fd.append("id_front", formData.id_front);
     if (isTwoSided(formData.id_document_type) && formData.id_back) fd.append("id_back", formData.id_back);

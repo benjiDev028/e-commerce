@@ -103,7 +103,8 @@ def login(email: str, fresh: bool = False) -> dict:
 
 def signup(email, first, last, phone=None):
     r = requests.post(url("user", "/v1/users/signup"), timeout=20, json={
-        "email": email, "password": PASSWORD, "first_name": first, "last_name": last, "phone_number": phone})
+        "email": email, "password": PASSWORD, "first_name": first, "last_name": last, "phone_number": phone,
+        "terms_accepted": True})
     if r.status_code not in (200, 201, 409):
         raise SystemExit(f"inscription {email} : {r.status_code} {r.text}")
     print(f"  compte {email} : {'déjà présent' if r.status_code == 409 else 'créé'}")

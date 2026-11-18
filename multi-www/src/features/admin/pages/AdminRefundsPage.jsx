@@ -8,6 +8,7 @@ import { cn } from "../../../utils/cn";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import { TableSkeleton } from "../../../components/ui/Skeleton";
 import { refundApi } from "../../../lib/api/refund.api";
+import { adminTenantApi } from "../../../lib/api/admin.api";
 
 // Ordre de traitement : à décider, puis à rembourser
 const FILTERS = [
@@ -27,9 +28,15 @@ function relativeDate(iso) {
 
 export default function AdminRefundsPage() {
   const [statusFilter, setStatusFilter] = useSearchParamState("status", "PENDING");
+  const [tenantId, setTenantId] = useSearchParamState("tenant_id", "");
+  const [dateFrom, setDateFrom] = useSearchParamState("date_from", "");
+  const [dateTo, setDateTo] = useSearchParamState("date_to", "");
   const [page, setPage] = useSearchParamState("page", "1");
   const params = {
     status: statusFilter !== "ALL" ? statusFilter : undefined,
+    tenant_id: tenantId || undefined,
+    date_from: dateFrom || undefined,
+    date_to: dateTo || undefined,
     page: parseInt(page, 10) || 1,
     limit: 20,
   };
@@ -39,6 +46,19 @@ export default function AdminRefundsPage() {
     queryFn: () => refundApi.listAdmin(params),
     keepPreviousData: true,
   });
+
+  // Dropdown boutique : les 100 premières (suffisant pour un filtre admin)
+  const { data: tenantsData } = useQuery({
+    queryKey: ["admin-tenants-lite"],
+    queryFn: () => adminTenantApi.getAll({ limit: 100 }),
+    staleTime: 5 * 60 * 1000,
+  });
+  const tenantOptions = tenantsData?.data ?? [];
+
+  const resetFilters = () => {
+    setTenantId(""); setDateFrom(""); setDateTo(""); setPage("1");
+  };
+  const hasExtraFilters = tenantId || dateFrom || dateTo;
 
   const refunds = data?.data ?? [];
   const counts = data?.counts ?? {};
@@ -74,6 +94,38 @@ export default function AdminRefundsPage() {
             )}
           </button>
         ))}
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <select
+          value={tenantId}
+          onChange={(e) => { setTenantId(e.target.value); setPage("1"); }}
+          className="text-xs px-3 py-2 border border-stone-200 bg-white text-stone-600 min-w-[180px]"
+        >
+          <option value="">Toutes les boutiques</option>
+          {tenantOptions.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </select>
+        <input
+          type="date"
+          value={dateFrom}
+          onChange={(e) => { setDateFrom(e.target.value); setPage("1"); }}
+          className="text-xs px-3 py-2 border border-stone-200 bg-white text-stone-600"
+          aria-label="Du"
+        />
+        <input
+          type="date"
+          value={dateTo}
+          onChange={(e) => { setDateTo(e.target.value); setPage("1"); }}
+          className="text-xs px-3 py-2 border border-stone-200 bg-white text-stone-600"
+          aria-label="Au"
+        />
+        {hasExtraFilters && (
+          <button onClick={resetFilters} className="text-xs text-stone-400 hover:text-stone-900 underline underline-offset-2">
+            Réinitialiser
+          </button>
+        )}
       </div>
 
       <div className="bg-white border border-stone-100 overflow-x-auto">

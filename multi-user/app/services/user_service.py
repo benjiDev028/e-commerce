@@ -3,7 +3,7 @@
 from uuid import uuid4, UUID
 from datetime import datetime, timezone
 from fastapi import HTTPException, status
-from app.db.schemas.user import UserCreate, UserRead, UserAdminUpdate, UserSelfUpdate, UserChangePassword
+from app.db.schemas.user import UserCreate, UserRead, UserAdminUpdate, UserSelfUpdate, UserChangePassword, CURRENT_TERMS_VERSION
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.user import User, UserRole
@@ -61,6 +61,8 @@ class UserService:
             first_name=user_data.first_name,
             last_name=user_data.last_name,
             phone_number=user_data.phone_number,
+            terms_accepted_at=now,
+            terms_version=CURRENT_TERMS_VERSION,
             created_at=now,
             updated_at=now,
         )

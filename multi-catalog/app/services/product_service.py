@@ -32,7 +32,8 @@ from app.db.schemas.product import (
 from app.enums.currency import Currency
 from app.enums.product_status import ProductStatus
 from app.repositories.product_repository import ProductRepository
-from app.core.clients.tenant_client import get_tenant_for_owner, get_tenant_public
+from app.core.clients.tenant_client import get_tenant_for_owner, get_tenant_public, get_notification_contact
+from app.core.notification_client import NotificationClient
 from app.core.cache import get_redis
 from app.core.config import settings
 from fastapi import UploadFile
@@ -49,10 +50,41 @@ _TENANT_MISS_TTL = 60     # 1 min pour un tenant absent/inactif
 class ProductService:
     def __init__(self, db: AsyncSession):
         self.repo = ProductRepository(db)
+        self.notifications = NotificationClient()
 
     # ------------------------------------------------------------------
     # HELPERS
     # ------------------------------------------------------------------
+
+    async def _send_stock_alert(self, product: Product, alert_type: str) -> None:
+        """Best-effort : une alerte stock bas/rupture ne doit jamais faire échouer l'édition."""
+        try:
+            contact = await get_notification_contact(product.tenant_id)
+            if not contact or not contact.get("owner_email"):
+                return
+            payload = {
+                "product_id": str(product.id),
+                "title": product.title,
+                "tenant_id": product.tenant_id,
+                "stock": product.stock,
+                "threshold": product.low_stock_threshold,
+            }
+            if alert_type == "out_of_stock":
+                await self.notifications.send_out_of_stock_alert(
+                    product=payload,
+                    owner_email=contact.get("owner_email"),
+                    owner_name=None,
+                    tenant_name=contact.get("tenant_name"),
+                )
+            else:
+                await self.notifications.send_low_stock_alert(
+                    product=payload,
+                    owner_email=contact.get("owner_email"),
+                    owner_name=None,
+                    tenant_name=contact.get("tenant_name"),
+                )
+        except Exception as exc:  # noqa: BLE001
+            logger.error(f"stock_alert_failed product_id={product.id} error={exc}")
 
     async def _get_verified_tenant(self, current_user: dict) -> dict:
         """Appelle le tenant service ET vérifie localement que le tenant appartient bien au user courant."""
@@ -123,6 +155,7 @@ class ProductService:
             stock=effective_stock,
             status=data.status,
             attributes=attrs_snapshot,
+            low_stock_threshold=data.low_stock_threshold,
         )
 
         try:
@@ -167,6 +200,8 @@ class ProductService:
             product.description = data.description
         if data.status is not None:
             product.status = data.status
+        if data.low_stock_threshold is not None:
+            product.low_stock_threshold = data.low_stock_threshold
 
         # Sync variantes si fournies
         if data.variants is not None:
@@ -198,6 +233,8 @@ class ProductService:
         if product.stock == 0:
             product.status = ProductStatus.inactive
 
+        stock_alert = ProductRepository._apply_stock_alert_flags(product)
+
         try:
             updated = await self.repo.update(product)
         except RuntimeError as e:
@@ -205,6 +242,9 @@ class ProductService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=str(e),
             )
+
+        if stock_alert:
+            await self._send_stock_alert(updated, stock_alert)
 
         return ProductRead.model_validate(updated)
 
@@ -411,6 +451,7 @@ class ProductService:
             currency=row["currency"],
             stock=row["stock"],
             status=row["status"],
+            low_stock_threshold=row.get("low_stock_threshold"),
             main_image=main_image,
             images=[ProductImageRead(**img) for img in images],
             attributes=row.get("attributes") or [],

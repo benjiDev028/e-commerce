@@ -10,7 +10,7 @@ from app.db.schemas.auth import EmailVerificationRequest, ResetPasswordRequest
 from app.db.schemas.user import UserAdminUpdate, UserCreate, UserSelfUpdate
 from app.services.auth_service import AccountDisabled, AuthService, InvalidCredentials
 
-BASE = {"email": "jane@example.com", "password": "motdepasse"}
+BASE = {"email": "jane@example.com", "password": "motdepasse", "terms_accepted": True}
 
 
 # ─── Champs d'inscription ────────────────────────────────────────────────────

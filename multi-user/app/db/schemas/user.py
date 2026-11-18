@@ -12,6 +12,10 @@ from app.core.identity import normalize_phone, title_name
 # Longueur libre pour l'utilisateur ; plafond large contre les requêtes abusives
 PASSWORD_MAX_LENGTH = 1024
 
+# Version courante des CGU/CGV : à incrémenter si le texte légal change
+# (les acceptations déjà enregistrées gardent la version acceptée à l'époque).
+CURRENT_TERMS_VERSION = "2026-11"
+
 
 # -------------------------
 # Role enum (IMPORTANT)
@@ -73,6 +77,15 @@ class UserCreate(BaseModel):
 
     phone_number: Optional[str] = Field(default=None, max_length=20)
 
+    terms_accepted: bool = Field(...)
+
+    @field_validator("terms_accepted")
+    @classmethod
+    def validate_terms_accepted(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("Vous devez accepter les conditions d'utilisation pour créer un compte.")
+        return v
+
     @field_validator("first_name", "last_name", mode="before")
     @classmethod
     def validate_names(cls, v):
@@ -102,6 +115,28 @@ class UserSelfUpdate(BaseModel):
     @classmethod
     def validate_phone(cls, v):
         return normalize_phone(v)
+
+
+# -------------------------
+# EMAIL CHANGE (self)
+# -------------------------
+class EmailChangeRequest(BaseModel):
+    new_email: EmailStr
+    current_password: str = Field(..., min_length=1)
+
+    @field_validator("new_email", mode="before")
+    @classmethod
+    def normalize_new_email(cls, v: str) -> str:
+        return v.strip().lower()
+
+
+class EmailChangeConfirm(BaseModel):
+    code: str = Field(..., min_length=8, max_length=8)
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def normalize_code(cls, v):
+        return "".join(str(v).split()).upper() if v is not None else v
 
 
 # -------------------------

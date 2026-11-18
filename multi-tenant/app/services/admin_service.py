@@ -39,9 +39,10 @@ class AdminService:
         user_id: Optional[UUID],
         page: int,
         limit: int,
+        search: Optional[str] = None,
     ) -> TenantListResponse:
-        logger.info(f"get_all_tenants status={status} user_id={user_id} page={page} limit={limit}")
-        tenants, total = await self.repo.get_all_paginated(status, user_id, page, limit)
+        logger.info(f"get_all_tenants status={status} user_id={user_id} search={search} page={page} limit={limit}")
+        tenants, total = await self.repo.get_all_paginated(status, user_id, page, limit, search=search)
         return TenantListResponse(
             data=[TenantRead.model_validate(t) for t in tenants],
             total=total,

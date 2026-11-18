@@ -15,6 +15,11 @@ import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Validation ───────────────────────────────────────────────────────────────
 
+const lowStockThresholdSchema = z
+  .string()
+  .optional()
+  .refine((v) => !v || /^\d+$/.test(v), "Doit être un entier ≥ 0");
+
 const createSchema = z.object({
   title: z.string().min(1, "Requis").max(200, "200 caractères max"),
   description: z.string().max(2000, "2000 caractères max").optional().or(z.literal("")),
@@ -22,6 +27,7 @@ const createSchema = z.object({
   price: z.coerce.number({ invalid_type_error: "Prix invalide" }).positive("Doit être > 0"),
   currency: z.literal("USD"),
   stock: z.coerce.number({ invalid_type_error: "Stock invalide" }).int("Entier requis").min(0, "≥ 0"),
+  low_stock_threshold: lowStockThresholdSchema,
 });
 
 const editSchema = z.object({
@@ -29,6 +35,7 @@ const editSchema = z.object({
   price: z.coerce.number({ invalid_type_error: "Prix invalide" }).positive("Doit être > 0"),
   stock: z.coerce.number({ invalid_type_error: "Stock invalide" }).int("Entier requis").min(0, "≥ 0"),
   status: z.enum(["ACTIVE", "INACTIVE"]),
+  low_stock_threshold: lowStockThresholdSchema,
 });
 
 // Tous les prix sont en dollars (une seule devise par commande et par solde)
@@ -308,6 +315,7 @@ export default function DashboardProductFormPage() {
         price:       Number(product.price),
         stock:       product.stock,
         status:      product.status,
+        low_stock_threshold: product.low_stock_threshold != null ? String(product.low_stock_threshold) : "",
       });
     }
   }, [isEdit, product]); // eslint-disable-line
@@ -457,6 +465,7 @@ export default function DashboardProductFormPage() {
     const totalStock = hasVariants
       ? variantData.variants.reduce((acc, v) => acc + (v.stock || 0), 0)
       : data.stock;
+    const lowStockThreshold = data.low_stock_threshold?.trim() ? Number(data.low_stock_threshold) : null;
 
     if (isEdit) {
       updateProduct({
@@ -464,6 +473,7 @@ export default function DashboardProductFormPage() {
         price:       data.price,
         stock:       totalStock,
         status:      data.status,
+        low_stock_threshold: lowStockThreshold,
         // N'envoyer attributes/variants que s'il y a des variantes
         // (sinon le backend met stock=0 et force INACTIVE)
         ...(hasVariants && {
@@ -480,6 +490,7 @@ export default function DashboardProductFormPage() {
         currency:    data.currency,
         stock:       totalStock,
         status:      "ACTIVE",
+        low_stock_threshold: lowStockThreshold,
         attributes:  variantData.attributes,
         variants:    payloadVariants(variantData.variants),
       });
@@ -676,6 +687,26 @@ export default function DashboardProductFormPage() {
                   />
                 </Field>
               )}
+
+              <Field
+                label="Seuil d'alerte stock bas"
+                id="low_stock_threshold"
+                error={errors.low_stock_threshold?.message}
+                hint="Un email vous est envoyé quand le stock descend à ce niveau, puis à 0. Laissez vide pour désactiver."
+              >
+                <input
+                  id="low_stock_threshold"
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="Désactivé"
+                  className={cn(
+                    "w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors",
+                    errors.low_stock_threshold ? "border-red-400" : "border-stone-200"
+                  )}
+                  {...register("low_stock_threshold")}
+                />
+              </Field>
             </div>
             {/* Variantes */}
             <div className="bg-white border border-stone-100 p-6 flex flex-col gap-5">

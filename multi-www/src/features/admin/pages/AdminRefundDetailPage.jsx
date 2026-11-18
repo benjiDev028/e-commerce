@@ -99,6 +99,7 @@ export default function AdminRefundDetailPage() {
           <Row label="Motif">{r.reason_label}</Row>
           {r.amount_approved != null && <Row label="Montant accordé">{formatPrice(Number(r.amount_approved), r.currency)}</Row>}
           {r.decided_at && <Row label="Décision">{fmt(r.decided_at)}</Row>}
+          {r.decided_by && <Row label="Traité par">#{r.decided_by.slice(-8).toUpperCase()}</Row>}
           {r.refund_reference && <Row label="Référence">{r.refund_reference}</Row>}
           {r.completed_at && <Row label="Remboursé le">{fmt(r.completed_at)}</Row>}
           {r.admin_note && <Row label="Note au client">{r.admin_note}</Row>}

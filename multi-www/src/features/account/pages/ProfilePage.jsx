@@ -41,6 +41,11 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ first_name: "", last_name: "", phone_number: "" });
 
+  // Changement d'email : form (saisie) -> code (confirmation) -> null (terminé/annulé)
+  const [emailStep, setEmailStep] = useState(null);
+  const [emailForm, setEmailForm] = useState({ new_email: "", current_password: "" });
+  const [emailCode, setEmailCode] = useState("");
+
   useEffect(() => {
     if (profile) {
       setForm({
@@ -63,6 +68,44 @@ export default function ProfilePage() {
       toast.error(authErrorMessage(err, "Impossible de mettre à jour le profil"));
     },
   });
+
+  const requestEmailChangeMut = useMutation({
+    mutationFn: (data) => userApi.requestEmailChange(data),
+    onSuccess: () => {
+      setEmailStep("code");
+      toast.success(`Code envoyé à ${emailForm.new_email}`);
+    },
+    onError: (err) => toast.error(authErrorMessage(err, "Impossible d'envoyer le code")),
+  });
+
+  const confirmEmailChangeMut = useMutation({
+    mutationFn: (code) => userApi.confirmEmailChange(code),
+    onSuccess: (updated) => {
+      qc.setQueryData(["profile"], updated);
+      setUser(updated);
+      setEmailStep(null);
+      setEmailForm({ new_email: "", current_password: "" });
+      setEmailCode("");
+      toast.success("Adresse email mise à jour");
+    },
+    onError: (err) => toast.error(authErrorMessage(err, "Code incorrect")),
+  });
+
+  const handleRequestEmailChange = (e) => {
+    e.preventDefault();
+    requestEmailChangeMut.mutate(emailForm);
+  };
+
+  const handleConfirmEmailChange = (e) => {
+    e.preventDefault();
+    confirmEmailChangeMut.mutate(emailCode);
+  };
+
+  const cancelEmailChange = () => {
+    setEmailStep(null);
+    setEmailForm({ new_email: "", current_password: "" });
+    setEmailCode("");
+  };
 
   // Relances (panier abandonné, alertes favoris) : enregistré dès le clic
   const marketingMut = useMutation({
@@ -151,11 +194,80 @@ export default function ProfilePage() {
         </div>
 
         <Field label="Email">
-          <div className="flex items-center gap-2">
-            <Mail size={13} strokeWidth={1.5} className="text-gray-400 shrink-0" />
-            <span className="text-sm text-gray-500">{profile?.email}</span>
-            <span className="text-[10px] text-gray-400 ml-1">(non modifiable)</span>
-          </div>
+          {emailStep === null && (
+            <div className="flex items-center gap-2">
+              <Mail size={13} strokeWidth={1.5} className="text-gray-400 shrink-0" />
+              <span className="text-sm text-gray-500">{profile?.email}</span>
+              <button
+                type="button"
+                onClick={() => setEmailStep("form")}
+                className="text-xs font-medium text-gray-900 underline underline-offset-2 ml-1"
+              >
+                Modifier
+              </button>
+            </div>
+          )}
+
+          {emailStep === "form" && (
+            <form onSubmit={handleRequestEmailChange} className="space-y-2">
+              <input
+                type="email"
+                required
+                placeholder="Nouvelle adresse email"
+                className={inputCls}
+                value={emailForm.new_email}
+                onChange={(e) => setEmailForm((f) => ({ ...f, new_email: e.target.value }))}
+              />
+              <input
+                type="password"
+                required
+                placeholder="Mot de passe actuel"
+                className={inputCls}
+                value={emailForm.current_password}
+                onChange={(e) => setEmailForm((f) => ({ ...f, current_password: e.target.value }))}
+              />
+              <div className="flex items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={requestEmailChangeMut.isPending}
+                  className="px-4 py-1.5 text-xs font-medium bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors disabled:opacity-50"
+                >
+                  {requestEmailChangeMut.isPending ? "Envoi…" : "Envoyer le code"}
+                </button>
+                <button type="button" onClick={cancelEmailChange} className="text-xs text-gray-500 hover:text-gray-900">
+                  Annuler
+                </button>
+              </div>
+            </form>
+          )}
+
+          {emailStep === "code" && (
+            <form onSubmit={handleConfirmEmailChange} className="space-y-2">
+              <p className="text-xs text-gray-500">
+                Code envoyé à <span className="font-medium text-gray-700">{emailForm.new_email}</span>, valable 10 minutes.
+              </p>
+              <input
+                type="text"
+                required
+                placeholder="Code reçu par email"
+                className={inputCls}
+                value={emailCode}
+                onChange={(e) => setEmailCode(e.target.value)}
+              />
+              <div className="flex items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={confirmEmailChangeMut.isPending}
+                  className="px-4 py-1.5 text-xs font-medium bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors disabled:opacity-50"
+                >
+                  {confirmEmailChangeMut.isPending ? "Vérification…" : "Confirmer"}
+                </button>
+                <button type="button" onClick={cancelEmailChange} className="text-xs text-gray-500 hover:text-gray-900">
+                  Annuler
+                </button>
+              </div>
+            </form>
+          )}
         </Field>
 
         <Field label="Connexion">

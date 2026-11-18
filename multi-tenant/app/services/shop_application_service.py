@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, UploadFile, status
@@ -99,6 +100,7 @@ class ShopApplicationService:
                 id_document_front=front_key,
                 id_document_back=back_key,
                 rccm_number=data.rccm_number,
+                seller_terms_accepted_at=datetime.now(timezone.utc),
                 status=ApplicationStatus.pending,
             )
             created = await self.repo.create(application)

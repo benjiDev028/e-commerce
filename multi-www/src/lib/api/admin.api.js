@@ -17,6 +17,8 @@ export const adminUserApi = {
       first_name:   data.first_name  ?? null,
       last_name:    data.last_name   ?? null,
       phone_number: data.phone_number ?? null,
+      // Création par un admin, pas une inscription self-service : CGU réputées acceptées.
+      terms_accepted: true,
     }).then((r) => r.data),
 
   // ✅ Réel — PATCH /v1/admin/users/{user_id} → promote to owner

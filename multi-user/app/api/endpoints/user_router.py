@@ -9,8 +9,12 @@ from app.core.rate_limit import limiter
 from app.core.unsubscribe import is_valid_unsubscribe_token
 
 from app.db.database import get_db
-from app.db.schemas.user import MeRead, UserCreate, UserListResponse, UserRead, UserSelfUpdate, UserChangePassword
+from app.db.schemas.user import (
+    MeRead, UserCreate, UserListResponse, UserRead, UserSelfUpdate, UserChangePassword,
+    EmailChangeRequest, EmailChangeConfirm,
+)
 from app.services.user_service import UserService
+from app.services.auth_service import AuthService, EmailChangeError
 
 from app.core.dependencies.auth import get_current_user, admin_only
 from app.core.logging import get_logger
@@ -92,6 +96,46 @@ async def change_password(
     db: AsyncSession = Depends(get_db),
 ):
     await UserService(db).change_password(user["user_id"], data)
+
+
+# =========================
+# ✉️ CHANGE EMAIL (self) — étape 1 : demande de code
+# =========================
+@router.post("/me/email/request")
+@limiter.limit("5/hour")
+async def request_email_change(
+    request: Request,
+    data: EmailChangeRequest,
+    user: Dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    service = AuthService(db)
+    try:
+        return await service.request_email_change(
+            user_id=user["user_id"],
+            new_email=data.new_email,
+            current_password=data.current_password,
+        )
+    except EmailChangeError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+# =========================
+# ✉️ CHANGE EMAIL (self) — étape 2 : confirmation du code
+# =========================
+@router.post("/me/email/confirm", response_model=UserRead)
+@limiter.limit("10/hour")
+async def confirm_email_change(
+    request: Request,
+    data: EmailChangeConfirm,
+    user: Dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    service = AuthService(db)
+    try:
+        return await service.confirm_email_change(user_id=user["user_id"], code=data.code)
+    except EmailChangeError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
 # =========================

@@ -143,15 +143,21 @@ export default function AdminTenantsPage() {
   const pageNum = Number(page);
   const [searchInput, setSearchInput]   = useState(search);
   const debouncedSearch = useDebounce(searchInput);
-  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
+  const searchMounted = useRef(false);
+  useEffect(() => {
+    setSearch(debouncedSearch);
+    if (searchMounted.current) setPage("1");
+    searchMounted.current = true;
+  }, [debouncedSearch, setSearch, setPage]);
   const [modal, setModal] = useState(null); // { type, tenant }
   const LIMIT = 20;
 
   // ✅ Vraie API
   const { data: rawData, isLoading, isError } = useQuery({
-    queryKey: ["admin-tenants", { status: statusFilter !== "all" ? statusFilter : undefined, page: pageNum }],
+    queryKey: ["admin-tenants", { status: statusFilter !== "all" ? statusFilter : undefined, q: search || undefined, page: pageNum }],
     queryFn: () => adminTenantApi.getAll({
       status: statusFilter !== "all" ? statusFilter : undefined,
+      q:      search || undefined,
       page:   pageNum,
       limit:  LIMIT,
     }),
@@ -195,14 +201,6 @@ export default function AdminTenantsPage() {
     const statusMap = { reject: "suspended", suspend: "suspended", delete: "deleted", reopen: "active" };
     statusMutation.mutate({ userId: tenant.user_id, status: statusMap[type] });
   };
-
-  // Filtre client-side : recherche + statut (double sécurité si mock ou API sans filtre)
-  const filtered = tenants.filter((t) => {
-    const q = searchInput.toLowerCase();
-    const matchSearch = !q || t.name.toLowerCase().includes(q) || (t.description ?? "").toLowerCase().includes(q);
-    const matchStatus = statusFilter === "all" || t.status === statusFilter;
-    return matchSearch && matchStatus;
-  });
 
   const pendingCount = stats?.pending ?? tenants.filter((t) => t.status === "pending").length;
 
@@ -287,9 +285,9 @@ export default function AdminTenantsPage() {
           <tbody className="divide-y divide-stone-50">
             {isLoading ? (
               <TableSkeleton rows={5} cols={5} />
-            ) : filtered.length === 0 ? (
+            ) : tenants.length === 0 ? (
               <tr><td colSpan={5} className="px-5 py-12 text-center text-sm text-stone-400">Aucune boutique trouvée</td></tr>
-            ) : filtered.map((t) => (
+            ) : tenants.map((t) => (
               <tr key={t.id} className={cn("hover:bg-stone-50 transition-colors", t.status === "deleted" && "opacity-40")}>
                 <td className="px-5 py-3.5">
                   <div className="flex items-center gap-3">

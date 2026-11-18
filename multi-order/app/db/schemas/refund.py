@@ -37,6 +37,7 @@ class RefundInternalRead(RefundRead):
     customer_email: str | None = None
     customer_name: str | None = None
     order_status: str | None = None
+    decided_by: str | None = None
 
 
 class RefundEligibility(BaseModel):

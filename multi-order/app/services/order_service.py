@@ -525,7 +525,7 @@ class OrderService:
 
         # Réincrémente le stock (best-effort)
         await restore_stock([
-            {"product_id": item.product_id, "qty": item.qty}
+            {"product_id": item.product_id, "qty": item.qty, "variant_id": item.variant_id}
             for item in order.items
         ])
 
@@ -577,7 +577,7 @@ class OrderService:
             actor_type = actor.get("actor_type") if actor else None
             if actor_type != "service":
                 await restore_stock([
-                    {"product_id": item.product_id, "qty": item.qty}
+                    {"product_id": item.product_id, "qty": item.qty, "variant_id": item.variant_id}
                     for item in order.items
                 ])
             await self._ensure_cancellation_refund(saved)

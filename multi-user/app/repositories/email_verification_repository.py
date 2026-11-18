@@ -35,6 +35,22 @@ class EmailVerificationRepository:
             raise RuntimeError("Database error while fetching verification code") from e
 
     # -------------------------
+    # GET BY USER + CODE (changement d'email : l'email n'est pas encore celui du compte)
+    # -------------------------
+    async def get_by_user_and_code(self, user_id, code: str) -> EmailVerification | None:
+        try:
+            stmt = select(EmailVerification).where(
+                EmailVerification.user_id == user_id,
+                EmailVerification.code == code,
+            )
+            result = await self.db.execute(stmt)
+            return result.scalar_one_or_none()
+
+        except SQLAlchemyError as e:
+            logger.error(f"Error get verification by user: {e}")
+            raise RuntimeError("Database error while fetching verification code") from e
+
+    # -------------------------
     # CREATE
     # -------------------------
     async def create(self, verification: EmailVerification) -> EmailVerification:

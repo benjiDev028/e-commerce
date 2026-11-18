@@ -11,7 +11,7 @@
   demande dans le snapshot interne de la commande (gel, annulation, réduction).
 """
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
@@ -102,6 +102,7 @@ class RefundService:
 
     async def list_requests(
         self, *, status_filter: str | None = None, tenant_id: int | None = None,
+        date_from: date | None = None, date_to: date | None = None,
         page: int = 1, limit: int = 20,
     ) -> tuple[list[tuple[RefundRequest, Order]], int]:
         conditions = []
@@ -109,6 +110,10 @@ class RefundService:
             conditions.append(RefundRequest.status == status_filter)
         if tenant_id is not None:
             conditions.append(RefundRequest.tenant_id == tenant_id)
+        if date_from is not None:
+            conditions.append(RefundRequest.created_at >= datetime.combine(date_from, time.min, tzinfo=timezone.utc))
+        if date_to is not None:
+            conditions.append(RefundRequest.created_at <= datetime.combine(date_to, time.max, tzinfo=timezone.utc))
         total = (await self.db.execute(
             select(func.count(RefundRequest.id)).where(*conditions)
         )).scalar_one()
@@ -303,6 +308,7 @@ def to_read(refund: RefundRequest, order: Order | Any, *, internal: bool) -> dic
             "customer_email": snapshot.get("email"),
             "customer_name": " ".join(filter(None, [snapshot.get("first_name"), snapshot.get("last_name")])) or None,
             "order_status": getattr(order, "status", None),
+            "decided_by": refund.decided_by,
         }
     return data
 

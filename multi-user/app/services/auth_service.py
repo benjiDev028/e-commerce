@@ -41,6 +41,10 @@ class EmailVerificationError(AuthError):
     pass
 
 
+class EmailChangeError(AuthError):
+    pass
+
+
 class PasswordResetError(AuthError):
     pass
 
@@ -298,6 +302,108 @@ class AuthService:
         )
 
         return {"message": "email verified"}
+
+    # =========================================================
+    # 📧 CHANGE EMAIL — étape 1 : code envoyé à la NOUVELLE adresse
+    # =========================================================
+    async def request_email_change(self, user_id, new_email: str, current_password: str):
+
+        logger.info(f"Email change requested user_id={user_id}")
+
+        user = await self.users.get_by_id(user_id)
+        if not user:
+            raise EmailChangeError("Compte introuvable.")
+
+        if new_email == user.email:
+            raise EmailChangeError("C'est déjà votre adresse e-mail actuelle.")
+
+        if not user.password_hash:
+            raise EmailChangeError(
+                "Ce compte n'a pas de mot de passe : définissez-en un avant de changer d'adresse e-mail."
+            )
+
+        if not await verify_password_async(current_password, user.password_hash):
+            logger.warning(f"SECURITY email_change_wrong_password user_id={user_id}")
+            raise EmailChangeError("Mot de passe incorrect.")
+
+        existing = await self.users.get_by_email(new_email)
+        if existing:
+            raise EmailChangeError("Cette adresse e-mail est déjà utilisée par un autre compte.")
+
+        code = self._generate_code()
+
+        verification = EmailVerification(
+            user_id=user.id,
+            email=new_email,
+            code=code,
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+        )
+
+        created_verification = await self.verifications.create(verification)
+
+        try:
+            await self.notifications.send_email_change_code(
+                user=user,
+                new_email=new_email,
+                code=code,
+                verification_id=created_verification.id,
+            )
+        except Exception as exc:
+            logger.error(f"email_change_notification_failed user_id={user.id} error={exc}")
+            raise EmailChangeError("L'envoi du code a échoué. Réessayez dans un instant.") from exc
+
+        logger.info(f"AUDIT email_change_code_sent user_id={user.id}")
+
+        return {"message": "verification code sent"}
+
+    # =========================================================
+    # 📧 CHANGE EMAIL — étape 2 : confirmation du code
+    # =========================================================
+    async def confirm_email_change(self, user_id, code: str):
+
+        logger.info(f"Email change confirmation attempt user_id={user_id}")
+
+        verification = await self.verifications.get_by_user_and_code(user_id, code)
+
+        if not verification:
+            logger.warning(f"SECURITY invalid_email_change_code user_id={user_id}")
+            raise EmailChangeError("Code incorrect. Vérifiez le code reçu par e-mail.")
+
+        if verification.is_used:
+            raise EmailChangeError("Ce code a déjà été utilisé. Demandez-en un nouveau.")
+
+        if verification.expires_at < datetime.now(timezone.utc):
+            raise EmailChangeError("Ce code a expiré. Demandez-en un nouveau.")
+
+        user = await self.users.get_by_id(user_id)
+        if not user:
+            raise EmailChangeError("Compte introuvable.")
+
+        new_email = verification.email
+
+        # Revalidation à la confirmation : l'adresse a pu être prise entre les deux étapes.
+        existing = await self.users.get_by_email(new_email)
+        if existing and existing.id != user.id:
+            raise EmailChangeError("Cette adresse e-mail est désormais utilisée par un autre compte.")
+
+        old_email = user.email
+        user.email = new_email
+        await self.verifications.mark_used(verification)
+        updated = await self.users.update(user)
+
+        logger.info(f"AUDIT email_changed user_id={user.id}")
+
+        try:
+            await self.notifications.send_email_changed_alert(
+                user=updated,
+                old_email=old_email,
+                new_email=new_email,
+            )
+        except Exception as exc:
+            # Best-effort : l'email a déjà été changé, l'alerte de sécurité ne doit pas faire échouer la requête.
+            logger.error(f"email_changed_alert_failed user_id={user.id} error={exc}")
+
+        return updated
 
     # =========================================================
     # 🔑 FORGOT PASSWORD — envoie un code de réinitialisation

@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, String, Text, Integer, Numeric, BigInteger, DateTime,
+    Column, String, Text, Integer, Numeric, BigInteger, DateTime, Boolean,
     ForeignKey, Enum, Index, CheckConstraint, text, func,
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB
@@ -69,6 +69,13 @@ class Product(Base):
         nullable=False,
         server_default=text("0"),
     )
+
+    # Alerte email au vendeur quand le stock devient bas (NULL = alerte désactivée)
+    low_stock_threshold = Column(Integer, nullable=True)
+    # Anti-spam : une seule alerte par passage sous le seuil / par rupture, remis à
+    # false dès que le stock remonte au-dessus du seuil / repasse à plus de 0.
+    low_stock_alert_sent = Column(Boolean, nullable=False, server_default=text("false"))
+    out_of_stock_alert_sent = Column(Boolean, nullable=False, server_default=text("false"))
 
     # Avis visibles (mis à jour à chaque avis) — moyenne sur 5
     rating_avg = Column(

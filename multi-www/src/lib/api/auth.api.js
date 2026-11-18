@@ -17,6 +17,7 @@ export const authApi = {
       email: data.email,
       password: data.password,
       phone_number: data.number_phone,
+      terms_accepted: data.terms_accepted,
     }).then((r) => r.data),
 
   refresh: (refreshToken) =>

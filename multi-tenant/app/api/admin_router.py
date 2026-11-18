@@ -18,13 +18,14 @@ router = APIRouter(prefix="/admin/tenants", tags=["admin"])
 async def list_tenants(
     status: Optional[AccountStatus] = Query(None),
     user_id: Optional[UUID] = Query(None),
+    q: Optional[str] = Query(None, description="Recherche sur le nom / la description"),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     current_user=Depends(require_roles(UserRole.admin)),
 ):
     service = AdminService(db)
-    return await service.get_all_tenants(status, user_id, page, limit)
+    return await service.get_all_tenants(status, user_id, page, limit, search=q)
 
 
 @router.get("/stats", response_model=TenantStatsResponse)

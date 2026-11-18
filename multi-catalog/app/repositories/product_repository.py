@@ -137,6 +137,7 @@ class ProductRepository:
                     Product.review_count,
                     Product.status,
                     Product.attributes,
+                    Product.low_stock_threshold,
                     Product.created_at,
                     Category.name.label("category_name"),
                 )
@@ -411,13 +412,17 @@ class ProductRepository:
             logger.error(f"Erreur count_products_by_tenant_ids: {e}")
             raise RuntimeError("Database error while counting products") from e
 
-    async def decrement_stock_batch(self, items: list[dict]) -> None:
+    async def decrement_stock_batch(self, items: list[dict]) -> list[dict]:
         """Décrémente le stock de façon atomique.
         items: list of {product_id: UUID, qty: int, variant_id?: UUID}
         - variant_id présent → décrémente product_variants.stock
         - variant_id absent  → décrémente products.stock
         Lève ValueError si le stock est insuffisant pour l'un des items.
+        Retourne les alertes stock bas / rupture à notifier au vendeur (best-effort,
+        à envoyer après commit) : [{"type": "low_stock"|"out_of_stock", "product_id",
+        "title", "tenant_id", "stock", "threshold"}].
         """
+        alerts: list[dict] = []
         try:
             async with self.db.begin_nested():
                 for item in items:
@@ -458,6 +463,25 @@ class ProductRepository:
                             raise ValueError(
                                 f"Stock insuffisant pour le produit {item['product_id']}"
                             )
+
+                # Un même produit ne déclenche qu'une alerte par appel, même décrémenté
+                # plusieurs fois dans le lot (plusieurs variantes d'un même produit).
+                for product_id in {item["product_id"] for item in items}:
+                    product = (await self.db.execute(
+                        select(Product).where(Product.id == product_id)
+                    )).scalar_one_or_none()
+                    if product is None:
+                        continue
+                    alert_type = self._apply_stock_alert_flags(product)
+                    if alert_type:
+                        alerts.append({
+                            "type": alert_type,
+                            "product_id": str(product.id),
+                            "title": product.title,
+                            "tenant_id": product.tenant_id,
+                            "stock": product.stock,
+                            "threshold": product.low_stock_threshold,
+                        })
             await self.db.commit()
         except ValueError:
             await self.db.rollback()
@@ -466,6 +490,28 @@ class ProductRepository:
             await self.db.rollback()
             logger.error(f"Erreur decrement_stock_batch: {e}")
             raise RuntimeError("Database error during stock decrement") from e
+        return alerts
+
+    @staticmethod
+    def _apply_stock_alert_flags(product: Product) -> str | None:
+        """Met à jour les flags anti-spam selon le stock courant ; renvoie le type
+        d'alerte à envoyer s'il y en a une ("low_stock" / "out_of_stock" / None).
+        Ne fait rien si le vendeur n'a pas configuré de seuil (low_stock_threshold NULL)."""
+        if product.low_stock_threshold is None:
+            return None
+        if product.stock <= 0:
+            if product.out_of_stock_alert_sent:
+                return None
+            product.out_of_stock_alert_sent = True
+            return "out_of_stock"
+        product.out_of_stock_alert_sent = False
+        if product.stock <= product.low_stock_threshold:
+            if product.low_stock_alert_sent:
+                return None
+            product.low_stock_alert_sent = True
+            return "low_stock"
+        product.low_stock_alert_sent = False
+        return None
 
     async def restore_stock_batch(self, items: list[dict]) -> None:
         """Réincrémente le stock après annulation de commande.
@@ -509,6 +555,14 @@ class ProductRepository:
                             .values(stock=Product.stock + qty)
                             .execution_options(synchronize_session="fetch")
                         )
+
+                # Stock remonté : réarme les alertes pour un prochain passage sous le seuil.
+                for product_id in {item["product_id"] for item in items}:
+                    product = (await self.db.execute(
+                        select(Product).where(Product.id == product_id)
+                    )).scalar_one_or_none()
+                    if product is not None:
+                        self._apply_stock_alert_flags(product)
             await self.db.commit()
         except SQLAlchemyError as e:
             await self.db.rollback()

@@ -22,6 +22,14 @@ class ShopApplicationCreate(BaseModel):
     id_document_type: IdDocumentType
     # Registre du commerce : facultatif, même pour une société.
     rccm_number: Optional[str] = Field(None, max_length=64)
+    seller_terms_accepted: bool = Field(...)
+
+    @field_validator("seller_terms_accepted")
+    @classmethod
+    def validate_seller_terms_accepted(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("Vous devez accepter les conditions vendeur pour envoyer votre demande.")
+        return v
 
     @field_validator("rccm_number", "motivation", mode="before")
     @classmethod
