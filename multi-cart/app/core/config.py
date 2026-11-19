@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     project_name: str = "multi-cart"
     database_url: str = "postgresql+asyncpg://multi:multi_password@localhost/multi_cart"
     jwt_secret_key: str = Field(default=_INSECURE_DEFAULT, alias="JWT_SECRET")
+    # Redis partagé : jetons fermés avant expiration (app/core/token_revocation.py)
+    redis_url: str | None = Field(default=None, alias="REDIS_URL")
     jwt_algorithm: str = Field(default="HS256", alias="ALGORITHM")
     access_token_expire_minutes: int = 60
     log_level: str = "INFO"

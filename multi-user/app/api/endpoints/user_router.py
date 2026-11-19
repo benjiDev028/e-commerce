@@ -89,13 +89,14 @@ async def update_me(
 # =========================
 # 🔑 CHANGE PASSWORD (self)
 # =========================
-@router.patch("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.patch("/me/password")
 async def change_password(
     data: UserChangePassword,
     user: Dict[str, Any] = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await UserService(db).change_password(user["user_id"], data)
+    """Rend de nouveaux jetons : les anciennes sessions sont toutes fermées."""
+    return await UserService(db).change_password(user["user_id"], data)
 
 
 # =========================

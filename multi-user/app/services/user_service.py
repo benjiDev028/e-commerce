@@ -13,6 +13,8 @@ from app.repositories.user_identity_repository import UserIdentityRepository
 from app.core.security import hash_password_async, verify_password_async
 from app.core.logging import get_logger
 from app.core.notification_client import NotificationClient, notification_event_id
+from app.core.redis_client import revoke_user_access_tokens
+from app.repositories.refresh_token_repository import RefreshTokenRepository
 
 logger = get_logger("user_service")
 
@@ -22,6 +24,12 @@ class UserService:
         self.repo = UserRepository(db)
         self.identities = UserIdentityRepository(db)
         self.notifications = NotificationClient()
+        self.refresh_tokens = RefreshTokenRepository(db)
+
+    async def _end_all_sessions(self, user_id) -> None:
+        """Ferme toutes les sessions du compte, sur tous les services."""
+        await self.refresh_tokens.revoke_all_for_user(user_id)
+        await revoke_user_access_tokens(user_id)
 
     async def create_user(self, user_data: UserCreate) -> User:
         """
@@ -132,8 +140,11 @@ class UserService:
             "pages": total_pages,
         }
 
-    async def change_password(self, user_id: UUID, data: UserChangePassword) -> None:
-        """Changement de mot de passe — vérifie l'ancien avant d'enregistrer le nouveau."""
+    async def change_password(self, user_id: UUID, data: UserChangePassword) -> dict:
+        """Changement de mot de passe — vérifie l'ancien avant d'enregistrer le nouveau.
+
+        Toutes les sessions sont fermées (un voleur de compte est déconnecté) ;
+        de nouveaux jetons sont rendus pour garder connecté l'appareil courant."""
         user = await self.repo.get_by_id(user_id)
         if not user:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
@@ -147,7 +158,11 @@ class UserService:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mot de passe actuel incorrect")
         user.password_hash = await hash_password_async(data.new_password)
         await self.repo.update(user)
-        logger.info(f"Mot de passe changé user_id={user_id}")
+        await self._end_all_sessions(user.id)
+        logger.info(f"AUDIT Mot de passe changé, sessions fermées user_id={user_id}")
+
+        from app.services.auth_service import AuthService
+        return await AuthService(self.repo.db)._issue_tokens(user)
 
     async def delete_user(self, user_id: UUID) -> None:
         """Suppression d'un compte (admin) : données personnelles effacées, compte gardé.
@@ -166,6 +181,7 @@ class UserService:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Un compte admin ne peut pas être supprimé ici")
         await ensure_no_open_shop(user_id)
         await anonymize(self.repo.db, user)
+        await revoke_user_access_tokens(user_id)
         logger.info(f"AUDIT compte supprimé (anonymisé) id={user_id}")
 
     async def get_admin_stats(self) -> dict:
@@ -221,6 +237,14 @@ class UserService:
             user.role = UserRole(data.role.value)
         logger.info(f"Admin update user id={user_id}")
         updated = await self.repo.update(user)
+
+        # Compte désactivé : plus aucune session. Rôle changé : les jetons en
+        # cours portent l'ancien rôle, ils sont refusés et le prochain
+        # renouvellement relit le rôle en base.
+        if previous_is_active and not updated.is_active:
+            await self._end_all_sessions(updated.id)
+        elif data.role is not None and previous_role != _role_value(updated.role):
+            await revoke_user_access_tokens(updated.id)
 
         if data.is_active is not None and previous_is_active != updated.is_active:
             await self.notifications.send_email(

@@ -66,7 +66,8 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(AuthMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.ALLOWED_ORIGINS,
+    # Jeton en en-tête Authorization, pas de cookie : pas d'identifiants CORS
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],

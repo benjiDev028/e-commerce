@@ -46,6 +46,10 @@ out = head + "\nservices:\n" + "\n".join(rename(b) for b in blocks) + "\n" + res
 out = out.replace("PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://217.77.6.90:9005}", f"PUBLIC_SITE_URL: {SITE}")
 out = out.replace("SITE_URL: http://217.77.6.90:9005", f"SITE_URL: {SITE}")
 out = out.replace("PAYMENT_LINK_BASE_URL: http://217.77.6.90:9006", f"PAYMENT_LINK_BASE_URL: {PAYMENT}")
+out = out.replace(
+    """ALLOWED_ORIGINS: '["https://zariha.com","https://www.zariha.com","http://217.77.6.90:9005"]'""",
+    """ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'""",
+)
 
 # Réglages propres au test, ajoutés en tête de chaque bloc « environment » des API
 QA_ENV = {

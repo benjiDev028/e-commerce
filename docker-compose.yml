@@ -63,6 +63,7 @@ services:
       API_PORT: "9000"
       RUN_MIGRATIONS: "1"
       REDIS_URL: "redis://multi_redis:6379/0"
+      ALLOWED_ORIGINS: '["*"]'
     ports:
       - "9000:9000"
     volumes:
@@ -133,6 +134,8 @@ services:
     env_file:
       - ${TENANT_ENV_FILE:-.env.tenant.ci.example}
     environment:
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       UVICORN_RELOAD: "1"
       API_PORT: "9001"
       RUN_MIGRATIONS: "1"
@@ -178,6 +181,8 @@ services:
     env_file:
       - ${CATALOG_ENV_FILE:-.env.catalog.ci.example}
     environment:
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       UVICORN_RELOAD: "1"
       API_PORT: "9002"
       RUN_MIGRATIONS: "1"
@@ -227,6 +232,8 @@ services:
     env_file:
       - ${CART_ENV_FILE:-.env.cart.ci.example}
     environment:
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       UVICORN_RELOAD: "1"
       API_PORT: "9003"
       RUN_MIGRATIONS: "1"
@@ -272,6 +279,8 @@ services:
     env_file:
       - ${ORDER_ENV_FILE:-.env.order.ci.example}
     environment:
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       UVICORN_RELOAD: "1"
       API_PORT: "9004"
       RUN_MIGRATIONS: "1"
@@ -385,6 +394,8 @@ services:
     env_file:
       - ${PAYMENT_ENV_FILE:-.env.payment.ci.example}
     environment:
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       UVICORN_RELOAD: "1"
       API_PORT: "9006"
       RUN_MIGRATIONS: "1"

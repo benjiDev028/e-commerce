@@ -138,7 +138,7 @@ async def logout(
         # Récupère le JTI de l'access token courant (posé par le middleware)
         user_ctx = getattr(request.state, "user", None)
         access_jti = user_ctx.get("jti") if user_ctx else None
-        access_ttl = settings.ACCESS_TOKEN_TTL * 60  # minutes → secondes
+        access_ttl = settings.ACCESS_TOKEN_TTL  # secondes
 
         result = await service.logout(data.refresh_token, access_jti, access_ttl)
 

@@ -80,7 +80,7 @@ def create_access_token(data: dict) -> str:
         "email": data.get("email"),
         "type": "access",
         "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(minutes=settings.ACCESS_TOKEN_TTL)).timestamp()),
+        "exp": int((now + timedelta(seconds=settings.ACCESS_TOKEN_TTL)).timestamp()),
         "iss": settings.JWT_ISSUER,
         "aud": settings.JWT_AUDIENCE,
     }
@@ -104,7 +104,7 @@ def create_refresh_token(data: dict) -> str:
         "sub": str(data["sub"]),
         "type": "refresh",
         "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(minutes=settings.REFRESH_TOKEN_TTL)).timestamp()),
+        "exp": int((now + timedelta(seconds=settings.REFRESH_TOKEN_TTL)).timestamp()),
         "iss": settings.JWT_ISSUER,
         "aud": settings.JWT_AUDIENCE,
     }

@@ -117,9 +117,7 @@ class AuthService:
         token = RefreshToken(
             user_id=user.id,
             token_hash=refresh_hash,
-            expires_at=datetime.now(timezone.utc) + timedelta(
-                minutes=settings.REFRESH_TOKEN_TTL
-            ),
+            expires_at=datetime.now(timezone.utc) + timedelta(seconds=settings.REFRESH_TOKEN_TTL),
         )
 
         await self.tokens.create(token)
@@ -177,9 +175,7 @@ class AuthService:
         new_token = RefreshToken(
             user_id=token.user_id,
             token_hash=new_refresh_hash,
-            expires_at=datetime.now(timezone.utc) + timedelta(
-                minutes=settings.REFRESH_TOKEN_TTL
-            ),
+            expires_at=datetime.now(timezone.utc) + timedelta(seconds=settings.REFRESH_TOKEN_TTL),
         )
 
         await self.tokens.create(new_token)
@@ -470,6 +466,11 @@ class AuthService:
         user.password_hash = await hash_password_async(new_password)
         await self.resets.mark_used(reset)
         await self.db.commit()
+
+        # Mot de passe réinitialisé : toutes les sessions existantes sont fermées
+        from app.core.redis_client import revoke_user_access_tokens
+        await self.tokens.revoke_all_for_user(user.id)
+        await revoke_user_access_tokens(user.id)
 
         logger.info(f"AUDIT password_reset_success user_id={user.id}")
         return {"message": "Mot de passe réinitialisé"}

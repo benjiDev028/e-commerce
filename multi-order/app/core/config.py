@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     project_name: str = "multi-order"
     database_url: str = "postgresql+asyncpg://multi:multi_password@localhost/multi_order"
     jwt_secret_key: str = Field(default="changeme-in-production", alias="JWT_SECRET")
+    # Redis partagé : jetons fermés avant expiration (app/core/token_revocation.py)
+    redis_url: str | None = Field(default=None, alias="REDIS_URL")
     jwt_algorithm: str = Field(default="HS256", alias="ALGORITHM")
     jwt_issuer: str = Field(default="identity-service", alias="JWT_ISSUER")
     jwt_audience: str = Field(default="identity-service-users", alias="JWT_AUDIENCE")

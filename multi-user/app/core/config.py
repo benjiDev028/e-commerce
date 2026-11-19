@@ -23,10 +23,10 @@ class Settings(BaseSettings):
     JWT_AUDIENCE: str = "identity-service-users"
 
     # ----------------------
-    # Token expiration (minutes)
+    # Durée de vie des jetons, en SECONDES (900 = 15 min, 604800 = 7 jours)
     # ----------------------
-    ACCESS_TOKEN_TTL: int  
-    REFRESH_TOKEN_TTL: int  
+    ACCESS_TOKEN_TTL: int = Field(gt=0, le=86400)
+    REFRESH_TOKEN_TTL: int = Field(gt=0, le=90 * 86400)
 
     # ----------------------
     # RabbitMQ

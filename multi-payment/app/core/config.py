@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     # JWT (même secret que multi-user)
     # ----------------------
     JWT_SECRET: str
+    # Redis partagé : jetons fermés avant expiration (app/core/token_revocation.py)
+    REDIS_URL: Optional[str] = None
     ALGORITHM: str = "HS256"
     JWT_ISSUER: str = "identity-service"
     JWT_AUDIENCE: str = "identity-service-users"
@@ -96,7 +98,7 @@ class Settings(BaseSettings):
     # ----------------------
     # CORS
     # ----------------------
-    ALLOWED_ORIGINS: list[str] = ["*"]
+    ALLOWED_ORIGINS: list[str] = ["http://localhost:9005"]
 
     # ----------------------
     # Environment (accepte ENV ou ENVIRONMENT)

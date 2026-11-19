@@ -66,6 +66,7 @@ services:
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
       REDIS_URL: "redis://multi_redis:6379/0"
+      ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9100:9000"
@@ -136,13 +137,15 @@ services:
       # QA
       UVICORN_WORKERS: "1"
       SEO_INDEXABLE: "false"
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
       HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-      ALLOWED_ORIGINS: '["http://localhost:9005"]'
+      ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'
       # SEO : adresse publique du site (à passer sur le domaine en https le moment venu)
       PUBLIC_SITE_URL: https://qa.zariha.com
       WWW_INDEX_URL: http://multi_www/index.html
@@ -201,13 +204,15 @@ services:
     environment:
       # QA
       UVICORN_WORKERS: "1"
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
       HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-      ALLOWED_ORIGINS: '["http://localhost:9005"]'
+      ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9101:9001"
@@ -263,13 +268,15 @@ services:
     environment:
       # QA
       UVICORN_WORKERS: "1"
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
       HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-      ALLOWED_ORIGINS: '["http://localhost:9005"]'
+      ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9103:9003"
@@ -323,13 +330,15 @@ services:
     environment:
       # QA
       UVICORN_WORKERS: "1"
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
       HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-      ALLOWED_ORIGINS: '["http://localhost:9005"]'
+      ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'
       # Factures : lien et QR code de vérification (à passer en https://<domaine>)
       SITE_URL: https://qa.zariha.com
     volumes:
@@ -387,13 +396,15 @@ services:
     environment:
       # QA
       UVICORN_WORKERS: "1"
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
       HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-      ALLOWED_ORIGINS: '["http://localhost:9005"]'
+      ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'
       # Service boutique (nom du service compose + préfixe /v1) : sans lui, la
       # page Finances des boutiques et l'email « lien de paiement » échouent.
       TENANT_URL: http://tenant_api:9001/v1

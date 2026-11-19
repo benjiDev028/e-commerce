@@ -1,4 +1,5 @@
 import client from "./client";
+import { useAuthStore } from "../../store/authStore";
 
 export const authApi = {
   login: (credentials) => {
@@ -41,6 +42,11 @@ export const authApi = {
   verifyEmail: ({ email, code }) =>
     client.post("/v1/auth/verify-email", { email, code }).then((r) => r.data),
 
+  // Le serveur ferme toutes les sessions et rend de nouveaux jetons pour celle-ci
   changePassword: ({ current_password, new_password }) =>
-    client.patch("/v1/users/me/password", { current_password, new_password }),
+    client.patch("/v1/users/me/password", { current_password, new_password }).then((r) => {
+      const { access_token, refresh_token } = r.data || {};
+      if (access_token && refresh_token) useAuthStore.getState().setTokens(access_token, refresh_token);
+      return r;
+    }),
 };

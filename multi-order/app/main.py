@@ -48,8 +48,9 @@ def create_app() -> FastAPI:
     app.add_middleware(AuthMiddleware)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
+        allow_origins=settings.allowed_origins,
+        # Jeton en en-tête Authorization, pas de cookie : pas d'identifiants CORS
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )

@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     # JWT
     # ----------------------
     JWT_SECRET: str  # utilisé pour JWT
+    # Redis partagé : jetons fermés avant expiration (app/core/token_revocation.py)
+    REDIS_URL: Optional[str] = None
     ALGORITHM: str = "HS256"
     JWT_ISSUER: str = "multi-tenant-service"
     JWT_AUDIENCE: str = "identity-service-tenants"
