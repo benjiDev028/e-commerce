@@ -1,5 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 
 from app.db.models.email_verification import EmailVerification
@@ -49,6 +49,29 @@ class EmailVerificationRepository:
         except SQLAlchemyError as e:
             logger.error(f"Error get verification by user: {e}")
             raise RuntimeError("Database error while fetching verification code") from e
+
+    # -------------------------
+    # INVALIDATE STALE CHANGE-EMAIL REQUESTS
+    # Évite qu'un ancien code (ré-envoyé après une faute de frappe sur la nouvelle
+    # adresse) ne reste utilisable et n'applique la mauvaise adresse. Ne touche pas
+    # aux codes de vérification de l'adresse ACTUELLE du compte (email == current_email).
+    # -------------------------
+    async def invalidate_pending_email_changes(self, user_id, current_email: str) -> None:
+        try:
+            await self.db.execute(
+                update(EmailVerification)
+                .where(
+                    EmailVerification.user_id == user_id,
+                    EmailVerification.is_used.is_(False),
+                    EmailVerification.email != current_email,
+                )
+                .values(is_used=True)
+            )
+            await self.db.commit()
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            logger.error(f"Error invalidate_pending_email_changes: {e}")
+            raise RuntimeError("Database error while invalidating previous codes") from e
 
     # -------------------------
     # CREATE

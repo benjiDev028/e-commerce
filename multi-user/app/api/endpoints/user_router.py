@@ -114,7 +114,6 @@ async def request_email_change(
         return await service.request_email_change(
             user_id=user["user_id"],
             new_email=data.new_email,
-            current_password=data.current_password,
         )
     except EmailChangeError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))

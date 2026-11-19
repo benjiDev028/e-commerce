@@ -2,10 +2,13 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { authApi } from "../../../lib/api/auth.api";
 import { useAuthStore } from "../../../store/authStore";
 import { getPasswordStrength } from "../../../utils/validators";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 import { cn } from "../../../utils/cn";
 
 // ─── Validation ───────────────────────────────────────────────────────────────
@@ -111,7 +114,7 @@ export default function DashboardProfilePage() {
     handleSubmit,
     watch,
     reset,
-    formState: { errors, isSubmitting, isValid },
+    formState: { errors, isValid },
   } = useForm({
     resolver: zodResolver(schema),
     mode: "onChange",
@@ -119,11 +122,19 @@ export default function DashboardProfilePage() {
 
   const newPasswordValue = watch("new_password") ?? "";
 
-  const onSubmit = async () => {
-    // TODO: câbler sur PATCH /users/me/password quand l'endpoint sera disponible
-    await new Promise((r) => setTimeout(r, 800));
-    toast.success("Mot de passe mis à jour");
-    reset();
+  const { mutate: changePassword, isPending: saving } = useMutation({
+    mutationFn: authApi.changePassword,
+    onSuccess: () => {
+      toast.success("Mot de passe mis à jour");
+      reset();
+    },
+    onError: (err) => {
+      toast.error(apiErrorMessage(err, "Erreur lors du changement de mot de passe"));
+    },
+  });
+
+  const onSubmit = (data) => {
+    changePassword({ current_password: data.current_password, new_password: data.new_password });
   };
 
   const memberSince = user?.created_at
@@ -216,10 +227,10 @@ export default function DashboardProfilePage() {
           <div className="flex items-center gap-3 pt-2 border-t border-stone-50">
             <button
               type="submit"
-              disabled={isSubmitting || !isValid}
+              disabled={saving || !isValid}
               className="bg-stone-900 text-white px-6 py-2.5 text-xs font-medium tracking-[0.15em] uppercase hover:bg-stone-800 transition-colors disabled:opacity-40 flex items-center gap-2"
             >
-              {isSubmitting && (
+              {saving && (
                 <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               )}
               Mettre à jour

@@ -43,7 +43,7 @@ export default function ProfilePage() {
 
   // Changement d'email : form (saisie) -> code (confirmation) -> null (terminé/annulé)
   const [emailStep, setEmailStep] = useState(null);
-  const [emailForm, setEmailForm] = useState({ new_email: "", current_password: "" });
+  const [newEmail, setNewEmail] = useState("");
   const [emailCode, setEmailCode] = useState("");
 
   useEffect(() => {
@@ -70,10 +70,10 @@ export default function ProfilePage() {
   });
 
   const requestEmailChangeMut = useMutation({
-    mutationFn: (data) => userApi.requestEmailChange(data),
+    mutationFn: (email) => userApi.requestEmailChange(email),
     onSuccess: () => {
       setEmailStep("code");
-      toast.success(`Code envoyé à ${emailForm.new_email}`);
+      toast.success(`Code envoyé à ${newEmail}`);
     },
     onError: (err) => toast.error(authErrorMessage(err, "Impossible d'envoyer le code")),
   });
@@ -84,7 +84,7 @@ export default function ProfilePage() {
       qc.setQueryData(["profile"], updated);
       setUser(updated);
       setEmailStep(null);
-      setEmailForm({ new_email: "", current_password: "" });
+      setNewEmail("");
       setEmailCode("");
       toast.success("Adresse email mise à jour");
     },
@@ -93,7 +93,7 @@ export default function ProfilePage() {
 
   const handleRequestEmailChange = (e) => {
     e.preventDefault();
-    requestEmailChangeMut.mutate(emailForm);
+    requestEmailChangeMut.mutate(newEmail);
   };
 
   const handleConfirmEmailChange = (e) => {
@@ -103,7 +103,7 @@ export default function ProfilePage() {
 
   const cancelEmailChange = () => {
     setEmailStep(null);
-    setEmailForm({ new_email: "", current_password: "" });
+    setNewEmail("");
     setEmailCode("");
   };
 
@@ -215,16 +215,8 @@ export default function ProfilePage() {
                 required
                 placeholder="Nouvelle adresse email"
                 className={inputCls}
-                value={emailForm.new_email}
-                onChange={(e) => setEmailForm((f) => ({ ...f, new_email: e.target.value }))}
-              />
-              <input
-                type="password"
-                required
-                placeholder="Mot de passe actuel"
-                className={inputCls}
-                value={emailForm.current_password}
-                onChange={(e) => setEmailForm((f) => ({ ...f, current_password: e.target.value }))}
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
               />
               <div className="flex items-center gap-3">
                 <button
@@ -244,7 +236,7 @@ export default function ProfilePage() {
           {emailStep === "code" && (
             <form onSubmit={handleConfirmEmailChange} className="space-y-2">
               <p className="text-xs text-gray-500">
-                Code envoyé à <span className="font-medium text-gray-700">{emailForm.new_email}</span>, valable 10 minutes.
+                Code envoyé à <span className="font-medium text-gray-700">{newEmail}</span>, valable 10 minutes.
               </p>
               <input
                 type="text"

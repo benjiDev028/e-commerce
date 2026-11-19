@@ -122,7 +122,6 @@ class UserSelfUpdate(BaseModel):
 # -------------------------
 class EmailChangeRequest(BaseModel):
     new_email: EmailStr
-    current_password: str = Field(..., min_length=1)
 
     @field_validator("new_email", mode="before")
     @classmethod

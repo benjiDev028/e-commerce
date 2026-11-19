@@ -306,7 +306,7 @@ class AuthService:
     # =========================================================
     # 📧 CHANGE EMAIL — étape 1 : code envoyé à la NOUVELLE adresse
     # =========================================================
-    async def request_email_change(self, user_id, new_email: str, current_password: str):
+    async def request_email_change(self, user_id, new_email: str):
 
         logger.info(f"Email change requested user_id={user_id}")
 
@@ -317,18 +317,14 @@ class AuthService:
         if new_email == user.email:
             raise EmailChangeError("C'est déjà votre adresse e-mail actuelle.")
 
-        if not user.password_hash:
-            raise EmailChangeError(
-                "Ce compte n'a pas de mot de passe : définissez-en un avant de changer d'adresse e-mail."
-            )
-
-        if not await verify_password_async(current_password, user.password_hash):
-            logger.warning(f"SECURITY email_change_wrong_password user_id={user_id}")
-            raise EmailChangeError("Mot de passe incorrect.")
-
         existing = await self.users.get_by_email(new_email)
         if existing:
             raise EmailChangeError("Cette adresse e-mail est déjà utilisée par un autre compte.")
+
+        # Invalide toute demande précédente non utilisée (sinon un ancien code,
+        # ex. ré-envoyé après une faute de frappe, resterait utilisable et
+        # appliquerait la mauvaise adresse).
+        await self.verifications.invalidate_pending_email_changes(user.id, user.email)
 
         code = self._generate_code()
 
@@ -388,6 +384,8 @@ class AuthService:
 
         old_email = user.email
         user.email = new_email
+        # On vient de prouver la possession de la nouvelle adresse via le code.
+        user.email_verified = True
         await self.verifications.mark_used(verification)
         updated = await self.users.update(user)
 
