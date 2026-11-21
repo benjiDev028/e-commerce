@@ -3,7 +3,7 @@ import { CONTACT } from "../../constants/contact";
 // Contenu des pages légales. Modèle à faire relire par un juriste avant la mise en production.
 // Les mentions [À COMPLÉTER] sont des informations ou des choix à fournir par l'éditeur.
 
-export const LEGAL_UPDATED = "16 octobre 2026";
+export const LEGAL_UPDATED = "21 novembre 2026";
 
 const EDITOR = {
   name: "[À COMPLÉTER : nom et prénom de l'éditeur]",
@@ -101,11 +101,28 @@ export const LEGAL_PAGES = {
       {
         title: "3. Commandes et prix",
         body: (
-          <p>
-            Les prix sont fixés par les boutiques et affichés toutes taxes comprises, dans la devise indiquée. La
-            commande est confirmée par e-mail. Un panier contenant des produits de plusieurs boutiques donne lieu à
-            une commande par boutique.
-          </p>
+          // Clauses « frais de service » (21/11/2026) : rédaction à faire valider par un juriste (droit RDC).
+          <>
+            <p>
+              Les prix sont fixés par les boutiques et affichés toutes taxes comprises, dans la devise indiquée. La
+              commande est confirmée par e-mail. Un panier contenant des produits de plusieurs boutiques donne lieu à
+              une commande par boutique.
+            </p>
+            <p>
+              <strong>Frais de service.</strong> Les prix affichés sur Zariha incluent des frais de service, qui
+              couvrent le paiement sécurisé (prestataire MaishaPay) et le service de la plateforme Zariha. Aucun
+              montant n'est ajouté au moment du paiement : le prix affiché est le prix payé. Le montant des frais
+              inclus et leurs taux sont indiqués au panier et au récapitulatif avant la validation de la commande,
+              puis sur la confirmation et la facture.
+            </p>
+            <p>
+              Les taux des frais de service peuvent évoluer. Un changement ne s'applique qu'aux commandes passées
+              après son entrée en vigueur ; une commande déjà passée garde les frais indiqués lors de sa validation,
+              y compris lorsqu'elle est payée plus tard (paiement à la livraison). Si les prix ou les frais changent
+              entre l'affichage du récapitulatif et la validation, la commande n'est pas passée et le nouveau total
+              vous est présenté avant toute nouvelle validation.
+            </p>
+          </>
         ),
       },
       {
@@ -144,6 +161,10 @@ export const LEGAL_PAGES = {
               boutique et, si la réclamation est fondée, le produit est échangé ou remboursé.
             </p>
             <p>Une commande payée et annulée avant expédition est remboursée.</p>
+            <p>
+              Un remboursement total porte sur le montant payé, frais de service compris. Un remboursement partiel
+              inclut la part correspondante des frais de service.
+            </p>
           </>
         ),
       },
@@ -221,8 +242,14 @@ export const LEGAL_PAGES = {
         body: (
           <>
             <p>
-              Zariha perçoit une commission sur chaque vente, dont le taux est affiché dans l'espace vendeur. Les frais
-              du prestataire de paiement sont indiqués séparément.
+              Le vendeur fixe le prix de ses produits. Les frais de service (paiement MaishaPay et service Zariha)
+              sont payés par le client en plus de ce prix : le prix affiché aux clients les inclut, et le formulaire
+              produit montre le prix affiché et le montant reçu. Ces frais ne sont pas prélevés sur le vendeur.
+            </p>
+            <p>
+              Zariha perçoit une commission sur chaque vente, calculée sur le prix fixé par le vendeur, dont le taux
+              est affiché dans l'espace vendeur. Toute modification des taux est annoncée à l'avance et ne s'applique
+              qu'aux commandes passées après son entrée en vigueur.
             </p>
             <p>
               Tous les paiements se font en ligne (Mobile Money ou carte), y compris « à la livraison », où le client
