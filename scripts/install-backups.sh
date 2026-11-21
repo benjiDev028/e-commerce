@@ -16,7 +16,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 TARGET="${VPS_USER}@${VPS_HOST}"
 
 echo "==> Copie des scripts vers $TARGET:/opt/backups/bin"
-ssh "$TARGET" 'sudo mkdir -p /opt/backups/bin && sudo chown -R "$USER:$USER" /opt/backups && chmod 700 /opt/backups'
+ssh "$TARGET" '[ -w /opt/backups/bin ] || { sudo mkdir -p /opt/backups/bin && sudo chown -R "$USER:$USER" /opt/backups; }; chmod 700 /opt/backups'
 scp -q "$DIR/backup-db.sh" "$DIR/restore-db.sh" "$TARGET:/opt/backups/bin/"
 ssh "$TARGET" 'chmod 700 /opt/backups/bin/*.sh'
 

@@ -23,7 +23,7 @@ esac
 
 DATABASES="user catalog tenant cart order payment notification"
 # conteneur:dossier — fichiers envoyés par les utilisateurs
-UPLOADS="catalog_api:/app/uploads tenant_api:/app/uploads tenant_api:/app/private_uploads"
+UPLOADS="catalog_api:/app/uploads tenant_api:/app/uploads tenant_api:/app/private_uploads order_api:/app/private_uploads"
 
 STAMP="$(date +%Y-%m-%d_%H%M)"
 DEST="$BACKUP_ROOT/$ENV/$STAMP"
@@ -63,6 +63,9 @@ for entry in $UPLOADS; do
     log "--   $container:$dir absent, ignoré"
   fi
 done
+
+# Empreintes : le PC vérifie que sa copie est intacte (pull-backups.sh)
+(cd "$TMP" && sha256sum -- * > SHA256SUMS)
 
 # Dossier renommé seulement à la fin : un dossier sans « .partial » est complet
 mv "$TMP" "$DEST"
