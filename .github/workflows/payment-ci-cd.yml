@@ -95,22 +95,24 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          # Les déploiements attendent leur tour (verrou) : plus que les 10 min par défaut
+          command_timeout: 30m
           script: |
             set -e
             # Valeurs écrites en clair par GitHub : ssh-action remplace lui-même les $VARIABLES
             # du script (une variable shell arriverait vide sur le serveur)
             cd ${{ github.ref == 'refs/heads/master' && '/opt/e-commerce' || '/opt/e-commerce-qa' }}
 
+            # Un seul déploiement à la fois sur le VPS (QA et prod confondues : prune agit sur tout le serveur)
+            exec 9>/tmp/zariha-deploy.lock
+            flock -w 1500 9 || { echo 'Verrou de déploiement non obtenu après 25 min'; exit 1; }
+
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u benjidev028 --password-stdin
 
-            docker image prune -af || true
-            docker builder prune -af || true
-
-            for i in 1 2 3; do
-              docker compose -f ${{ github.ref == 'refs/heads/master' && 'docker-compose.prod.yml' || 'docker-compose.qa.yml' }} pull payment_api && break
-              echo "Pull failed (attempt $i), retrying in 15s..."
-              sleep 15
-            done
+            # Pas de prune avant le pull : un autre déploiement simultané effaçait l'image en cours
+            # de téléchargement et le service repartait en silence sur l'ancienne (19 nov.).
+            # 3 essais ; si les 3 échouent, set -e arrête le job (rouge) au lieu de redéployer l'ancienne image.
+            docker compose -f ${{ github.ref == 'refs/heads/master' && 'docker-compose.prod.yml' || 'docker-compose.qa.yml' }} pull payment_api || { sleep 15; docker compose -f ${{ github.ref == 'refs/heads/master' && 'docker-compose.prod.yml' || 'docker-compose.qa.yml' }} pull payment_api; } || { sleep 15; docker compose -f ${{ github.ref == 'refs/heads/master' && 'docker-compose.prod.yml' || 'docker-compose.qa.yml' }} pull payment_api; }
 
             docker compose -f ${{ github.ref == 'refs/heads/master' && 'docker-compose.prod.yml' || 'docker-compose.qa.yml' }} up -d --no-deps payment_api
             docker image prune -af || true
