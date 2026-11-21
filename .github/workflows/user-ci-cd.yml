@@ -83,7 +83,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./multi-user
-          file: ./multi-user/Dockerfile
+          file: ./multi-user/dockerfile
           push: true
           tags: |
             ghcr.io/benjidev028/multi-user:${{ github.ref == 'refs/heads/master' && 'latest' || 'qa' }}
