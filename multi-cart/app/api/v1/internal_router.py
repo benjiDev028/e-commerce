@@ -9,6 +9,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core import fee_rates
+from app.services.pricing import client_unit_price
 from app.core.config import settings
 from app.core.logging import logger
 from app.db.database import get_db
@@ -39,7 +41,7 @@ class AbandonedCartItem(BaseModel):
     title: str
     image: str | None
     qty: int
-    unit_price: Decimal
+    unit_price: Decimal  # prix affiché au client (frais inclus) : utilisé dans l'e-mail de relance
     currency: str
 
 
@@ -85,6 +87,7 @@ async def list_abandoned_carts(
         .limit(limit)
     )
     rows = (await db.execute(stmt)).all()
+    rates = fee_rates.current()
     return [
         AbandonedCart(
             cart_id=cart.id,
@@ -93,7 +96,8 @@ async def list_abandoned_carts(
             items=[
                 AbandonedCartItem(
                     product_id=i.product_id, title=i.title_snapshot, image=i.image_snapshot,
-                    qty=i.qty, unit_price=i.unit_price_snapshot, currency=i.currency,
+                    qty=i.qty, unit_price=client_unit_price(i.unit_price_snapshot, rates.maishapay_pct, rates.zariha_pct),
+                    currency=i.currency,
                 )
                 for i in cart.items
             ],

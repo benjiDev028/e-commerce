@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 
+from app.core import fee_rates
+from app.services.pricing import client_unit_price
 from app.core.dependencies.auth import get_optional_current_user
 from app.core.rate_limit import RateLimit
 from app.db.database import get_db
@@ -241,6 +243,8 @@ async def update_cart_item_quantity(
 def _cart_item_response(item: CartItem) -> CartItemAddResponse:
     unit_price = float(item.unit_price_snapshot)
     subtotal = round(unit_price * item.qty, 2)
+    rates = fee_rates.current()
+    client_unit = client_unit_price(item.unit_price_snapshot, rates.maishapay_pct, rates.zariha_pct)
     return CartItemAddResponse(
         id=item.id,
         cart_id=item.cart_id,
@@ -253,4 +257,6 @@ def _cart_item_response(item: CartItem) -> CartItemAddResponse:
         currency=item.currency,
         qty=item.qty,
         subtotal=subtotal,
+        client_unit_price=float(client_unit),
+        client_subtotal=float(client_unit * item.qty),
     )

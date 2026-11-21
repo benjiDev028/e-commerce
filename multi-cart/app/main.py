@@ -1,4 +1,6 @@
+import asyncio
 import secrets
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -6,6 +8,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.api.v1.cart_router import router as cart_router
 from app.api.v1.internal_router import router as internal_router
+from app.core import fee_rates
 from app.core.config import settings
 from app.core.logging import configure_logging
 
@@ -13,10 +16,19 @@ from app.core.logging import configure_logging
 _IS_PROD = str(settings.environment).lower() in ("production", "prod")
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Taux des frais client (prix affichés frais inclus), relus chez payment
+    task = asyncio.create_task(fee_rates.refresh_loop())
+    yield
+    task.cancel()
+
+
 def create_app() -> FastAPI:
     configure_logging()
 
     app = FastAPI(
+        lifespan=lifespan,
 
         title="multi-cart service",
 

@@ -53,3 +53,21 @@ async def test_tenant_service_down_still_errors():
     with pytest.raises(HTTPException) as exc:
         await svc.get_active_cart_details(user_id=uuid.uuid4(), cart_token=None)
     assert exc.value.status_code == 502
+
+
+@pytest.mark.asyncio
+async def test_cart_shows_client_prices_and_included_fees():
+    from app.core import fee_rates
+    fee_rates.set_rates("3.5", "2")
+    try:
+        item = _item(2)
+        item.unit_price_snapshot, item.qty = Decimal("20.00"), 2
+        svc = _service([item], _lookup)
+        cart = await svc.get_active_cart_details(user_id=uuid.uuid4(), cart_token=None)
+    finally:
+        fee_rates.set_rates("3.5", "0")
+    line = cart.tenants[0].items[0]
+    assert (line.unit_price_snapshot, line.client_unit_price, line.client_subtotal) == (20.0, 21.14, 42.28)
+    assert (cart.tenants[0].total, cart.tenants[0].service_fee) == (42.28, 2.28)
+    assert (cart.total, cart.service_fee) == (42.28, 2.28)
+    assert (cart.fees.maishapay_pct, cart.fees.zariha_pct) == (3.5, 2.0)

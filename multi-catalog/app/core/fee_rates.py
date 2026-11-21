@@ -11,6 +11,7 @@ de celui affiché : un écart de taux ne peut donc jamais faire payer autre chos
 que ce que le client a vu.
 """
 import asyncio
+import logging
 import os
 import time
 from decimal import Decimal
@@ -18,9 +19,7 @@ from typing import NamedTuple
 
 import httpx
 
-from app.core.logging import get_logger
-
-logger = get_logger("fee_rates")
+logger = logging.getLogger("fee_rates")
 
 PAYMENT_SERVICE_URL = os.getenv("PAYMENT_SERVICE_URL", "http://payment_api:9006").rstrip("/")
 REFRESH_SECONDS = 30

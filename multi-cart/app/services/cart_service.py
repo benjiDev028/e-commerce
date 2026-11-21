@@ -9,12 +9,14 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import fee_rates
 from app.core.catalog_client import CatalogClient
 from app.core.order_client import OrderClient
 from app.core.tenant_client import TenantClient
 from app.db.models.cart import Cart
 from app.db.models.cart_item import CartItem
 from app.db.schemas.cart import (
+    CartFeesRead,
     CartActiveRead,
     CartCheckoutOrderRead,
     CartCheckoutRequest,
@@ -24,6 +26,7 @@ from app.db.schemas.cart import (
     CartTenantItemRead,
 )
 from app.enums.cart_status import CartStatus
+from app.services.pricing import client_unit_price, order_breakdown
 from app.repositories.cart_repository import CartRepository
 from app.repositories.cart_item_repository import CartItemRepository
 from app.core.logging import logger
@@ -213,6 +216,8 @@ class CartService:
 
         tenant_groups: list[CartTenantGroupRead] = []
         total = Decimal("0.00")
+        service_fee = Decimal("0.00")
+        rates = fee_rates.current()
         currency = items[0].currency if items else "USD"
 
         # Fetch stock for all unique product_ids in parallel (best-effort)
@@ -242,10 +247,15 @@ class CartService:
                 logger.info(f"Cart {cart.id}: tenant {tenant_id} unavailable, items shown out of stock")
             response_items: list[CartTenantItemRead] = []
             tenant_subtotal = Decimal("0.00")
+            breakdown = order_breakdown(
+                [(item.unit_price_snapshot, item.qty) for item in tenant_items],
+                rates.maishapay_pct, rates.zariha_pct,
+            )
 
             for item in tenant_items:
                 item_subtotal = Decimal(item.unit_price_snapshot) * item.qty
                 tenant_subtotal += item_subtotal
+                client_unit = client_unit_price(item.unit_price_snapshot, rates.maishapay_pct, rates.zariha_pct)
                 product = product_map.get(item.product_id)
                 try:
                     if tenant_closed:
@@ -266,16 +276,21 @@ class CartService:
                         unit_price_snapshot=_money_to_float(item.unit_price_snapshot),
                         qty=item.qty,
                         subtotal=_money_to_float(item_subtotal),
+                        client_unit_price=_money_to_float(client_unit),
+                        client_subtotal=_money_to_float(client_unit * item.qty),
                         stock=stock,
                     )
                 )
 
-            total += tenant_subtotal
+            total += breakdown.total
+            service_fee += breakdown.service_fee
             tenant_groups.append(
                 CartTenantGroupRead(
                     tenant_id=tenant_id,
                     tenant_name=tenant_name,
                     subtotal=_money_to_float(tenant_subtotal),
+                    total=_money_to_float(breakdown.total),
+                    service_fee=_money_to_float(breakdown.service_fee),
                     items=response_items,
                 )
             )
@@ -284,7 +299,9 @@ class CartService:
             id=cart.id,
             status=cart.status,
             total=_money_to_float(total),
+            service_fee=_money_to_float(service_fee),
             currency=currency,
+            fees=CartFeesRead(maishapay_pct=float(rates.maishapay_pct), zariha_pct=float(rates.zariha_pct)),
             tenants=tenant_groups,
         )
 
@@ -394,7 +411,7 @@ class CartService:
 
             if existing_item:
                 self.item_repository.stage_update_quantity(existing_item, target_qty)
-                merged_total += Decimal(existing_item.unit_price_snapshot) * target_qty
+                merged_total += _client(existing_item.unit_price_snapshot) * target_qty
             else:
                 self.item_repository.stage_create(
                     CartItem(
@@ -411,7 +428,7 @@ class CartService:
                         currency=guest_item.currency,
                     )
                 )
-                merged_total += Decimal(guest_item.unit_price_snapshot) * guest_item.qty
+                merged_total += _client(guest_item.unit_price_snapshot) * guest_item.qty
             items_merged += 1
 
         # Stage guest cart status change.
@@ -489,6 +506,30 @@ class CartService:
                     detail=f"Stock insuffisant pour « {product.title} » — il reste {stock} exemplaire(s) mais vous en avez {item.qty} dans votre panier.",
                 )
 
+        # Frais client : taux relus (≤ 10 s) et total recalculé côté serveur, boutique
+        # par boutique (une commande = une boutique). Le front envoie le total qu'il a
+        # affiché : s'il diffère, on refuse plutôt que de faire payer un autre montant.
+        rates = await fee_rates.fresh()
+        breakdowns = {
+            tenant_id: order_breakdown(
+                [(item.unit_price_snapshot, item.qty) for item in tenant_items],
+                rates.maishapay_pct, rates.zariha_pct,
+            )
+            for tenant_id, tenant_items in grouped_items.items()
+        }
+        expected_total = sum((b.total for b in breakdowns.values()), Decimal("0.00"))
+        if checkout_data.expected_total is not None and Decimal(checkout_data.expected_total) != expected_total:
+            logger.info(
+                f"Checkout cart={cart.id} : total affiché {checkout_data.expected_total} ≠ recalculé {expected_total}"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"Le prix a changé : le nouveau total est de {expected_total:.2f} {CHECKOUT_CURRENCY} "
+                    "(frais de service inclus). Vérifiez votre panier avant de confirmer."
+                ),
+            )
+
         # Étape 2 : décrémenter le stock atomiquement.
         all_items = [
             {"product_id": item.product_id, "qty": item.qty, "variant_id": item.variant_id}
@@ -500,10 +541,10 @@ class CartService:
         try:
             for tenant_id, tenant_items in grouped_items.items():
                 tenant = await self.tenant_client.get_public_tenant(tenant_id)
-                subtotal = sum(
-                    Decimal(item.unit_price_snapshot) * item.qty
-                    for item in tenant_items
-                )
+                fees = breakdowns[tenant_id]
+                # subtotal / prix unitaires = prix CLIENT (ce que le client a vu et paie) ;
+                # le prix vendeur et le détail des frais sont figés à côté.
+                subtotal = fees.total
                 payload = {
                     "cart_id": cart.id,
                     "user_id": user_id,
@@ -516,6 +557,13 @@ class CartService:
                     "pickup_info": checkout_data.pickup_info,
                     "currency": tenant_items[0].currency,
                     "subtotal": subtotal,
+                    "seller_subtotal": fees.seller_subtotal,
+                    "service_fee_amount": fees.service_fee,
+                    "maishapay_fee_amount": fees.maishapay_fee,
+                    "zariha_fee_amount": fees.zariha_fee,
+                    "maishapay_fee_pct": fees.maishapay_pct,
+                    "zariha_fee_pct": fees.zariha_pct,
+                    "fee_schedule_id": rates.schedule_id,
                     "payment_method": checkout_data.payment_method,
                     "payment_timing": checkout_data.payment_timing,
                     "payment_status": "UNPAID",
@@ -527,9 +575,10 @@ class CartService:
                             "selected_attributes": item.selected_attributes,
                             "title_snapshot": item.title_snapshot,
                             "image_snapshot": item.image_snapshot,
-                            "unit_price_snapshot": item.unit_price_snapshot,
+                            "unit_price_snapshot": _client_at(item.unit_price_snapshot, rates),
+                            "seller_unit_price": item.unit_price_snapshot,
                             "qty": item.qty,
-                            "subtotal": Decimal(item.unit_price_snapshot) * item.qty,
+                            "subtotal": _client_at(item.unit_price_snapshot, rates) * item.qty,
                         }
                         for item in tenant_items
                     ],
@@ -546,6 +595,7 @@ class CartService:
                         tenant_id=tenant_id,
                         tenant_name=tenant.name,
                         subtotal=_money_to_float(subtotal),
+                        service_fee=_money_to_float(fees.service_fee),
                         status=order.status,
                     )
                 )
@@ -581,6 +631,16 @@ class CartService:
     async def _rollback_orders(self, order_ids: list[UUID]) -> None:
         for order_id in reversed(order_ids):
             await self.order_client.cancel_order(order_id)
+
+
+def _client_at(seller_price, rates) -> Decimal:
+    return client_unit_price(seller_price, rates.maishapay_pct, rates.zariha_pct)
+
+
+def _client(seller_price) -> Decimal:
+    """Prix affiché au client (frais inclus) aux taux en mémoire."""
+    rates = fee_rates.current()
+    return client_unit_price(seller_price, rates.maishapay_pct, rates.zariha_pct)
 
 
 def _money_to_float(value: Decimal) -> float:

@@ -6,8 +6,17 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
+from app.core import fee_rates
 from app.db.schemas.cart import CartCheckoutRequest
 from app.services.cart_service import CartService, checkout_idempotency_key, split_checkout_items
+
+
+@pytest.fixture(autouse=True)
+def no_fees():
+    # Tests historiques écrits sans frais client ; les frais ont leurs propres tests.
+    fee_rates.set_rates("0", "0")
+    yield
+    fee_rates.set_rates("3.5", "0")
 
 
 def _item(tenant_id, qty=1, price="10.00"):
@@ -101,3 +110,46 @@ async def test_checkout_refuses_non_usd(item_currency, product_currency):
     assert exc.value.status_code == 409 and "dollars" in exc.value.detail
     svc.catalog_client.decrement_stock_batch.assert_not_awaited()
     svc.order_client.create_order.assert_not_awaited()
+
+
+# ─── Frais client (prix affichés frais inclus) ───────────────────────────────
+
+@pytest.mark.asyncio
+async def test_checkout_sends_client_prices_and_fee_breakdown_to_order():
+    fee_rates.set_rates("3.5", "2", schedule_id=4)
+    svc = _service([_item(1, qty=2, price="20.00"), _item(1, price="5.00")])
+    res = await svc.checkout(checkout_data=CartCheckoutRequest(**REQ, expected_total=Decimal("47.57")),
+                             user_id=uuid.uuid4())
+
+    payload = svc.order_client.create_order.await_args.args[0]
+    assert payload["subtotal"] == Decimal("47.57")              # ce que le client paie
+    assert payload["seller_subtotal"] == Decimal("45.00")       # ce que la boutique a fixé
+    assert payload["service_fee_amount"] == Decimal("2.57")
+    assert payload["maishapay_fee_amount"] + payload["zariha_fee_amount"] == Decimal("2.57")
+    assert (payload["maishapay_fee_pct"], payload["zariha_fee_pct"]) == (Decimal("3.5"), Decimal("2"))
+    assert payload["fee_schedule_id"] == 4
+    lines = {i["seller_unit_price"]: i for i in payload["items_snapshot"]}
+    assert lines["20.00"]["unit_price_snapshot"] == Decimal("21.14")
+    assert lines["20.00"]["subtotal"] == Decimal("42.28")
+    assert res.total == 47.57 and res.orders[0].service_fee == 2.57
+
+
+@pytest.mark.asyncio
+async def test_checkout_refuses_stale_total_before_touching_stock():
+    fee_rates.set_rates("3.5", "2")
+    svc = _service([_item(1, price="20.00")])
+    with pytest.raises(Exception) as exc:
+        # Le client a vu 20,73 (Zariha à 0 %) mais le taux est passé à 2 % entre-temps.
+        await svc.checkout(checkout_data=CartCheckoutRequest(**REQ, expected_total=Decimal("20.73")),
+                           user_id=uuid.uuid4())
+    assert exc.value.status_code == 409 and "21.14" in exc.value.detail
+    svc.catalog_client.decrement_stock_batch.assert_not_awaited()
+    svc.order_client.create_order.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_checkout_without_expected_total_still_charges_recomputed_total():
+    fee_rates.set_rates("3.5", "2")
+    svc = _service([_item(1, price="20.00")])
+    res = await svc.checkout(checkout_data=CartCheckoutRequest(**REQ), user_id=uuid.uuid4())
+    assert res.total == 21.14
