@@ -30,10 +30,13 @@ async def fees_current(response: Response, db: AsyncSession = Depends(get_db)):
 @router.get("/v1/fees/preview", response_model=FeePreviewRead)
 async def fees_preview(
     price: Decimal = Query(gt=0, le=Decimal("1000000"), decimal_places=2),
+    # Taux à simuler (admin, avant de programmer un changement) ; absents = taux en vigueur.
+    maishapay_pct: Decimal | None = Query(None, ge=0, lt=20, decimal_places=2),
+    zariha_pct: Decimal | None = Query(None, ge=0, le=50, decimal_places=2),
     db: AsyncSession = Depends(get_db),
 ):
     """Formulaire produit : « votre prix → prix client → vous recevez »."""
-    return await FeeService(db).preview(price)
+    return await FeeService(db).preview(price, maishapay_pct, zariha_pct)
 
 
 # ─── Admin ────────────────────────────────────────────────────────────────────

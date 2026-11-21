@@ -161,8 +161,15 @@ class FeeService:
         await self.db.commit()
         logger.info("changement de frais %s annulé par admin=%s", schedule_id, admin_user_id)
 
-    async def preview(self, seller_price: Decimal) -> FeePreviewRead:
+    async def preview(
+        self, seller_price: Decimal, maishapay_pct: Decimal | None = None, zariha_pct: Decimal | None = None,
+    ) -> FeePreviewRead:
         rates = await self.current()
+        if maishapay_pct is not None or zariha_pct is not None:
+            rates = FeeScheduleRead(
+                maishapay_pct=rates.maishapay_pct if maishapay_pct is None else maishapay_pct,
+                zariha_pct=rates.zariha_pct if zariha_pct is None else zariha_pct,
+            )
         settings_row = await self.db.get(PlatformSettings, SETTINGS_ROW_ID)
         commission_pct = Decimal(str(
             settings_row.platform_commission_pct if settings_row else settings.PLATFORM_COMMISSION_PCT

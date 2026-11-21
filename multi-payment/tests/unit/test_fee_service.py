@@ -70,3 +70,11 @@ def test_payment_keeps_order_fee_snapshot():
                        "maishapay_fee_pct": "3.50", "zariha_fee_pct": "2.00", "fee_schedule_id": 4})
     assert fees == {"seller_subtotal": "20.00", "service_fee": "1.14", "maishapay_pct": "3.50",
                     "zariha_pct": "2.00", "fee_schedule_id": 4}
+
+
+@pytest.mark.asyncio
+async def test_preview_can_simulate_new_rates():
+    svc = FeeService(_db(SimpleNamespace(platform_commission_pct=Decimal("0"))))
+    svc.current = AsyncMock(return_value=SimpleNamespace(maishapay_pct=Decimal("3.5"), zariha_pct=Decimal("0")))
+    p = await svc.preview(Decimal("20"), zariha_pct=Decimal("2"))
+    assert (p.client_price, p.maishapay_pct, p.zariha_pct) == (Decimal("21.14"), Decimal("3.5"), Decimal("2"))
