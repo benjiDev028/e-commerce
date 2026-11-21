@@ -191,6 +191,13 @@ def build_invoice_html(order: Order, invoice: Invoice, seller: TenantInvoiceProf
         )
 
     fee = Decimal(str(order.delivery_fee or 0))
+    # Frais de service (paiement MaishaPay + Zariha) déjà inclus dans les prix affichés.
+    service_fee = Decimal(str(getattr(order, "service_fee_amount", None) or 0))
+    service_fee_row = (
+        f'\n    <tr><td>dont frais de service (paiement et plateforme)</td>'
+        f'<td class="right">{money(service_fee, cur)}</td></tr>'
+        if service_fee else ""
+    )
     return f"""<!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Facture {e(invoice.number)}</title>
@@ -249,7 +256,7 @@ def build_invoice_html(order: Order, invoice: Invoice, seller: TenantInvoiceProf
   <table class="totals">
     <tr><td>Sous-total</td><td class="right">{money(order.subtotal, cur)}</td></tr>
     <tr><td>Frais de livraison</td><td class="right">{money(fee, cur) if fee else "Offerts"}</td></tr>
-    <tr class="grand"><td>Total</td><td class="right">{money(order.total, cur)}</td></tr>
+    <tr class="grand"><td>Total</td><td class="right">{money(order.total, cur)}</td></tr>{service_fee_row}
     <tr><td>Montant réglé</td><td class="right">{money(order.total, cur)}</td></tr>
     <tr class="due"><td>Reste à payer</td><td class="right">{money(0, cur)}</td></tr>
   </table>

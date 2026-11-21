@@ -173,6 +173,8 @@ def _order_variables(order: Order) -> dict:
         "total": _money(order.total),
         "subtotal": _money(order.subtotal),
         "delivery_fee": _money(order.delivery_fee),
+        # Frais de service inclus dans le total (affichés « dont frais de service »)
+        "service_fee": _money(order.service_fee_amount) if getattr(order, "service_fee_amount", None) else None,
         "delivery_method": order.delivery_method,
         "delivery_method_label": _delivery_method_label(order.delivery_method),
         "delivery_summary": delivery_summary,

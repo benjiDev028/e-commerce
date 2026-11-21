@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import uuid
 
-from sqlalchemy import BigInteger, CheckConstraint, Column, DateTime, Index, Numeric, String, Text
+from sqlalchemy import BigInteger, Integer, CheckConstraint, Column, DateTime, Index, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
@@ -79,6 +79,15 @@ class Order(Base):
     subtotal = Column(Numeric(12, 2), nullable=False)
     delivery_fee = Column(Numeric(12, 2), nullable=False, default=0)
     total = Column(Numeric(12, 2), nullable=False)
+    # Frais client figés à la commande (NULL = commande antérieure aux frais client).
+    # subtotal/total = prix CLIENT ; seller_subtotal = somme des prix vendeur.
+    seller_subtotal = Column(Numeric(12, 2), nullable=True)
+    service_fee_amount = Column(Numeric(12, 2), nullable=True)
+    maishapay_fee_amount = Column(Numeric(12, 2), nullable=True)
+    zariha_fee_amount = Column(Numeric(12, 2), nullable=True)
+    maishapay_fee_pct = Column(Numeric(5, 2), nullable=True)
+    zariha_fee_pct = Column(Numeric(5, 2), nullable=True)
+    fee_schedule_id = Column(Integer, nullable=True)
     currency = Column(String(length=3), nullable=False)
     customer_snapshot = Column(JSONB(none_as_null=True), nullable=True)
     cancellation_reason = Column(Text, nullable=True)

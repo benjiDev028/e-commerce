@@ -49,6 +49,13 @@ class OrderPaymentSnapshot(BaseModel):
     payment_status: str
     # Date de livraison : point de départ du délai de blocage des fonds (payment).
     delivered_at: datetime | None = None
+    # Frais client figés à la commande (None = ancien modèle) : payment les copie
+    # dans le paiement pour la répartition boutique / Zariha / MaishaPay.
+    seller_subtotal: Decimal | None = None
+    service_fee_amount: Decimal | None = None
+    maishapay_fee_pct: Decimal | None = None
+    zariha_fee_pct: Decimal | None = None
+    fee_schedule_id: int | None = None
 
 
 @router.get("/orders/{order_id}/payment-snapshot", response_model=OrderPaymentSnapshot)
@@ -69,6 +76,11 @@ async def get_order_payment_snapshot(
         status=order.status,
         payment_status=order.payment_status,
         delivered_at=_delivered_at(order),
+        seller_subtotal=order.seller_subtotal,
+        service_fee_amount=order.service_fee_amount,
+        maishapay_fee_pct=order.maishapay_fee_pct,
+        zariha_fee_pct=order.zariha_fee_pct,
+        fee_schedule_id=order.fee_schedule_id,
     )
 
 

@@ -59,3 +59,10 @@ def test_long_invoice_renders_multipage_pdf():
     document = HTML(string=build_invoice_html(_order(items=45), INVOICE, SELLER), base_url=str(ASSETS)).render()
     assert len(document.pages) >= 2  # 45 articles : la facture continue sur une 2e page
     assert document.write_pdf().startswith(b"%PDF-")
+
+
+def test_invoice_shows_included_service_fee():
+    html = build_invoice_html(_order(service_fee_amount=Decimal("2.57")), INVOICE, SELLER)
+    assert "dont frais de service (paiement et plateforme)" in html and money(Decimal("2.57"), "USD") in html
+    # Commande sans frais client : pas de ligne
+    assert "frais de service" not in build_invoice_html(_order(), INVOICE, SELLER)
