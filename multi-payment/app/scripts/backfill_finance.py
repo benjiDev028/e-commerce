@@ -64,6 +64,7 @@ async def run(apply: bool) -> int:
                     tenant_id=p.tenant_id,
                     gross_amount=Decimal(str(p.amount)),
                     currency=p.currency,
+                    fees=(p.metadata_ or {}).get("fees"),
                 )
             except Exception as exc:  # noqa: BLE001 — on continue et on rapporte
                 failed += 1

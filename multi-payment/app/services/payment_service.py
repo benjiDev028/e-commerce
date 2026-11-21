@@ -187,6 +187,20 @@ def authorize_payment_initiation(snapshot: dict, actor: dict | None) -> None:
         )
 
 
+def order_fees(snapshot: dict) -> dict | None:
+    """Détail des frais client de la commande (snapshot order) — None si la commande
+    est antérieure aux frais client (pas de seller_subtotal)."""
+    if snapshot.get("seller_subtotal") is None:
+        return None
+    return {
+        "seller_subtotal": str(snapshot["seller_subtotal"]),
+        "service_fee": str(snapshot.get("service_fee_amount") or "0"),
+        "maishapay_pct": str(snapshot.get("maishapay_fee_pct") or "0"),
+        "zariha_pct": str(snapshot.get("zariha_fee_pct") or "0"),
+        "fee_schedule_id": snapshot.get("fee_schedule_id"),
+    }
+
+
 class PaymentService:
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -285,6 +299,9 @@ class PaymentService:
                 "customer_address": data.customer_address,
                 "customer_city": data.customer_city,
                 "card_type": data.card_type,
+                # Frais client figés à la commande (lus chez order, jamais du client) :
+                # servent à la répartition financière au paiement. Absent = ancien modèle.
+                "fees": order_fees(snapshot),
             },
         )
 
@@ -969,6 +986,19 @@ class PaymentService:
         # CDF envoyé arrondi à l'unité (format_amount) → tolérance d'1 franc
         tolerance = Decimal("1") if (payment.currency or "").upper() == "CDF" else Decimal("0.01")
         too_low = verified.amount is None or verified.amount < expected - tolerance
+        if not (wrong_currency or too_low) and verified.amount > expected + tolerance:
+            # Le client a payé plus que le prix affiché : compte MaishaPay en mode
+            # « frais client » (MaishaPay ajoute ses frais en plus). Paiement accepté
+            # (rien ne manque), mais à corriger côté MaishaPay : le prix affiché doit
+            # être le prix débité.
+            logger.error(
+                "SECURITY maishapay_overcharge order_id=%s ref=%s affiché=%s %s débité=%s — "
+                "vérifier le mode de frais du compte MaishaPay (doit être « marchand »)",
+                payment.order_id, reference, expected, payment.currency, verified.amount,
+            )
+            meta = dict(payment.metadata_ or {})
+            meta["amount_overcharged"] = {"ref": reference, "amount": str(verified.amount)}
+            payment.metadata_ = meta
         if wrong_currency or too_low:
             logger.error(
                 "Montant MaishaPay incohérent order_id=%s ref=%s attendu=%s %s reçu=%s %s — non confirmé",

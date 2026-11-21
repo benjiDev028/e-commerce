@@ -14,9 +14,15 @@ def utc_now() -> datetime:
 class PlatformTransaction(Base):
     """
     Décomposition financière d'un paiement confirmé (taux figés au paiement).
-    gross_amount  = ce que le client a payé
-    platform_fee  = commission plateforme (à la charge de la boutique)
-    maishapay_fee = frais de paiement (à la charge de la boutique ; 0 en espèces)
+    Modèle « frais client » (seller_amount renseigné) :
+    gross_amount  = ce que le client a payé (prix vendeur + frais de service)
+    seller_amount = prix vendeur ; platform_fee = commission boutique sur ce prix
+    maishapay_fee = frais MaishaPay (payés par le client via le prix affiché)
+    zariha_fee    = part Zariha des frais client
+    platform_net  = platform_fee + zariha_fee
+    tenant_net    = seller_amount - platform_fee
+
+    Ancien modèle (seller_amount NULL) :
     platform_net  = platform_fee
     tenant_net    = gross - platform_fee - maishapay_fee
 
@@ -49,6 +55,11 @@ class PlatformTransaction(Base):
 
     maishapay_fee_pct = Column(Numeric(5, 2), nullable=False)
     maishapay_fee_amount = Column(Numeric(12, 2), nullable=False)
+
+    # Frais client (modèle du 2026-11-21) : NULL pour les paiements de l'ancien modèle.
+    seller_amount = Column(Numeric(12, 2), nullable=True)      # prix vendeur (avant commission)
+    zariha_fee_pct = Column(Numeric(5, 2), nullable=True)
+    zariha_fee_amount = Column(Numeric(12, 2), nullable=True)  # part Zariha des frais client
 
     platform_net_amount = Column(Numeric(12, 2), nullable=False)
     tenant_net_amount = Column(Numeric(12, 2), nullable=False)

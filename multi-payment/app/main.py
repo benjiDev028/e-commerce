@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.api.finance_router import router as finance_router
+from app.api.fee_router import router as fee_router
 from app.api.internal_router import router as internal_router
 from app.api.payment_router import router as payment_router
 from app.core.auth_middleware import AuthLoggingMiddleware
@@ -65,6 +66,8 @@ def create_app() -> FastAPI:
     # Finance (fix #3) : routes admin + owner finance, protégées par
     # require_roles/require_owner_tenant (résolution serveur, IDOR C1).
     app.include_router(finance_router)
+    # Frais payés par le client (taux publics + grille admin)
+    app.include_router(fee_router)
     return app
 
 

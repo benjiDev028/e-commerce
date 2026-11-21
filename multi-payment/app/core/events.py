@@ -199,6 +199,7 @@ async def _consume_payment_completed_events() -> None:
                                         tenant_id=payment.tenant_id,
                                         gross_amount=payment.amount,
                                         currency=payment.currency,
+                                        fees=(payment.metadata_ or {}).get("fees"),
                                     )
                             except Exception as exc:
                                 logger.error(

@@ -158,6 +158,7 @@ class SettlementService:
                     gross_amount=Decimal(str(payment.amount)),
                     currency=payment.currency,
                     collection="online",
+                    fees=meta.get("fees"),
                 )
                 logger.warning("règlement : paiement %s comptabilisé en rattrapage", payment.id)
 

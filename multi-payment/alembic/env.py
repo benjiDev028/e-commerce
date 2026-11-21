@@ -12,6 +12,7 @@ if config.config_file_name is not None:
 from app.db.base import Base
 import app.db.models.payment  # noqa: F401 — force model registration
 import app.db.models.payment_event  # noqa: F401
+import app.db.models.fee_schedule  # noqa: F401
 
 target_metadata = Base.metadata
 

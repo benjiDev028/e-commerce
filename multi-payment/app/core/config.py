@@ -78,6 +78,10 @@ class Settings(BaseSettings):
     # ----------------------
     PLATFORM_COMMISSION_PCT: float = 8.0
     MAISHAPAY_FEE_PCT: float = 3.0
+    # Frais payés par le client (grille fee_schedules, modifiable par l'admin) :
+    # repli seulement si la table est vide.
+    CLIENT_FEE_DEFAULT_MAISHAPAY_PCT: float = 3.5
+    CLIENT_FEE_DEFAULT_ZARIHA_PCT: float = 0.0
     # Fréquence du règlement (déblocage des fonds, paiements en espèces)
     SETTLEMENT_INTERVAL_SECONDS: int = 180
     # Anti double débit : MaishaPay n'annule pas une ancienne demande. Une nouvelle
