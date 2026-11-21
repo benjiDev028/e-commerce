@@ -302,16 +302,31 @@ export default function AdminOrderDetailPage() {
           <div className="flex items-center gap-1.5 text-[10px] text-stone-400 uppercase tracking-wide mb-1">
             <User size={11} strokeWidth={1.5} /> Customer
           </div>
-          {order.user_id ? (
-            <>
-              <Link to={ROUTES.ADMIN_USER_DETAIL(order.user_id)} className="text-sm font-medium text-stone-900 hover:underline font-mono">
-                {order.user_id.slice(-8).toUpperCase()}
-              </Link>
-              <span className="text-xs text-stone-400">ID : {order.user_id}</span>
-            </>
-          ) : (
-            <span className="text-xs text-stone-400 italic">Utilisateur invité</span>
-          )}
+          {(() => {
+            const c = order.customer_snapshot || {};
+            const name = [c.first_name, c.last_name].filter(Boolean).join(" ");
+            return (
+              <>
+                {order.user_id ? (
+                  <Link to={ROUTES.ADMIN_USER_DETAIL(order.user_id)} className="text-sm font-medium text-stone-900 hover:underline">
+                    {name || order.user_id.slice(-8).toUpperCase()}
+                  </Link>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-stone-900">{name || "—"}</span>
+                    <span className="text-[10px] font-medium text-stone-600 bg-stone-100 px-1.5 py-0.5">Sans compte</span>
+                  </div>
+                )}
+                {c.email && (
+                  <a href={`mailto:${c.email}`} className="text-xs text-accent-500 hover:text-accent-600 break-all">
+                    {c.email}
+                  </a>
+                )}
+                {c.phone && <span className="text-xs text-stone-500">{c.phone}</span>}
+                {order.user_id && <span className="text-xs text-stone-400">ID : {order.user_id}</span>}
+              </>
+            );
+          })()}
         </div>
       </div>
 

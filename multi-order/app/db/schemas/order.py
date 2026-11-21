@@ -325,6 +325,7 @@ class AdminOrderListItem(BaseModel):
     id: UUID
     order_code: str
     user_id: UUID | None
+    customer_snapshot: dict | None = None
     tenant_id: int
     tenant_name: str | None = None
     status: OrderStatus

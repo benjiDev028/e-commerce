@@ -360,6 +360,7 @@ class OrderService:
                     id=o.id,
                     order_code=o.order_code,
                     user_id=o.user_id,
+                    customer_snapshot=o.customer_snapshot,
                     tenant_id=o.tenant_id,
                     tenant_name=o.tenant_name_snapshot,
                     status=OrderStatus(o.status),

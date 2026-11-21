@@ -69,7 +69,7 @@ export default function QuickViewModal() {
       />
 
       {/* Modal */}
-      <div className="relative bg-white w-full max-w-3xl max-h-[90vh] overflow-hidden animate-scale-in">
+      <div className="relative bg-white w-full max-w-3xl max-h-[90vh] max-h-[90dvh] overflow-y-auto overscroll-contain sm:overflow-hidden animate-scale-in">
         <button
           onClick={close}
           className="absolute top-4 right-4 z-10 text-stone-400 hover:text-stone-900 transition-colors p-1"
@@ -85,7 +85,7 @@ export default function QuickViewModal() {
         ) : (
           <div className="flex flex-col sm:flex-row">
             {/* Image */}
-            <div className="sm:w-2/5 aspect-[3/4] bg-stone-50 shrink-0">
+            <div className="sm:w-2/5 aspect-[4/3] sm:aspect-[3/4] bg-stone-50 shrink-0">
               {product.main_image ? (
                 <img
                   src={resolveImageUrl(product.main_image)}

@@ -160,8 +160,22 @@ export default function AdminOrdersPage() {
                       {o.tenant_name ?? `#${o.tenant_id}`}
                     </Link>
                   </td>
-                  <td className="px-5 py-3.5 text-xs text-stone-500 font-mono">
-                    {o.user_id ? o.user_id.slice(-8).toUpperCase() : "—"}
+                  <td className="px-5 py-3.5 text-xs">
+                    {(() => {
+                      const c = o.customer_snapshot || {};
+                      const name = [c.first_name, c.last_name].filter(Boolean).join(" ");
+                      return (
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <span className="text-stone-900 font-medium">
+                            {name || (o.user_id ? o.user_id.slice(-8).toUpperCase() : "—")}
+                            {!o.user_id && (
+                              <span className="ml-1.5 text-[10px] font-normal text-stone-500">· sans compte</span>
+                            )}
+                          </span>
+                          {c.email && <span className="text-stone-400 truncate">{c.email}</span>}
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="px-5 py-3.5 text-xs font-medium text-stone-900">
                     {formatPrice(o.total, o.currency)}
