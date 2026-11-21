@@ -1,3 +1,4 @@
+import asyncio
 # app/main.py
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from contextlib import asynccontextmanager
 
+from app.core import fee_rates
 from app.core.logging import setup_logging, get_logger
 from app.core.config import settings
 from app.core.auth_middleware import AuthMiddleware
@@ -30,7 +32,10 @@ logger = get_logger("main")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("🚀 Catalog Service starting...")
+    # Taux des frais client (prix affichés frais inclus), relus chez payment
+    fee_task = asyncio.create_task(fee_rates.refresh_loop())
     yield
+    fee_task.cancel()
     await close_redis()
     logger.info("🛑 Catalog Service stopping...")
 

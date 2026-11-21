@@ -5,11 +5,32 @@ from decimal import Decimal
 from typing import Any, Optional
 import uuid
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, computed_field, field_validator
+
+from app.core import fee_rates
+from app.services.pricing import client_unit_price
 
 from app.enums.currency import SELLABLE_CURRENCIES, Currency
 from app.enums.product_status import ProductStatus
 
+
+
+# ─── Prix client (frais de service inclus) ───────────────────────────────────
+# `price` reste le prix fixé par le vendeur ; `client_price` est le prix affiché
+# au client partout sur le site (règle : app/services/pricing.py).
+
+def client_price_of(price: Optional[Decimal]) -> Optional[Decimal]:
+    if price is None:
+        return None
+    rates = fee_rates.current()
+    return client_unit_price(price, rates.maishapay_pct, rates.zariha_pct)
+
+
+class ClientPriceMixin(BaseModel):
+    @computed_field
+    @property
+    def client_price(self) -> Optional[Decimal]:
+        return client_price_of(getattr(self, "price", None))
 
 # ─── Variantes ────────────────────────────────────────────────────────────────
 
@@ -56,7 +77,7 @@ class ProductVariantIn(BaseModel):
         return (v or "").strip() or None
 
 
-class ProductVariantRead(BaseModel):
+class ProductVariantRead(ClientPriceMixin):
     id: uuid.UUID
     attrs: dict[str, Any]
     stock: int
@@ -107,7 +128,7 @@ class ProductUpdate(BaseModel):
     low_stock_threshold: Optional[int] = Field(None, ge=0)
 
 
-class ProductRead(BaseModel):
+class ProductRead(ClientPriceMixin):
     id: uuid.UUID
     tenant_id: int
     category_id: uuid.UUID
@@ -141,7 +162,7 @@ class ProductImageRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class ProductDetail(BaseModel):
+class ProductDetail(ClientPriceMixin):
     id: uuid.UUID
     tenant_id: int
     tenant_name: str
@@ -176,7 +197,7 @@ class ProductAdminUpdate(BaseModel):
     category_id: Optional[uuid.UUID] = None
 
 
-class ProductAdminDetail(BaseModel):
+class ProductAdminDetail(ClientPriceMixin):
     id: uuid.UUID
     tenant_id: int
     category_id: uuid.UUID
@@ -191,7 +212,7 @@ class ProductAdminDetail(BaseModel):
     created_at: datetime
 
 
-class ProductAdminItem(BaseModel):
+class ProductAdminItem(ClientPriceMixin):
     id: uuid.UUID
     tenant_id: int
     category: CategoryRef
@@ -214,7 +235,7 @@ class ProductAdminListResponse(BaseModel):
 
 # --- Dashboard owner (GET /products/me) ---
 
-class ProductOwnerItem(BaseModel):
+class ProductOwnerItem(ClientPriceMixin):
     id: uuid.UUID
     category: CategoryRef
     title: str
@@ -236,7 +257,7 @@ class ProductOwnerListResponse(BaseModel):
 
 # --- Listing public (GET /products) ---
 
-class ProductListItem(BaseModel):
+class ProductListItem(ClientPriceMixin):
     id: uuid.UUID
     tenant_id: int
     tenant_name: str
@@ -248,6 +269,11 @@ class ProductListItem(BaseModel):
     main_image: Optional[str] = None
     attributes: list[Any] = []
     min_variant_price: Optional[Decimal] = None
+
+    @computed_field
+    @property
+    def client_min_variant_price(self) -> Optional[Decimal]:
+        return client_price_of(self.min_variant_price)
     sold_count: int = 0
     rating: Decimal = Decimal("0")
     review_count: int = 0

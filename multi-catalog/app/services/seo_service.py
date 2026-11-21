@@ -299,7 +299,7 @@ class SeoService:
             return ""
         items = "".join(
             f'<li><a href="{_e(product_path(p.tenant_id, p.tenant_name, p.id, p.title))}">{_e(p.title)}</a>'
-            f" — {_e(_price(p.price))} {_e(_currency(p.currency))} · {_e(p.tenant_name)}</li>"
+            f" — {_e(_price(p.client_price))} {_e(_currency(p.currency))} · {_e(p.tenant_name)}</li>"
             for p in products
         )
         return f"<ul>{items}</ul>"
@@ -438,7 +438,7 @@ class SeoService:
         cats, by_id = await self._category_chain()
         chain = self._ancestors(by_id[p.category.id], by_id) if p.category.id in by_id else []
         path = product_path(p.tenant_id, p.tenant_name, p.id, p.title)
-        price, currency = _price(p.price), _currency(p.currency)
+        price, currency = _price(p.client_price), _currency(p.currency)  # prix client, frais inclus
         in_stock = p.stock > 0 or any(v.stock > 0 for v in p.variants)
         images = [u for u in (self.image_url(i.url) for i in p.images) if u]
         crumbs = [("Accueil", "/")] + [(c.name, f"/categories/{to_slug(c.name)}") for c in chain] + [(p.title, path)]

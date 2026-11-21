@@ -34,7 +34,9 @@ from app.enums.product_status import ProductStatus
 from app.repositories.product_repository import ProductRepository
 from app.core.clients.tenant_client import get_tenant_for_owner, get_tenant_public, get_notification_contact
 from app.core.notification_client import NotificationClient
+from app.core import fee_rates
 from app.core.cache import get_redis
+from app.services.pricing import seller_price_floor
 from app.core.config import settings
 from fastapi import UploadFile
 from app.core.storage.local import delete_file, save_upload
@@ -522,6 +524,12 @@ class ProductService:
         page: int,
         limit: int,
     ) -> ProductListResponse:
+        # Filtres saisis en prix CLIENT (celui affiché) → prix vendeur en base.
+        rates = fee_rates.current()
+        if min_price is not None:
+            min_price = seller_price_floor(min_price, rates.maishapay_pct, rates.zariha_pct)
+        if max_price is not None:
+            max_price = seller_price_floor(max_price, rates.maishapay_pct, rates.zariha_pct)
         rows, total, approximate = await self.repo.get_listing(
             tenant_id=tenant_id,
             category_id=category_id,

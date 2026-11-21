@@ -10,6 +10,7 @@ from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
+from app.db.schemas.product import ClientPriceMixin
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -122,7 +123,7 @@ class ProductLookupRequest(BaseModel):
     ids: list[uuid.UUID] = Field(default_factory=list, max_length=500)
 
 
-class ProductLookupItem(BaseModel):
+class ProductLookupItem(ClientPriceMixin):
     id: uuid.UUID
     title: str
     price: Decimal
