@@ -17,9 +17,12 @@ export const cartApi = {
   mergeGuestCart: (cartToken) =>
     cartClient.post("/cart/merge", { cart_token: cartToken }).then((r) => r.data),
 
-  checkout: (addressId, addressSnapshot, customerSnapshot, paymentMethod, paymentTiming, tenantId) =>
+  // expectedTotal : total affiché au client (frais inclus). Si le serveur trouve
+  // autre chose (taux ou prix changés), il refuse (409) au lieu de débiter autre chose.
+  checkout: (addressId, addressSnapshot, customerSnapshot, paymentMethod, paymentTiming, tenantId, expectedTotal) =>
     cartClient.post("/cart/checkout", {
       delivery_method: "HOME",
+      ...(expectedTotal != null ? { expected_total: Number(expectedTotal).toFixed(2) } : {}),
       ...(tenantId != null  ? { tenant_id:         tenantId         } : {}),
       ...(addressId         ? { address_id:         addressId        } : {}),
       ...(addressSnapshot   ? { address_snapshot:  addressSnapshot  } : {}),

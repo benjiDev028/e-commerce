@@ -291,6 +291,12 @@ export default function OrderDetailPage() {
             <span>Total</span>
             <span>{formatPrice(order.total ?? 0, order.currency ?? "USD")}</span>
           </div>
+          {Number(order.service_fee_amount) > 0 && (
+            <div className="flex justify-between text-[11px] text-stone-400">
+              <span>dont frais de service (paiement et plateforme)</span>
+              <span>{formatPrice(Number(order.service_fee_amount), order.currency ?? "USD")}</span>
+            </div>
+          )}
         </div>
       </div>
 

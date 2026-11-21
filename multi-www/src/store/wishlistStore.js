@@ -7,6 +7,7 @@ export const toWishlistSnapshot = (p) => ({
   id:          p.id,
   title:       p.title,
   price:       p.price,
+  client_price: p.client_price ?? null,   // affiché (frais inclus)
   currency:    p.currency,
   main_image:  p.main_image ?? null,
   tenant_id:   p.tenant_id ?? null,

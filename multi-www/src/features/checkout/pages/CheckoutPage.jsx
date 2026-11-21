@@ -21,6 +21,7 @@ import { ROUTES } from "../../../constants/routes";
 import { useSuggestedProducts } from "../../../hooks/useSuggestedProducts";
 import ProductRail from "../../../components/ui/ProductRail";
 import { formatPrice } from "../../../utils/formatPrice";
+import ServiceFeeLine from "../../cart/components/ServiceFeeLine";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
 import { CheckoutBrand } from "../../../components/common/Brand";
@@ -831,7 +832,7 @@ function PaymentStep({ payment, onChange, onNext, onBack, customerEmail, currenc
 
 // ─── Step 2 — Récap & confirmation ───────────────────────────────────────────
 
-function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onEdit, onConfirm, isProcessing, hasOutOfStock }) {
+function ConfirmStep({ address, flatItems, total, serviceFee, fees, currency, payment, onBack, onEdit, onConfirm, isProcessing, hasOutOfStock }) {
   const itemCount = flatItems.reduce((n, i) => n + i.qty, 0);
   const op = OPERATORS_MAP[payment.operator];
   const isPayNowMobile = payment.payment_timing === "PAY_NOW" && payment.type === "mobile_money";
@@ -860,7 +861,7 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onE
                 <p className="text-xs text-stone-400">Qté : {item.qty}</p>
               </div>
               <p className="text-xs font-medium text-stone-900 shrink-0">
-                {formatPrice(item.subtotal, item.currency ?? currency)}
+                {formatPrice(item.client_subtotal || item.subtotal, item.currency ?? currency)}
               </p>
             </div>
           ))}
@@ -868,6 +869,7 @@ function ConfirmStep({ address, flatItems, total, currency, payment, onBack, onE
             <span className="text-xs font-medium text-stone-700">Total</span>
             <span className="text-sm font-semibold text-stone-900">{formatPrice(total, currency)}</span>
           </div>
+          <ServiceFeeLine amount={serviceFee} fees={fees} currency={currency} className="px-4 pb-3 -mt-1 bg-stone-50" />
         </div>
       </div>
 
@@ -1257,7 +1259,9 @@ export default function CheckoutPage() {
   const [orderedTenantId, setOrderedTenantId] = useState(null);
   const flatItems = shop?.items ?? [];
   const itemCount = flatItems.reduce((n, i) => n + i.qty, 0);
-  const total    = shop?.subtotal ?? 0;
+  // Total client de cette boutique : frais de service inclus (calculés par le serveur)
+  const total    = shop?.total || shop?.subtotal || 0;
+  const serviceFee = shop?.service_fee ?? 0;
   const currency = cart?.currency ?? "USD";
   const hasOutOfStock = flatItems.some(
     (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty
@@ -1302,6 +1306,7 @@ export default function CheckoutPage() {
         paymentMethod,
         payment.payment_timing,
         shop?.tenant_id,
+        total,
       );
       setOrderedTenantId(shop?.tenant_id ?? null);
 
@@ -1410,7 +1415,13 @@ export default function CheckoutPage() {
         window.location.href = cardPageUrl;
       }
     } catch (err) {
-      if (err?.response?.status === 409 && !checkoutRes) {
+      const detail = err?.response?.data?.detail;
+      if (err?.response?.status === 409 && !checkoutRes && typeof detail === "string" && detail.startsWith("Le prix a changé")) {
+        // Taux de frais ou prix modifiés depuis l'affichage : rien n'a été commandé ni débité.
+        // On recharge le panier pour montrer le nouveau total ; le client reconfirme.
+        toast.error(detail, { duration: 8000 });
+        queryClient.invalidateQueries({ queryKey: ["cart"] });
+      } else if (err?.response?.status === 409 && !checkoutRes) {
         // 409 avant checkout = stock insuffisant → retour panier
         toast.error(
           "Stock insuffisant — certains produits ne sont plus disponibles",
@@ -1604,6 +1615,8 @@ export default function CheckoutPage() {
               address={address}
               flatItems={flatItems}
               total={total}
+              serviceFee={serviceFee}
+              fees={cart?.fees}
               currency={currency}
               payment={payment}
               onBack={() => goTo(1)}

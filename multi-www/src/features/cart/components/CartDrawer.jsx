@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { useCartDrawerStore } from "../../../store/cartDrawerStore";
 import { useCartQuery, useAddToCart, useRemoveCartItem, useUpdateCartItemQty } from "../../../hooks/useCart";
 import { formatPrice } from "../../../utils/formatPrice";
+import { clientPrice } from "../../../utils/clientPrice";
+import ServiceFeeLine from "./ServiceFeeLine";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
@@ -142,7 +144,7 @@ export default function CartDrawer() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-medium text-stone-900 line-clamp-2 group-hover:text-accent-600 transition-colors">{p.title}</p>
-                          <p className="text-xs text-stone-500 mt-0.5">{formatPrice(p.price, p.currency)}</p>
+                          <p className="text-xs text-stone-500 mt-0.5">{formatPrice(clientPrice(p), p.currency)}</p>
                         </div>
                         <ArrowRight size={13} strokeWidth={1.5} className="text-stone-300 group-hover:text-stone-900 transition-colors shrink-0" />
                       </Link>
@@ -188,7 +190,7 @@ export default function CartDrawer() {
                       </p>
                     )}
                     <p className="text-xs font-semibold text-stone-900">
-                      {formatPrice(item.unit_price_snapshot * item.qty, currency)}
+                      {formatPrice(item.client_subtotal || item.unit_price_snapshot * item.qty, currency)}
                     </p>
 
                     <div className="flex items-center justify-between mt-auto">
@@ -237,6 +239,7 @@ export default function CartDrawer() {
                 {formatPrice(total, currency)}
               </span>
             </div>
+            <ServiceFeeLine amount={!isError ? data?.service_fee : 0} fees={data?.fees} currency={currency} className="-mt-2" />
 
             {hasOutOfStock && (
               <p className="text-[11px] text-red-500 leading-relaxed bg-red-50 border border-red-100 px-3 py-2">

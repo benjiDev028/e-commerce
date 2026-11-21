@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { cn } from "../../utils/cn";
 import { ROUTES } from "../../constants/routes";
 import { formatPrice } from "../../utils/formatPrice";
+import { clientPrice } from "../../utils/clientPrice";
 import { thumbnailProps } from "../../utils/resolveImageUrl";
 import { useInView } from "../../hooks/useInView";
 import { useAddToCart } from "../../hooks/useCart";
@@ -180,7 +181,7 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
           <RatingStars rating={Number(product.rating ?? 0)} count={product.review_count} className="pt-0.5" />
         )}
         <p className="text-sm font-semibold text-stone-900 pt-1.5 tracking-wide">
-          {formatPrice(product.price, product.currency)}
+          {formatPrice(clientPrice(product), product.currency)}
         </p>
       </div>
     </div>

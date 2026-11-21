@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useCartQuery, useAddToCart, useRemoveCartItem, useUpdateCartItemQty } from "../../../hooks/useCart";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
+import ServiceFeeLine from "../components/ServiceFeeLine";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { useSuggestedProducts } from "../../../hooks/useSuggestedProducts";
 import ProductRail from "../../../components/ui/ProductRail";
@@ -86,7 +87,7 @@ export default function CartPage() {
           </p>
         )}
         <p className="text-sm font-medium text-stone-900 mt-auto">
-          {formatPrice(item.unit_price_snapshot * item.qty, item.currency ?? currency)}
+          {formatPrice(item.client_subtotal || item.unit_price_snapshot * item.qty, item.currency ?? currency)}
         </p>
       </div>
 
@@ -181,7 +182,7 @@ export default function CartPage() {
               {multiShop && (
                 <div className="flex items-center justify-between gap-3 px-4 py-3 bg-stone-50 border-b border-stone-100">
                   <p className="text-xs font-medium text-stone-900 truncate">{g.tenant_name}</p>
-                  <p className="text-xs text-stone-500 shrink-0">{formatPrice(g.subtotal, currency)}</p>
+                  <p className="text-xs text-stone-500 shrink-0">{formatPrice(g.total || g.subtotal, currency)}</p>
                 </div>
               )}
               <div className={cn("divide-y divide-stone-100", multiShop && "px-4")}>
@@ -216,7 +217,7 @@ export default function CartPage() {
                   <span className="text-stone-400 ml-1">×{item.qty}</span>
                 </span>
                 <span className="text-xs font-medium text-stone-900 shrink-0">
-                  {formatPrice(item.subtotal, item.currency ?? currency)}
+                  {formatPrice(item.client_subtotal || item.subtotal, item.currency ?? currency)}
                 </span>
               </div>
             ))}
@@ -229,6 +230,7 @@ export default function CartPage() {
             <span className="text-sm text-stone-700">Total estimé</span>
             <span className="text-xl font-light text-stone-900">{formatPrice(total, currency)}</span>
           </div>
+          <ServiceFeeLine amount={!isError ? data?.service_fee : 0} fees={data?.fees} currency={currency} className="-mt-3" />
 
           <p className="text-[11px] text-stone-400 leading-relaxed">
             Livraison et taxes calculées à la commande.

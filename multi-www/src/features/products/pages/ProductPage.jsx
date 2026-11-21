@@ -7,6 +7,7 @@ import { Package, Minus, Plus, ShoppingBag, AlertTriangle, Truck, RefreshCw, Shi
 import { productApi } from "../../../lib/api/product.api";
 import { useAddToCart } from "../../../hooks/useCart";
 import { formatPrice } from "../../../utils/formatPrice";
+import { clientPrice } from "../../../utils/clientPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { parseProductId, toSlug } from "../../../utils/toSlug";
 import { ROUTES } from "../../../constants/routes";
@@ -107,6 +108,7 @@ export default function ProductPage() {
       id:          product.id,
       title:       product.title,
       price:       product.price,
+      client_price: product.client_price,
       currency:    product.currency,
       main_image:  product.main_image,
       tenant_name: product.tenant_name,
@@ -172,7 +174,7 @@ export default function ProductPage() {
     );
   }
 
-  const basePrice = parseFloat(product.price);
+  const basePrice = clientPrice(product);   // prix client (frais de service inclus)
   // Photos visibles : communes + celles de la couleur choisie (toutes si aucune couleur)
   const allImages = (product.images ?? []).filter(
     (img) => !selectedColor || !img.option_value || img.option_value === selectedColor
@@ -185,7 +187,7 @@ export default function ProductPage() {
   const missingAttr = hasVariants && !allAttrsSelected
     ? product.attributes.find((a) => !selectedAttrs[a.name])?.name
     : null;
-  const effectivePrice = selectedVariant?.price ?? basePrice;
+  const effectivePrice = selectedVariant?.price != null ? clientPrice(selectedVariant) : basePrice;
   const variantStock = selectedVariant?.stock ?? null;
   const inStock = hasVariants
     ? (allAttrsSelected ? (variantStock ?? 0) > 0 : true)
@@ -303,7 +305,7 @@ export default function ProductPage() {
             <span className="text-2xl font-medium text-stone-900">
               {formatPrice(effectivePrice, product.currency ?? "USD")}
             </span>
-            {selectedVariant?.price && selectedVariant.price !== basePrice && (
+            {selectedVariant?.price != null && effectivePrice !== basePrice && (
               <span className="text-sm text-stone-400 line-through font-normal">
                 {formatPrice(basePrice, product.currency ?? "USD")}
               </span>
@@ -332,6 +334,9 @@ export default function ProductPage() {
               )
             )}
           </div>
+          <p className="-mt-2 mb-3 text-[11px] text-stone-400">
+            Frais de service inclus · aucun frais ajouté au paiement
+          </p>
 
           {/* Barre d'urgence stock (visible seulement si stock faible) */}
           {allAttrsSelected && inStock && displayStock <= 10 && (

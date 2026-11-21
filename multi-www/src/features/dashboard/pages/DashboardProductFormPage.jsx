@@ -12,6 +12,7 @@ import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import VariantBuilder from "../components/VariantBuilder";
 import { apiErrorMessage } from "../../../utils/apiErrors";
+import PricePreview from "../components/PricePreview";
 
 // ─── Validation ───────────────────────────────────────────────────────────────
 
@@ -322,6 +323,7 @@ export default function DashboardProductFormPage() {
 
   const descValue       = watch("description") ?? "";
   const selectedCatId   = watch("category_id");
+  const priceValue      = watch("price");
 
   // Options de la catégorie (valeurs permises) — création ET modification
   const optionsCategoryId = isEdit ? product?.category?.id : selectedCatId;
@@ -669,6 +671,7 @@ export default function DashboardProductFormPage() {
                   </div>
                   {!isEdit && <input type="hidden" value="USD" {...register("currency")} />}
                 </Field>
+                <PricePreview price={priceValue} />
               </div>
 
               {variantData.variants.length === 0 && (

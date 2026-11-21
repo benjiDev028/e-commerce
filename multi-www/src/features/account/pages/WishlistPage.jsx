@@ -5,6 +5,7 @@ import { useWishlistStore } from "../../../store/wishlistStore";
 import { useAddToCart } from "../../../hooks/useCart";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
+import { clientPrice } from "../../../utils/clientPrice";
 import { thumbnailProps } from "../../../utils/resolveImageUrl";
 import WishlistButton from "../../../components/ui/WishlistButton";
 
@@ -106,7 +107,7 @@ export default function WishlistPage() {
                 </p>
               </Link>
               <p className="text-sm text-stone-500 mt-0.5">
-                {formatPrice(product.price, product.currency)}
+                {formatPrice(clientPrice(product), product.currency)}
               </p>
             </div>
           );

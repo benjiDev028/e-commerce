@@ -7,6 +7,7 @@ import { productApi } from "../../lib/api/product.api";
 import { useAddToCart } from "../../hooks/useCart";
 import { useQuickViewStore } from "../../store/quickViewStore";
 import { formatPrice } from "../../utils/formatPrice";
+import { clientPrice, clientMinVariantPrice } from "../../utils/clientPrice";
 import { resolveImageUrl } from "../../utils/resolveImageUrl";
 import { ROUTES } from "../../constants/routes";
 
@@ -109,18 +110,18 @@ export default function QuickViewModal() {
               <h2 className="text-xl font-serif font-light text-stone-900 leading-snug mb-3">
                 {product.title}
               </h2>
-              {product.min_variant_price ? (
+              {clientMinVariantPrice(product) ? (
                 <div className="flex items-baseline gap-2 mb-4">
                   <p className="text-lg font-semibold text-stone-900">
-                    {formatPrice(product.min_variant_price, product.currency ?? "USD")}
+                    {formatPrice(clientMinVariantPrice(product), product.currency ?? "USD")}
                   </p>
                   <p className="text-sm text-stone-400 line-through">
-                    {formatPrice(product.price, product.currency ?? "USD")}
+                    {formatPrice(clientPrice(product), product.currency ?? "USD")}
                   </p>
                 </div>
               ) : (
                 <p className="text-lg font-semibold text-stone-900 mb-4">
-                  {formatPrice(product.price, product.currency ?? "USD")}
+                  {formatPrice(clientPrice(product), product.currency ?? "USD")}
                 </p>
               )}
               {product.description && (

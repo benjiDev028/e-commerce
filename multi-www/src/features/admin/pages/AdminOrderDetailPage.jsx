@@ -7,6 +7,7 @@ import { adminOrderApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import InvoiceButton from "../../../components/ui/InvoiceButton";
 import { formatPrice } from "../../../utils/formatPrice";
+import OrderFeeRows from "../../../components/common/OrderFeeRows";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
 import StatusBadge from "../../../components/ui/StatusBadge";
@@ -371,6 +372,7 @@ export default function AdminOrderDetailPage() {
                 {formatPrice(order.total, order.currency)}
               </td>
             </tr>
+            <OrderFeeRows order={order} colSpan={4} showSplit />
           </tfoot>
         </table>
       </div>

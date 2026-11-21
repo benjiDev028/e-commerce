@@ -9,6 +9,7 @@ import { orderApi } from "../../../lib/api/order.api";
 import { ROUTES } from "../../../constants/routes";
 import InvoiceButton from "../../../components/ui/InvoiceButton";
 import { formatPrice } from "../../../utils/formatPrice";
+import OrderFeeRows from "../../../components/common/OrderFeeRows";
 import { cn } from "../../../utils/cn";
 import { ORDER_STATUS } from "./DashboardOrdersPage";
 import { apiErrorMessage } from "../../../utils/apiErrors";
@@ -376,6 +377,7 @@ export default function DashboardOrderDetailPage() {
                 {formatPrice(order.total, order.currency)}
               </td>
             </tr>
+            <OrderFeeRows order={order} colSpan={4} />
           </tfoot>
         </table>
       </div>

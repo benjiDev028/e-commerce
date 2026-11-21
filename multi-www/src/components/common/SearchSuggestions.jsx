@@ -8,6 +8,7 @@ import { shopApi } from "../../lib/api/shop.api";
 import { ROUTES } from "../../constants/routes";
 import { resolveImageUrl, thumbnailProps } from "../../utils/resolveImageUrl";
 import { formatPrice } from "../../utils/formatPrice";
+import { clientPrice } from "../../utils/clientPrice";
 import { cn } from "../../utils/cn";
 
 // ─── Debounce léger ─────────────────────────────────────────────────────────────
@@ -151,7 +152,7 @@ export default function SearchSuggestions({ open, query, inputRef, onPick }) {
                           </span>
                         </span>
                         <span className="text-sm font-semibold text-stone-900 whitespace-nowrap">
-                          {formatPrice(p.price, p.currency)}
+                          {formatPrice(clientPrice(p), p.currency)}
                         </span>
                       </button>
                     </li>

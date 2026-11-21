@@ -16,6 +16,7 @@ import ExportPanel from "../../../components/ui/ExportPanel";
 import { exportApi } from "../../../lib/api/export.api";
 import { apiErrorMessage } from "../../../utils/apiErrors";
 import DuplicateChargesPanel from "../components/DuplicateChargesPanel";
+import ServiceFeesPanel from "../components/ServiceFeesPanel";
 
 // L'overview agrège sans devise : la plateforme encaisse en USD.
 const CURRENCY = "USD";
@@ -114,9 +115,9 @@ function ReviewModal({ payout, decision, onConfirm, onCancel, isPending }) {
 
 const SETTING_FIELDS = [
   { key: "platform_commission_pct", label: "Commission plateforme (%)", max: 50, step: "0.01",
-    hint: "Payée par la boutique. 0 % possible pour attirer des vendeurs." },
-  { key: "maishapay_fee_pct", label: "Frais de paiement MaishaPay (%)", max: 20, step: "0.01",
-    hint: "Selon votre contrat MaishaPay ; déduits du net de la boutique." },
+    hint: "Payée par la boutique, sur ses prix. 0 % possible pour attirer des vendeurs." },
+  { key: "maishapay_fee_pct", label: "Frais MaishaPay — anciennes commandes (%)", max: 20, step: "0.01",
+    hint: "Seulement pour les commandes passées avant les frais client. Les nouvelles utilisent « Frais de service » ci-dessus." },
   { key: "payout_hold_days", label: "Blocage après livraison (jours)", max: 60, step: "1",
     hint: "Délai de réclamation avant que l'argent soit retirable." },
   { key: "min_payout_amount", label: "Retrait minimum ($)", max: 10000, step: "0.01",
@@ -138,7 +139,6 @@ function SettingsModal({ current, onConfirm, onCancel, isPending }) {
   }).find(Boolean) ?? null;
   const unchanged = SETTING_FIELDS.every((f) => values[f.key] === Number(current[f.key]));
   const c = values.platform_commission_pct;
-  const fee = values.maishapay_fee_pct;
 
   return (
     <Modal title="Modifier les réglages" onClose={onCancel} size="sm">
@@ -161,8 +161,9 @@ function SettingsModal({ current, onConfirm, onCancel, isPending }) {
         ))}
         {!error && (
           <p className="text-xs text-stone-500">
-            Paiement en ligne de 100 $ : la boutique reçoit <strong className="text-stone-900">{(100 - c - fee).toFixed(2)} $</strong>,
-            la plateforme garde <strong className="text-stone-900">{c.toFixed(2)} $</strong>, MaishaPay {fee.toFixed(2)} $.
+            Produit à 100 $ (prix boutique) : la boutique reçoit <strong className="text-stone-900">{(100 - c).toFixed(2)} $</strong>,
+            la plateforme garde <strong className="text-stone-900">{c.toFixed(2)} $</strong> de commission
+            (les frais de service sont payés en plus par le client).
           </p>
         )}
         {error && <p className="text-xs text-red-600">{error}</p>}
@@ -311,6 +312,9 @@ export default function AdminFinancesPage() {
 
       {/* Clients débités deux fois (n'apparaît que s'il y en a) */}
       <DuplicateChargesPanel />
+
+      {/* Frais de service payés par le client (grille versionnée) */}
+      <ServiceFeesPanel />
 
       {/* Taux de commission */}
       <div className="bg-white border border-stone-100 p-6 flex items-center justify-between gap-4 flex-wrap">
