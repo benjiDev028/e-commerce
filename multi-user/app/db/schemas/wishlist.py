@@ -19,6 +19,8 @@ class WishlistProduct(BaseModel):
     id: UUID
     title: str = Field(max_length=255)
     price: Decimal = Field(ge=0)
+    # Prix affiché au client (frais de service inclus) ; price = prix vendeur
+    client_price: Optional[Decimal] = Field(default=None, ge=0)
     currency: str = Field(max_length=3)
     main_image: Optional[str] = Field(default=None, max_length=1000)
     tenant_id: Optional[int] = None

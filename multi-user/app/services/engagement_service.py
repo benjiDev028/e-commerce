@@ -38,6 +38,18 @@ def _money(amount, currency: str) -> str:
     return f"{Decimal(str(amount)):.2f} {currency}"
 
 
+def _old_client_price(snapshot: dict, product: dict) -> Decimal:
+    """Ancien prix client : celui gardé dans le favori, sinon l'ancien prix vendeur
+    avec les frais du jour (favoris enregistrés avant les frais client)."""
+    if snapshot.get("client_price") is not None:
+        return Decimal(str(snapshot["client_price"]))
+    old = Decimal(str(snapshot.get("price") or 0))
+    seller, client = Decimal(str(product["price"])), product.get("client_price")
+    if client is None or seller <= 0:
+        return old
+    return (old * Decimal(str(client)) / seller).quantize(Decimal("0.01"))
+
+
 def _internal_headers() -> dict:
     return {"X-Internal-Api-Key": settings.INTERNAL_API_KEY}
 
@@ -203,8 +215,10 @@ class EngagementService:
                             "title": product["title"],
                             "price_drop": reason == "price_drop",
                             "back_in_stock": reason == "back_in_stock",
-                            "old_price": _money(item.snapshot.get("price"), product["currency"]),
-                            "new_price": _money(product["price"], product["currency"]),
+                            # Affichage en prix client (frais inclus) ; la détection de baisse
+                            # reste sur le prix vendeur (indépendante des changements de taux).
+                            "old_price": _money(_old_client_price(item.snapshot, product), product["currency"]),
+                            "new_price": _money(product.get("client_price") or product["price"], product["currency"]),
                         }
                         for item, product, reason in alerts
                     ],
@@ -213,7 +227,8 @@ class EngagementService:
             )
             # Nouvelle référence : la même baisse ne sera pas signalée deux fois
             for item, product, _ in alerts:
-                item.snapshot = {**item.snapshot, "price": str(product["price"]), "stock": product["stock"]}
+                item.snapshot = {**item.snapshot, "price": str(product["price"]), "stock": product["stock"],
+                                 "client_price": str(product.get("client_price") or product["price"])}
                 flag_modified(item, "snapshot")
             await self.db.commit()
             sent += 1

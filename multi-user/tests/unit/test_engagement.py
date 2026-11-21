@@ -1,4 +1,5 @@
 """Relances email : règles des alertes favoris, lien de désinscription, anti-doublon."""
+from decimal import Decimal
 import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -78,3 +79,12 @@ async def test_cart_reminder_sent_once_and_skips_opted_out_users():
     assert kwargs["template_key"] == "cart_reminder"
     assert kwargs["variables"]["items"][0]["price"] == "20.00 USD"
     assert kwargs["variables"]["unsubscribe_path"].startswith(f"/unsubscribe?uid={uid}")
+
+
+def test_alert_email_old_price_shown_with_client_fees():
+    from app.services.engagement_service import _old_client_price
+    product = {"price": "20.00", "client_price": "21.14"}
+    assert _old_client_price({"price": "30.00", "client_price": "31.71"}, product) == Decimal("31.71")
+    # Favori enregistré avant les frais client : frais du jour appliqués à l'ancien prix vendeur
+    assert _old_client_price({"price": "30.00"}, product) == Decimal("31.71")
+    assert _old_client_price({"price": "30.00"}, {"price": "20.00"}) == Decimal("30.00")
