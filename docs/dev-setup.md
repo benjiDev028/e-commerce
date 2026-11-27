@@ -1,4 +1,4 @@
-# E-commerce Microservices
+# Guide développeur : installation locale, routes et dépannage
 
 Projet e-commerce compose de plusieurs microservices lances avec Docker Compose.
 
@@ -38,7 +38,7 @@ docker compose version
 Depuis la racine du projet:
 
 ```bash
-cd /home/netcheyodaniel/projects/e_commerce/e-commerce
+cd e-commerce
 docker compose up -d --build
 ```
 
