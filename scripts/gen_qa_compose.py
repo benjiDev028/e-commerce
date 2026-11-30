@@ -43,11 +43,11 @@ blocks = re.split(r"\n(?=  [a-z_]+:\n)", services)
 out = head + "\nservices:\n" + "\n".join(rename(b) for b in blocks) + "\n" + rest
 
 # Adresses publiques du QA
-out = out.replace("PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://217.77.6.90:9005}", f"PUBLIC_SITE_URL: {SITE}")
-out = out.replace("SITE_URL: http://217.77.6.90:9005", f"SITE_URL: {SITE}")
-out = out.replace("PAYMENT_LINK_BASE_URL: http://217.77.6.90:9006", f"PAYMENT_LINK_BASE_URL: {PAYMENT}")
+out = out.replace("PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://zariha.com}", f"PUBLIC_SITE_URL: {SITE}")
+out = out.replace("SITE_URL: https://zariha.com", f"SITE_URL: {SITE}")
+out = out.replace("PAYMENT_LINK_BASE_URL: https://zariha.com/api/payment", f"PAYMENT_LINK_BASE_URL: {PAYMENT}")
 out = out.replace(
-    """ALLOWED_ORIGINS: '["https://zariha.com","https://www.zariha.com","http://217.77.6.90:9005"]'""",
+    """ALLOWED_ORIGINS: '["https://zariha.com","https://www.zariha.com"]'""",
     """ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'""",
 )
 
