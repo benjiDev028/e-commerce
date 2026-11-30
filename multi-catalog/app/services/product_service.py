@@ -32,8 +32,11 @@ from app.db.schemas.product import (
 from app.enums.currency import Currency
 from app.enums.product_status import ProductStatus
 from app.repositories.product_repository import ProductRepository
-from app.core.clients.tenant_client import get_tenant_for_owner, get_tenant_public
+from app.core.clients.tenant_client import get_tenant_for_owner, get_tenant_public, get_notification_contact
+from app.core.notification_client import NotificationClient
+from app.core import fee_rates
 from app.core.cache import get_redis
+from app.services.pricing import seller_price_floor
 from app.core.config import settings
 from fastapi import UploadFile
 from app.core.storage.local import delete_file, save_upload
@@ -49,10 +52,41 @@ _TENANT_MISS_TTL = 60     # 1 min pour un tenant absent/inactif
 class ProductService:
     def __init__(self, db: AsyncSession):
         self.repo = ProductRepository(db)
+        self.notifications = NotificationClient()
 
     # ------------------------------------------------------------------
     # HELPERS
     # ------------------------------------------------------------------
+
+    async def _send_stock_alert(self, product: Product, alert_type: str) -> None:
+        """Best-effort : une alerte stock bas/rupture ne doit jamais faire échouer l'édition."""
+        try:
+            contact = await get_notification_contact(product.tenant_id)
+            if not contact or not contact.get("owner_email"):
+                return
+            payload = {
+                "product_id": str(product.id),
+                "title": product.title,
+                "tenant_id": product.tenant_id,
+                "stock": product.stock,
+                "threshold": product.low_stock_threshold,
+            }
+            if alert_type == "out_of_stock":
+                await self.notifications.send_out_of_stock_alert(
+                    product=payload,
+                    owner_email=contact.get("owner_email"),
+                    owner_name=None,
+                    tenant_name=contact.get("tenant_name"),
+                )
+            else:
+                await self.notifications.send_low_stock_alert(
+                    product=payload,
+                    owner_email=contact.get("owner_email"),
+                    owner_name=None,
+                    tenant_name=contact.get("tenant_name"),
+                )
+        except Exception as exc:  # noqa: BLE001
+            logger.error(f"stock_alert_failed product_id={product.id} error={exc}")
 
     async def _get_verified_tenant(self, current_user: dict) -> dict:
         """Appelle le tenant service ET vérifie localement que le tenant appartient bien au user courant."""
@@ -63,7 +97,7 @@ class ProductService:
                 f"user_id={current_user['user_id']} "
                 f"tenant_user_id={tenant.get('user_id')}"
             )
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Vous n'avez pas l'autorisation d'effectuer cette action.")
         return tenant
 
     # ------------------------------------------------------------------
@@ -80,14 +114,14 @@ class ProductService:
         if tenant_status != "active":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Tenant is not active",
+                detail="Cette boutique n'est pas active pour le moment.",
             )
 
         category = await self.repo.get_active_category(data.category_id)
         if not category:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Category not found or inactive",
+                detail="Cette catégorie n'existe pas ou n'est plus active.",
             )
 
         has_variants = bool(data.variants)
@@ -123,6 +157,7 @@ class ProductService:
             stock=effective_stock,
             status=data.status,
             attributes=attrs_snapshot,
+            low_stock_threshold=data.low_stock_threshold,
         )
 
         try:
@@ -159,7 +194,7 @@ class ProductService:
 
         product = await self.repo.get_for_owner(product_id, tenant_id)
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         if data.price is not None:
             product.price = data.price
@@ -167,6 +202,8 @@ class ProductService:
             product.description = data.description
         if data.status is not None:
             product.status = data.status
+        if data.low_stock_threshold is not None:
+            product.low_stock_threshold = data.low_stock_threshold
 
         # Sync variantes si fournies
         if data.variants is not None:
@@ -198,6 +235,8 @@ class ProductService:
         if product.stock == 0:
             product.status = ProductStatus.inactive
 
+        stock_alert = ProductRepository._apply_stock_alert_flags(product)
+
         try:
             updated = await self.repo.update(product)
         except RuntimeError as e:
@@ -205,6 +244,9 @@ class ProductService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=str(e),
             )
+
+        if stock_alert:
+            await self._send_stock_alert(updated, stock_alert)
 
         return ProductRead.model_validate(updated)
 
@@ -218,7 +260,7 @@ class ProductService:
         tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         try:
             deleted = await self.repo.soft_delete(product)
@@ -241,10 +283,10 @@ class ProductService:
         tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
         image = await self.repo.get_image_by_id(image_id, product_id)
         if not image:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo introuvable.")
         image.option_value = check_image_option(product.attributes, option_value)
         await self.repo.db.commit()
         await self.repo.db.refresh(image)
@@ -261,7 +303,7 @@ class ProductService:
         tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
         option_value = check_image_option(product.attributes, option_value)
 
         existing_orders = await self.repo.get_existing_sort_orders(product_id)
@@ -295,7 +337,7 @@ class ProductService:
         tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         self._validate_image_urls(data.images)
 
@@ -312,13 +354,13 @@ class ProductService:
         if len(new_orders) != len(set(new_orders)):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Duplicate sort_order in request",
+                detail="Deux photos ont la même position : réorganisez-les puis réessayez.",
             )
         conflicts = existing_orders & set(new_orders)
         if conflicts:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"sort_order already used: {sorted(conflicts)}",
+                detail=f"Position de photo déjà utilisée : {sorted(conflicts)}.",
             )
 
         images = [
@@ -346,11 +388,11 @@ class ProductService:
         tenant = await self._get_verified_tenant(current_user)
         product = await self.repo.get_for_owner(product_id, tenant["id"])
         if not product:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         image = await self.repo.get_image_by_id(image_id, product_id)
         if not image:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo introuvable.")
 
         # Bloquer uniquement si c'est la seule image d'un produit actif
         if image.sort_order == 1 and product.status == ProductStatus.active:
@@ -358,7 +400,7 @@ class ProductService:
             if len(existing) <= 1:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Cannot delete the only image of an active product",
+                    detail="Un produit en ligne doit garder au moins une photo : ajoutez-en une autre avant de supprimer celle-ci.",
                 )
 
         try:
@@ -378,7 +420,7 @@ class ProductService:
             if not any(domain.endswith(allowed) for allowed in settings.ALLOWED_IMAGE_DOMAINS):
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"URL domain not allowed: {domain}",
+                    detail=f"Adresse d'image non autorisée : {domain}.",
                 )
 
     # ------------------------------------------------------------------
@@ -388,7 +430,7 @@ class ProductService:
     async def get_product_detail(self, product_id: uuid.UUID) -> ProductDetail:
         row = await self.repo.get_by_id(product_id)
         if not row:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Produit introuvable : il a peut-être été retiré de la vente.")
 
         images = await self.repo.get_images(product_id)
         variants = await self.repo.get_variants(product_id)
@@ -411,11 +453,15 @@ class ProductService:
             currency=row["currency"],
             stock=row["stock"],
             status=row["status"],
+            low_stock_threshold=row.get("low_stock_threshold"),
             main_image=main_image,
             images=[ProductImageRead(**img) for img in images],
             attributes=row.get("attributes") or [],
             variants=[ProductVariantRead.model_validate(v) for v in variants],
             size_guide=size_guide,
+            sold_count=row.get("sold_count") or 0,
+            rating=row.get("rating_avg") or 0,
+            review_count=row.get("review_count") or 0,
             created_at=row["created_at"],
         )
 
@@ -478,7 +524,13 @@ class ProductService:
         page: int,
         limit: int,
     ) -> ProductListResponse:
-        rows, total = await self.repo.get_listing(
+        # Filtres saisis en prix CLIENT (celui affiché) → prix vendeur en base.
+        rates = fee_rates.current()
+        if min_price is not None:
+            min_price = seller_price_floor(min_price, rates.maishapay_pct, rates.zariha_pct)
+        if max_price is not None:
+            max_price = seller_price_floor(max_price, rates.maishapay_pct, rates.zariha_pct)
+        rows, total, approximate = await self.repo.get_listing(
             tenant_id=tenant_id,
             category_id=category_id,
             q=q,
@@ -522,10 +574,13 @@ class ProductService:
                     stock=row["stock"],
                     main_image=row.get("main_image"),
                     attributes=row.get("attributes") or [],
+                    sold_count=row.get("sold_count") or 0,
+                    rating=row.get("rating_avg") or 0,
+                    review_count=row.get("review_count") or 0,
                 )
             )
 
-        return ProductListResponse(data=data, total=total, page=page, limit=limit)
+        return ProductListResponse(data=data, total=total, page=page, limit=limit, approximate=approximate)
 
     # ------------------------------------------------------------------
     # GET /products/tenant-ids

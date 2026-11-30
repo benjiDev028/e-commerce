@@ -5,7 +5,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.core.identity import check_operator, normalize_drc_mobile, normalize_email, title_name
+from app.core.identity import PHONE_ERROR, check_operator, normalize_drc_mobile, normalize_email, normalize_phone, title_name
+
+
+def _is_mobile_money(method: Optional[str]) -> bool:
+    return (method or "").upper() == "MOBILE_MONEY"
 
 
 class PaymentInitiateRequest(BaseModel):
@@ -16,7 +20,9 @@ class PaymentInitiateRequest(BaseModel):
     tenant_id: Optional[int] = None
     amount: Optional[Decimal] = Field(default=None, gt=0)
     currency: Optional[str] = Field(default=None, min_length=3, max_length=3)
-    payment_method: str  # "MOBILE_MONEY" | "CARD" (ou "mobile_money" | "card")
+    # "MOBILE_MONEY" | "CARD" (ou "mobile_money" | "card"). Facultatif à la livraison :
+    # le client choisit alors sur le lien de paiement, au moment de payer.
+    payment_method: Optional[str] = None
     payment_timing: str = "PAY_ON_DELIVERY"  # "PAY_NOW" | "PAY_ON_DELIVERY"
     phone_number: Optional[str] = None
     operator: Optional[str] = None   # "mpesa", "mtn", "orange"...
@@ -42,7 +48,8 @@ class PaymentInitiateRequest(BaseModel):
     @field_validator("phone_number", mode="before")
     @classmethod
     def validate_phone(cls, v):
-        return normalize_drc_mobile(v)
+        # Carte : numéro du client, international accepté ; Mobile Money : RDC (ci-dessous)
+        return normalize_phone(v)
 
     @field_validator("customer_email", mode="before")
     @classmethod
@@ -56,7 +63,28 @@ class PaymentInitiateRequest(BaseModel):
 
     @model_validator(mode="after")
     def phone_matches_operator(self):
+        if self.phone_number and (self.operator or _is_mobile_money(self.payment_method)) \
+                and not self.phone_number.startswith("+243"):
+            raise ValueError(PHONE_ERROR)
         # Numéro Vodacom avec « Airtel » choisi → échec certain chez l'opérateur
+        check_operator(self.phone_number, self.operator)
+        return self
+
+
+class DeliveryPaymentChoice(BaseModel):
+    """Choix fait sur le lien de paiement à la livraison, au moment de payer."""
+    payment_method: str                 # "MOBILE_MONEY" | "CARD"
+    phone_number: Optional[str] = None  # Mobile Money (sinon numéro de la commande)
+    operator: Optional[str] = None
+    card_type: Optional[str] = None     # "visa" | "mastercard" | "amex"
+
+    @field_validator("phone_number", mode="before")
+    @classmethod
+    def validate_phone(cls, v):
+        return normalize_drc_mobile(v)
+
+    @model_validator(mode="after")
+    def phone_matches_operator(self):
         check_operator(self.phone_number, self.operator)
         return self
 

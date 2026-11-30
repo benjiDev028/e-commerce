@@ -34,15 +34,54 @@ from app.services.product_service import ProductService
 logger = get_logger("seo_service")
 
 SITE_NAME = "Zariha"
-DEFAULT_TITLE = "Zariha — La marketplace des boutiques indépendantes"
+# Textes visés par la recherche Google (achat en ligne à Kinshasa / en RDC).
+# ⚠️ Identiques côté front : multi-www/src/constants/seoTexts.js
+DEFAULT_TITLE = "Zariha — Achat en ligne à Kinshasa et en RDC"
 DEFAULT_DESCRIPTION = (
-    "Zariha — La marketplace des boutiques indépendantes au Congo. "
-    "Des milliers de vendeurs, une seule plateforme."
+    "Achetez en ligne à Kinshasa et en RDC : mode, beauté, électronique, maison… "
+    "auprès de boutiques congolaises. Paiement Mobile Money ou carte."
 )
+# Présentation des catégories principales (texte visible de la page catégorie)
+CATEGORY_INTROS = {
+    "alimentation": "Épicerie, boissons, produits frais et produits locaux comme le fufu ou la chikwangue : "
+                    "faites vos courses en ligne auprès des commerçants de Kinshasa et de RDC.",
+    "beaute": "Soins du visage et du corps, maquillage, parfums, mèches et perruques : les produits de beauté "
+              "des boutiques de Kinshasa et de RDC, à commander en ligne.",
+    "electronique": "Téléphones, tablettes, ordinateurs, TV, accessoires et énergie solaire : l'électronique "
+                    "des boutiques de Kinshasa et de RDC, à commander en ligne.",
+    "maison": "Cuisine, vaisselle, décoration et équipement : tout pour la maison, vendu par des boutiques "
+              "de Kinshasa et de RDC.",
+    "mode": "Vêtements, pagne et wax, chaussures et accessoires pour femme, homme et enfant : la mode des "
+            "créateurs et boutiques de Kinshasa et de RDC.",
+    "sport": "Vêtements, chaussures et équipements de sport, vendus par des boutiques de Kinshasa et de RDC.",
+}
+
+
+def category_title(name: str, parent: str | None) -> str:
+    return f"{name} ({parent}) en ligne à Kinshasa" if parent else f"{name} en ligne à Kinshasa et en RDC"
+
+
+def category_description(name: str) -> str:
+    return (f"{name} : achetez en ligne auprès de boutiques de Kinshasa et de RDC sur Zariha. "
+            "Paiement Mobile Money ou carte, livraison à domicile.")
+
+
 LIST_LIMIT = 24                 # produits listés dans le contenu d'une catégorie / boutique
 SITEMAP_PAGE_SIZE = 5000        # produits par fichier sitemap
 SITEMAP_CACHE_TTL = 3600
 PAGE_CACHE_TTL = 60             # données d'une page publique (prix, stock à jour en 1 min)
+
+# Balises d'aperçu déjà présentes dans index.html (aperçu générique de l'accueil) :
+# retirées avant d'ajouter celles de la page, sinon WhatsApp/Facebook lisent les
+# premières trouvées et affichent l'aperçu générique pour un produit.
+_GENERIC_HEAD_TAGS = re.compile(
+    r'\s*<meta\s+(?:property|name)="(?:og:[^"]*|twitter:[^"]*|robots)"[^>]*>'
+    r'|\s*<link\s+rel="canonical"[^>]*>'
+    r'|\s*<!--\s*Aperçu des liens partagés.*?-->',
+    re.S,
+)
+OG_IMAGE_SIZE = (1200, 630)     # format d'aperçu WhatsApp / Facebook / iMessage
+DEFAULT_OG_IMAGE = "/og-image.png"
 
 _UUID_AT_END = re.compile(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$", re.I)
 # index.html du frontend : revalidé à chaque rendu (304 si inchangé), pour ne jamais
@@ -157,6 +196,18 @@ class SeoService:
             return self.url(url)
         return re.sub(r"^https?://localhost(:\d+)?", self.site, url)
 
+    def share_image(self, url: str | None) -> str | None:
+        """Image d'aperçu des liens partagés : nos photos (WebP, que WhatsApp
+        n'affiche pas toujours) passent par /og/…jpg, une version JPEG 1200×630
+        générée par le catalogue. Une image externe (CDN) est gardée telle quelle."""
+        if not url:
+            return None
+        local = re.match(r"^(?:https?://localhost(?::\d+)?|" + re.escape(self.site) + r")?(/uploads/[^?#]+)$", url)
+        if not local:
+            return self.image_url(url)
+        base = re.sub(r"\.[A-Za-z0-9]+$", "", local.group(1))
+        return self.url(f"/og{base}.jpg")
+
     # ── Rendu ────────────────────────────────────────────────────────────────
 
     async def render(self, path: str) -> tuple[str, int]:
@@ -199,6 +250,9 @@ class SeoService:
         return _not_found()
 
     def inject(self, index_html: str, page: SeoPage) -> str:
+        if not settings.SEO_INDEXABLE:
+            page = SeoPage(**{**page.__dict__, "noindex": True})
+        image = page.image or self.url(DEFAULT_OG_IMAGE)
         head = [
             f'<meta name="robots" content="{"noindex, nofollow" if page.noindex else "index, follow"}"/>',
             f'<meta property="og:site_name" content="{SITE_NAME}"/>',
@@ -206,16 +260,26 @@ class SeoService:
             f'<meta property="og:type" content="{_e(page.og_type)}"/>',
             f'<meta property="og:title" content="{_e(page.title)}"/>',
             f'<meta property="og:description" content="{_e(page.description)}"/>',
-            f'<meta name="twitter:card" content="{"summary_large_image" if page.image else "summary"}"/>',
+            f'<meta property="og:image" content="{_e(image)}"/>',
+            f'<meta property="og:image:alt" content="{_e(page.title)}"/>',
+            '<meta name="twitter:card" content="summary_large_image"/>',
+            f'<meta name="twitter:title" content="{_e(page.title)}"/>',
+            f'<meta name="twitter:description" content="{_e(page.description)}"/>',
+            f'<meta name="twitter:image" content="{_e(image)}"/>',
         ]
-        if page.path and not page.noindex:
-            head.append(f'<link rel="canonical" href="{_e(self.url(page.path))}"/>')
+        if image.endswith(".jpg") or image.endswith(DEFAULT_OG_IMAGE):
+            # Taille connue : l'aperçu s'affiche dès le premier partage
+            head += [f'<meta property="og:image:width" content="{OG_IMAGE_SIZE[0]}"/>',
+                     f'<meta property="og:image:height" content="{OG_IMAGE_SIZE[1]}"/>']
+        if page.path and page.status == 200:
+            # og:url même en QA (noindex) : l'aperçu pointe vers la bonne page
             head.append(f'<meta property="og:url" content="{_e(self.url(page.path))}"/>')
-        if page.image:
-            head.append(f'<meta property="og:image" content="{_e(page.image)}"/>')
+            if not page.noindex:
+                head.append(f'<link rel="canonical" href="{_e(self.url(page.path))}"/>')
         head += [f'<meta property="{_e(k)}" content="{_e(v)}"/>' for k, v in page.og_extra]
         head += [f'<script type="application/ld+json">{_json_ld(d)}</script>' for d in page.json_ld]
 
+        index_html = _GENERIC_HEAD_TAGS.sub("", index_html)
         out = re.sub(r"<title>.*?</title>", lambda _: f"<title>{_e(page.title)}</title>", index_html, count=1, flags=re.S)
         out = re.sub(r'<meta\s+name="description"[^>]*>',
                      lambda _: f'<meta name="description" content="{_e(page.description)}"/>', out, count=1)
@@ -262,7 +326,7 @@ class SeoService:
             return ""
         items = "".join(
             f'<li><a href="{_e(product_path(p.tenant_id, p.tenant_name, p.id, p.title))}">{_e(p.title)}</a>'
-            f" — {_e(_price(p.price))} {_e(_currency(p.currency))} · {_e(p.tenant_name)}</li>"
+            f" — {_e(_price(p.client_price))} {_e(_currency(p.currency))} · {_e(p.tenant_name)}</li>"
             for p in products
         )
         return f"<ul>{items}</ul>"
@@ -317,8 +381,8 @@ class SeoService:
         )
         return SeoPage(
             title=_page_title("Toutes les catégories"),
-            description="Mode, beauté, électronique, maison, alimentation, sport : parcourez toutes les "
-                        "catégories des boutiques indépendantes de Zariha.",
+            description="Mode, beauté, électronique, maison, alimentation, sport : toutes les catégories "
+                        "des boutiques de Kinshasa et de RDC, à commander en ligne sur Zariha.",
             path="/categories", body=f"<h1>Toutes les catégories</h1><ul>{lines}</ul>",
         )
 
@@ -335,14 +399,15 @@ class SeoService:
         crumbs = [("Accueil", "/")] + [(c.name, f"/categories/{to_slug(c.name)}") for c in chain]
         body = (
             "<nav>" + " › ".join(f'<a href="{_e(p)}">{_e(n)}</a>' for n, p in crumbs) + "</nav>"
-            + f"<h1>{_e(cat.name)}</h1><p>{total} article{'s' if total > 1 else ''}</p>"
+            + f"<h1>{_e(cat.name)}</h1>"
+            + (f"<p>{_e(CATEGORY_INTROS[to_slug(cat.name)])}</p>" if to_slug(cat.name) in CATEGORY_INTROS else "")
+            + f"<p>{total} article{'s' if total > 1 else ''}</p>"
             + ("<ul>" + "".join(f'<li><a href="/categories/{_e(to_slug(c.name))}">{_e(c.name)}</a></li>' for c in children) + "</ul>" if children else "")
             + self._product_list_html(products)
         )
         return SeoPage(
-            title=_page_title(f"{cat.name} — {parent.name}" if parent else cat.name),
-            description=_clip(f"{cat.name} : découvrez les articles des boutiques indépendantes sur Zariha. "
-                              "Paiement Mobile Money ou à la livraison.", 160),
+            title=_page_title(category_title(cat.name, parent.name if parent else None)),
+            description=_clip(category_description(cat.name), 160),
             path=path, body=body,
             json_ld=[self._breadcrumb(crumbs)] + ([self._item_list(products)] if products else []),
         )
@@ -351,9 +416,9 @@ class SeoService:
         shops = await list_public_tenants()
         lines = "".join(f'<li><a href="{_e(shop_path(s["id"], s["name"]))}">{_e(s["name"])}</a></li>' for s in shops)
         return SeoPage(
-            title=_page_title("Les boutiques"),
-            description="Toutes les boutiques indépendantes de Zariha : créateurs, commerçants et artisans du Congo "
-                        "réunis sur une seule plateforme.",
+            title=_page_title("Boutiques en ligne de Kinshasa et de RDC"),
+            description="Toutes les boutiques de Zariha : créateurs, commerçants et artisans de Kinshasa et de RDC "
+                        "réunis sur une seule plateforme. Paiement Mobile Money ou carte.",
             path="/shops", body=f"<h1>Les boutiques</h1><ul>{lines}</ul>",
         )
 
@@ -385,7 +450,7 @@ class SeoService:
             org["logo"] = logo
         return SeoPage(
             title=_page_title(name), description=_clip(description, 160), path=path, body=body,
-            image=self.image_url(tenant.get("banner_url")) or logo,
+            image=self.share_image(tenant.get("banner_url") or tenant.get("logo_url")),
             json_ld=[org, self._breadcrumb([("Accueil", "/"), ("Boutiques", "/shops"), (name, path)])]
                     + ([self._item_list(products)] if products else []),
         )
@@ -401,7 +466,7 @@ class SeoService:
         cats, by_id = await self._category_chain()
         chain = self._ancestors(by_id[p.category.id], by_id) if p.category.id in by_id else []
         path = product_path(p.tenant_id, p.tenant_name, p.id, p.title)
-        price, currency = _price(p.price), _currency(p.currency)
+        price, currency = _price(p.client_price), _currency(p.currency)  # prix client, frais inclus
         in_stock = p.stock > 0 or any(v.stock > 0 for v in p.variants)
         images = [u for u in (self.image_url(i.url) for i in p.images) if u]
         crumbs = [("Accueil", "/")] + [(c.name, f"/categories/{to_slug(c.name)}") for c in chain] + [(p.title, path)]
@@ -432,7 +497,8 @@ class SeoService:
         )
         return SeoPage(
             title=_page_title(f"{p.title} | {p.tenant_name}"), description=_clip(description, 160),
-            path=path, image=images[0] if images else None, og_type="product", body=body,
+            path=path, image=self.share_image(p.images[0].url) if p.images else None,
+            og_type="product", body=body,
             og_extra=[("product:price:amount", price), ("product:price:currency", currency),
                       ("product:availability", "in stock" if in_stock else "out of stock")],
             json_ld=[product_ld, self._breadcrumb(crumbs)],
@@ -441,6 +507,8 @@ class SeoService:
     # ── Sitemap & robots ─────────────────────────────────────────────────────
 
     async def robots_txt(self) -> str:
+        if not settings.SEO_INDEXABLE:
+            return "User-agent: *\nDisallow: /\n"
         private = ["/account", "/cart", "/checkout", "/orders", "/paiement", "/pay", "/dashboard", "/admin",
                    "/onboarding", "/auth", "/login", "/register", "/welcome", "/search"]
         return "User-agent: *\n" + "".join(f"Disallow: {p}\n" for p in private) + f"\nSitemap: {self.url('/sitemap.xml')}\n"

@@ -4,6 +4,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
 from app.core.security import decode_token
+from app.core.token_revocation import is_revoked
 from app.core.logging import get_logger
 
 logger = get_logger("auth_middleware")
@@ -28,6 +29,8 @@ class AuthLoggingMiddleware(BaseHTTPMiddleware):
             token = auth.split(" ", 1)[1]
             try:
                 payload = decode_token(token, expected_type="access")
+                if await is_revoked(payload):
+                    raise ValueError("revoked token")
                 user_id = payload.get("sub")
                 request.state.token = token
                 request.state.user = {

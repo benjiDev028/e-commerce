@@ -21,7 +21,7 @@ export default function AllCategoriesPage() {
     <div className="min-h-screen bg-white">
       <Seo
         title="Toutes les catégories"
-        description="Mode, beauté, électronique, maison, alimentation, sport : parcourez toutes les catégories des boutiques indépendantes de Zariha."
+        description="Mode, beauté, électronique, maison, alimentation, sport : toutes les catégories des boutiques de Kinshasa et de RDC, à commander en ligne sur Zariha."
         path="/categories"
       />
       <div className="max-w-7xl mx-auto px-6 py-16">

@@ -15,7 +15,7 @@ export default function LoginPage() {
           Vos boutiques, <strong>un seul compte.</strong>
         </>
       }
-      subtitle="Connectez-vous pour accéder à vos commandes, vos favoris et des milliers de boutiques indépendantes."
+      subtitle="Connectez-vous pour accéder à vos commandes, vos favoris et nos boutiques indépendantes."
       features={FEATURES}
       cardTitle="Connexion"
       cardSubtitle="Accédez à votre compte et à toutes vos boutiques."

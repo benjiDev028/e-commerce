@@ -8,6 +8,7 @@ from app.enums.delivery_method import DeliveryMethod
 from app.enums.order_action import OrderAction
 from app.enums.order_status import OrderStatus
 from app.core.identity import normalize_email, title_name
+from app.services.pricing import client_unit_price
 
 
 def money(value: Decimal) -> Decimal:
@@ -22,7 +23,9 @@ class OrderItemSnapshot(BaseModel):
     selected_attributes: dict[str, str] | None = None
     title_snapshot: str = Field(min_length=1, max_length=255)
     image_snapshot: str | None = None
-    unit_price_snapshot: Decimal = Field(ge=0)
+    unit_price_snapshot: Decimal = Field(ge=0)   # prix CLIENT (frais inclus)
+    # Prix fixé par le vendeur (None = commande antérieure aux frais client)
+    seller_unit_price: Decimal | None = Field(default=None, ge=0)
     qty: int = Field(gt=0)
     line_total: Decimal | None = Field(default=None, ge=0)
     subtotal: Decimal | None = Field(default=None, ge=0)
@@ -60,6 +63,15 @@ class OrderCreateRequest(BaseModel):
     payment_method: dict | None = None
     payment_timing: str = "PAY_ON_DELIVERY"
     payment_status: str = "UNPAID"
+    # Frais client figés à la commande (calculés par cart, vérifiés ici).
+    # subtotal / total / prix unitaires sont les prix CLIENT.
+    seller_subtotal: Decimal | None = Field(default=None, ge=0)
+    service_fee_amount: Decimal | None = Field(default=None, ge=0)
+    maishapay_fee_amount: Decimal | None = Field(default=None, ge=0)
+    zariha_fee_amount: Decimal | None = None   # peut valoir -0,00 à l'arrondi près : pas de ge
+    maishapay_fee_pct: Decimal | None = Field(default=None, ge=0)
+    zariha_fee_pct: Decimal | None = Field(default=None, ge=0)
+    fee_schedule_id: int | None = None
 
     @model_validator(mode="after")
     def normalize_snapshots(self):
@@ -82,7 +94,7 @@ class OrderCreateRequest(BaseModel):
             if self.address_snapshot is None and self.address_id is not None:
                 self.address_snapshot = {"address_id": str(self.address_id)}
             if self.address_snapshot is None:
-                raise ValueError("address_snapshot is required for HOME delivery")
+                raise ValueError("Choisissez une adresse de livraison.")
             self.pickup_snapshot = None
 
         if self.delivery_method == DeliveryMethod.PICKUP:
@@ -108,9 +120,44 @@ class OrderCreateRequest(BaseModel):
         if self.total != computed_total:
             raise ValueError("total must equal subtotal + delivery_fee")
 
+        self._check_fees()
+
         self.currency = self.currency.upper()
+        # Tous les prix sont en dollars : une commande dans une autre devise
+        # viendrait d'un ancien produit ou d'un panier mélangé (total faux).
+        if self.currency != "USD":
+            raise ValueError("Les commandes se font en dollars (USD) uniquement.")
         return self
 
+
+    def _check_fees(self) -> None:
+        """Le détail des frais doit correspondre exactement aux prix : chaque prix
+        client = règle pricing.py appliquée au prix vendeur, et
+        total = prix vendeur + frais (MaishaPay + Zariha)."""
+        if self.seller_subtotal is None:
+            return  # commande sans frais client (ancien modèle / création manuelle)
+        if self.maishapay_fee_pct is None or self.zariha_fee_pct is None:
+            raise ValueError("Taux des frais manquants.")
+        seller_total = Decimal("0.00")
+        for item in self.items_snapshot:
+            if item.seller_unit_price is None:
+                raise ValueError("Prix vendeur manquant sur un article.")
+            expected = client_unit_price(item.seller_unit_price, self.maishapay_fee_pct, self.zariha_fee_pct)
+            if money(item.unit_price_snapshot) != expected:
+                raise ValueError("Prix client incohérent avec le prix vendeur et les taux.")
+            seller_total += money(item.seller_unit_price) * item.qty
+        self.seller_subtotal = money(self.seller_subtotal)
+        if self.seller_subtotal != money(seller_total):
+            raise ValueError("seller_subtotal must equal the sum of seller prices")
+        fee = money(self.subtotal - self.seller_subtotal)
+        if self.service_fee_amount is not None and money(self.service_fee_amount) != fee:
+            raise ValueError("service_fee_amount must equal subtotal - seller_subtotal")
+        self.service_fee_amount = fee
+        mp = money(self.maishapay_fee_amount or 0)
+        zr = money(self.zariha_fee_amount if self.zariha_fee_amount is not None else fee - mp)
+        if mp + zr != fee:
+            raise ValueError("maishapay_fee_amount + zariha_fee_amount must equal service_fee_amount")
+        self.maishapay_fee_amount, self.zariha_fee_amount = mp, zr
 
 class OrderCreateResponse(BaseModel):
     order_id: UUID
@@ -128,6 +175,7 @@ class OrderItemRead(BaseModel):
     title_snapshot: str
     image_snapshot: str | None = None
     unit_price_snapshot: Decimal
+    seller_unit_price: Decimal | None = None
     qty: int
     line_total: Decimal
     created_at: datetime
@@ -142,6 +190,7 @@ class OrderCreateItemRead(BaseModel):
     selected_attributes: dict[str, str] | None = None
     title_snapshot: str
     unit_price_snapshot: Decimal
+    seller_unit_price: Decimal | None = None
     qty: int
     line_total: Decimal
 
@@ -173,6 +222,13 @@ class OrderRead(BaseModel):
     subtotal: Decimal
     delivery_fee: Decimal
     total: Decimal
+    # Frais client (None = commande antérieure aux frais client)
+    seller_subtotal: Decimal | None = None
+    service_fee_amount: Decimal | None = None
+    maishapay_fee_amount: Decimal | None = None
+    zariha_fee_amount: Decimal | None = None
+    maishapay_fee_pct: Decimal | None = None
+    zariha_fee_pct: Decimal | None = None
     currency: str
     cancellation_reason: str | None
     cancelled_by: str | None
@@ -204,6 +260,9 @@ class OrderCreateRead(BaseModel):
     subtotal: Decimal
     delivery_fee: Decimal
     total: Decimal
+    # Frais client (None = commande antérieure aux frais client)
+    seller_subtotal: Decimal | None = None
+    service_fee_amount: Decimal | None = None
     currency: str
     items: list[OrderCreateItemRead] = Field(default_factory=list)
     created_at: datetime
@@ -246,6 +305,7 @@ class TenantOrderItemRead(BaseModel):
     selected_attributes: dict[str, str] | None = None
     title_snapshot: str
     unit_price_snapshot: Decimal
+    seller_unit_price: Decimal | None = None
     qty: int
     line_total: Decimal
 
@@ -263,6 +323,9 @@ class TenantOrderListItem(BaseModel):
     subtotal: Decimal
     delivery_fee: Decimal
     total: Decimal
+    # Frais client (None = commande antérieure aux frais client)
+    seller_subtotal: Decimal | None = None
+    service_fee_amount: Decimal | None = None
     currency: str
     payment_status: str = "UNPAID"
     payment_timing: str = "PAY_ON_DELIVERY"
@@ -303,7 +366,7 @@ class OrderCancelDedicatedRequest(BaseModel):
     def reason_must_not_be_blank(cls, value: str) -> str:
         reason = value.strip()
         if not reason:
-            raise ValueError("reason is required")
+            raise ValueError("Indiquez un motif.")
         return reason
 
 
@@ -321,9 +384,11 @@ class AdminOrderListItem(BaseModel):
     id: UUID
     order_code: str
     user_id: UUID | None
+    customer_snapshot: dict | None = None
     tenant_id: int
     tenant_name: str | None = None
     status: OrderStatus
+    payment_status: str | None = None
     total: Decimal
     currency: str
     created_at: datetime

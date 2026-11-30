@@ -25,6 +25,10 @@ class PlatformTransactionRead(BaseModel):
     maishapay_fee_amount: Decimal
     platform_net_amount: Decimal
     tenant_net_amount: Decimal
+    # Frais payés par le client (None = paiement de l'ancien modèle)
+    seller_amount: Optional[Decimal] = None
+    zariha_fee_pct: Optional[Decimal] = None
+    zariha_fee_amount: Optional[Decimal] = None
     status: str  # pending | available | cancelled | cash
     collection: str = "online"  # online | cash
     release_at: Optional[datetime] = None

@@ -19,11 +19,14 @@ class AddressBase(BaseModel):
     # Ville (obligatoire)
     city: str = Field(..., min_length=1, max_length=100)
 
+    # Commune (ex. Gombe) — demandée par le frontend, obligatoire à Kinshasa
+    commune: Optional[str] = Field(None, max_length=100)
+
     # Province ou état
     province: Optional[str] = Field(None, max_length=100)
 
-    # Code postal (obligatoire)
-    postal_code: str = Field(..., min_length=1, max_length=20)
+    # Code postal : facultatif (peu utilisé en RDC), enregistré vide s'il manque
+    postal_code: Optional[str] = Field("", max_length=20)
 
     # Code pays ISO (obligatoire)
     country_code: str = Field(..., min_length=2, max_length=3)
@@ -36,11 +39,9 @@ class AddressBase(BaseModel):
 
     @field_validator("postal_code")
     @classmethod
-    def postal_code_not_blank(cls, v: str) -> str:
-        """Vérifie que le code postal n'est pas vide."""
-        if not v.strip():
-            raise ValueError("Le code postal ne peut pas être vide.")
-        return v.strip().upper()
+    def postal_code_clean(cls, v: Optional[str]) -> str:
+        """Espaces retirés, majuscules ; absent → chaîne vide (colonne NOT NULL)."""
+        return (v or "").strip().upper()
 
     @field_validator("country_code")
     @classmethod
@@ -61,8 +62,9 @@ class AddressUpdate(BaseModel):
     street: Optional[str] = Field(None, max_length=255)
     number: Optional[str] = Field(None, max_length=20)
     city: Optional[str] = Field(None, min_length=1, max_length=100)
+    commune: Optional[str] = Field(None, max_length=100)
     province: Optional[str] = Field(None, max_length=100)
-    postal_code: Optional[str] = Field(None, min_length=1, max_length=20)
+    postal_code: Optional[str] = Field(None, max_length=20)
     country_code: Optional[str] = Field(None, min_length=2, max_length=3)
     delivery_instructions: Optional[str] = Field(None, max_length=500)
     is_default: Optional[bool] = None
@@ -87,6 +89,7 @@ class AddressResponse(BaseModel):
     street: Optional[str]
     number: Optional[str]
     city: str
+    commune: Optional[str] = None
     province: Optional[str]
     postal_code: str
     country_code: str

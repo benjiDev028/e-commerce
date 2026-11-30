@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -9,8 +9,10 @@ import { orderApi } from "../../../lib/api/order.api";
 import { ROUTES } from "../../../constants/routes";
 import InvoiceButton from "../../../components/ui/InvoiceButton";
 import { formatPrice } from "../../../utils/formatPrice";
+import OrderFeeRows from "../../../components/common/OrderFeeRows";
 import { cn } from "../../../utils/cn";
 import { ORDER_STATUS } from "./DashboardOrdersPage";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -38,7 +40,7 @@ function AddressBlock({ snapshot }) {
           {addr.number} {addr.street}
         </span>
         <span className="text-xs text-stone-500 mt-0.5">
-          {addr.postal_code} {addr.city}{addr.province ? `, ${addr.province}` : ""}
+          {addr.commune ? `${addr.commune}, ` : ""}{addr.postal_code} {addr.city}{addr.province ? `, ${addr.province}` : ""}
         </span>
       </>
     );
@@ -62,12 +64,11 @@ function ContextualActions({ order, onStatusChange, isMutating }) {
 
   if (order.status === "DELIVERED") {
     return (
-      <button
-        onClick={() => toast.info("Fonctionnalité remboursement disponible prochainement.")}
-        className="border border-stone-200 text-stone-600 px-5 py-2.5 text-xs font-medium hover:bg-stone-50 transition-colors"
-      >
-        Initier un remboursement
-      </button>
+      <p className="text-xs text-stone-500 leading-relaxed">
+        Commande livrée. Le client peut signaler un problème pendant 7 jours : les réclamations
+        apparaissent dans{" "}
+        <Link to={ROUTES.DASHBOARD_REFUNDS} className="underline underline-offset-2 text-stone-800">Remboursements</Link>.
+      </p>
     );
   }
 
@@ -78,8 +79,14 @@ function ContextualActions({ order, onStatusChange, isMutating }) {
     <div className="flex flex-col gap-4">
       {awaitingPayment && (
         <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-4 py-3">
-          En attente du paiement du client. Ne préparez pas la commande avant sa confirmation :
-          elle sera confirmée automatiquement dès que le paiement aboutit.
+          En attente du paiement du client. Ne préparez pas la commande : vous pourrez la
+          confirmer dès que le paiement aboutit.
+        </p>
+      )}
+      {order.status === "PENDING" && order.payment_status === "PAID" && (
+        <p className="text-xs text-green-800 bg-green-50 border border-green-200 px-4 py-3">
+          Paiement reçu. Confirmez la commande pour la préparer, ou annulez-la si vous ne pouvez pas
+          la servir : le client sera remboursé.
         </p>
       )}
       <div className="flex items-center gap-3">
@@ -172,7 +179,7 @@ export default function DashboardOrderDetailPage() {
       toast.success("Commande mise à jour");
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.detail ?? "Erreur lors de la mise à jour");
+      toast.error(apiErrorMessage(err, "Erreur lors de la mise à jour"));
     },
   });
 
@@ -184,7 +191,7 @@ export default function DashboardOrderDetailPage() {
       toast.success("Commande annulée");
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.detail ?? "Erreur lors de l'annulation");
+      toast.error(apiErrorMessage(err, "Erreur lors de l'annulation"));
     },
   });
 
@@ -321,7 +328,7 @@ export default function DashboardOrderDetailPage() {
         <div className="px-6 py-4 border-b border-stone-100">
           <h2 className="text-sm font-medium text-stone-900">Articles commandés</h2>
         </div>
-        <table className="w-full">
+        <table className="table-cards w-full">
           <thead>
             <tr className="border-b border-stone-50">
               {["", "Produit", "Qté", "Prix unitaire", "Sous-total"].map((h) => (
@@ -370,6 +377,7 @@ export default function DashboardOrderDetailPage() {
                 {formatPrice(order.total, order.currency)}
               </td>
             </tr>
+            <OrderFeeRows order={order} colSpan={4} />
           </tfoot>
         </table>
       </div>
@@ -383,7 +391,7 @@ export default function DashboardOrderDetailPage() {
           <div className="px-6 py-5 flex flex-col gap-3">
             {[...order.events].reverse().map((ev) => {
               const label = {
-                CREATED: "Commande reçue", CONFIRMED: "Commande confirmée",
+                CREATED: "Commande reçue", PAID: "Paiement reçu", CONFIRMED: "Commande confirmée",
                 SHIPPED: "Colis expédié", DELIVERED: "Livraison confirmée",
                 CANCELLED: "Commande annulée",
               }[ev.event_type] ?? ev.event_type;

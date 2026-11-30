@@ -187,7 +187,63 @@ Valeurs attendues en prod (`.env.payment` ou environnement) :
 
 ---
 
-## 8. Reste éventuel
+## 8. Règles de la documentation officielle (vérifiées le 09-10-2026)
 
-- Choix du **provider selon le préfixe** du numéro mobile money (la sandbox rejette un numéro qui ne correspond pas à l'opérateur) — à implémenter dans le checkout (préfixes DRC : 081/082 = Orange, 084/085 = Airtel, 089/080/097/099 = Vodacom/M-Pesa, 090-099 Vodacom, 091/093 = MTN, etc.).
-- E2E complet en conditions réelles (callbackUrl publique joignable) pour le mobile money et la carte à la livraison.
+Source : collection Postman « Maishapay REST API DOC »
+(https://documenter.getpostman.com/view/22376672/2sAYQXnCU4). Appliquées par
+`app/services/payment_rules.py` **avant** l'appel à MaishaPay (message clair, pas de commande bloquée).
+
+| Règle | Mobile Money v2 | Carte v3 |
+|---|---|---|
+| Devises | CDF, USD (« valid currency based on the country ») | **USD, EUR** uniquement |
+| Montant minimum | 100 (monnaie locale), 0,5 USD | > 0 |
+| Téléphone | `walletID` +243…, **doit correspondre à l'opérateur** | `customerPhoneNumber` +243… **obligatoire** |
+| Opérateur / réseau | `AIRTEL`, `ORANGE`, `MTN`… — jamais deviné | `VISA`, `MASTERCARD`, `AMERICAN EXPRESS` |
+| callbackUrl | URL valide | **HTTPS obligatoire** → carte opérationnelle seulement avec le domaine |
+| Notification finale | **POST** (corps JSON : `status_code`, `transactionStatus` SUCCESS/FAILED, `originatingTransactionId` = notre réf.) | **GET** `?status=…&description=APPROVED/DECLINED/CANCELED&transactionRefId=<notre réf>&operatorRefId=<ID MaishaPay>` |
+
+- La doc ne prévoit **pas de `returnUrl`** : la notification GET de la carte est l'arrivée du navigateur du
+  client ; `/v1/payments/callback/card` le renvoie (303) vers `{FRONTEND_URL}/paiement/retour/{payment_id}`.
+- Les statuts peuvent contenir des espaces (`"PENDING "` dans la doc) : ils sont nettoyés avant lecture.
+- Devises du catalogue limitées à **USD et CDF** (migration `b8d4e2f6a1c3` ajoute CDF) ; la carte n'est
+  proposée au paiement que pour une commande en USD.
+
+### Préfixes mobiles RDC
+
+La section précédente de ce document (« 081/082 = Orange, 084/085 = Airtel… ») était **fausse** : elle
+contredisait nos propres tests réels en sandbox (`+243 99…` accepté pour **AIRTEL**, `+243 89…` pour
+**ORANGE**). Préfixes retenus (`app/core/identity.py`, identique dans user, tenant, order et payment) :
+
+| Préfixe | Opérateur |
+|---|---|
+| 81, 82, 83 | Vodacom (M-Pesa) |
+| 97, 98, 99 | Airtel Money |
+| 80, 84, 85, 89 | Orange Money |
+| 90 | Africell (pas de mobile money) |
+
+⚠️ La doc officielle de la v2 ne cite pour la RDC que **Orange Money et Airtel Money** : la disponibilité de
+**M-Pesa en v2** est à confirmer auprès de MaishaPay (non testée en sandbox).
+
+## 9. Nouvelle tentative de paiement
+
+Chaque tentative a sa propre référence (`pay-<id>`, `pay-<id>-2`…). Avant d'en créer une nouvelle,
+l'ancienne est gardée dans `metadata_.previous_references` : si le client valide finalement une ancienne
+tentative (PIN tapé en retard, ancienne page carte toujours valide), le callback la retrouve
+(`PaymentRepository.find_by_any_reference`) et la réconciliation interroge aussi les anciennes références.
+Un paiement confirmé ainsi est marqué PAID même s'il était FAILED (l'argent est encaissé) ; seul l'échec de
+la tentative **en cours** fait échouer le paiement.
+
+## 9bis. Fiabilisation (audit du 13-11-2026)
+
+- **Réconciliation en arrière-plan** (`app/services/reconcile_worker.py`) : toutes les `RECONCILE_LOOP_SECONDS` (30 s), les paiements PENDING avec référence (moins de `RECONCILE_MAX_AGE_DAYS`, 10 j) sont vérifiés par lookup — toutes les 20 s la 1re heure, 15 min le 1er jour, puis 2 h. Verrou `FOR UPDATE SKIP LOCKED` (plusieurs workers uvicorn).
+- **Expiration des commandes** : avant d'annuler, multi-order appelle `GET /v1/internal/payments/order/{id}/status` (clé `X-Internal-Api-Key`, vérifie chez MaishaPay). Pas d'annulation si PAID, si service payment injoignable, ou si PENDING depuis moins de `ORDER_PAYMENT_PENDING_MAX_HOURS` (6 h).
+- **Remboursement requis** : commande CANCELLED + payment_status PAID → filtre « Remboursement requis » et bandeau dans l'admin (`/admin/orders?refund_required=true`).
+- **Montant contrôlé** : un lookup SUCCESS dont le montant (`order.amount`, `amount` ou `order.cost.amount`) est inférieur à l'attendu, ou la devise différente, n'est pas accepté (reste PENDING, `metadata_.amount_mismatch` + log ERROR). Lookup sans montant → accepté.
+- **Montant envoyé** : entier en CDF, 2 décimales en USD (`format_amount`).
+- **Lien « à la livraison »** : en PENDING, réconciliation puis nouveau push si numéro/opérateur changé ou dernier push plus vieux que `PAYMENT_RETRY_COOLDOWN_MINUTES`.
+- Messages d'erreur MaishaPay jamais montrés au client (logs uniquement) ; callbacks tolérants (valeurs non texte, corps non JSON) ; `returnUrl` retiré (non prévu par la doc) ; client Flutterwave supprimé ; polling front limité à 5 min.
+
+## 10. Reste éventuel
+
+- Confirmer avec MaishaPay : M-Pesa en v2 pour la RDC ; comportement exact de la redirection carte.
+- E2E complet en conditions réelles avec le domaine en HTTPS (carte).

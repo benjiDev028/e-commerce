@@ -35,6 +35,36 @@ def _round(value: Decimal) -> Decimal:
     return value.quantize(TWO, rounding=ROUND_HALF_UP)
 
 
+def client_fee_split(
+    gross: Decimal, fees: Optional[dict], commission_pct: Decimal, cash: bool = False,
+) -> Optional[dict]:
+    """Répartition d'un paiement « frais client » (fees = détail figé à la commande,
+    copié dans payment.metadata_["fees"]). None = ancien modèle.
+
+    gross = prix vendeur + frais de service. MaishaPay retient m % de gross ;
+    Zariha garde le reste des frais (absorbe les centimes d'arrondi) + la commission.
+    """
+    if not fees or fees.get("seller_subtotal") is None:
+        return None
+    gross = Decimal(str(gross))
+    seller = Decimal(str(fees["seller_subtotal"]))
+    maishapay_pct = Decimal("0") if cash else Decimal(str(fees.get("maishapay_pct") or 0))
+    zariha_pct = Decimal(str(fees.get("zariha_pct") or 0))
+    maishapay_fee = _round(gross * maishapay_pct / 100)
+    zariha_fee = _round(gross - seller - maishapay_fee)
+    commission = _round(seller * Decimal(str(commission_pct)) / 100)
+    return {
+        "seller_amount": seller,
+        "maishapay_pct": maishapay_pct,
+        "maishapay_fee": maishapay_fee,
+        "zariha_pct": zariha_pct,
+        "zariha_fee": zariha_fee,
+        "commission": commission,
+        "platform_net": _round(commission + zariha_fee),
+        "tenant_net": _round(seller - commission),
+    }
+
+
 class FinanceService:
     def __init__(self, db: AsyncSession):
         self.repo = FinanceRepository(db)
@@ -50,6 +80,7 @@ class FinanceService:
         gross_amount: Decimal,
         currency: str,
         collection: str = "online",
+        fees: Optional[dict] = None,
     ) -> None:
         """
         Appelé depuis le consumer RabbitMQ quand payment.completed est reçu.
@@ -69,11 +100,22 @@ class FinanceService:
         # Espèces : pas de frais de paiement, l'argent n'est pas passé par MaishaPay.
         maishapay_fee_pct = Decimal("0") if cash else rates.maishapay_fee_pct
 
-        # Option A : commission ET frais de paiement à la charge de la boutique.
-        platform_fee_amount = _round(gross_amount * platform_fee_pct / 100)
-        maishapay_fee_amount = _round(gross_amount * maishapay_fee_pct / 100)
-        platform_net_amount = platform_fee_amount
-        tenant_net_amount = _round(gross_amount - platform_fee_amount - maishapay_fee_amount)
+        split = client_fee_split(gross_amount, fees, platform_fee_pct, cash)
+        if split is not None:
+            # Frais payés par le client (taux figés à la commande) : la boutique
+            # reçoit son prix moins sa commission ; MaishaPay est payé par le client.
+            maishapay_fee_pct = split["maishapay_pct"]
+            platform_fee_amount = split["commission"]
+            maishapay_fee_amount = split["maishapay_fee"]
+            platform_net_amount = split["platform_net"]
+            tenant_net_amount = split["tenant_net"]
+        else:
+            # Ancien modèle (paiement créé avant les frais client) : commission ET
+            # frais de paiement à la charge de la boutique.
+            platform_fee_amount = _round(gross_amount * platform_fee_pct / 100)
+            maishapay_fee_amount = _round(gross_amount * maishapay_fee_pct / 100)
+            platform_net_amount = platform_fee_amount
+            tenant_net_amount = _round(gross_amount - platform_fee_amount - maishapay_fee_amount)
 
         tx = PlatformTransaction(
             payment_id=payment_id,
@@ -87,6 +129,9 @@ class FinanceService:
             maishapay_fee_amount=maishapay_fee_amount,
             platform_net_amount=platform_net_amount,
             tenant_net_amount=tenant_net_amount,
+            seller_amount=split["seller_amount"] if split else None,
+            zariha_fee_pct=split["zariha_pct"] if split else None,
+            zariha_fee_amount=split["zariha_fee"] if split else None,
             collection=collection,
             # En ligne : bloqué jusqu'à livraison + délai. Espèces : la boutique a
             # déjà l'argent, seule la commission compte (dette).
@@ -104,7 +149,9 @@ class FinanceService:
             return
 
         if cash:
-            await self.repo.add_commission_due(tenant_id, platform_fee_amount, currency.upper())
+            # Espèces : la boutique a encaissé tout le montant ; elle doit à Zariha
+            # sa commission (+ les frais de service client dans le nouveau modèle).
+            await self.repo.add_commission_due(tenant_id, platform_net_amount, currency.upper())
         else:
             await self.repo.add_pending(tenant_id, tenant_net_amount, currency.upper())
         await self.db.commit()
@@ -368,4 +415,34 @@ class FinanceService:
             ) from exc
         await self.db.commit()
         await self.db.refresh(payout)
+        await self._alert_admins_payout(payout)
         return PayoutRequestRead.model_validate(payout)
+
+    async def _alert_admins_payout(self, payout: PayoutRequest) -> None:
+        """Prévient l'équipe admin qu'un vendeur attend son versement (best-effort)."""
+        if not settings.ADMIN_ALERT_EMAILS:
+            return
+        from app.core.events import publish_notification_request
+
+        try:
+            await publish_notification_request({
+                "event_id": f"admin-payout-request-{payout.id}",
+                "event_type": "admin.payout_request",
+                "template_key": "admin_alert",
+                "locale": "fr",
+                "channels": ["email"],
+                "recipients": {"email": list(dict.fromkeys(settings.ADMIN_ALERT_EMAILS))},
+                "variables": {
+                    "title": f"Demande de versement : {payout.amount} {payout.currency}",
+                    "intro": "Un vendeur demande le versement de son solde. Envoyez le montant puis validez la demande.",
+                    "rows": [
+                        {"label": "Boutique", "value": f"n° {payout.tenant_id}"},
+                        {"label": "Montant", "value": f"{payout.amount} {payout.currency}"},
+                        {"label": "Numéro Mobile Money", "value": payout.phone_number or "—"},
+                    ],
+                    "action_label": "Ouvrir Finances",
+                    "admin_path": "/admin/finances",
+                },
+            })
+        except Exception as exc:  # noqa: BLE001 — la demande reste visible dans Finances
+            logger.warning("Alerte admin versement non envoyée payout_id=%s: %s", payout.id, exc)

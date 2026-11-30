@@ -82,7 +82,8 @@ export default function DashboardOrdersPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["tenant-orders", statusFilter],
     queryFn: () => orderApi.getTenantOrders({
-      status: statusFilter !== "ALL" ? statusFilter : undefined,
+      status: statusFilter !== "ALL" && statusFilter !== "UNPAID" ? statusFilter : undefined,
+      unpaid_delivered: statusFilter === "UNPAID" ? true : undefined,
       sort: "newest",
       page: 1,
       limit: 50,
@@ -105,13 +106,13 @@ export default function DashboardOrdersPage() {
         <h1 className="text-2xl font-light text-stone-900 tracking-wide">Commandes</h1>
         <p className="text-sm text-stone-400 mt-1">
           {isLoading ? "Chargement…" : `${filtered.length} commande${filtered.length !== 1 ? "s" : ""}`}
-          {statusFilter !== "ALL" && ` · ${ORDER_STATUS[statusFilter]?.label}`}
+          {statusFilter !== "ALL" && ` · ${statusFilter === "UNPAID" ? "Livrées non payées" : ORDER_STATUS[statusFilter]?.label}`}
         </p>
       </div>
 
       {/* Filtres statut (pills) */}
       <div className="flex items-center gap-2 flex-wrap">
-        {["ALL", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"].map((s) => {
+        {["ALL", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED", "UNPAID"].map((s) => {
           const cfg = ORDER_STATUS[s];
           const isActive = statusFilter === s;
           return (
@@ -125,7 +126,7 @@ export default function DashboardOrdersPage() {
                   : "bg-white text-stone-500 border-stone-200 hover:border-stone-400 hover:text-stone-900"
               )}
             >
-              {s === "ALL" ? "Toutes" : cfg?.label}
+              {s === "ALL" ? "Toutes" : s === "UNPAID" ? "Livrées non payées" : cfg?.label}
             </button>
           );
         })}
@@ -173,7 +174,7 @@ export default function DashboardOrdersPage() {
             </p>
           </div>
         ) : (
-          <table className="w-full">
+          <table className="table-cards w-full">
             <thead>
               <tr className="border-b border-stone-100">
                 {["ID", "Date", "Articles", "Montant", "Statut", "Action rapide", ""].map((h) => (
@@ -190,7 +191,9 @@ export default function DashboardOrdersPage() {
               {isLoading
                 ? Array.from({ length: 4 }).map((_, i) => <RowSkeleton key={i} />)
                 : filtered.map((o) => {
-                    const action = QUICK_ACTION[o.status];
+                    // « Payer maintenant » pas encore payé : rien à faire pour la boutique
+                    const awaitingPayment = o.payment_timing === "PAY_NOW" && o.payment_status !== "PAID";
+                    const action = o.status === "PENDING" && awaitingPayment ? null : QUICK_ACTION[o.status];
                     return (
                       <tr
                         key={o.id}
@@ -216,7 +219,33 @@ export default function DashboardOrdersPage() {
                           {formatPrice(o.total, o.currency)}
                         </td>
                         <td className="px-5 py-3.5">
-                          <StatusPill status={o.status} />
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusPill status={o.status} />
+                            {o.status === "PENDING" && o.payment_status === "PAID" && (
+                              <span
+                                className="text-[10px] font-medium text-green-800 bg-green-50 border border-green-200 px-1.5 py-0.5"
+                                title="Le client a payé : confirmez la commande, ou annulez-la (le client sera remboursé)."
+                              >
+                                Payée · à confirmer
+                              </span>
+                            )}
+                            {o.status === "PENDING" && awaitingPayment && (
+                              <span
+                                className="text-[10px] font-medium text-stone-500 bg-stone-50 border border-stone-200 px-1.5 py-0.5"
+                                title="Le client n'a pas encore payé. Ne préparez rien pour l'instant."
+                              >
+                                Paiement en attente
+                              </span>
+                            )}
+                            {o.status === "DELIVERED" && ["UNPAID", "PENDING"].includes(o.payment_status) && (
+                              <span
+                                className="text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5"
+                                title="Le client n'a pas encore payé avec son lien. Il est relancé automatiquement."
+                              >
+                                Non payée
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-5 py-3.5">
                           {action ? (

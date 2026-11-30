@@ -29,6 +29,11 @@ SAMPLE = {
     "tenant_id": 5, "is_active": True, "is_suspended": False, "is_deleted": False,
     "email": "marie@example.com", "code": "A1B2C3D4", "expires_in_minutes": 15,
     "role": "owner", "is_owner": True, "is_admin": False,
+    "reason_label": "Produit abîmé", "refund_message": "Le sac est arrivé déchiré.",
+    "refund_amount": "135.00", "refund_note": "Remboursement total accordé", "refund_reference": "MP-883421",
+    "is_cash": False, "expires_on": "21/11/2026", "method": "Mobile Money", "customer_contact": "+243810000111", "provider_ref": "MP-800", "admin_link": "https://zariha.cd/admin/finances",
+    "title": "Nouvelle candidature vendeur", "intro": "Une boutique attend votre décision.",
+    "rows": [{"label": "Boutique", "value": "Atelier du Nord"}], "action_label": "Examiner", "admin_path": "/admin/tenants", "hours": 24,
 }
 
 

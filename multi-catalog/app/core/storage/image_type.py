@@ -9,11 +9,14 @@ EXT_BY_CONTENT_TYPE = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "w
 
 
 def detect_image_ext(content: bytes) -> str | None:
-    """Retourne "jpg" | "png" | "webp" selon la signature, None sinon."""
+    """Retourne "jpg" | "png" | "webp" | "avif" selon la signature, None sinon."""
     if content.startswith(b"\xff\xd8\xff"):
         return "jpg"
     if content.startswith(b"\x89PNG\r\n\x1a\n"):
         return "png"
     if len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP":
         return "webp"
+    # AVIF : boîte ISO-BMFF « ftyp » avec la marque avif (image) ou avis (séquence)
+    if len(content) >= 12 and content[4:8] == b"ftyp" and content[8:12] in (b"avif", b"avis"):
+        return "avif"
     return None

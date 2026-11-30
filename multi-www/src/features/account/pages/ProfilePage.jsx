@@ -5,11 +5,10 @@ import { User, Mail, Phone, Shield, KeyRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { userApi } from "../../../lib/api/user.api";
 import { useAuthStore } from "../../../store/authStore";
-import GoogleLogo from "../../../components/ui/GoogleLogo";
 import { ROUTES } from "../../../constants/routes";
-import DrcPhoneInput from "../../../components/ui/DrcPhoneInput";
+import PhoneInput from "../../../components/ui/PhoneInput";
 import { authErrorMessage } from "../../../utils/authErrors";
-import { DRC_PHONE_ERROR, formatInPlace, isValidDrcMobile, normalizeDrcMobile, titleName, titleNameLive } from "../../../utils/identity";
+import { PHONE_ERROR, formatInPlace, isValidPhone, normalizePhone, titleName, titleNameLive } from "../../../utils/identity";
 
 const ROLE_LABEL = {
   customer: "Client",
@@ -42,6 +41,11 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ first_name: "", last_name: "", phone_number: "" });
 
+  // Changement d'email : form (saisie) -> code (confirmation) -> null (terminé/annulé)
+  const [emailStep, setEmailStep] = useState(null);
+  const [newEmail, setNewEmail] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+
   useEffect(() => {
     if (profile) {
       setForm({
@@ -65,16 +69,65 @@ export default function ProfilePage() {
     },
   });
 
+  const requestEmailChangeMut = useMutation({
+    mutationFn: (email) => userApi.requestEmailChange(email),
+    onSuccess: () => {
+      setEmailStep("code");
+      toast.success(`Code envoyé à ${newEmail}`);
+    },
+    onError: (err) => toast.error(authErrorMessage(err, "Impossible d'envoyer le code")),
+  });
+
+  const confirmEmailChangeMut = useMutation({
+    mutationFn: (code) => userApi.confirmEmailChange(code),
+    onSuccess: (updated) => {
+      qc.setQueryData(["profile"], updated);
+      setUser(updated);
+      setEmailStep(null);
+      setNewEmail("");
+      setEmailCode("");
+      toast.success("Adresse email mise à jour");
+    },
+    onError: (err) => toast.error(authErrorMessage(err, "Code incorrect")),
+  });
+
+  const handleRequestEmailChange = (e) => {
+    e.preventDefault();
+    requestEmailChangeMut.mutate(newEmail);
+  };
+
+  const handleConfirmEmailChange = (e) => {
+    e.preventDefault();
+    confirmEmailChangeMut.mutate(emailCode);
+  };
+
+  const cancelEmailChange = () => {
+    setEmailStep(null);
+    setNewEmail("");
+    setEmailCode("");
+  };
+
+  // Relances (panier abandonné, alertes favoris) : enregistré dès le clic
+  const marketingMut = useMutation({
+    mutationFn: (enabled) => userApi.updateProfile({ marketing_emails: enabled }),
+    onSuccess: (updated) => {
+      qc.setQueryData(["profile"], updated);
+      setUser(updated);
+      toast.success(updated.marketing_emails ? "Rappels activés" : "Rappels désactivés");
+    },
+    onError: () => toast.error("Impossible d'enregistrer votre choix"),
+  });
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (form.phone_number && !isValidDrcMobile(form.phone_number)) {
-      toast.error(DRC_PHONE_ERROR);
+    if (form.phone_number && !isValidPhone(form.phone_number)) {
+      toast.error(PHONE_ERROR);
       return;
     }
     const payload = {
       first_name:   titleName(form.first_name),
       last_name:    titleName(form.last_name),
-      phone_number: normalizeDrcMobile(form.phone_number),
+      phone_number: normalizePhone(form.phone_number),
     };
     updateMut.mutate(payload);
   };
@@ -141,21 +194,76 @@ export default function ProfilePage() {
         </div>
 
         <Field label="Email">
-          <div className="flex items-center gap-2">
-            <Mail size={13} strokeWidth={1.5} className="text-gray-400 shrink-0" />
-            <span className="text-sm text-gray-500">{profile?.email}</span>
-            <span className="text-[10px] text-gray-400 ml-1">(non modifiable)</span>
-          </div>
+          {emailStep === null && (
+            <div className="flex items-center gap-2">
+              <Mail size={13} strokeWidth={1.5} className="text-gray-400 shrink-0" />
+              <span className="text-sm text-gray-500">{profile?.email}</span>
+              <button
+                type="button"
+                onClick={() => setEmailStep("form")}
+                className="text-xs font-medium text-gray-900 underline underline-offset-2 ml-1"
+              >
+                Modifier
+              </button>
+            </div>
+          )}
+
+          {emailStep === "form" && (
+            <form onSubmit={handleRequestEmailChange} className="space-y-2">
+              <input
+                type="email"
+                required
+                placeholder="Nouvelle adresse email"
+                className={inputCls}
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+              />
+              <div className="flex items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={requestEmailChangeMut.isPending}
+                  className="px-4 py-1.5 text-xs font-medium bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors disabled:opacity-50"
+                >
+                  {requestEmailChangeMut.isPending ? "Envoi…" : "Envoyer le code"}
+                </button>
+                <button type="button" onClick={cancelEmailChange} className="text-xs text-gray-500 hover:text-gray-900">
+                  Annuler
+                </button>
+              </div>
+            </form>
+          )}
+
+          {emailStep === "code" && (
+            <form onSubmit={handleConfirmEmailChange} className="space-y-2">
+              <p className="text-xs text-gray-500">
+                Code envoyé à <span className="font-medium text-gray-700">{newEmail}</span>, valable 10 minutes.
+              </p>
+              <input
+                type="text"
+                required
+                placeholder="Code reçu par email"
+                className={inputCls}
+                value={emailCode}
+                onChange={(e) => setEmailCode(e.target.value)}
+              />
+              <div className="flex items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={confirmEmailChangeMut.isPending}
+                  className="px-4 py-1.5 text-xs font-medium bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors disabled:opacity-50"
+                >
+                  {confirmEmailChangeMut.isPending ? "Vérification…" : "Confirmer"}
+                </button>
+                <button type="button" onClick={cancelEmailChange} className="text-xs text-gray-500 hover:text-gray-900">
+                  Annuler
+                </button>
+              </div>
+            </form>
+          )}
         </Field>
 
         <Field label="Connexion">
           <div className="flex flex-wrap items-center gap-2">
-            {profile?.auth_providers?.includes("google") && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-gray-700 border border-gray-200 px-2.5 py-1 rounded-full">
-                <GoogleLogo size={13} />
-                Connecté avec Google
-              </span>
-            )}
             {profile?.has_password === false ? (
               <span className="text-xs text-gray-500">
                 Aucun mot de passe —{" "}
@@ -202,11 +310,11 @@ export default function ProfilePage() {
           <Field label="Téléphone">
             <div className="flex items-center gap-2">
               <Phone size={13} strokeWidth={1.5} className="text-gray-400 shrink-0" />
-              <DrcPhoneInput
-                className="flex-1"
+              <PhoneInput
+                className="flex-1 min-w-0"
                 value={form.phone_number}
                 onChange={(v) => setForm((f) => ({ ...f, phone_number: v }))}
-                invalid={!!form.phone_number && !isValidDrcMobile(form.phone_number)}
+                invalid={!!form.phone_number && !isValidPhone(form.phone_number)}
                 disabled={!editing}
               />
             </div>
@@ -233,6 +341,24 @@ export default function ProfilePage() {
           </div>
         )}
       </form>
+
+      <div className="mt-6 border border-gray-100 rounded-xl p-5">
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-stone-900"
+            checked={profile?.marketing_emails ?? true}
+            disabled={marketingMut.isPending || !profile}
+            onChange={(e) => marketingMut.mutate(e.target.checked)}
+          />
+          <span>
+            <span className="block text-sm font-medium text-gray-900">Rappels et alertes par email</span>
+            <span className="block text-xs text-gray-500 mt-0.5">
+              Panier oublié, baisse de prix ou retour en stock d'un favori. Au plus un email d'alerte par jour.
+            </span>
+          </span>
+        </label>
+      </div>
     </div>
   );
 }

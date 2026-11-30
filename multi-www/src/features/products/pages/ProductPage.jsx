@@ -7,14 +7,18 @@ import { Package, Minus, Plus, ShoppingBag, AlertTriangle, Truck, RefreshCw, Shi
 import { productApi } from "../../../lib/api/product.api";
 import { useAddToCart } from "../../../hooks/useCart";
 import { formatPrice } from "../../../utils/formatPrice";
+import { clientPrice } from "../../../utils/clientPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { parseProductId, toSlug } from "../../../utils/toSlug";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import WishlistButton from "../../../components/ui/WishlistButton";
+import ShareButton from "../../../components/ui/ShareButton";
 import RatingStars from "../../../components/ui/RatingStars";
 import VariantSelector, { findVariant } from "../components/VariantSelector";
 import { useRecentlyViewedStore } from "../../../store/recentlyViewedStore";
+import ProductRail from "../../../components/ui/ProductRail";
+import ProductReviews from "../../reviews/ProductReviews";
 import { useFlyToCart } from "../../../hooks/useFlyToCart";
 import Seo, { NoIndex } from "../../../components/common/Seo";
 
@@ -64,6 +68,23 @@ export default function ProductPage() {
     retry: 1,
   });
 
+  // Recommandations : même boutique, puis même catégorie (le produit courant exclu)
+  const { data: shopProducts, isLoading: shopLoading } = useQuery({
+    queryKey: ["product-rail", "shop", product?.tenant_id],
+    queryFn:  () => productApi.getAll({ tenant_id: product.tenant_id, limit: 9 }),
+    enabled:  !!product?.tenant_id,
+    staleTime: 1000 * 60 * 5,
+  });
+  const { data: categoryProducts, isLoading: categoryLoading } = useQuery({
+    queryKey: ["product-rail", "category", product?.category?.id],
+    queryFn:  () => productApi.getAll({ category_id: product.category.id, limit: 13 }),
+    enabled:  !!product?.category?.id,
+    staleTime: 1000 * 60 * 5,
+  });
+  const sameShop = (shopProducts?.data ?? []).filter((p) => p.id !== product?.id).slice(0, 4);
+  const shownIds = new Set([product?.id, ...sameShop.map((p) => p.id)]);
+  const similar  = (categoryProducts?.data ?? []).filter((p) => !shownIds.has(p.id)).slice(0, 4);
+
   // Couleur choisie → la galerie montre ses photos (+ les photos communes)
   const colorAttrName = product?.attributes?.find((a) => a.type === "color")?.name ?? null;
   const selectedColor = colorAttrName ? selectedAttrs[colorAttrName] : null;
@@ -87,6 +108,7 @@ export default function ProductPage() {
       id:          product.id,
       title:       product.title,
       price:       product.price,
+      client_price: product.client_price,
       currency:    product.currency,
       main_image:  product.main_image,
       tenant_name: product.tenant_name,
@@ -152,7 +174,7 @@ export default function ProductPage() {
     );
   }
 
-  const basePrice = parseFloat(product.price);
+  const basePrice = clientPrice(product);   // prix client (frais de service inclus)
   // Photos visibles : communes + celles de la couleur choisie (toutes si aucune couleur)
   const allImages = (product.images ?? []).filter(
     (img) => !selectedColor || !img.option_value || img.option_value === selectedColor
@@ -165,7 +187,7 @@ export default function ProductPage() {
   const missingAttr = hasVariants && !allAttrsSelected
     ? product.attributes.find((a) => !selectedAttrs[a.name])?.name
     : null;
-  const effectivePrice = selectedVariant?.price ?? basePrice;
+  const effectivePrice = selectedVariant?.price != null ? clientPrice(selectedVariant) : basePrice;
   const variantStock = selectedVariant?.stock ?? null;
   const inStock = hasVariants
     ? (allAttrsSelected ? (variantStock ?? 0) > 0 : true)
@@ -249,32 +271,41 @@ export default function ProductPage() {
 
         {/* ── Infos produit ── */}
         <div className="flex flex-col py-2">
-          {/* Boutique */}
-          {product.tenant_name && (
-            <Link
-              to={ROUTES.SHOP({ id: product.tenant_id, name: product.tenant_name })}
-              className="text-[11px] uppercase tracking-widest text-stone-400 hover:text-stone-700 transition-colors mb-3"
-            >
-              {product.tenant_name}
-            </Link>
-          )}
+          {/* Boutique + partage */}
+          <div className="flex items-center justify-between gap-4 mb-3">
+            {product.tenant_name ? (
+              <Link
+                to={ROUTES.SHOP({ id: product.tenant_id, name: product.tenant_name })}
+                className="text-[11px] uppercase tracking-widest text-stone-400 hover:text-stone-700 transition-colors"
+              >
+                {product.tenant_name}
+              </Link>
+            ) : <span />}
+            <ShareButton
+              path={ROUTES.PRODUCT(product)}
+              title={product.title}
+              text={`${product.title} — ${formatPrice(basePrice, product.currency ?? "USD")} sur Zariha`}
+            />
+          </div>
 
           {/* Titre */}
           <h1 className="text-3xl font-serif font-light text-stone-900 leading-snug mb-3">
             {product.title}
           </h1>
 
-          {/* Avis */}
-          <div className="mb-4">
-            <RatingStars rating={product.rating ?? 0} count={product.review_count ?? 0} />
-          </div>
+          {/* Avis — affichés seulement s'il y en a (pas d'étoiles vides) */}
+          {product.review_count > 0 && (
+            <a href="#avis" className="mb-4 inline-flex hover:opacity-70 transition-opacity">
+              <RatingStars rating={Number(product.rating ?? 0)} count={product.review_count} />
+            </a>
+          )}
 
           {/* Prix + Badge stock */}
           <div className="flex items-center gap-3 mb-3">
             <span className="text-2xl font-medium text-stone-900">
               {formatPrice(effectivePrice, product.currency ?? "USD")}
             </span>
-            {selectedVariant?.price && selectedVariant.price !== basePrice && (
+            {selectedVariant?.price != null && effectivePrice !== basePrice && (
               <span className="text-sm text-stone-400 line-through font-normal">
                 {formatPrice(basePrice, product.currency ?? "USD")}
               </span>
@@ -303,6 +334,9 @@ export default function ProductPage() {
               )
             )}
           </div>
+          <p className="-mt-2 mb-3 text-[11px] text-stone-400">
+            Frais de service inclus · aucun frais ajouté au paiement
+          </p>
 
           {/* Barre d'urgence stock (visible seulement si stock faible) */}
           {allAttrsSelected && inStock && displayStock <= 10 && (
@@ -418,8 +452,8 @@ export default function ProductPage() {
             {/* Réassurance */}
             <div className="border border-stone-100 divide-y divide-stone-50 mt-2">
               {[
-                { Icon: Truck,        label: "Livraison a Kinshasa", sub: "Délai estimé 3–5 jours ouvrés" },
-                { Icon: RefreshCw,   label: "Retours gratuits",    sub: "Sous 30 jours, sans question" },
+                { Icon: Truck,        label: "Livraison à Kinshasa",  sub: "Délai estimé 3–5 jours ouvrés" },
+                { Icon: RefreshCw,   label: "Retours sous 30 jours", sub: "Contactez le support pour organiser le retour" },
                 { Icon: ShieldCheck, label: "Paiement sécurisé",   sub: "Vos données sont protégées SSL" },
               ].map(({ Icon, label, sub }) => (
                 <div key={label} className="flex items-center gap-3 px-4 py-3">
@@ -434,6 +468,26 @@ export default function ProductPage() {
           </div>
 
         </div>
+      </div>
+
+      {/* ── Recommandations — la fiche n'est plus un cul-de-sac ── */}
+      <div className="mt-16 sm:mt-24 space-y-16 sm:space-y-20">
+        <ProductReviews productId={product.id} />
+        <ProductRail
+          eyebrow="Même boutique"
+          title={`Plus de ${product.tenant_name}`}
+          products={sameShop}
+          isLoading={shopLoading}
+          link={ROUTES.SHOP({ id: product.tenant_id, name: product.tenant_name })}
+          linkLabel="Voir la boutique"
+        />
+        <ProductRail
+          eyebrow="Dans la même catégorie"
+          title="Vous aimerez aussi"
+          products={similar}
+          isLoading={categoryLoading}
+          link={product.category?.name ? ROUTES.CATEGORY(toSlug(product.category.name)) : undefined}
+        />
       </div>
 
       {/* ── Sticky CTA bar ── */}

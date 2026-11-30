@@ -11,7 +11,6 @@ from app.db.schemas.auth import (
     EmailVerificationRequest,
     ForgotPasswordRequest,
     ResetPasswordRequest,
-    GoogleLoginRequest,
 )
 from app.db.schemas.user import UserRead
 
@@ -66,7 +65,7 @@ async def login(
         logger.warning("AUTH invalid_credentials")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid credentials"
+            detail="E-mail ou mot de passe incorrect."
         )
 
     except AccountDisabled:
@@ -79,47 +78,7 @@ async def login(
         logger.error(f"AUTH login_error {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
-        )
-
-
-# =========================================================
-# 🟢 LOGIN GOOGLE
-# =========================================================
-@router.post("/google", response_model=AuthResponse)
-@limiter.limit("10/minute")
-async def login_google(
-    request: Request,
-    data: GoogleLoginRequest,
-    db: AsyncSession = Depends(get_db),
-):
-    if not settings.GOOGLE_CLIENT_ID:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Connexion Google non configurée",
-        )
-
-    service = AuthService(db)
-    try:
-        return await service.login_with_google(data.id_token)
-
-    except InvalidCredentials:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Connexion Google invalide",
-        )
-
-    except AccountDisabled:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Compte désactivé",
-        )
-
-    except Exception as e:
-        logger.error(f"AUTH google_login_error {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
+            detail="Une erreur est survenue de notre côté. Réessayez dans un instant."
         )
 
 
@@ -151,14 +110,14 @@ async def refresh(
         logger.warning("AUTH refresh_invalid_token")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired refresh token"
+            detail="Votre session a expiré. Reconnectez-vous."
         )
 
     except Exception as e:
         logger.error(f"AUTH refresh_error {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
+            detail="Une erreur est survenue de notre côté. Réessayez dans un instant."
         )
 
 
@@ -179,7 +138,7 @@ async def logout(
         # Récupère le JTI de l'access token courant (posé par le middleware)
         user_ctx = getattr(request.state, "user", None)
         access_jti = user_ctx.get("jti") if user_ctx else None
-        access_ttl = settings.ACCESS_TOKEN_TTL * 60  # minutes → secondes
+        access_ttl = settings.ACCESS_TOKEN_TTL  # secondes
 
         result = await service.logout(data.refresh_token, access_jti, access_ttl)
 
@@ -191,7 +150,7 @@ async def logout(
         logger.error(f"AUTH logout_error {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
+            detail="Une erreur est survenue de notre côté. Réessayez dans un instant."
         )
 
 
@@ -225,7 +184,7 @@ async def send_verification(
         logger.error(f"AUTH send_verification_error {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
+            detail="Une erreur est survenue de notre côté. Réessayez dans un instant."
         )
 
 
@@ -264,7 +223,7 @@ async def verify_email(
         logger.error(f"AUTH verify_error {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
+            detail="Une erreur est survenue de notre côté. Réessayez dans un instant."
         )
 
 
@@ -296,7 +255,7 @@ async def forgot_password(
         logger.error(f"AUTH forgot_password_unexpected {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
+            detail="Une erreur est survenue de notre côté. Réessayez dans un instant."
         )
 
 
@@ -332,5 +291,5 @@ async def reset_password(
         logger.error(f"AUTH reset_password_unexpected {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
+            detail="Une erreur est survenue de notre côté. Réessayez dans un instant."
         )

@@ -5,11 +5,13 @@ import { toast } from "sonner";
 import { useCartDrawerStore } from "../../../store/cartDrawerStore";
 import { useCartQuery, useAddToCart, useRemoveCartItem, useUpdateCartItemQty } from "../../../hooks/useCart";
 import { formatPrice } from "../../../utils/formatPrice";
+import { clientPrice } from "../../../utils/clientPrice";
+import ServiceFeeLine from "./ServiceFeeLine";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
-
-const FREE_SHIPPING = 75;
+import { useSuggestedProducts } from "../../../hooks/useSuggestedProducts";
+import { setCheckoutShop } from "../../checkout/checkoutShop";
 
 export default function CartDrawer() {
   const { isOpen, close } = useCartDrawerStore();
@@ -53,10 +55,11 @@ export default function CartDrawer() {
   };
 
   const allItems = !isError ? (data?.tenants?.flatMap((t) => t.items) ?? []) : [];
+  const shopCount = !isError ? (data?.tenants?.length ?? 0) : 0;
+  // Suggestions chargées seulement quand le tiroir est ouvert et vide
+  const suggested = useSuggestedProducts({ enabled: isOpen && !isLoading && allItems.length === 0 });
   const total    = !isError ? (data?.total ?? 0) : 0;
   const currency = data?.currency ?? "USD";
-  const remaining = Math.max(0, FREE_SHIPPING - total);
-  const progress  = Math.min(100, (total / FREE_SHIPPING) * 100);
   // Bloque le checkout si un article a un stock inférieur à la quantité demandée
   const hasOutOfStock = allItems.some(
     (item) => item.stock !== null && item.stock !== undefined && item.stock < item.qty
@@ -76,7 +79,7 @@ export default function CartDrawer() {
       {/* Panel */}
       <div
         className={cn(
-          "fixed right-0 top-0 bottom-0 z-50 w-full bg-white flex flex-col shadow-2xl transition-transform duration-300",
+          "fixed right-0 top-[var(--qa-h)] bottom-0 z-50 w-full bg-white flex flex-col shadow-2xl transition-transform duration-300",
           // Garde 48px à gauche sur les petits écrans pour fermer par clic overlay
           "[max-width:min(400px,calc(100vw-48px))]",
           isOpen ? "translate-x-0" : "translate-x-full"
@@ -99,31 +102,6 @@ export default function CartDrawer() {
           </button>
         </div>
 
-        {/* Free shipping bar */}
-        {total > 0 && (
-          <div className="px-5 py-3 bg-stone-50 border-b border-stone-100">
-            {remaining > 0 ? (
-              <p className="text-[11px] text-stone-600 mb-1.5">
-                Plus que{" "}
-                <span className="font-semibold text-stone-900">
-                  {formatPrice(remaining, currency)}
-                </span>{" "}
-                pour la livraison gratuite
-              </p>
-            ) : (
-              <p className="text-[11px] font-medium text-green-700 mb-1.5">
-                ✓ Livraison gratuite débloquée !
-              </p>
-            )}
-            <div className="h-1 bg-stone-200 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-stone-900 rounded-full transition-all duration-500"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
-        )}
-
         {/* Items */}
         <div className="flex-1 overflow-y-auto">
           {isLoading ? (
@@ -131,7 +109,7 @@ export default function CartDrawer() {
               <div className="w-5 h-5 border-2 border-stone-200 border-t-stone-600 rounded-full animate-spin" />
             </div>
           ) : allItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full py-16 px-6 text-center">
+            <div className="flex flex-col items-center justify-center min-h-full py-16 px-6 text-center">
               <ShoppingBag size={36} strokeWidth={1} className="text-stone-200 mb-4" />
               <p className="text-sm text-stone-900 font-medium mb-1">Votre panier est vide</p>
               <p className="text-xs text-stone-400 mb-6 leading-relaxed">
@@ -143,6 +121,37 @@ export default function CartDrawer() {
               >
                 Découvrir les boutiques
               </button>
+
+              {suggested.products.length > 0 && (
+                <div className="w-full mt-12 text-left">
+                  <p className="text-[11px] tracking-[0.3em] uppercase text-stone-400 mb-4">{suggested.title}</p>
+                  <div className="divide-y divide-stone-50">
+                    {suggested.products.slice(0, 4).map((p) => (
+                      <Link
+                        key={p.id}
+                        to={ROUTES.PRODUCT(p)}
+                        onClick={close}
+                        className="flex items-center gap-3 py-3 group"
+                      >
+                        <div className="w-12 h-14 bg-stone-100 shrink-0 overflow-hidden">
+                          {p.main_image ? (
+                            <img src={resolveImageUrl(p.main_image)} alt={p.title} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center">
+                              <Package size={14} strokeWidth={1} className="text-stone-300" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-stone-900 line-clamp-2 group-hover:text-accent-600 transition-colors">{p.title}</p>
+                          <p className="text-xs text-stone-500 mt-0.5">{formatPrice(clientPrice(p), p.currency)}</p>
+                        </div>
+                        <ArrowRight size={13} strokeWidth={1.5} className="text-stone-300 group-hover:text-stone-900 transition-colors shrink-0" />
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="divide-y divide-stone-50 px-5">
@@ -181,7 +190,7 @@ export default function CartDrawer() {
                       </p>
                     )}
                     <p className="text-xs font-semibold text-stone-900">
-                      {formatPrice(item.unit_price_snapshot * item.qty, currency)}
+                      {formatPrice(item.client_subtotal || item.unit_price_snapshot * item.qty, currency)}
                     </p>
 
                     <div className="flex items-center justify-between mt-auto">
@@ -230,6 +239,7 @@ export default function CartDrawer() {
                 {formatPrice(total, currency)}
               </span>
             </div>
+            <ServiceFeeLine amount={!isError ? data?.service_fee : 0} fees={data?.fees} currency={currency} className="-mt-2" />
 
             {hasOutOfStock && (
               <p className="text-[11px] text-red-500 leading-relaxed bg-red-50 border border-red-100 px-3 py-2">
@@ -237,13 +247,32 @@ export default function CartDrawer() {
               </p>
             )}
 
-            <button
-              onClick={() => { close(); navigate(ROUTES.CHECKOUT); }}
-              disabled={hasOutOfStock}
-              className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors flex items-center justify-center gap-2 disabled:bg-stone-300 disabled:cursor-not-allowed"
-            >
-              Commander <ArrowRight size={12} strokeWidth={1.5} />
-            </button>
+            {shopCount > 1 ? (
+              <>
+                <p className="text-[11px] text-stone-500 leading-relaxed">
+                  Vos articles viennent de {shopCount} boutiques : chacune se commande et se paie séparément.
+                </p>
+                <button
+                  onClick={() => { close(); navigate(ROUTES.CART); }}
+                  className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors flex items-center justify-center gap-2"
+                >
+                  Choisir la boutique <ArrowRight size={12} strokeWidth={1.5} />
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => {
+                  const tenantId = data?.tenants?.[0]?.tenant_id;
+                  setCheckoutShop(tenantId);
+                  close();
+                  navigate(ROUTES.CHECKOUT, { state: { tenantId } });
+                }}
+                disabled={hasOutOfStock}
+                className="w-full bg-stone-900 text-white py-3.5 text-xs font-medium tracking-[0.2em] uppercase hover:bg-stone-800 transition-colors flex items-center justify-center gap-2 disabled:bg-stone-300 disabled:cursor-not-allowed"
+              >
+                Commander <ArrowRight size={12} strokeWidth={1.5} />
+              </button>
+            )}
             <Link
               to={ROUTES.CART}
               onClick={close}

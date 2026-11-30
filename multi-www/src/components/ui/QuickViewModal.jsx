@@ -7,6 +7,7 @@ import { productApi } from "../../lib/api/product.api";
 import { useAddToCart } from "../../hooks/useCart";
 import { useQuickViewStore } from "../../store/quickViewStore";
 import { formatPrice } from "../../utils/formatPrice";
+import { clientPrice, clientMinVariantPrice } from "../../utils/clientPrice";
 import { resolveImageUrl } from "../../utils/resolveImageUrl";
 import { ROUTES } from "../../constants/routes";
 
@@ -69,7 +70,7 @@ export default function QuickViewModal() {
       />
 
       {/* Modal */}
-      <div className="relative bg-white w-full max-w-3xl max-h-[90vh] overflow-hidden animate-scale-in">
+      <div className="relative bg-white w-full max-w-3xl max-h-[90vh] max-h-[90dvh] overflow-y-auto overscroll-contain sm:overflow-hidden animate-scale-in">
         <button
           onClick={close}
           className="absolute top-4 right-4 z-10 text-stone-400 hover:text-stone-900 transition-colors p-1"
@@ -85,7 +86,7 @@ export default function QuickViewModal() {
         ) : (
           <div className="flex flex-col sm:flex-row">
             {/* Image */}
-            <div className="sm:w-2/5 aspect-[3/4] bg-stone-50 shrink-0">
+            <div className="sm:w-2/5 aspect-[4/3] sm:aspect-[3/4] bg-stone-50 shrink-0">
               {product.main_image ? (
                 <img
                   src={resolveImageUrl(product.main_image)}
@@ -109,18 +110,18 @@ export default function QuickViewModal() {
               <h2 className="text-xl font-serif font-light text-stone-900 leading-snug mb-3">
                 {product.title}
               </h2>
-              {product.min_variant_price ? (
+              {clientMinVariantPrice(product) ? (
                 <div className="flex items-baseline gap-2 mb-4">
                   <p className="text-lg font-semibold text-stone-900">
-                    {formatPrice(product.min_variant_price, product.currency ?? "USD")}
+                    {formatPrice(clientMinVariantPrice(product), product.currency ?? "USD")}
                   </p>
                   <p className="text-sm text-stone-400 line-through">
-                    {formatPrice(product.price, product.currency ?? "USD")}
+                    {formatPrice(clientPrice(product), product.currency ?? "USD")}
                   </p>
                 </div>
               ) : (
                 <p className="text-lg font-semibold text-stone-900 mb-4">
-                  {formatPrice(product.price, product.currency ?? "USD")}
+                  {formatPrice(clientPrice(product), product.currency ?? "USD")}
                 </p>
               )}
               {product.description && (

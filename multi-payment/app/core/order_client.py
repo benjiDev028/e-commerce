@@ -42,3 +42,13 @@ async def fetch_order_payment_snapshot(order_id: str) -> dict:
     snapshot = resp.json()
     snapshot["total"] = Decimal(str(snapshot["total"]))
     return snapshot
+
+
+async def fetch_refunds_for_settlement(days: int = 30) -> dict:
+    """Réclamations en attente (fonds gelés) et remboursements accordés récemment.
+    Lève une exception si order ne répond pas : l'appelant ne débloque alors rien."""
+    url = f"{settings.ORDER_URL}/internal/refunds/settlement"
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.get(url, params={"days": days}, headers={"X-Internal-Api-Key": settings.INTERNAL_API_KEY})
+    resp.raise_for_status()
+    return resp.json()

@@ -1,11 +1,13 @@
 import { Heart, Package } from "lucide-react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useWishlistStore } from "../../store/wishlistStore";
 import { ROUTES } from "../../constants/routes";
 import { cn } from "../../utils/cn";
+import { resolveImageUrl } from "../../utils/resolveImageUrl";
 
-function WishlistToast({ items, added }) {
+// Rendu par le Toaster global, hors du routeur : pas de <Link> ici, la navigation est passée en prop
+function WishlistToast({ items, added, onOpen }) {
   return (
     <div className="w-72 bg-white border border-stone-100 shadow-lg p-4">
       <p className="text-xs font-medium text-stone-900 mb-3">
@@ -21,7 +23,7 @@ function WishlistToast({ items, added }) {
             <li key={p.id} className="flex items-center gap-2.5">
               <div className="w-8 h-8 bg-stone-100 shrink-0 overflow-hidden">
                 {p.main_image ? (
-                  <img src={p.main_image} alt={p.title} className="w-full h-full object-cover" />
+                  <img src={resolveImageUrl(p.main_image)} alt={p.title} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
                     <Package size={12} strokeWidth={1} className="text-stone-300" />
@@ -37,13 +39,13 @@ function WishlistToast({ items, added }) {
         </ul>
       )}
 
-      <Link
-        to={ROUTES.ACCOUNT_WISHLIST}
-        className="block text-center text-[11px] text-stone-900 border border-stone-900 py-1.5 hover:bg-stone-900 hover:text-white transition-colors"
-        onClick={() => toast.dismiss()}
+      <button
+        type="button"
+        className="block w-full text-center text-[11px] text-stone-900 border border-stone-900 py-1.5 hover:bg-stone-900 hover:text-white transition-colors"
+        onClick={() => { toast.dismiss(); onOpen(); }}
       >
         Voir mes favoris
-      </Link>
+      </button>
     </div>
   );
 }
@@ -51,6 +53,7 @@ function WishlistToast({ items, added }) {
 export default function WishlistButton({ product, className }) {
   const { isInWishlist, toggleItem, items } = useWishlistStore();
   const active = isInWishlist(product.id);
+  const navigate = useNavigate();
 
   const handleClick = (e) => {
     e.preventDefault();
@@ -59,7 +62,7 @@ export default function WishlistButton({ product, className }) {
     const nextItems = active
       ? items.filter((p) => p.id !== product.id)
       : [...items, product];
-    toast.custom(() => <WishlistToast items={nextItems} added={!active} />, {
+    toast.custom(() => <WishlistToast items={nextItems} added={!active} onOpen={() => navigate(ROUTES.ACCOUNT_WISHLIST)} />, {
       duration: 3000,
       id: "wishlist-toast",
     });

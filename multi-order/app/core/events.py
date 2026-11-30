@@ -2,8 +2,8 @@
 Consumer RabbitMQ pour multi-order.
 
 payment.completed → met payment_status=PAID (voir apply_payment_completed) et
-auto-confirme la commande en attente (PENDING → CONFIRMED). L'argent est reçu :
-aucun intérêt à laisser la commande en attente d'une confirmation manuelle (F6).
+enregistre l'étape « Paiement reçu » (PAID). La commande reste EN ATTENTE :
+c'est la boutique qui la confirme (ou la refuse → remboursement) — décision du 2026-11-16.
 """
 import asyncio
 import json
@@ -42,9 +42,9 @@ def apply_payment_completed(order, data: dict):
     Retourne l'OrderEvent à enregistrer, ou None. Le paiement est toujours
     reflété (payment_status=PAID) dès que le montant correspond, quel que soit
     l'état de la commande :
-    - PENDING → CONFIRMED (auto-confirmation F6) ;
-    - CONFIRMED / SHIPPED / DELIVERED (paiement à la livraison réglé en ligne,
-      confirmation tardive) → statut inchangé ;
+    - PENDING → reste PENDING, la boutique confirme (événement PAID) ;
+    - CONFIRMED / SHIPPED / DELIVERED (paiement à la livraison réglé en ligne)
+      → statut inchangé (événement PAID) ;
     - CANCELLED (payée après expiration ou annulation) → PAID + événement
       « remboursement requis ».
     """
@@ -66,6 +66,14 @@ def apply_payment_completed(order, data: dict):
         return None
 
     order.payment_status = "PAID"
+    # Paiement à la livraison : le mode est choisi sur le lien → on le mémorise
+    # (facture, exports, statistiques) s'il n'était pas connu à la commande.
+    method = (data.get("payment_method") or "").lower()
+    current = getattr(order, "payment_method", None)
+    current = current if isinstance(current, dict) else {}
+    if method in ("mobile_money", "card") and not current.get("method"):
+        extra = {"operator": data.get("operator")} if method == "mobile_money" else {"card_type": data.get("card_type")}
+        order.payment_method = {**current, "method": method, **{k: v for k, v in extra.items() if v}}
 
     if order.status == OrderStatus.CANCELLED.value:
         logger.warning(
@@ -84,18 +92,14 @@ def apply_payment_completed(order, data: dict):
             },
         )
 
-    if order.status == OrderStatus.PENDING.value:
-        order.status = OrderStatus.CONFIRMED.value
-        logger.info("Paiement confirmé order_id=%s — commande auto-confirmée", order_id)
-        return OrderEvent(
-            order_id=str(order.id),
-            event_type=OrderEventType.CONFIRMED.value,
-            triggered_by="payment-service",
-            metadata_={"payment_event": "payment.completed"},
-        )
-
     logger.info("payment.completed order_id=%s status=%s — marquée payée", order_id, order.status)
-    return None
+    # Heure du paiement (facture, délai de confirmation de la boutique)
+    return OrderEvent(
+        order_id=str(order.id),
+        event_type=OrderEventType.PAID.value,
+        triggered_by="payment-service",
+        metadata_={"payment_event": "payment.completed", "order_status": order.status},
+    )
 
 
 async def _consume_payment_events() -> None:
@@ -157,10 +161,21 @@ async def _consume_payment_events() -> None:
                                         db.add(event)
                                     await db.commit()
 
-                                    # PAY_NOW : la boutique n'est prévenue qu'une fois payée.
+                                    # Payée après annulation → remboursement accordé d'office
+                                    if order.status == "CANCELLED" and order.payment_status == "PAID":
+                                        try:
+                                            from app.services.refund_service import RefundService
+                                            await RefundService(db).ensure_cancellation_refund(order)
+                                        except Exception as exc:
+                                            await db.rollback()
+                                            logger.error("remboursement auto non créé order_id=%s: %s", order_id, exc)
+
+                                    # PAY_NOW : la boutique n'est prévenue qu'une fois payée
+                                    # (elle doit alors confirmer ou refuser la commande).
                                     if (
                                         was_pending
-                                        and order.status == "CONFIRMED"
+                                        and order.status == "PENDING"
+                                        and order.payment_status == "PAID"
                                         and order.payment_timing == "PAY_NOW"
                                     ):
                                         try:

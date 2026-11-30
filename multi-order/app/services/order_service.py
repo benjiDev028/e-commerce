@@ -92,6 +92,14 @@ class OrderService:
             subtotal=money(data.subtotal),
             delivery_fee=money(data.delivery_fee),
             total=money(data.total),
+            # Frais client figés (vérifiés par OrderCreateRequest._check_fees)
+            seller_subtotal=data.seller_subtotal,
+            service_fee_amount=data.service_fee_amount,
+            maishapay_fee_amount=data.maishapay_fee_amount,
+            zariha_fee_amount=data.zariha_fee_amount,
+            maishapay_fee_pct=data.maishapay_fee_pct,
+            zariha_fee_pct=data.zariha_fee_pct,
+            fee_schedule_id=data.fee_schedule_id,
             currency=data.currency,
             payment_method=data.payment_method,
             payment_timing=data.payment_timing,
@@ -108,6 +116,7 @@ class OrderService:
                     title_snapshot=item.title_snapshot,
                     image_snapshot=item.image_snapshot,
                     unit_price_snapshot=money(item.unit_price_snapshot),
+                    seller_unit_price=money(item.seller_unit_price) if item.seller_unit_price is not None else None,
                     qty=item.qty,
                     line_total=money(item.line_total),
                 )
@@ -134,13 +143,13 @@ class OrderService:
             await self.db.rollback()
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Order creation failed",
+                detail="La commande n'a pas pu être créée. Réessayez dans un instant.",
             ) from exc
 
         if created is None:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Order creation failed",
+                detail="La commande n'a pas pu être créée. Réessayez dans un instant.",
             )
         await self._notify_order_created(created)
         return created
@@ -150,7 +159,7 @@ class OrderService:
         if order is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Order not found",
+                detail="Commande introuvable.",
             )
         return order
 
@@ -159,7 +168,7 @@ class OrderService:
         if order is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Order not found",
+                detail="Commande introuvable.",
             )
 
         await self._validate_read_access(order=order, actor=actor)
@@ -168,7 +177,7 @@ class OrderService:
         if full_order is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Order not found",
+                detail="Commande introuvable.",
             )
         return full_order
 
@@ -247,6 +256,7 @@ class OrderService:
         page: int,
         limit: int,
         sort: str,
+        unpaid_delivered: bool = False,
     ) -> TenantOrderListResponse:
         tenant_id = await self._resolve_owner_tenant_id(actor)
         status_value = status_filter.value if status_filter else None
@@ -255,6 +265,7 @@ class OrderService:
         total = await self.repository.count_by_tenant(
             tenant_id=tenant_id,
             status_filter=status_value,
+            unpaid_delivered=unpaid_delivered,
         )
         orders = await self.repository.list_by_tenant(
             tenant_id=tenant_id,
@@ -262,6 +273,7 @@ class OrderService:
             limit=limit,
             offset=offset,
             sort=sort,
+            unpaid_delivered=unpaid_delivered,
         )
 
         return TenantOrderListResponse(
@@ -277,7 +289,11 @@ class OrderService:
                     subtotal=order.subtotal,
                     delivery_fee=order.delivery_fee,
                     total=order.total,
+                    seller_subtotal=order.seller_subtotal,
+                    service_fee_amount=order.service_fee_amount,
                     currency=order.currency,
+                    payment_status=order.payment_status,
+                    payment_timing=order.payment_timing,
                     items=order.items,
                     created_at=order.created_at,
                 )
@@ -320,6 +336,8 @@ class OrderService:
         to_date: date | None = None,
         page: int = 1,
         limit: int = 20,
+        refund_required: bool = False,
+        unpaid_delivered: bool = False,
     ) -> AdminOrderListResponse:
         self._require_roles(actor.get("role"), {UserRole.admin.value})
         from_dt = datetime.combine(from_date, datetime.min.time()) if from_date else None
@@ -332,6 +350,8 @@ class OrderService:
             status_filter=status_filter.value if status_filter else None,
             from_created_at=from_dt,
             to_created_at=to_dt,
+            refund_required=refund_required,
+            unpaid_delivered=unpaid_delivered,
         )
         orders = await self.repository.list_for_admin(
             tenant_id=tenant_id,
@@ -339,6 +359,8 @@ class OrderService:
             status_filter=status_filter.value if status_filter else None,
             from_created_at=from_dt,
             to_created_at=to_dt,
+            refund_required=refund_required,
+            unpaid_delivered=unpaid_delivered,
             limit=limit,
             offset=offset,
         )
@@ -349,9 +371,11 @@ class OrderService:
                     id=o.id,
                     order_code=o.order_code,
                     user_id=o.user_id,
+                    customer_snapshot=o.customer_snapshot,
                     tenant_id=o.tenant_id,
                     tenant_name=o.tenant_name_snapshot,
                     status=OrderStatus(o.status),
+                    payment_status=o.payment_status,
                     total=o.total,
                     currency=o.currency,
                     created_at=o.created_at,
@@ -409,7 +433,7 @@ class OrderService:
         if order is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Order not found",
+                detail="Commande introuvable.",
             )
 
         current_status = OrderStatus(order.status)
@@ -428,6 +452,7 @@ class OrderService:
 
         triggered_by = self._actor_user_id(actor)
         if target_status == OrderStatus.CANCELLED:
+            self._ensure_customer_may_cancel(order, role)
             self._apply_cancellation(
                 order=order,
                 cancellation_reason=self._status_update_cancellation_reason(data),
@@ -448,9 +473,11 @@ class OrderService:
             await self.db.rollback()
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Order status update failed",
+                detail="Le statut n'a pas pu être mis à jour. Réessayez dans un instant.",
             ) from exc
 
+        if target_status == OrderStatus.CANCELLED:
+            await self._ensure_cancellation_refund(updated)
         await self._notify_order_status_changed(updated)
 
         return OrderStatusUpdateResponse(
@@ -473,12 +500,13 @@ class OrderService:
         if order is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Order not found",
+                detail="Commande introuvable.",
             )
 
         role = await self._validate_dedicated_cancel_actor(order=order, actor=actor)
         current_status = OrderStatus(order.status)
         self._validate_dedicated_cancel_rule(current_status=current_status, role=role)
+        self._ensure_customer_may_cancel(order, role)
 
         triggered_by = self._actor_user_id(actor)
         self._apply_cancellation(
@@ -504,15 +532,16 @@ class OrderService:
             await self.db.rollback()
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Order cancellation failed",
+                detail="L'annulation a échoué. Réessayez dans un instant.",
             ) from exc
 
         # Réincrémente le stock (best-effort)
         await restore_stock([
-            {"product_id": item.product_id, "qty": item.qty}
+            {"product_id": item.product_id, "qty": item.qty, "variant_id": item.variant_id}
             for item in order.items
         ])
 
+        await self._ensure_cancellation_refund(updated)
         await self._notify_order_cancelled(updated)
 
         return OrderCancelDedicatedResponse(
@@ -537,6 +566,7 @@ class OrderService:
         triggered_by = data.triggered_by or self._actor_user_id(actor)
 
         if target_status == OrderStatus.CANCELLED:
+            self._ensure_customer_may_cancel(order, actor.get("role") if actor else None)
             self._apply_cancellation(
                 order=order,
                 cancellation_reason=data.cancellation_reason,
@@ -559,9 +589,10 @@ class OrderService:
             actor_type = actor.get("actor_type") if actor else None
             if actor_type != "service":
                 await restore_stock([
-                    {"product_id": item.product_id, "qty": item.qty}
+                    {"product_id": item.product_id, "qty": item.qty, "variant_id": item.variant_id}
                     for item in order.items
                 ])
+            await self._ensure_cancellation_refund(saved)
             await self._notify_order_cancelled(saved)
         else:
             await self._notify_order_status_changed(saved)
@@ -590,6 +621,16 @@ class OrderService:
         )
         return await self.transition_order(order_id, request, actor=actor)
 
+    @staticmethod
+    def _ensure_customer_may_cancel(order: Order, role: str | None) -> None:
+        """Commande déjà payée : le client passe par une réclamation (remboursement
+        manuel), il ne l'annule pas lui-même. La boutique et l'admin le peuvent."""
+        if role == UserRole.customer.value and order.payment_status == "PAID":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cette commande est déjà payée : contactez refund@zariha.com pour l'annuler et être remboursé.",
+            )
+
     def _apply_cancellation(
         self,
         *,
@@ -600,7 +641,7 @@ class OrderService:
         if not cancellation_reason:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="cancellation_reason is required when cancelling an order",
+                detail="Indiquez le motif de l'annulation.",
             )
         if cancelled_by is None:
             raise HTTPException(
@@ -756,7 +797,7 @@ class OrderService:
             if role == UserRole.customer.value and str(actor_id) != order.user_id:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Customers can only cancel their own pending orders",
+                    detail="Seules vos commandes en attente peuvent être annulées.",
                 )
             if role == UserRole.owner.value:
                 await self._validate_owner_order_scope(order=order, actor=actor)
@@ -780,13 +821,13 @@ class OrderService:
             if str(actor_id) != order.user_id:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Customers can only update their own orders",
+                    detail="Cette commande n'appartient pas à votre compte.",
                 )
             return role
 
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions",
+            detail="Vous n'avez pas l'autorisation d'effectuer cette action.",
         )
 
     async def _validate_owner_order_scope(self, *, order: Order, actor: dict[str, Any]) -> None:
@@ -796,7 +837,7 @@ class OrderService:
         if actor_tenant_id != order.tenant_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Owners can only update orders for their tenant",
+                detail="Cette commande ne concerne pas votre boutique.",
             )
 
     def _status_update_cancellation_reason(self, data: OrderStatusUpdateRequest) -> str:
@@ -804,11 +845,21 @@ class OrderService:
         metadata_note = data.metadata.get("note")
         return data.cancellation_reason or metadata_reason or metadata_note or "Order cancelled"
 
+    async def _ensure_cancellation_refund(self, order: Order) -> None:
+        """Annulée alors que payée → remboursement accordé d'office (best-effort :
+        le filtre admin « Remboursement requis » reste le filet de sécurité)."""
+        try:
+            from app.services.refund_service import RefundService
+            await RefundService(self.db).ensure_cancellation_refund(order)
+        except Exception as exc:  # noqa: BLE001
+            await self.db.rollback()
+            logger.error("remboursement auto non créé order_id=%s: %s", order.id, exc)
+
     def _require_roles(self, role: str | None, allowed_roles: set[str]) -> None:
         if role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions",
+                detail="Vous n'avez pas l'autorisation d'effectuer cette action.",
             )
 
     async def _validate_read_access(self, *, order: Order, actor: dict[str, Any]) -> None:
@@ -822,7 +873,7 @@ class OrderService:
             if str(actor_id) != order.user_id:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Customers can only read their own orders",
+                    detail="Cette commande n'appartient pas à votre compte.",
                 )
             return
 
@@ -838,25 +889,25 @@ class OrderService:
             if actor_tenant_id != order.tenant_id:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Owners can only read orders for their tenant",
+                    detail="Cette commande ne concerne pas votre boutique.",
                 )
             return
 
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions",
+            detail="Vous n'avez pas l'autorisation d'effectuer cette action.",
         )
 
     def _validate_customer_list_actor(self, actor: dict[str, Any]) -> None:
         if actor.get("role") not in {UserRole.customer.value, UserRole.owner.value}:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only customers and owners can list their orders",
+                detail="Connectez-vous avec un compte client ou vendeur pour voir vos commandes.",
             )
         if not actor.get("user_id"):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid authentication context",
+                detail="Votre session n'est plus valide. Reconnectez-vous.",
             )
 
     async def _validate_dedicated_cancel_actor(self, *, order: Order, actor: dict[str, Any]) -> str:
@@ -874,20 +925,20 @@ class OrderService:
             if str(actor_id) != order.user_id:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Customers can only cancel their own orders",
+                    detail="Vous ne pouvez annuler que vos propres commandes.",
                 )
             return role
 
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Insufficient permissions",
+            detail="Vous n'avez pas l'autorisation d'effectuer cette action.",
         )
 
     def _validate_dedicated_cancel_rule(self, *, current_status: OrderStatus, role: str) -> None:
         if not is_valid_transition(current_status, OrderStatus.CANCELLED, role):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Cannot cancel an order with status {current_status.value}",
+                detail=f"Cette commande ne peut plus être annulée (statut : {current_status.value}).",
             )
 
     def _dedicated_cancel_metadata(self, *, reason: str, previous_status: OrderStatus) -> dict[str, Any]:
@@ -904,14 +955,14 @@ class OrderService:
         if actor.get("role") != UserRole.owner.value:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only owners can list tenant orders",
+                detail="Réservé aux vendeurs.",
             )
 
         token = actor.get("token")
         if not token:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Missing auth token",
+                detail="Connectez-vous pour continuer.",
             )
 
         tenant = await TenantClient().get_owner_tenant(token)

@@ -23,10 +23,10 @@ class Settings(BaseSettings):
     JWT_AUDIENCE: str = "identity-service-users"
 
     # ----------------------
-    # Token expiration (minutes)
+    # Durée de vie des jetons, en SECONDES (900 = 15 min, 604800 = 7 jours)
     # ----------------------
-    ACCESS_TOKEN_TTL: int  
-    REFRESH_TOKEN_TTL: int  
+    ACCESS_TOKEN_TTL: int = Field(gt=0, le=86400)
+    REFRESH_TOKEN_TTL: int = Field(gt=0, le=90 * 86400)
 
     # ----------------------
     # RabbitMQ
@@ -45,6 +45,17 @@ class Settings(BaseSettings):
     NOTIFICATION_API_KEY: str = ""
 
     # ----------------------
+    # Relances email (panier abandonné, alertes favoris)
+    # ----------------------
+    CART_SERVICE_URL: str = "http://multi_cart_api:9003"
+    CATALOG_SERVICE_URL: str = "http://multi_catalog_api:9002"
+    TENANT_SERVICE_URL: str = "http://tenant_api:9001"
+    # Secret partagé des endpoints /internal des autres services
+    INTERNAL_API_KEY: str = ""
+    ENGAGEMENT_JOBS_ENABLED: bool = True
+    ENGAGEMENT_INTERVAL_MINUTES: int = 60
+
+    # ----------------------
     # Redis
     # ----------------------
     REDIS_URL: Optional[str] = None
@@ -58,12 +69,6 @@ class Settings(BaseSettings):
     # Environment
     # ----------------------
     # Accepte ENVIRONMENT ou ENV (les .env de prod utilisent ENV=production)
-    # Connexion Google (Client ID OAuth « Application Web ») — vide = désactivée
-    GOOGLE_CLIENT_ID: str = ""
-    # Tolérance d'horloge (s) sur iat/exp du token Google. Garder petit en prod
-    # (serveur synchronisé NTP) ; à augmenter en dev si l'horloge Docker/WSL dérive.
-    GOOGLE_CLOCK_SKEW_SECONDS: int = 10
-
     ENVIRONMENT: str = Field(default="development", validation_alias=AliasChoices("ENVIRONMENT", "ENV"))
 
     # ----------------------

@@ -23,6 +23,19 @@ class PaymentRepository:
         )
         return result.scalar_one_or_none()
 
+    async def lock(self, payment: Payment) -> Payment:
+        """Verrouille la ligne du paiement (SELECT … FOR UPDATE) jusqu'au prochain
+        commit/rollback et relit son état : deux requêtes simultanées sur le même
+        paiement (double clic, deux onglets, callback + poll) passent l'une après
+        l'autre et la seconde voit ce qu'a fait la première."""
+        result = await self.db.execute(
+            select(Payment)
+            .where(Payment.id == payment.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return result.scalar_one()
+
     async def get_by_order_id(self, order_id: str) -> Payment | None:
         result = await self.db.execute(
             select(Payment).where(Payment.order_id == order_id)
@@ -42,6 +55,29 @@ class PaymentRepository:
             select(Payment).where(Payment.provider_reference == reference)
         )
         return result.scalar_one_or_none()
+
+    async def find_by_any_reference(self, reference: str) -> tuple[Payment | None, str | None]:
+        """Retrouve un paiement par n'importe laquelle de ses références : la tentative
+        en cours (notre référence ou celle de MaishaPay) ou une tentative précédente
+        (metadata_.previous_references). Renvoie aussi NOTRE référence correspondante,
+        celle à vérifier par Transaction Lookup."""
+        payment = await self.get_by_transaction_reference(reference)
+        if payment:
+            return payment, payment.transaction_reference
+        payment = await self.get_by_provider_reference(reference)
+        if payment:
+            return payment, payment.transaction_reference
+        for key in ("ref", "provider_ref"):
+            result = await self.db.execute(
+                select(Payment).where(
+                    Payment.metadata_["previous_references"].contains([{key: reference}])
+                )
+            )
+            payment = result.scalars().first()
+            if payment:
+                match = next(p for p in payment.metadata_["previous_references"] if p.get(key) == reference)
+                return payment, match["ref"]
+        return None, None
 
     async def get_by_payment_link_token(self, token: str) -> Payment | None:
         """Retrouve un paiement par son token de lien de livraison (route /paiement/{token})."""

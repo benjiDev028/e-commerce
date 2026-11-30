@@ -19,6 +19,7 @@ export const ROUTES = {
   SEARCH: "/search",
 
   // Boutiques & produits
+  NEW_ARRIVALS: "/nouveautes",
   SHOPS: "/shops",
   // shop : { id, name } ; product : { id, title, tenant_id, tenant_name }
   SHOP: (shop) => `/shops/${shopSegment(shop?.id, shop?.name)}`,
@@ -57,6 +58,7 @@ export const ROUTES = {
   DASHBOARD_REFUNDS:      "/dashboard/finances/refunds",
   DASHBOARD_NOTIFICATIONS:"/dashboard/notifications",
   DASHBOARD_PROFILE:      "/dashboard/profile",
+  DASHBOARD_HELP:         "/dashboard/help",
 
   // Dashboard admin
   ADMIN:                  "/admin",

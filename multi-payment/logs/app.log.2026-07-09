@@ -1,4 +1,0 @@
-2026-07-09 02:10:21,721 | WARNING | aiormq.connection | Server connection <Connection: "amqp://guest:******@rabbitmq:5672/" at 0x707019eccff0> was stuck. No frames were received in 183 seconds.
-2026-07-09 02:10:37,287 | INFO | aio_pika.robust_connection | Connection to amqp://guest:******@rabbitmq:5672/ closed. Reconnecting after 5 seconds.
-2026-07-09 22:39:16,641 | INFO | events | Consumer order.delivered démarré
-2026-07-09 22:39:17,442 | INFO | events | Consumer order.delivered connecté à RabbitMQ

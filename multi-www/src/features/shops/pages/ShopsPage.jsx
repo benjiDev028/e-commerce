@@ -126,8 +126,8 @@ export default function ShopsPage() {
   return (
     <div className="min-h-screen bg-white">
       <Seo
-        title="Les boutiques"
-        description="Toutes les boutiques indépendantes de Zariha : créateurs, commerçants et artisans du Congo réunis sur une seule plateforme."
+        title="Boutiques en ligne de Kinshasa et de RDC"
+        description="Toutes les boutiques de Zariha : créateurs, commerçants et artisans de Kinshasa et de RDC réunis sur une seule plateforme. Paiement Mobile Money ou carte."
         path={ROUTES.SHOPS}
       />
 

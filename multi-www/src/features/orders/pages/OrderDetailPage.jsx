@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ArrowLeft, Package, MapPin, CheckCircle, Clock,
-  Truck, XCircle, Store, AlertCircle,
+  Truck, XCircle, Store, AlertCircle, Star,
 } from "lucide-react";
 import { orderApi } from "../../../lib/api/order.api";
 import { paymentApi } from "../../../lib/api/payment.api";
@@ -12,6 +13,9 @@ import InvoiceButton from "../../../components/ui/InvoiceButton";
 import { formatPrice } from "../../../utils/formatPrice";
 import { resolveImageUrl } from "../../../utils/resolveImageUrl";
 import { cn } from "../../../utils/cn";
+import ReviewModal from "../../reviews/ReviewModal";
+import RefundSection from "../components/RefundSection";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Statuts ──────────────────────────────────────────────────────────────────
 
@@ -25,6 +29,7 @@ const STATUS = {
 
 const EVENT_LABEL = {
   CREATED:   { label: "Commande passée",     Icon: Clock },
+  PAID:      { label: "Paiement reçu",       Icon: CheckCircle },
   CONFIRMED: { label: "Commande confirmée",  Icon: CheckCircle },
   SHIPPED:   { label: "Colis expédié",       Icon: Truck },
   DELIVERED: { label: "Commande livrée",     Icon: CheckCircle },
@@ -91,6 +96,7 @@ export default function OrderDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [reviewing, setReviewing] = useState(null); // article en cours de notation
 
   const { data: order, isLoading, isError } = useQuery({
     queryKey: ["my-order", id],
@@ -120,7 +126,7 @@ export default function OrderDetailPage() {
       toast.success(res.status === "PAID" ? "Paiement confirmé" : "Validez le paiement sur votre téléphone");
       queryClient.invalidateQueries({ queryKey: ["my-order", id] });
     },
-    onError: (err) => toast.error(err?.response?.data?.detail ?? "Nouvelle tentative impossible"),
+    onError: (err) => toast.error(apiErrorMessage(err, "Nouvelle tentative impossible")),
   });
 
   if (isLoading) {
@@ -152,7 +158,9 @@ export default function OrderDetailPage() {
   const addr = order.address_snapshot ?? {};
   const events = [...(order.events ?? [])].reverse();
   const isCancelled = order.status === "CANCELLED";
-  const canCancel = order.status === "PENDING";
+  // Déjà payée : l'annulation passe par refund@ (remboursement manuel)
+  const paidAwaitingShop = order.status === "PENDING" && order.payment_status === "PAID";
+  const canCancel = order.status === "PENDING" && !paidAwaitingShop;
   const awaitingPayment =
     order.status === "PENDING" && order.payment_timing === "PAY_NOW" && order.payment_status !== "PAID";
 
@@ -253,6 +261,14 @@ export default function OrderDetailPage() {
                   {formatPrice(item.unit_price_snapshot ?? 0, order.currency ?? "USD")}
                   {" × "}{item.qty ?? 1}
                 </p>
+                {order.status === "DELIVERED" && item.product_id && (
+                  <button
+                    onClick={() => setReviewing({ id: item.product_id, title: item.title_snapshot })}
+                    className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-accent-600 hover:text-accent-700"
+                  >
+                    <Star size={12} strokeWidth={1.8} /> Donner mon avis
+                  </button>
+                )}
               </div>
               <p className="text-sm font-medium text-stone-900 shrink-0">
                 {formatPrice(item.line_total ?? (item.unit_price_snapshot ?? 0) * (item.qty ?? 1), order.currency ?? "USD")}
@@ -275,6 +291,12 @@ export default function OrderDetailPage() {
             <span>Total</span>
             <span>{formatPrice(order.total ?? 0, order.currency ?? "USD")}</span>
           </div>
+          {Number(order.service_fee_amount) > 0 && (
+            <div className="flex justify-between text-[11px] text-stone-400">
+              <span>dont frais de service (paiement et plateforme)</span>
+              <span>{formatPrice(Number(order.service_fee_amount), order.currency ?? "USD")}</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -290,7 +312,7 @@ export default function OrderDetailPage() {
             <>
               <p className="text-sm text-stone-700">{addr.number} {addr.street}</p>
               <p className="text-xs text-stone-500 mt-0.5">
-                {addr.postal_code} {addr.city}{addr.province ? `, ${addr.province}` : ""}
+                {addr.commune ? `${addr.commune}, ` : ""}{addr.postal_code} {addr.city}{addr.province ? `, ${addr.province}` : ""}
               </p>
             </>
           ) : addr.address_id ? (
@@ -325,6 +347,16 @@ export default function OrderDetailPage() {
         </div>
       )}
 
+      <RefundSection orderId={order.id} orderStatus={order.status} />
+
+      {paidAwaitingShop && (
+        <p className="text-xs text-green-800 bg-green-50 border border-green-200 px-4 py-3 leading-relaxed">
+          Paiement reçu. La boutique doit maintenant confirmer votre commande : vous serez prévenu
+          par e-mail. Pour l'annuler, écrivez à{" "}
+          <a href="mailto:refund@zariha.com" className="underline">refund@zariha.com</a>.
+        </p>
+      )}
+
       {/* Actions */}
       {canCancel && (
         <div className="flex items-center gap-3">
@@ -338,6 +370,7 @@ export default function OrderDetailPage() {
           </button>
         </div>
       )}
+      {reviewing && <ReviewModal product={reviewing} onClose={() => setReviewing(null)} />}
     </div>
   );
 }

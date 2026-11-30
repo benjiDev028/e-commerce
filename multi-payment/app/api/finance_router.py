@@ -2,6 +2,7 @@ from datetime import date
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
@@ -20,6 +21,7 @@ from app.db.schemas.finance import (
     TenantBalanceRead,
 )
 from app.core.dependencies.auth import require_owner_tenant, require_roles, get_current_user
+from app.services.duplicate_charge_service import DuplicateChargeService
 from app.services.finance_service import FinanceService
 from app.core.tabular_export import export_response
 from app.services.finance_export_service import (
@@ -98,6 +100,33 @@ async def admin_review_payout(
         admin_user_id=str(current_user["user_id"]),
         provider_reference=data.provider_reference,
         admin_notes=data.admin_notes,
+    )
+
+
+class DuplicateRefundIn(BaseModel):
+    ref: str = Field(min_length=1, max_length=128)
+    refund_reference: str = Field(min_length=1, max_length=255)
+
+
+@router.get("/v1/admin/finances/duplicate-charges")
+async def admin_duplicate_charges(
+    open_only: bool = Query(True),
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(require_roles("admin")),
+) -> list[dict]:
+    """Clients débités deux fois (deux tentatives validées) : à rembourser."""
+    return await DuplicateChargeService(db).list(open_only=open_only)
+
+
+@router.post("/v1/admin/finances/duplicate-charges/{payment_id}/refunded")
+async def admin_duplicate_refunded(
+    payment_id: str,
+    data: DuplicateRefundIn,
+    db: AsyncSession = Depends(get_db),
+    admin: dict = Depends(require_roles("admin")),
+) -> dict:
+    return await DuplicateChargeService(db).mark_refunded(
+        payment_id, data.ref, data.refund_reference, str(admin.get("user_id", "")),
     )
 
 

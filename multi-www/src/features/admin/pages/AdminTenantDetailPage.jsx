@@ -10,6 +10,8 @@ import { adminTenantApi, adminUserApi, adminProductApi } from "../../../lib/api/
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
+import { apiErrorMessage } from "../../../utils/apiErrors";
+import { useShopClosureCheck, ShopClosureBlockers } from "../components/ShopClosureCheck";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -19,7 +21,7 @@ const STATUS_STYLE = {
   suspended: "bg-red-50 text-red-700",
   deleted:   "bg-stone-100 text-stone-400",
 };
-const STATUS_LABEL = { active: "Active", pending: "En attente", suspended: "Suspendue", deleted: "Supprimée" };
+const STATUS_LABEL = { active: "Active", pending: "En attente", suspended: "Suspendue", deleted: "Fermée" };
 
 function fmtDate(iso) { return new Date(iso).toLocaleDateString("fr-CA", { day: "2-digit", month: "long", year: "numeric" }); }
 function fmt(n) { return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "USD" }).format(parseFloat(n)); }
@@ -29,17 +31,22 @@ function fmt(n) { return new Intl.NumberFormat("fr-CA", { style: "currency", cur
 function ConfirmModal({ action, tenant, onConfirm, onCancel, isPending }) {
   const cfg = {
     suspend: { title: "Suspendre la boutique",  body: `Suspendre "${tenant?.name}" ? Les ventes seront bloquées.`,          btn: "Suspendre",  cls: "bg-amber-600 hover:bg-amber-700" },
-    delete:  { title: "Supprimer la boutique",  body: `Supprimer définitivement "${tenant?.name}" ? Action irréversible.`,  btn: "Supprimer",  cls: "bg-red-600 hover:bg-red-700" },
+    delete:  { title: "Fermer la boutique",     body: `Fermer "${tenant?.name}" ? Ses produits ne seront plus visibles. Les commandes, paiements et l'historique sont conservés.`, btn: "Fermer",  cls: "bg-red-600 hover:bg-red-700" },
     reject:  { title: "Rejeter la boutique",    body: `Rejeter "${tenant?.name}" ? Elle sera marquée comme suspendue.`,     btn: "Rejeter",    cls: "bg-red-600 hover:bg-red-700" },
+    reopen:  { title: "Rouvrir la boutique",    body: `Rouvrir "${tenant?.name}" ? Elle retrouve ses avis et son historique. Ses articles restent masqués : le vendeur les remet en ligne après avoir vérifié prix et stock.`, btn: "Rouvrir", cls: "bg-green-700 hover:bg-green-800" },
   };
+  const isClosing = action === "delete";
+  const check = useShopClosureCheck(tenant?.user_id, isClosing);
+  const blocked = isClosing && (check.isLoading || check.isError || !check.data?.can_close);
   const c = cfg[action]; if (!c) return null;
   return (
     <Modal title={c.title} onClose={onCancel} size="sm">
       <div className="p-6">
         <h3 className="text-sm font-semibold text-stone-900">{c.title}</h3>
         <p className="text-xs text-stone-500 mt-2 leading-relaxed">{c.body}</p>
+        {isClosing && <ShopClosureBlockers check={check} />}
         <div className="flex items-center gap-3 mt-5">
-          <button onClick={onConfirm} disabled={isPending} className={cn("text-white text-xs px-4 py-2 transition-colors disabled:opacity-50", c.cls)}>
+          <button onClick={onConfirm} disabled={isPending || blocked} className={cn("text-white text-xs px-4 py-2 transition-colors disabled:opacity-50", c.cls)}>
             {isPending ? "En cours…" : c.btn}
           </button>
           <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">Annuler</button>
@@ -98,15 +105,15 @@ export default function AdminTenantDetailPage() {
   const statusMutation = useMutation({
     mutationFn: (status) => adminTenantApi.updateStatus(t.user_id, status),
     onSuccess: (_, status) => {
-      const labels = { active: "activée", suspended: "suspendue", deleted: "supprimée" };
+      const labels = { active: "activée", suspended: "suspendue", deleted: "fermée" };
       toast.success(`Boutique ${labels[status] ?? "mise à jour"}`);
       invalidate(); setModal(null);
     },
-    onError: () => { toast.error("Échec de la mise à jour"); setModal(null); },
+    onError: (err) => { toast.error(apiErrorMessage(err, "Échec de la mise à jour")); setModal(null); },
   });
 
   const handleConfirm = () => {
-    const statusMap = { reject: "suspended", suspend: "suspended", delete: "deleted" };
+    const statusMap = { reject: "suspended", suspend: "suspended", delete: "deleted", reopen: "active" };
     statusMutation.mutate(statusMap[modal]);
   };
 
@@ -181,10 +188,16 @@ export default function AdminTenantDetailPage() {
                 <RefreshCw size={13} strokeWidth={1.5} /> Réactiver
               </button>
             )}
+            {t.status === "deleted" && (
+              <button onClick={() => setModal("reopen")} disabled={statusMutation.isPending}
+                className="flex items-center gap-1.5 border border-green-200 text-green-700 text-xs px-3 py-2 hover:bg-green-50 transition-colors disabled:opacity-50">
+                <RefreshCw size={13} strokeWidth={1.5} /> Rouvrir
+              </button>
+            )}
             {t.status !== "deleted" && (
               <button onClick={() => setModal("delete")}
                 className="flex items-center gap-1.5 border border-red-200 text-red-600 text-xs px-3 py-2 hover:bg-red-50 transition-colors">
-                <Trash2 size={13} strokeWidth={1.5} /> Supprimer
+                <Trash2 size={13} strokeWidth={1.5} /> Fermer
               </button>
             )}
             <Link to={ROUTES.ADMIN_USER_DETAIL(t.user_id)}

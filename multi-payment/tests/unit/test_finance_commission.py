@@ -145,3 +145,52 @@ async def test_payout_below_minimum_refused():
         await svc.request_payout(7, PayoutRequestCreate(amount=Decimal("5"), phone_number="+243810000000"))
     assert exc.value.status_code == 400
     assert "minimum" in exc.value.detail
+
+
+# ─── Frais payés par le client (modèle du 2026-11-21) ────────────────────────
+
+def _fees(seller="20.00", m="3.5", z="2"):
+    return {"seller_subtotal": seller, "maishapay_pct": m, "zariha_pct": z, "service_fee": "1.14"}
+
+
+@pytest.mark.asyncio
+async def test_client_fees_shop_keeps_its_price_minus_commission():
+    # Exemple validé : vendeur 20, client paie 21,14 ; commission boutique 8 %.
+    svc = _service(_row("8.00", "3.00"))
+
+    await svc.handle_payment_completed("p1", "o1", 7, Decimal("21.14"), "USD", fees=_fees())
+
+    tx = svc.repo.create_transaction.await_args.args[0]
+    assert tx.seller_amount == Decimal("20.00")
+    assert tx.maishapay_fee_pct == Decimal("3.5")       # figé à la commande, pas la config (3 %)
+    assert tx.maishapay_fee_amount == Decimal("0.74")
+    assert tx.zariha_fee_amount == Decimal("0.40")
+    assert tx.platform_fee_amount == Decimal("1.60")    # 8 % du prix vendeur
+    assert tx.platform_net_amount == Decimal("2.00")    # commission + part Zariha
+    assert tx.tenant_net_amount == Decimal("18.40")
+    # Tout est réparti : rien ne se perd ni ne se crée.
+    assert tx.tenant_net_amount + tx.platform_net_amount + tx.maishapay_fee_amount == tx.gross_amount
+    svc.repo.add_pending.assert_awaited_once_with(7, Decimal("18.40"), "USD")
+
+
+@pytest.mark.asyncio
+async def test_client_fees_zero_commission_shop_gets_full_price():
+    svc = _service(_row("0.00", "3.00"))
+
+    await svc.handle_payment_completed("p1", "o1", 7, Decimal("21.14"), "USD", fees=_fees())
+
+    tx = svc.repo.create_transaction.await_args.args[0]
+    assert tx.tenant_net_amount == Decimal("20.00")
+    assert tx.platform_net_amount == Decimal("0.40")
+
+
+@pytest.mark.asyncio
+async def test_payment_without_fee_snapshot_keeps_old_model():
+    # Paiement créé avant la mise à jour : calcul inchangé.
+    svc = _service(_row("8.00", "3.00"))
+
+    await svc.handle_payment_completed("p1", "o1", 7, Decimal("100.00"), "USD", fees=None)
+
+    tx = svc.repo.create_transaction.await_args.args[0]
+    assert tx.seller_amount is None
+    assert tx.tenant_net_amount == Decimal("89.00")

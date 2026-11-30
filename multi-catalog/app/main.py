@@ -1,3 +1,4 @@
+import asyncio
 # app/main.py
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from contextlib import asynccontextmanager
 
+from app.core import fee_rates
 from app.core.logging import setup_logging, get_logger
 from app.core.config import settings
 from app.core.auth_middleware import AuthMiddleware
@@ -17,6 +19,7 @@ from app.api.admin_product_router import router as admin_product_router
 from app.api.category_router import router as category_router
 from app.api.internal_router import router as internal_router
 from app.api.product_router import router as product_router
+from app.api.review_router import router as review_router
 from app.api.seo_router import router as seo_router
 
 # Swagger / OpenAPI désactivés en production (surface d'attaque, cartographie des routes).
@@ -29,7 +32,10 @@ logger = get_logger("main")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("🚀 Catalog Service starting...")
+    # Taux des frais client (prix affichés frais inclus), relus chez payment
+    fee_task = asyncio.create_task(fee_rates.refresh_loop())
     yield
+    fee_task.cancel()
     await close_redis()
     logger.info("🛑 Catalog Service stopping...")
 
@@ -65,7 +71,8 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(AuthMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.ALLOWED_ORIGINS,
+    # Jeton en en-tête Authorization, pas de cookie : pas d'identifiants CORS
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -75,6 +82,7 @@ app.include_router(category_router, prefix="/v1")
 app.include_router(admin_category_router, prefix="/v1")
 app.include_router(admin_product_router, prefix="/v1")
 app.include_router(internal_router, prefix="/v1")
+app.include_router(review_router, prefix="/v1")
 app.include_router(product_router, prefix="/v1")
 app.include_router(seo_router, prefix="/v1")
 

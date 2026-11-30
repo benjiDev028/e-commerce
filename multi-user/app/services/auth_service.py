@@ -5,28 +5,20 @@ import string
 import time
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy.exc import IntegrityError
-
 from app.core.logging import get_logger
 from app.core.security import verify_password_async, create_access_token, hash_password_async
 from app.core.config import settings
 from app.core.notification_client import NotificationClient, notification_event_id
-from app.core.identity import title_name
-from app.core.google_auth import GoogleTokenError, verify_google_id_token
 
 from app.db.models.refresh_token import RefreshToken
 from app.db.models.email_verification import EmailVerification
 from app.db.models.password_reset import PasswordReset
 from app.db.models.user import User, UserRole
-from app.db.models.user_identity import UserIdentity
 
 from app.repositories.user_repository import UserRepository
 from app.repositories.refresh_token_repository import RefreshTokenRepository
 from app.repositories.email_verification_repository import EmailVerificationRepository
 from app.repositories.password_reset_repository import PasswordResetRepository
-from app.repositories.user_identity_repository import UserIdentityRepository
-
-GOOGLE_PROVIDER = "google"
 
 
 # =========================================================
@@ -46,6 +38,10 @@ class TokenError(AuthError):
 
 
 class EmailVerificationError(AuthError):
+    pass
+
+
+class EmailChangeError(AuthError):
     pass
 
 
@@ -73,7 +69,6 @@ class AuthService:
         self.tokens = RefreshTokenRepository(db)
         self.verifications = EmailVerificationRepository(db)
         self.resets = PasswordResetRepository(db)
-        self.identities = UserIdentityRepository(db)
         self.notifications = NotificationClient()
 
     # =========================================================
@@ -98,14 +93,14 @@ class AuthService:
         # Après le mot de passe : un compte désactivé ne se révèle qu'au vrai titulaire
         if not user.is_active:
             logger.warning(f"SECURITY login_inactive user_id={user.id}")
-            raise AccountDisabled("Account disabled")
+            raise AccountDisabled("Compte désactivé")
 
         logger.info(f"AUDIT login_success user_id={user.id}")
 
         return await self._issue_tokens(user)
 
     # =========================================================
-    # 🎟 ÉMISSION DES TOKENS (login mot de passe & Google)
+    # 🎟 ÉMISSION DES TOKENS 
     # =========================================================
     async def _issue_tokens(self, user) -> dict:
         # 🔐 JWT enrichi
@@ -122,9 +117,7 @@ class AuthService:
         token = RefreshToken(
             user_id=user.id,
             token_hash=refresh_hash,
-            expires_at=datetime.now(timezone.utc) + timedelta(
-                minutes=settings.REFRESH_TOKEN_TTL
-            ),
+            expires_at=datetime.now(timezone.utc) + timedelta(seconds=settings.REFRESH_TOKEN_TTL),
         )
 
         await self.tokens.create(token)
@@ -134,80 +127,6 @@ class AuthService:
             "refresh_token": refresh_raw,
             "token_type": "bearer"
         }
-
-    # =========================================================
-    # 🟢 LOGIN GOOGLE (ID token Google Identity Services)
-    # =========================================================
-    async def login_with_google(self, id_token: str) -> dict:
-        try:
-            claims = await verify_google_id_token(id_token)
-        except GoogleTokenError as e:
-            logger.warning(f"SECURITY google_token_invalid reason={e}")
-            raise InvalidCredentials("Invalid Google token") from e
-
-        # Sans email vérifié par Google, impossible de rattacher un compte sûrement.
-        if claims.get("email_verified") is not True:
-            logger.warning("SECURITY google_email_not_verified")
-            raise InvalidCredentials("Google email not verified")
-
-        sub = str(claims["sub"])
-        email = str(claims["email"]).strip().lower()
-
-        identity = await self.identities.get_by_provider(GOOGLE_PROVIDER, sub)
-        if identity:
-            user = await self.users.get_by_id(identity.user_id)
-        else:
-            try:
-                user = await self.users.get_by_email(email)
-                if user:
-                    await self._link_google_to_existing(user, sub, email)
-                else:
-                    user = await self._create_google_user(claims, sub, email)
-            except IntegrityError:
-                # Requête concurrente (double clic) : l'autre a déjà lié le compte.
-                identity = await self.identities.get_by_provider(GOOGLE_PROVIDER, sub)
-                if not identity:
-                    raise
-                user = await self.users.get_by_id(identity.user_id)
-
-        if not user or not user.is_active:
-            logger.warning(f"SECURITY google_login_inactive user_id={getattr(user, 'id', None)}")
-            raise AccountDisabled("Account disabled")
-
-        logger.info(f"AUDIT google_login_success user_id={user.id}")
-        return await self._issue_tokens(user)
-
-    async def _link_google_to_existing(self, user, sub: str, email: str) -> None:
-        # Pré-détournement de compte : quelqu'un a pu s'inscrire avec cet email
-        # sans le prouver. Google prouve que la personne en face possède l'email :
-        # on retire le mot de passe non vérifié et on coupe ses sessions.
-        if not user.email_verified:
-            logger.warning(f"SECURITY google_link_unverified_account_reset user_id={user.id}")
-            user.password_hash = None
-            await self.tokens.revoke_all_for_user(user.id)
-        user.email_verified = True
-        await self.users.update(user)
-        await self.identities.link(
-            UserIdentity(user_id=user.id, provider=GOOGLE_PROVIDER, provider_user_id=sub, email=email)
-        )
-        logger.info(f"AUDIT google_identity_linked user_id={user.id}")
-
-    async def _create_google_user(self, claims: dict, sub: str, email: str):
-        user = User(
-            email=email,
-            password_hash=None,
-            role=UserRole.customer,  # jamais owner/admin via un fournisseur externe
-            is_active=True,
-            email_verified=True,
-            first_name=(title_name(claims.get("given_name")) or "")[:50] or None,
-            last_name=(title_name(claims.get("family_name")) or "")[:50] or None,
-        )
-        await self.identities.link(
-            UserIdentity(provider=GOOGLE_PROVIDER, provider_user_id=sub, email=email),
-            user=user,
-        )
-        logger.info(f"AUDIT google_signup user_id={user.id}")
-        return user
 
     # =========================================================
     # 🔁 REFRESH TOKEN (ROTATION)
@@ -256,9 +175,7 @@ class AuthService:
         new_token = RefreshToken(
             user_id=token.user_id,
             token_hash=new_refresh_hash,
-            expires_at=datetime.now(timezone.utc) + timedelta(
-                minutes=settings.REFRESH_TOKEN_TTL
-            ),
+            expires_at=datetime.now(timezone.utc) + timedelta(seconds=settings.REFRESH_TOKEN_TTL),
         )
 
         await self.tokens.create(new_token)
@@ -329,7 +246,7 @@ class AuthService:
                 )
             except Exception as exc:
                 logger.error(f"verification_notification_failed user_id={user.id} error={exc}")
-                raise EmailVerificationError("Verification notification could not be sent") from exc
+                raise EmailVerificationError("L'envoi du code a échoué. Réessayez dans un instant.") from exc
 
             logger.info(f"AUDIT verification_code_sent user_id={user.id}")
 
@@ -348,21 +265,21 @@ class AuthService:
 
         if not verification:
             logger.warning("SECURITY invalid_verification_code")
-            raise EmailVerificationError("Invalid code")
+            raise EmailVerificationError("Code incorrect. Vérifiez le code reçu par e-mail.")
 
         if verification.is_used:
             logger.warning("SECURITY verification_code_already_used")
-            raise EmailVerificationError("Code already used")
+            raise EmailVerificationError("Ce code a déjà été utilisé. Demandez-en un nouveau.")
 
         if verification.expires_at < datetime.now(timezone.utc):
             logger.warning("SECURITY verification_code_expired")
-            raise EmailVerificationError("Code expired")
+            raise EmailVerificationError("Ce code a expiré. Demandez-en un nouveau.")
 
         user = await self.users.get_by_id(verification.user_id)
 
         if not user:
             logger.error("User not found for verification")
-            raise EmailVerificationError("User not found")
+            raise EmailVerificationError("Compte introuvable.")
 
         # 🔐 transaction cohérente
         user.email_verified = True
@@ -381,6 +298,106 @@ class AuthService:
         )
 
         return {"message": "email verified"}
+
+    # =========================================================
+    # 📧 CHANGE EMAIL — étape 1 : code envoyé à la NOUVELLE adresse
+    # =========================================================
+    async def request_email_change(self, user_id, new_email: str):
+
+        logger.info(f"Email change requested user_id={user_id}")
+
+        user = await self.users.get_by_id(user_id)
+        if not user:
+            raise EmailChangeError("Compte introuvable.")
+
+        if new_email == user.email:
+            raise EmailChangeError("C'est déjà votre adresse e-mail actuelle.")
+
+        existing = await self.users.get_by_email(new_email)
+        if existing:
+            raise EmailChangeError("Cette adresse e-mail est déjà utilisée par un autre compte.")
+
+        # Invalide toute demande précédente non utilisée (sinon un ancien code,
+        # ex. ré-envoyé après une faute de frappe, resterait utilisable et
+        # appliquerait la mauvaise adresse).
+        await self.verifications.invalidate_pending_email_changes(user.id, user.email)
+
+        code = self._generate_code()
+
+        verification = EmailVerification(
+            user_id=user.id,
+            email=new_email,
+            code=code,
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+        )
+
+        created_verification = await self.verifications.create(verification)
+
+        try:
+            await self.notifications.send_email_change_code(
+                user=user,
+                new_email=new_email,
+                code=code,
+                verification_id=created_verification.id,
+            )
+        except Exception as exc:
+            logger.error(f"email_change_notification_failed user_id={user.id} error={exc}")
+            raise EmailChangeError("L'envoi du code a échoué. Réessayez dans un instant.") from exc
+
+        logger.info(f"AUDIT email_change_code_sent user_id={user.id}")
+
+        return {"message": "verification code sent"}
+
+    # =========================================================
+    # 📧 CHANGE EMAIL — étape 2 : confirmation du code
+    # =========================================================
+    async def confirm_email_change(self, user_id, code: str):
+
+        logger.info(f"Email change confirmation attempt user_id={user_id}")
+
+        verification = await self.verifications.get_by_user_and_code(user_id, code)
+
+        if not verification:
+            logger.warning(f"SECURITY invalid_email_change_code user_id={user_id}")
+            raise EmailChangeError("Code incorrect. Vérifiez le code reçu par e-mail.")
+
+        if verification.is_used:
+            raise EmailChangeError("Ce code a déjà été utilisé. Demandez-en un nouveau.")
+
+        if verification.expires_at < datetime.now(timezone.utc):
+            raise EmailChangeError("Ce code a expiré. Demandez-en un nouveau.")
+
+        user = await self.users.get_by_id(user_id)
+        if not user:
+            raise EmailChangeError("Compte introuvable.")
+
+        new_email = verification.email
+
+        # Revalidation à la confirmation : l'adresse a pu être prise entre les deux étapes.
+        existing = await self.users.get_by_email(new_email)
+        if existing and existing.id != user.id:
+            raise EmailChangeError("Cette adresse e-mail est désormais utilisée par un autre compte.")
+
+        old_email = user.email
+        user.email = new_email
+        # On vient de prouver la possession de la nouvelle adresse via le code.
+        user.email_verified = True
+        await self.verifications.mark_used(verification)
+        updated = await self.users.update(user)
+
+        logger.info(f"AUDIT email_changed user_id={user.id}")
+
+        try:
+            await self.notifications.send_email_changed_alert(
+                user=updated,
+                old_email=old_email,
+                new_email=new_email,
+            )
+        except Exception as exc:
+            # Best-effort : l'email a déjà été changé, l'alerte de sécurité ne doit pas faire échouer la requête.
+            logger.error(f"email_changed_alert_failed user_id={user.id} error={exc}")
+
+        return updated
 
     # =========================================================
     # 🔑 FORGOT PASSWORD — envoie un code de réinitialisation
@@ -417,7 +434,7 @@ class AuthService:
                 )
             except Exception as exc:
                 logger.error(f"password_reset_notification_failed user_id={user.id} error={exc}")
-                raise PasswordResetError("Code could not be sent") from exc
+                raise PasswordResetError("L'envoi du code a échoué. Réessayez dans un instant.") from exc
 
             logger.info(f"AUDIT password_reset_code_sent user_id={user.id}")
             return {"message": "Si ce compte existe, vous recevrez un code par email."}
@@ -449,6 +466,11 @@ class AuthService:
         user.password_hash = await hash_password_async(new_password)
         await self.resets.mark_used(reset)
         await self.db.commit()
+
+        # Mot de passe réinitialisé : toutes les sessions existantes sont fermées
+        from app.core.redis_client import revoke_user_access_tokens
+        await self.tokens.revoke_all_for_user(user.id)
+        await revoke_user_access_tokens(user.id)
 
         logger.info(f"AUDIT password_reset_success user_id={user.id}")
         return {"message": "Mot de passe réinitialisé"}

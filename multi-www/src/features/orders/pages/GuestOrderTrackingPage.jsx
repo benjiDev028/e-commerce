@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Search, PackageSearch } from "lucide-react";
 import { orderApi } from "../../../lib/api/order.api";
 import InvoiceButton from "../../../components/ui/InvoiceButton";
+import RefundSection from "../components/RefundSection";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
 
@@ -23,6 +24,8 @@ const PAYMENT_STATUS = {
   PAID:    { label: "Payée",       cls: "bg-green-50 text-green-700" },
   FAILED:  { label: "Paiement échoué", cls: "bg-red-50 text-red-600" },
   EXPIRED: { label: "Paiement expiré", cls: "bg-stone-100 text-stone-500" },
+  REFUNDED:      { label: "Remboursée", cls: "bg-blue-50 text-blue-700" },
+  PART_REFUNDED: { label: "Remboursée en partie", cls: "bg-blue-50 text-blue-700" },
 };
 
 function fmtDate(iso) {
@@ -177,6 +180,11 @@ export default function GuestOrderTrackingPage() {
               </span>
             </div>
           </div>
+          <RefundSection
+            guest={{ order_code: order.order_code, email }}
+            orderStatus={order.status}
+            className="mx-5 mb-5"
+          />
         </div>
       )}
     </div>

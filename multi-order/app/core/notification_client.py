@@ -80,6 +80,52 @@ class NotificationClient:
             }
         )
 
+    async def send_tenant_email(
+        self, *, order: Order, recipient: str, owner_name: str | None,
+        event_type: str, template_key: str, event_suffix: str, variables: dict | None = None,
+    ) -> None:
+        """E-mail au propriétaire de la boutique (ex. nouvelle réclamation)."""
+        if not recipient:
+            return
+        await self._send(
+            {
+                "event_id": f"{event_type}-{order.id}-{event_suffix}",
+                "event_type": event_type,
+                "template_key": template_key,
+                "locale": settings.notification_locale,
+                "channels": ["email"],
+                "recipients": {"email": [recipient]},
+                "variables": _order_variables(order) | {"owner_name": owner_name or "vendeur"} | (variables or {}),
+                "metadata": {
+                    "source": settings.project_name,
+                    "order_id": str(order.id),
+                    "tenant_id": order.tenant_id,
+                    "recipient_type": "tenant_owner",
+                },
+            }
+        )
+
+    async def send_admin_alert(
+        self, *, event_id: str, event_type: str, variables: dict, recipients: list[str] | None = None,
+    ) -> None:
+        """Alerte à l'équipe (modèle admin_alert : title, intro, rows, action_label, admin_path).
+        Destinataires : admin@ par défaut, ou la liste donnée (ex. refund@)."""
+        recipients = list(dict.fromkeys(settings.admin_alert_emails if recipients is None else recipients))
+        if not recipients:
+            return
+        await self._send(
+            {
+                "event_id": event_id,
+                "event_type": event_type,
+                "template_key": "admin_alert",
+                "locale": settings.notification_locale,
+                "channels": ["email"],
+                "recipients": {"email": recipients},
+                "variables": variables,
+                "metadata": {"source": settings.project_name, "recipient_type": "admin"},
+            }
+        )
+
     async def _send(self, payload: dict) -> None:
         if not self.enabled:
             logger.info("notification skipped because notification_enabled=false")
@@ -122,9 +168,13 @@ def _order_variables(order: Order) -> dict:
         "tenant_name": order.tenant_name_snapshot,
         "status": order.status,
         "status_label": _status_label(order.status),
+        # Commande livrée d'un client connecté : invitation à laisser un avis
+        "can_review": order.status == "DELIVERED" and bool(order.user_id),
         "total": _money(order.total),
         "subtotal": _money(order.subtotal),
         "delivery_fee": _money(order.delivery_fee),
+        # Frais de service inclus dans le total (affichés « dont frais de service »)
+        "service_fee": _money(order.service_fee_amount) if getattr(order, "service_fee_amount", None) else None,
         "delivery_method": order.delivery_method,
         "delivery_method_label": _delivery_method_label(order.delivery_method),
         "delivery_summary": delivery_summary,
@@ -191,6 +241,7 @@ def _delivery_summary(order: Order) -> str:
 
     parts = [
         snapshot.get("street") or snapshot.get("address") or snapshot.get("line1"),
+        snapshot.get("commune"),
         snapshot.get("city"),
         snapshot.get("province") or snapshot.get("state"),
         snapshot.get("postal_code") or snapshot.get("zip"),

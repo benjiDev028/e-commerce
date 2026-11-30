@@ -63,6 +63,6 @@ def next_status(current_status: str, action: OrderAction) -> OrderStatus:
     if target is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Action {action.value} is not allowed from status {current.value}",
+            detail=f"Action impossible : la commande est au statut {current.value}.",
         )
     return target

@@ -1,72 +1,23 @@
-import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronRight, RefreshCw } from "lucide-react";
 import { useSearchParamState } from "../../../hooks/useSearchParamState";
-import { useDebounce } from "../../../hooks/useDebounce";
-import { Search, ChevronRight, RefreshCw } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
 import { cn } from "../../../utils/cn";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import { TableSkeleton } from "../../../components/ui/Skeleton";
-import Modal from "../../../components/ui/Modal";
+import { refundApi } from "../../../lib/api/refund.api";
+import { adminTenantApi } from "../../../lib/api/admin.api";
 
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const STATUS_LABELS = {
-  PENDING:   "En attente",
-  APPROVED:  "Approuvé",
-  REJECTED:  "Refusé",
-  COMPLETED: "Complété",
-};
-
-const STATUSES = ["ALL", "PENDING", "APPROVED", "REJECTED", "COMPLETED"];
-
-// ─── Modale de décision rapide ─────────────────────────────────────────────────
-
-function DecisionModal({ refund, decision, onConfirm, onCancel, isPending }) {
-  const [note, setNote] = useState("");
-  const isRefuse = decision === "REJECTED";
-  const title = isRefuse ? "Refuser le remboursement" : "Approuver le remboursement";
-
-  return (
-    <Modal title={title} onClose={onCancel} size="sm">
-      <div className="p-6">
-        <h3 className="text-sm font-semibold text-stone-900 mb-1">{title}</h3>
-        <p className="text-xs text-stone-500 mb-4">
-          {isRefuse
-            ? "Le customer sera notifié avec votre note."
-            : `Le remboursement de ${formatPrice(refund.amount, refund.currency)} sera déclenché immédiatement.`}
-        </p>
-        {isRefuse && (
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={3}
-            placeholder="Note obligatoire pour le customer…"
-            className="w-full border border-stone-200 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-400 resize-none mb-4"
-          />
-        )}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => onConfirm(note)}
-            disabled={isPending || (isRefuse && !note.trim())}
-            className={cn(
-              "text-white text-xs px-4 py-2 transition-colors disabled:opacity-40",
-              isRefuse ? "bg-red-600 hover:bg-red-700" : "bg-stone-900 hover:bg-stone-800"
-            )}
-          >
-            {isPending ? "En cours…" : isRefuse ? "Refuser" : "Approuver"}
-          </button>
-          <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">
-            Annuler
-          </button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
+// Ordre de traitement : à décider, puis à rembourser
+const FILTERS = [
+  { value: "PENDING",   label: "À décider" },
+  { value: "APPROVED",  label: "À rembourser" },
+  { value: "COMPLETED", label: "Remboursées" },
+  { value: "REJECTED",  label: "Refusées" },
+  { value: "ALL",       label: "Toutes" },
+];
 
 function relativeDate(iso) {
   const h = (Date.now() - new Date(iso).getTime()) / 3_600_000;
@@ -75,181 +26,156 @@ function relativeDate(iso) {
   return `Il y a ${Math.floor(h / 24)}j`;
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
-
 export default function AdminRefundsPage() {
-  const [refunds]           = useState([]);
-  const [statusFilter, setStatusFilter] = useSearchParamState("status", "ALL");
-  const [tenantFilter, setTenantFilter] = useSearchParamState("tenant", "all");
-  const [search, setSearch]             = useSearchParamState("q", "");
-  const [searchInput, setSearchInput]   = useState(search);
-  const debouncedSearch = useDebounce(searchInput);
-  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
-  const [modal, setModal]               = useState(null); // { refund, decision }
+  const [statusFilter, setStatusFilter] = useSearchParamState("status", "PENDING");
+  const [tenantId, setTenantId] = useSearchParamState("tenant_id", "");
+  const [dateFrom, setDateFrom] = useSearchParamState("date_from", "");
+  const [dateTo, setDateTo] = useSearchParamState("date_to", "");
+  const [page, setPage] = useSearchParamState("page", "1");
+  const params = {
+    status: statusFilter !== "ALL" ? statusFilter : undefined,
+    tenant_id: tenantId || undefined,
+    date_from: dateFrom || undefined,
+    date_to: dateTo || undefined,
+    page: parseInt(page, 10) || 1,
+    limit: 20,
+  };
 
-  const isLoading = false;
-
-  const mutation = useMutation({
-    mutationFn: async () => { throw new Error("Endpoint non disponible"); },
-    onError: () => toast.error("Fonctionnalité non disponible"),
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["admin-refunds", params],
+    queryFn: () => refundApi.listAdmin(params),
+    keepPreviousData: true,
   });
 
-  const filtered = refunds.filter((r) => {
-    const matchStatus = statusFilter === "ALL" || r.status === statusFilter;
-    const matchTenant = tenantFilter === "all" || String(r.tenant_id) === tenantFilter;
-    const matchSearch = !searchInput || r.id.toLowerCase().includes(searchInput.toLowerCase()) || r.order_id.includes(searchInput.toLowerCase());
-    return matchStatus && matchTenant && matchSearch;
+  // Dropdown boutique : les 100 premières (suffisant pour un filtre admin)
+  const { data: tenantsData } = useQuery({
+    queryKey: ["admin-tenants-lite"],
+    queryFn: () => adminTenantApi.getAll({ limit: 100 }),
+    staleTime: 5 * 60 * 1000,
   });
+  const tenantOptions = tenantsData?.data ?? [];
 
-  const pendingCount = refunds.filter((r) => r.status === "PENDING").length;
+  const resetFilters = () => {
+    setTenantId(""); setDateFrom(""); setDateTo(""); setPage("1");
+  };
+  const hasExtraFilters = tenantId || dateFrom || dateTo;
+
+  const refunds = data?.data ?? [];
+  const counts = data?.counts ?? {};
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
 
   return (
     <div className="space-y-6">
-
-      {modal && (
-        <DecisionModal
-          refund={modal.refund}
-          decision={modal.decision}
-          onConfirm={(note) => mutation.mutate({ id: modal.refund.id, decision: modal.decision, note })}
-          onCancel={() => setModal(null)}
-          isPending={mutation.isPending}
-        />
-      )}
-
-      {/* Header */}
       <div>
-        <h1 className="text-lg font-semibold text-stone-900">
-          Remboursements
-          {pendingCount > 0 && (
-            <span className="ml-2 inline-flex items-center justify-center min-w-[18px] h-[18px] bg-red-500 text-white text-[9px] font-bold rounded-full px-1">
-              {pendingCount}
-            </span>
-          )}
-        </h1>
+        <h1 className="text-lg font-semibold text-stone-900">Remboursements</h1>
         <p className="text-xs text-stone-400 mt-0.5">
-          {filtered.length} demande{filtered.length !== 1 ? "s" : ""}
+          Réclamations des clients et commandes payées puis annulées. Une réclamation est possible
+          7 jours après la livraison ; les fonds de la boutique restent bloqués tant qu'elle est en attente.
         </p>
       </div>
 
-      {/* Filtres statut */}
       <div className="flex items-center gap-2 flex-wrap">
-        {STATUSES.map((s) => (
+        {FILTERS.map((f) => (
           <button
-            key={s}
-            onClick={() => setStatusFilter(s)}
+            key={f.value}
+            onClick={() => { setStatusFilter(f.value); setPage("1"); }}
             className={cn(
-              "text-xs px-3.5 py-1.5 border transition-colors",
-              statusFilter === s
+              "text-xs px-3.5 py-1.5 border transition-colors inline-flex items-center gap-1.5",
+              statusFilter === f.value
                 ? "bg-stone-900 text-white border-stone-900"
                 : "bg-white text-stone-500 border-stone-200 hover:border-stone-400"
             )}
           >
-            {s === "ALL" ? "Tous" : STATUS_LABELS[s]}
+            {f.label}
+            {(f.value === "PENDING" || f.value === "APPROVED") && counts[f.value] > 0 && (
+              <span className="min-w-[18px] h-[18px] inline-flex items-center justify-center bg-red-500 text-white text-[9px] font-bold rounded-full px-1">
+                {counts[f.value]}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
-      {/* Barre recherche + tenant */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <div className="relative">
-          <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" strokeWidth={1.5} />
-          <input
-            type="text"
-            placeholder="ID remboursement ou commande…"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className="border border-stone-200 pl-8 pr-4 py-2 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-400 bg-white w-64"
-          />
-        </div>
+      <div className="flex items-center gap-2 flex-wrap">
         <select
-          value={tenantFilter}
-          onChange={(e) => setTenantFilter(e.target.value)}
-          className="border border-stone-200 px-3 py-2 text-sm text-stone-600 bg-white focus:outline-none focus:border-stone-400"
+          value={tenantId}
+          onChange={(e) => { setTenantId(e.target.value); setPage("1"); }}
+          className="text-xs px-3 py-2 border border-stone-200 bg-white text-stone-600 min-w-[180px]"
         >
-          <option value="all">Toutes les boutiques</option>
+          <option value="">Toutes les boutiques</option>
+          {tenantOptions.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
         </select>
+        <input
+          type="date"
+          value={dateFrom}
+          onChange={(e) => { setDateFrom(e.target.value); setPage("1"); }}
+          className="text-xs px-3 py-2 border border-stone-200 bg-white text-stone-600"
+          aria-label="Du"
+        />
+        <input
+          type="date"
+          value={dateTo}
+          onChange={(e) => { setDateTo(e.target.value); setPage("1"); }}
+          className="text-xs px-3 py-2 border border-stone-200 bg-white text-stone-600"
+          aria-label="Au"
+        />
+        {hasExtraFilters && (
+          <button onClick={resetFilters} className="text-xs text-stone-400 hover:text-stone-900 underline underline-offset-2">
+            Réinitialiser
+          </button>
+        )}
       </div>
 
-      {/* Table */}
       <div className="bg-white border border-stone-100 overflow-x-auto">
         {isLoading ? (
-          <table className="w-full"><tbody><TableSkeleton rows={6} cols={8} /></tbody></table>
-        ) : filtered.length === 0 ? (
+          <table className="w-full"><tbody><TableSkeleton rows={6} cols={7} /></tbody></table>
+        ) : isError ? (
+          <p className="py-16 text-center text-sm text-red-600">Impossible de charger les remboursements.</p>
+        ) : refunds.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <RefreshCw size={36} strokeWidth={1} className="text-stone-200 mb-4" />
             <p className="text-sm font-medium text-stone-900 mb-1">Aucune demande</p>
-            <p className="text-xs text-stone-400">Modifiez les filtres.</p>
+            <p className="text-xs text-stone-400">Rien à traiter dans cette catégorie.</p>
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="table-cards w-full text-sm">
             <thead>
               <tr className="border-b border-stone-100 bg-stone-50">
-                {["ID", "Commande", "Boutique", "Montant", "Motif", "Statut", "Date", "Actions"].map((h) => (
+                {["Commande", "Boutique", "Client", "Montant", "Motif", "Statut", "Date", ""].map((h) => (
                   <th key={h} className="text-left text-xs font-medium text-stone-500 px-5 py-3">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-50">
-              {filtered.map((r) => (
+              {refunds.map((r) => (
                 <tr key={r.id} className="hover:bg-stone-50 transition-colors">
                   <td className="px-5 py-3.5">
-                    <span className="text-xs font-mono text-stone-600">
-                      #{r.id.slice(-6).toUpperCase()}
-                    </span>
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <Link
-                      to={ROUTES.ADMIN_ORDER_DETAIL(r.order_id)}
-                      className="text-xs font-mono text-stone-600 hover:text-stone-900 hover:underline transition-colors"
-                    >
-                      #{r.order_id.slice(-8).toUpperCase()}
+                    <Link to={ROUTES.ADMIN_ORDER_DETAIL(r.order_id)} className="text-xs font-mono text-stone-600 hover:underline">
+                      #{r.order_code ?? r.order_id.slice(-8).toUpperCase()}
                     </Link>
                   </td>
-                  <td className="px-5 py-3.5">
-                    <Link
-                      to={ROUTES.ADMIN_TENANT_DETAIL(r.tenant_id)}
-                      className="text-xs text-stone-600 hover:text-stone-900 hover:underline transition-colors"
-                    >
-                      {r.tenant_name}
-                    </Link>
-                  </td>
+                  <td className="px-5 py-3.5 text-xs text-stone-600">{r.tenant_name ?? `#${r.tenant_id}`}</td>
+                  <td className="px-5 py-3.5 text-xs text-stone-500">{r.customer_name ?? r.customer_email ?? "—"}</td>
                   <td className="px-5 py-3.5 text-xs font-medium text-stone-900">
-                    {formatPrice(r.amount, r.currency)}
+                    {formatPrice(Number(r.amount_approved ?? r.order_total), r.currency)}
                   </td>
-                  <td className="px-5 py-3.5 text-xs text-stone-500 max-w-[140px] truncate" title={r.reason}>
-                    {r.reason}
+                  <td className="px-5 py-3.5 text-xs text-stone-500 max-w-[160px] truncate" title={r.reason_label}>
+                    {r.reason_label}
                   </td>
-                  <td className="px-5 py-3.5">
-                    <StatusBadge type="refund" status={r.status} />
-                  </td>
-                  <td className="px-5 py-3.5 text-xs text-stone-400" title={new Date(r.date).toLocaleString("fr-FR")}>
-                    {relativeDate(r.date)}
+                  <td className="px-5 py-3.5"><StatusBadge type="refund" status={r.status} /></td>
+                  <td className="px-5 py-3.5 text-xs text-stone-400" title={new Date(r.created_at).toLocaleString("fr-FR")}>
+                    {relativeDate(r.created_at)}
                   </td>
                   <td className="px-5 py-3.5">
-                    <div className="flex items-center gap-2">
-                      {r.status === "PENDING" && (
-                        <>
-                          <button
-                            onClick={() => setModal({ refund: r, decision: "APPROVED" })}
-                            className="text-[10px] text-green-700 border border-green-200 px-2 py-1 hover:bg-green-50 transition-colors"
-                          >
-                            Approuver
-                          </button>
-                          <button
-                            onClick={() => setModal({ refund: r, decision: "REJECTED" })}
-                            className="text-[10px] text-red-600 border border-red-200 px-2 py-1 hover:bg-red-50 transition-colors"
-                          >
-                            Refuser
-                          </button>
-                        </>
-                      )}
-                      <Link
-                        to={ROUTES.ADMIN_REFUND_DETAIL(r.id)}
-                        className="flex items-center gap-0.5 text-[10px] text-stone-400 hover:text-stone-900 transition-colors"
-                      >
-                        Détail <ChevronRight size={11} />
-                      </Link>
-                    </div>
+                    <Link
+                      to={ROUTES.ADMIN_REFUND_DETAIL(r.id)}
+                      className="flex items-center gap-0.5 text-[10px] text-stone-500 hover:text-stone-900 transition-colors"
+                    >
+                      {r.status === "PENDING" ? "Décider" : r.status === "APPROVED" ? "Rembourser" : "Détail"}
+                      <ChevronRight size={11} />
+                    </Link>
                   </td>
                 </tr>
               ))}
@@ -257,6 +183,26 @@ export default function AdminRefundsPage() {
           </table>
         )}
       </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-end gap-2 text-xs">
+          <button
+            disabled={params.page <= 1}
+            onClick={() => setPage(String(params.page - 1))}
+            className="border border-stone-200 px-3 py-1.5 disabled:opacity-40"
+          >
+            Précédent
+          </button>
+          <span className="text-stone-500">Page {params.page} / {totalPages}</span>
+          <button
+            disabled={params.page >= totalPages}
+            onClick={() => setPage(String(params.page + 1))}
+            className="border border-stone-200 px-3 py-1.5 disabled:opacity-40"
+          >
+            Suivant
+          </button>
+        </div>
+      )}
     </div>
   );
 }

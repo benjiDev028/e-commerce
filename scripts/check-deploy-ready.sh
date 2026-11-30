@@ -38,7 +38,6 @@ else
     "REACT_APP_CART_URL"
     "REACT_APP_ORDER_URL"
     "REACT_APP_PAYMENT_URL"
-    "REACT_APP_GOOGLE_MAPS_API_KEY"
   )
 
   EXISTING=$(gh secret list -R "$REPO" 2>/dev/null | awk '{print $1}' || echo "")

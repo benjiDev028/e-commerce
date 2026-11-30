@@ -16,6 +16,7 @@ const CONFIG = {
   // ── Commandes ─────────────────────────────────────────────────────────────
   order: {
     PENDING:   { label: "En attente",  cls: "bg-amber-50  text-amber-800"  },
+    PAID:      { label: "Paiement reçu", cls: "bg-green-50 text-green-800" }, // étape de l'historique
     CONFIRMED: { label: "Confirmée",   cls: "bg-blue-50   text-blue-800"   },
     SHIPPED:   { label: "Expédiée",    cls: "bg-indigo-50 text-indigo-800" },
     DELIVERED: { label: "Livrée",      cls: "bg-green-50  text-green-800"  },
@@ -25,9 +26,9 @@ const CONFIG = {
   // ── Remboursements ────────────────────────────────────────────────────────
   refund: {
     PENDING:   { label: "En attente",  cls: "bg-amber-50  text-amber-800"  },
-    APPROVED:  { label: "Approuvé",    cls: "bg-blue-50   text-blue-800"   },
+    APPROVED:  { label: "Accordé",     cls: "bg-blue-50   text-blue-800"   },
     REJECTED:  { label: "Refusé",      cls: "bg-red-50    text-red-700"    },
-    COMPLETED: { label: "Complété",    cls: "bg-green-50  text-green-800"  },
+    COMPLETED: { label: "Remboursé",   cls: "bg-green-50  text-green-800"  },
   },
 
   // ── Boutiques / Tenants ───────────────────────────────────────────────────

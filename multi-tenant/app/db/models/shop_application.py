@@ -32,6 +32,9 @@ class ShopApplication(Base):
     rccm_number = Column(String(64), nullable=True)
     identity_verified = Column(Boolean, nullable=False, default=False, server_default=false())
 
+    # Preuve légale d'acceptation des conditions vendeur (horodatage)
+    seller_terms_accepted_at = Column(DateTime(timezone=True), nullable=True)
+
     status = Column(
         Enum(ApplicationStatus),
         nullable=False,

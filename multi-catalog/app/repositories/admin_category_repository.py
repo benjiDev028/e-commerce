@@ -45,7 +45,7 @@ class AdminCategoryRepository:
         except IntegrityError as e:
             await self.db.rollback()
             logger.warning(f"Conflict update category id={category.id}: {e}")
-            raise ValueError("Category name already exists") from e
+            raise ValueError("Une catégorie porte déjà ce nom.") from e
         except SQLAlchemyError as e:
             await self.db.rollback()
             logger.error(f"Erreur update category id={category.id}: {e}")
@@ -88,7 +88,7 @@ class AdminCategoryRepository:
         except IntegrityError as e:
             await self.db.rollback()
             logger.warning(f"Conflict création category name={category.name}: {e}")
-            raise ValueError("Category name already exists") from e
+            raise ValueError("Une catégorie porte déjà ce nom.") from e
         except SQLAlchemyError as e:
             await self.db.rollback()
             logger.error(f"Erreur create category: {e}")

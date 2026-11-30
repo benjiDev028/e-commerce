@@ -9,6 +9,8 @@ import { useSendVerification } from "../hooks/useSendVerification";
 import { useVerifyEmail } from "../hooks/useVerifyEmail";
 import { ROUTES } from "../../../constants/routes";
 import { authErrorMessage } from "../../../utils/authErrors";
+import { authApi } from "../../../lib/api/auth.api";
+import { useAuthStore } from "../../../store/authStore";
 
 const codeSchema = z.object({
   code: z
@@ -23,6 +25,7 @@ export default function VerifyEmailForm() {
   const location = useLocation();
   const navigate = useNavigate();
   const email = location.state?.email ?? "";
+  const { token, setUser } = useAuthStore();
 
   const sendMutation = useSendVerification();
   const verifyMutation = useVerifyEmail();
@@ -56,11 +59,18 @@ export default function VerifyEmailForm() {
     verifyMutation.mutate(
       { email, code: code.trim().toUpperCase() },
       {
-        onSuccess: () =>
-          navigate(ROUTES.LOGIN, {
-            state: { verified: true },
-            replace: true,
-          }),
+        onSuccess: async () => {
+          // Déjà connecté (ex. candidature vendeur) : on reste connecté et on
+          // revient là où on était, sans retaper le mot de passe.
+          if (token) {
+            try {
+              setUser(await authApi.me());
+              navigate(location.state?.from?.pathname ?? ROUTES.HOME, { replace: true });
+              return;
+            } catch { /* session expirée : connexion classique */ }
+          }
+          navigate(ROUTES.LOGIN, { state: { verified: true }, replace: true });
+        },
       }
     );
   };

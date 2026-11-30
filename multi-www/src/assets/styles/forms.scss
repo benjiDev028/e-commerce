@@ -94,61 +94,6 @@
   }
 }
 
-// ─── Champ téléphone (composant Phonefield) ───────────────────────────────────
-.auth-phone {
-  display: flex;
-  align-items: center;
-  height: 3rem;
-  border: 1.5px solid $color-stone-200;
-  border-radius: 0.85rem;
-  background: rgba(255, 255, 255, 0.9);
-  overflow: hidden;
-  transition: border-color 0.2s, box-shadow 0.25s, background-color 0.2s;
-
-  &:focus-within {
-    background: #fff;
-    border-color: $color-accent-500;
-    box-shadow: 0 0 0 4px rgba(194, 104, 64, 0.14);
-  }
-
-  &--error {
-    border-color: $color-red-500;
-
-    &:focus-within {
-      box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.14);
-    }
-  }
-
-  &__prefix {
-    display: flex;
-    align-items: center;
-    height: 100%;
-    padding: 0 0.75rem 0 1rem;
-    font-size: 0.9rem;
-    color: $color-stone-500;
-    border-right: 1px solid $color-stone-200;
-    white-space: nowrap;
-  }
-
-  &__input {
-    flex: 1;
-    height: 100%;
-    min-width: 0;
-    padding: 0 1rem;
-    border: none;
-    background: transparent;
-    font-family: $font-family-body;
-    font-size: 0.9rem;
-    letter-spacing: -0.01em;
-    color: $color-stone-900;
-    outline: none;
-
-    &::placeholder {
-      color: $color-stone-300;
-    }
-  }
-}
-
 // ─── Indicateur de force du mot de passe ──────────────────────────────────────
 .auth-pw-strength {
   display: flex;

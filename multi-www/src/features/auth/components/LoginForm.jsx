@@ -3,12 +3,11 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { useLogin } from "../hooks/useLogin";
 import { ROUTES } from "../../../constants/routes";
-import { authErrorMessage } from "../../../utils/authErrors";
-import GoogleSignInButton from "./GoogleSignInButton";
+import { loginErrorMessage } from "../../../utils/authErrors";
 
 const loginSchema = z.object({
   username: z.string().email("Email invalide"),
@@ -29,6 +28,7 @@ function Field({ label, id, error, icon: Icon, children }) {
 }
 
 export default function LoginForm() {
+  const location = useLocation();
   const { mutate: login, isPending, error } = useLogin();
   const [showPassword, setShowPassword] = useState(false);
 
@@ -89,7 +89,7 @@ export default function LoginForm() {
 
       {error && (
         <p className="auth-error">
-          {authErrorMessage(error, "E-mail ou mot de passe incorrect.")}
+          {loginErrorMessage(error, "E-mail ou mot de passe incorrect.")}
         </p>
       )}
 
@@ -113,11 +113,9 @@ export default function LoginForm() {
         )}
       </motion.button>
 
-      <GoogleSignInButton text="signin_with" />
-
       <p className="auth-footer">
         Pas encore de compte ?{" "}
-        <Link to={ROUTES.REGISTER}>Créer un compte</Link>
+        <Link to={ROUTES.REGISTER} state={location.state}>Créer un compte</Link>
       </p>
     </motion.form>
   );

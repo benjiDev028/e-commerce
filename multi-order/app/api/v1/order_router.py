@@ -3,6 +3,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Header, Query, Response, status
+from app.core.rate_limit import RateLimit
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies.auth import get_current_user, get_order_create_actor, get_order_rollback_actor
@@ -70,6 +71,18 @@ async def get_tenant_order_stats(
     return await OrderService(db).get_tenant_order_stats(actor=current_user)
 
 
+@router.get("/tenant/attention")
+async def get_tenant_attention(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Compteurs « à traiter » de la boutique (pastilles du tableau de bord)."""
+    from app.services.attention_service import tenant_attention
+
+    tenant_id = await OrderService(db)._resolve_owner_tenant_id(current_user)
+    return await tenant_attention(db, tenant_id)
+
+
 @router.get("/tenant/analytics")
 async def tenant_sales_analytics(
     days: int = Query(default=30, ge=7, le=365),
@@ -106,6 +119,7 @@ async def list_tenant_orders(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
     sort: str = Query(default="newest", pattern="^(newest|oldest)$"),
+    unpaid_delivered: bool = Query(default=False),
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> TenantOrderListResponse:
@@ -115,10 +129,12 @@ async def list_tenant_orders(
         page=page,
         limit=limit,
         sort=sort,
+        unpaid_delivered=unpaid_delivered,
     )
 
 
-@router.get("/guest/track", response_model=OrderRead)
+# Anti-devinette du couple code commande + e-mail
+@router.get("/guest/track", response_model=OrderRead, dependencies=[Depends(RateLimit(20, 60))])
 async def track_guest_order(
     order_code: str = Query(min_length=8, max_length=8),
     email: str = Query(min_length=3),
@@ -140,7 +156,7 @@ def _pdf_response(number: str, pdf: bytes) -> Response:
     )
 
 
-@router.get("/guest/invoice")
+@router.get("/guest/invoice", dependencies=[Depends(RateLimit(20, 60))])
 async def guest_invoice(
     order_code: str = Query(..., min_length=8, max_length=8),
     email: str = Query(..., min_length=3),

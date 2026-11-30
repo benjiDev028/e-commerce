@@ -17,6 +17,8 @@ export const adminUserApi = {
       first_name:   data.first_name  ?? null,
       last_name:    data.last_name   ?? null,
       phone_number: data.phone_number ?? null,
+      // Création par un admin, pas une inscription self-service : CGU réputées acceptées.
+      terms_accepted: true,
     }).then((r) => r.data),
 
   // ✅ Réel — PATCH /v1/admin/users/{user_id} → promote to owner
@@ -60,6 +62,10 @@ export const adminTenantApi = {
     tenantClient
       .patch(`/v1/admin/tenants/${userId}/status`, { status })
       .then((r) => r.data),
+
+  // Raisons qui empêchent de fermer la boutique ({ can_close, blockers })
+  closureCheck: (userId) =>
+    tenantClient.get(`/v1/admin/tenants/${userId}/closure-check`).then((r) => r.data),
 };
 
 // ─── Categories ───────────────────────────────────────────────────────────────
@@ -149,6 +155,10 @@ export const adminOrderApi = {
 
   getStats: (params) =>
     orderClient.get("/admin/orders/stats", { params }).then((r) => r.data),
+
+  // Compteurs « à traiter » (pastilles et cloche)
+  getAttention: () =>
+    orderClient.get("/admin/orders/attention").then((r) => r.data),
 
   getById: (id) =>
     orderClient.get(`/orders/${id}`).then((r) => r.data),

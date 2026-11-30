@@ -60,6 +60,7 @@ services:
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
       REDIS_URL: "redis://multi_redis:6379/0"
+      ALLOWED_ORIGINS: '["https://zariha.com","https://www.zariha.com"]'
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9000:9000"
@@ -121,15 +122,17 @@ services:
     env_file:
       - .env.catalog
     environment:
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
       HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-      ALLOWED_ORIGINS: '["http://localhost:9005"]'
+      ALLOWED_ORIGINS: '["https://zariha.com","https://www.zariha.com"]'
       # SEO : adresse publique du site (à passer sur le domaine en https le moment venu)
-      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://217.77.6.90:9005}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://zariha.com}
       WWW_INDEX_URL: http://multi_www/index.html
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
@@ -180,13 +183,15 @@ services:
     env_file:
       - .env.tenant
     environment:
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
       HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-      ALLOWED_ORIGINS: '["http://localhost:9005"]'
+      ALLOWED_ORIGINS: '["https://zariha.com","https://www.zariha.com"]'
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9001:9001"
@@ -236,13 +241,15 @@ services:
     env_file:
       - .env.cart
     environment:
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
       HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-      ALLOWED_ORIGINS: '["http://localhost:9005"]'
+      ALLOWED_ORIGINS: '["https://zariha.com","https://www.zariha.com"]'
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9003:9003"
@@ -290,15 +297,20 @@ services:
     env_file:
       - .env.order
     environment:
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
       HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-      ALLOWED_ORIGINS: '["http://localhost:9005"]'
+      ALLOWED_ORIGINS: '["https://zariha.com","https://www.zariha.com"]'
       # Factures : lien et QR code de vérification (à passer en https://<domaine>)
-      SITE_URL: http://217.77.6.90:9005
+      SITE_URL: https://zariha.com
+    volumes:
+      # Photos des réclamations (privées, lues via l'API)
+      - order_private_uploads:/app/private_uploads
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9004:9004"
@@ -345,19 +357,21 @@ services:
     env_file:
       - .env.payment
     environment:
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
       # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
       HOME: /tmp
       UVICORN_RELOAD: "0"
       RUN_MIGRATIONS: "1"
       DB_WAIT_SECONDS: "60"
       RABBIT_WAIT_SECONDS: "60"
-      ALLOWED_ORIGINS: '["http://localhost:9005"]'
+      ALLOWED_ORIGINS: '["https://zariha.com","https://www.zariha.com"]'
       # Service boutique (nom du service compose + préfixe /v1) : sans lui, la
       # page Finances des boutiques et l'email « lien de paiement » échouent.
       TENANT_URL: http://tenant_api:9001/v1
       # Adresse publique du service : base des callbacks MaishaPay (sinon
-      # localhost, injoignable). À passer en https://<domaine> avec le HTTPS.
-      PAYMENT_LINK_BASE_URL: http://217.77.6.90:9006
+      # localhost, injoignable).
+      PAYMENT_LINK_BASE_URL: https://zariha.com/api/payment
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "9006:9006"
@@ -414,7 +428,7 @@ services:
       RABBIT_WAIT_SECONDS: "60"
       # Emails : nom d'expéditeur et liens des boutons (à passer en https://<domaine>)
       SMTP_FROM_NAME: Zariha
-      SITE_URL: http://217.77.6.90:9005
+      SITE_URL: https://zariha.com
     entrypoint: ["sh", "/app/entrypoint.sh"]
     ports:
       - "127.0.0.1:9007:9005"
@@ -442,6 +456,8 @@ services:
     volumes:
       # Photos produit servies directement par nginx (lecture seule)
       - catalog_uploads:/var/www/uploads:ro
+      # Vidéos tutoriel du dashboard vendeur (dossier tutorials/ à côté de ce fichier)
+      - ./tutorials:/var/www/tutorials:ro
     depends_on:
       - user_api
       - catalog_api
@@ -455,6 +471,8 @@ services:
 
 
 volumes:
+  order_private_uploads:
+    driver: local
   pg_user_data:
     driver: local
   pg_tenant_data:

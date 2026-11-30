@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, String, Text, Integer, Numeric, BigInteger, DateTime,
+    Column, String, Text, Integer, Numeric, BigInteger, DateTime, Boolean,
     ForeignKey, Enum, Index, CheckConstraint, text, func,
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB
@@ -16,6 +16,7 @@ class Product(Base):
     __table_args__ = (
         CheckConstraint("stock >= 0", name="ck_products_stock_positive"),
         Index("ix_products_category_status_tenant", "category_id", "status", "tenant_id"),
+        Index("ix_products_sold_count", "sold_count"),
     )
 
     id = Column(
@@ -57,6 +58,32 @@ class Product(Base):
     )
 
     stock = Column(
+        Integer,
+        nullable=False,
+        server_default=text("0"),
+    )
+
+    # Unités commandées (commandes non annulées) — tri « Populaires », badge « Top vente »
+    sold_count = Column(
+        Integer,
+        nullable=False,
+        server_default=text("0"),
+    )
+
+    # Alerte email au vendeur quand le stock devient bas (NULL = alerte désactivée)
+    low_stock_threshold = Column(Integer, nullable=True)
+    # Anti-spam : une seule alerte par passage sous le seuil / par rupture, remis à
+    # false dès que le stock remonte au-dessus du seuil / repasse à plus de 0.
+    low_stock_alert_sent = Column(Boolean, nullable=False, server_default=text("false"))
+    out_of_stock_alert_sent = Column(Boolean, nullable=False, server_default=text("false"))
+
+    # Avis visibles (mis à jour à chaque avis) — moyenne sur 5
+    rating_avg = Column(
+        Numeric(3, 2),
+        nullable=False,
+        server_default=text("0"),
+    )
+    review_count = Column(
         Integer,
         nullable=False,
         server_default=text("0"),

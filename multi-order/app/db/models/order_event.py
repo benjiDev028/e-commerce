@@ -16,7 +16,7 @@ class OrderEvent(Base):
     __tablename__ = "order_events"
     __table_args__ = (
         CheckConstraint(
-            "event_type IN ('CREATED', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
+            "event_type IN ('CREATED', 'PAID', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
             name="ck_order_events_type",
         ),
         Index("ix_order_events_order_created_at", "order_id", "created_at"),

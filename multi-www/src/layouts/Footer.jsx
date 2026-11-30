@@ -1,7 +1,11 @@
 import { Link } from "react-router-dom";
 import { ROUTES } from "../constants/routes";
-import { Instagram, Twitter, Facebook, Mail, MapPin, ShieldCheck, RefreshCw, Truck } from "lucide-react";
+import { Mail, MapPin, ShieldCheck, Truck } from "lucide-react";
 import { FooterBrand } from "../components/common/Brand";
+import SocialIcon from "../components/common/SocialIcon";
+import { CONTACT, SOCIAL } from "../constants/contact";
+
+const SOCIAL_LINKS = SOCIAL.filter((s) => s.url);
 
 const NAV = [
   {
@@ -27,24 +31,24 @@ const NAV = [
     links: [
       { label: "Ouvrir ma boutique", to: ROUTES.BECOME_SELLER },
       { label: "Espace vendeur",    to: ROUTES.DASHBOARD },
-      { label: "Conditions vendeur", to: "/" },
+      { label: "Conditions vendeur", to: "/conditions-vendeur" },
     ],
   },
   {
     title: "Légal",
     links: [
-      { label: "Conditions générales", to: "/" },
-      { label: "Confidentialité",   to: "/" },
-      { label: "Cookies",           to: "/" },
-      { label: "Nous contacter",    to: "/" },
+      { label: "Conditions générales", to: "/conditions-utilisation" },
+      { label: "Confidentialité",   to: "/politique-confidentialite" },
+      { label: "Cookies",           to: "/politique-confidentialite#cookies" },
+      { label: "Mentions légales",  to: "/mentions-legales" },
+      { label: "Nous contacter",    to: "/mentions-legales#contact" },
     ],
   },
 ];
 
 const GUARANTEES = [
-  { icon: Truck,        label: "Livraison rapide",     sub: "Partout a kinshasa" },
-  { icon: RefreshCw,    label: "Retours sous 30 jours", sub: "Sans frais cachés" },
-  { icon: ShieldCheck,  label: "Paiement sécurisé",    sub: "Chiffrement SSL" },
+  { icon: Truck,        label: "Livraison rapide",     sub: "Partout à Kinshasa" },
+  { icon: ShieldCheck,  label: "Paiement sécurisé",    sub: "Mobile Money ou à la livraison" },
   { icon: Mail,         label: "Support 7j/7",         sub: "Réponse en 24h" },
 ];
 
@@ -57,7 +61,7 @@ export default function Footer() {
 
       {/* ── Garanties ────────────────────────────────────────────────── */}
       <div className="border-b border-stone-800">
-        <div className="max-w-7xl mx-auto px-6 py-8 grid grid-cols-2 md:grid-cols-4 gap-6">
+        <div className="max-w-7xl mx-auto px-6 py-8 grid grid-cols-1 sm:grid-cols-3 gap-6">
           {GUARANTEES.map(({ icon: Icon, label, sub }) => (
             <div key={label} className="flex items-start gap-3">
               <Icon size={16} strokeWidth={1.5} className="text-accent-400 mt-0.5 shrink-0" />
@@ -82,33 +86,41 @@ export default function Footer() {
             <p className="text-[11px] text-stone-500 leading-relaxed mt-3 max-w-[160px]">
               La marketplace des boutiques indépendantes au Congo.
             </p>
-            <div className="flex items-center gap-2.5 mt-5">
-              <a
-                href="/"
-                aria-label="Instagram"
-                className="w-9 h-9 flex items-center justify-center bg-white/10 text-stone-300 hover:text-white hover:bg-white/20 rounded-full ring-1 ring-white/10 hover:ring-white/20 transition-all duration-300 hover:-translate-y-0.5"
-              >
-                <Instagram size={15} strokeWidth={1.5} />
-              </a>
-              <a
-                href="/"
-                aria-label="Twitter"
-                className="w-9 h-9 flex items-center justify-center bg-white/10 text-stone-300 hover:text-white hover:bg-white/20 rounded-full ring-1 ring-white/10 hover:ring-white/20 transition-all duration-300 hover:-translate-y-0.5"
-              >
-                <Twitter size={15} strokeWidth={1.5} />
-              </a>
-              <a
-                href="/"
-                aria-label="Facebook"
-                className="w-9 h-9 flex items-center justify-center bg-white/10 text-stone-300 hover:text-white hover:bg-white/20 rounded-full ring-1 ring-white/10 hover:ring-white/20 transition-all duration-300 hover:-translate-y-0.5"
-              >
-                <Facebook size={15} strokeWidth={1.5} />
-              </a>
-            </div>
-            <div className="flex items-center gap-1.5 mt-4">
+            <div className="flex items-center gap-1.5 mt-5">
               <MapPin size={11} strokeWidth={1.5} className="text-stone-600 shrink-0" />
               <p className="text-[11px] text-stone-600">Congo Kinshasa</p>
             </div>
+            <ul className="mt-5 space-y-1.5">
+              {[
+                { label: "Clients", email: CONTACT.support },
+                { label: "Remboursements", email: CONTACT.refunds },
+                { label: "Vendeurs", email: CONTACT.sellers },
+              ].map(({ label, email }) => (
+                <li key={email} className="text-[11px] text-stone-500">
+                  {label} :{" "}
+                  <a href={`mailto:${email}`} className="text-stone-400 hover:text-white transition-colors break-all">
+                    {email}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            {SOCIAL_LINKS.length > 0 && (
+              <div className="flex items-center gap-3 mt-5">
+                {SOCIAL_LINKS.map((s) => (
+                  <a
+                    key={s.key}
+                    href={s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={s.label}
+                    title={s.label}
+                    className="text-stone-500 hover:text-white transition-colors"
+                  >
+                    <SocialIcon name={s.key} />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Colonnes nav */}
@@ -139,9 +151,7 @@ export default function Footer() {
             © {new Date().getFullYear()} Core Technologies . Tous droits réservés.
           </p>
           <div className="flex items-center gap-4">
-            <p className="text-[11px] text-stone-700">Visa · Mastercard · PayPal · Mobile Money</p>
-            <span className="text-stone-800">·</span>
-            <p className="text-[11px] text-stone-700">SSL Sécurisé</p>
+            <p className="text-[11px] text-stone-700">Mobile Money · Visa · Mastercard · Paiement à la livraison</p>
           </div>
         </div>
       </div>

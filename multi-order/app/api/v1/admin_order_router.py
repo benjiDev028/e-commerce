@@ -27,7 +27,7 @@ async def admin_sales_analytics(
 ) -> dict:
     """Statistiques de vente de la plateforme (ou d'une boutique)."""
     if current_user.get("role") != "admin":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Vous n'avez pas l'autorisation d'effectuer cette action.")
     return await SalesAnalyticsService(db).summary(tenant_id, days)
 
 
@@ -44,7 +44,7 @@ async def export_admin_orders(
 ):
     """Commandes ou articles vendus, toutes boutiques, sur une période."""
     if current_user.get("role") != "admin":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Vous n'avez pas l'autorisation d'effectuer cette action.")
     service = OrderExportService(db)
     status_value = status_filter.value if status_filter else None
     if dataset == "orders":
@@ -52,6 +52,18 @@ async def export_admin_orders(
     else:
         rows, columns, title = await service.items(from_date, to_date, tenant_id, status_value), ITEM_COLUMNS, "Articles vendus"
     return export_response(format, export_filename(dataset, from_date, to_date), columns, rows, title)
+
+
+@router.get("/attention")
+async def get_admin_attention(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Compteurs « à traiter » de l'admin (pastilles et cloche)."""
+    from app.services.attention_service import admin_attention
+
+    OrderService(db)._require_roles(current_user.get("role"), {"admin"})
+    return await admin_attention(db)
 
 
 @router.get("/stats", response_model=AdminOrderStatsResponse)
@@ -77,6 +89,8 @@ async def list_admin_orders(
     to_date: date | None = Query(default=None, alias="to"),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
+    refund_required: bool = Query(default=False),
+    unpaid_delivered: bool = Query(default=False),
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> AdminOrderListResponse:
@@ -89,4 +103,6 @@ async def list_admin_orders(
         to_date=to_date,
         page=page,
         limit=limit,
+        refund_required=refund_required,
+        unpaid_delivered=unpaid_delivered,
     )

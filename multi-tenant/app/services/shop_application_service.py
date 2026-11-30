@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, UploadFile, status
@@ -52,6 +53,12 @@ class ShopApplicationService:
                 detail="Vérifiez votre adresse email avant de déposer une candidature",
             )
 
+        if await self.tenant_repo.name_taken(data.shop_name, exclude_user_id=user_id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ce nom de boutique est déjà utilisé, choisissez-en un autre.",
+            )
+
         # Vérifier qu'il n'a pas déjà une application pending
         existing_pending = await self.repo.get_pending_by_user_id(user_id)
         if existing_pending:
@@ -93,6 +100,7 @@ class ShopApplicationService:
                 id_document_front=front_key,
                 id_document_back=back_key,
                 rccm_number=data.rccm_number,
+                seller_terms_accepted_at=datetime.now(timezone.utc),
                 status=ApplicationStatus.pending,
             )
             created = await self.repo.create(application)
@@ -103,6 +111,10 @@ class ShopApplicationService:
             raise
 
         await self.notifications.send_application_received(
+            application=created,
+            owner_email=current_user.get("email"),
+        )
+        await self.notifications.send_admin_new_application(
             application=created,
             owner_email=current_user.get("email"),
         )

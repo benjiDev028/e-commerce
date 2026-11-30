@@ -62,7 +62,7 @@ export function useUpdateCartItemQty() {
 }
 
 export function useCartCount() {
-  const { data } = useCartQuery();
-  if (!data?.tenants) return 0;
+  const { data, isError } = useCartQuery();
+  if (isError || !data?.tenants) return 0;
   return data.tenants.flatMap((t) => t.items).reduce((acc, i) => acc + i.qty, 0);
 }

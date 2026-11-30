@@ -50,13 +50,13 @@ class CatalogClient:
             logger.error(f"Catalog request failed product_id={product_id}: {exc}")
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Catalog service unavailable",
+                detail="Le catalogue est momentanément indisponible. Réessayez dans un instant.",
             ) from exc
 
         if response.status_code == status.HTTP_404_NOT_FOUND:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Product not found",
+                detail="Produit introuvable : il a peut-être été retiré de la vente.",
             )
 
         if response.status_code >= 400:
@@ -65,7 +65,7 @@ class CatalogClient:
             )
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Catalog service error",
+                detail="Le catalogue ne répond pas correctement. Réessayez dans un instant.",
             )
 
         product = CatalogProductSnapshot.model_validate(response.json())
@@ -73,7 +73,7 @@ class CatalogClient:
         if product.status != "ACTIVE":
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Product not found",
+                detail="Produit introuvable : il a peut-être été retiré de la vente.",
             )
 
         return product
@@ -97,7 +97,7 @@ class CatalogClient:
             logger.error(f"Stock decrement request failed: {exc}")
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Catalog service unavailable — stock not decremented",
+                detail="Le catalogue est momentanément indisponible : votre commande n'a pas été passée. Réessayez dans un instant.",
             ) from exc
 
         if response.status_code == status.HTTP_409_CONFLICT:
@@ -109,7 +109,7 @@ class CatalogClient:
             logger.error(f"Stock decrement failed status={response.status_code}: {response.text}")
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Stock update failed",
+                detail="Le stock n'a pas pu être mis à jour. Réessayez dans un instant.",
             )
 
     async def restore_stock_batch(self, items: list[dict]) -> None:

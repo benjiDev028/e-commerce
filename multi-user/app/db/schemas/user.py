@@ -6,11 +6,15 @@ from datetime import datetime
 from enum import Enum
 import uuid
 
-from app.core.identity import normalize_drc_mobile, title_name
+from app.core.identity import normalize_phone, title_name
 
 
 # Longueur libre pour l'utilisateur ; plafond large contre les requêtes abusives
 PASSWORD_MAX_LENGTH = 1024
+
+# Version courante des CGU/CGV : à incrémenter si le texte légal change
+# (les acceptations déjà enregistrées gardent la version acceptée à l'époque).
+CURRENT_TERMS_VERSION = "2026-11"
 
 
 # -------------------------
@@ -35,6 +39,8 @@ class UserRead(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
     phone_number: Optional[str] = None
+    marketing_emails: bool = True
+    deleted_at: Optional[datetime] = None
 
     created_at: datetime
     updated_at: datetime
@@ -71,6 +77,15 @@ class UserCreate(BaseModel):
 
     phone_number: Optional[str] = Field(default=None, max_length=20)
 
+    terms_accepted: bool = Field(...)
+
+    @field_validator("terms_accepted")
+    @classmethod
+    def validate_terms_accepted(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("Vous devez accepter les conditions d'utilisation pour créer un compte.")
+        return v
+
     @field_validator("first_name", "last_name", mode="before")
     @classmethod
     def validate_names(cls, v):
@@ -79,7 +94,7 @@ class UserCreate(BaseModel):
     @field_validator("phone_number", mode="before")
     @classmethod
     def validate_phone(cls, v):
-        return normalize_drc_mobile(v)
+        return normalize_phone(v)
 
 
 # -------------------------
@@ -89,6 +104,7 @@ class UserSelfUpdate(BaseModel):
     first_name: Optional[str] = Field(default=None, max_length=50)
     last_name: Optional[str] = Field(default=None, max_length=50)
     phone_number: Optional[str] = Field(default=None, max_length=20)
+    marketing_emails: Optional[bool] = None
 
     @field_validator("first_name", "last_name", mode="before")
     @classmethod
@@ -98,7 +114,28 @@ class UserSelfUpdate(BaseModel):
     @field_validator("phone_number", mode="before")
     @classmethod
     def validate_phone(cls, v):
-        return normalize_drc_mobile(v)
+        return normalize_phone(v)
+
+
+# -------------------------
+# EMAIL CHANGE (self)
+# -------------------------
+class EmailChangeRequest(BaseModel):
+    new_email: EmailStr
+
+    @field_validator("new_email", mode="before")
+    @classmethod
+    def normalize_new_email(cls, v: str) -> str:
+        return v.strip().lower()
+
+
+class EmailChangeConfirm(BaseModel):
+    code: str = Field(..., min_length=8, max_length=8)
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def normalize_code(cls, v):
+        return "".join(str(v).split()).upper() if v is not None else v
 
 
 # -------------------------
@@ -119,7 +156,7 @@ class UserAdminUpdate(BaseModel):
     @field_validator("phone_number", mode="before")
     @classmethod
     def validate_phone(cls, v):
-        return normalize_drc_mobile(v)
+        return normalize_phone(v)
 
 
 # -------------------------

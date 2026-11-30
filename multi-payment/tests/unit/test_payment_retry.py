@@ -30,7 +30,7 @@ def _service(monkeypatch, payment, order_status="PENDING"):
     svc = PaymentService.__new__(PaymentService)
     svc.db = MagicMock(commit=AsyncMock())
     svc.repository = MagicMock(
-        get_by_id=AsyncMock(return_value=payment), save=AsyncMock(), add_event=AsyncMock(),
+        get_by_id=AsyncMock(return_value=payment), lock=AsyncMock(side_effect=lambda p: p), save=AsyncMock(), add_event=AsyncMock(),
     )
     svc.card = MagicMock(initiate=AsyncMock(return_value=ProviderResult(
         status=PENDING, provider_reference="mp-2", payment_page_url="https://pay/2",
@@ -52,7 +52,7 @@ async def test_failed_card_payment_gets_new_reference_and_page(monkeypatch):
     kwargs = svc.card.initiate.await_args.kwargs
     assert kwargs["transaction_reference"] == "pay-p1-2"   # nouvelle référence MaishaPay
     assert kwargs["card_type"] == "mastercard"
-    assert kwargs["return_url"].endswith("/paiement/retour/p1")
+    assert "return_url" not in kwargs                    # MaishaPay ne le prévoit pas
     assert payment.metadata_["txn_attempt"] == 3
     svc.db.commit.assert_awaited()
 
@@ -70,15 +70,19 @@ async def test_mobile_money_retry_can_change_number(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_recent_pending_attempt_is_not_relaunched(monkeypatch):
-    payment = _payment(status=PENDING, metadata_={"last_attempt_at": datetime.now(timezone.utc).isoformat()})
+    payment = _payment(status=PENDING, payment_method="MOBILE_MONEY", phone_number="+243810000111",
+                       operator="mpesa",
+                       metadata_={"last_attempt_at": datetime.now(timezone.utc).isoformat()})
     svc = _service(monkeypatch, payment)
+    svc.mobile_money.verify = AsyncMock(return_value=ProviderResult(status=PENDING))
 
     with pytest.raises(HTTPException) as exc:
         await svc.retry_payment("p1", PaymentRetryRequest(), None)
 
     assert exc.value.status_code == 409
-    svc._maybe_reconcile.assert_awaited_once_with(payment, force=True)  # statut réel vérifié d'abord
-    svc.card.initiate.assert_not_awaited()
+    assert "111" in exc.value.detail                         # numéro de la demande active
+    svc.mobile_money.verify.assert_awaited_once_with("pay-p1")  # statut réel vérifié d'abord
+    svc.mobile_money.initiate.assert_not_awaited()
 
 
 @pytest.mark.asyncio

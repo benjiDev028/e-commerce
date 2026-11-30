@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useNavigate, useLocation, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Toaster } from "sonner";
-import { useNotificationStore } from "../../../store/notificationStore";
 import {
   LayoutDashboard,
   Package,
@@ -18,9 +16,12 @@ import {
   User,
   Menu,
   ArrowLeft,
+  PlayCircle,
 } from "lucide-react";
 import { SidebarBrand } from "../../../components/common/Brand";
-import NotificationDropdown from "../../../components/common/NotificationDropdown";
+import TodoDropdown from "../../../components/common/TodoDropdown";
+import NavBadge from "../../../components/common/NavBadge";
+import { useOwnerAttention } from "../../../hooks/useAttention";
 import { ROUTES } from "../../../constants/routes";
 import { tenantApi } from "../../../lib/api/tenant.api";
 import { authApi } from "../../../lib/api/auth.api";
@@ -38,6 +39,7 @@ const NAV_ITEMS = [
   { label: "Statistiques",    to: ROUTES.DASHBOARD_STATS, icon: BarChart3 },
   { label: "Finances",        to: ROUTES.DASHBOARD_FINANCES, icon: Wallet },
   { label: "Notifications",   to: ROUTES.DASHBOARD_NOTIFICATIONS, icon: Bell },
+  { label: "Tutoriels",       to: ROUTES.DASHBOARD_HELP, icon: PlayCircle },
   { label: "Paramètres",      to: ROUTES.DASHBOARD_SETTINGS, icon: Settings },
   { label: "Profil",          to: ROUTES.DASHBOARD_PROFILE, icon: User },
 ];
@@ -57,6 +59,7 @@ const CRUMB_MAP = {
   notifications: "Notifications",
   settings:      "Paramètres",
   profile:       "Profil",
+  help:          "Tutoriels",
 };
 
 // ─── Tenant status pill ──────────────────────────────────────────────────────
@@ -141,11 +144,18 @@ export default function DashboardLayout() {
     retry: false,
   });
 
+  const attention = useOwnerAttention(tenant?.status === "active" ? tenant.id : null);
+
   // Owner sans boutique (ancien parcours, candidature non approuvée) →
   // la candidature, plutôt qu'un dashboard vide.
   useEffect(() => {
     if (tenantError?.response?.status === 404) navigate(ROUTES.ONBOARDING, { replace: true });
   }, [tenantError, navigate]);
+
+  // Boutique fermée : le vendeur peut refaire une demande (elle sera rouverte)
+  useEffect(() => {
+    if (tenant?.status === "deleted") navigate(ROUTES.ONBOARDING, { replace: true });
+  }, [tenant?.status, navigate]);
 
   // Persiste tenantId en mémoire/localStorage dès qu'on le reçoit
   useEffect(() => {
@@ -183,9 +193,8 @@ export default function DashboardLayout() {
     .toUpperCase() || "?";
 
   return (
-    <div className="flex h-screen overflow-hidden bg-stone-50">
+    <div className="flex h-[calc(100vh_-_var(--qa-h))] overflow-hidden bg-stone-50">
       <SessionExpiredModal />
-      <Toaster position="top-right" richColors closeButton />
 
       {/* ── Overlay mobile ──────────────────────────────────────────────── */}
       {sidebarOpen && (
@@ -197,7 +206,7 @@ export default function DashboardLayout() {
 
       {/* ── Sidebar ─────────────────────────────────────────────────────── */}
       <aside className={cn(
-        "fixed lg:static inset-y-0 left-0 z-50 w-60 bg-white border-r border-stone-100 flex flex-col h-full shrink-0 transition-transform duration-200",
+        "fixed lg:static top-[var(--qa-h)] bottom-0 left-0 z-50 w-60 bg-white border-r border-stone-100 flex flex-col h-full shrink-0 transition-transform duration-200",
         sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
       )}>
 
@@ -237,6 +246,7 @@ export default function DashboardLayout() {
             >
               <Icon size={15} strokeWidth={1.5} />
               {label}
+              <NavBadge count={attention.badges[to]} />
             </NavLink>
           ))}
         </nav>
@@ -309,12 +319,7 @@ export default function DashboardLayout() {
           </div>
 
           {/* Bell */}
-          <NotificationDropdown
-            useStore={useNotificationStore}
-            allNotificationsRoute={ROUTES.DASHBOARD_NOTIFICATIONS}
-            title="Notifications boutique"
-            emptyMessage="Aucune notification pour votre boutique"
-          />
+          <TodoDropdown attention={attention} />
         </header>
 
         {/* Status banner */}

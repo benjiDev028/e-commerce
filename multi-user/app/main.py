@@ -10,6 +10,8 @@ from contextlib import asynccontextmanager
 from app.core.config import settings
 from app.core.logging import setup_logging, get_logger
 from app.api.endpoints.admin_router import router as admin_router
+from app.core.engagement_worker import start_engagement_worker, stop_engagement_worker
+from app.api.endpoints.wishlist_router import router as wishlist_router
 from app.core.auth_middleware import AuthLoggingMiddleware
 from app.core.rate_limit import limiter
 from app.core.redis_client import close_redis
@@ -33,7 +35,9 @@ logger = get_logger("main")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("🚀 Identity Service starting...")
+    start_engagement_worker()
     yield
+    await stop_engagement_worker()
     await close_redis()
     logger.info("🛑 Identity Service stopping...")
 
@@ -70,8 +74,9 @@ app.add_middleware(AuthLoggingMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=settings.ALLOWED_ORIGINS,
+    # Jeton en en-tête Authorization, pas de cookie : pas d'identifiants CORS
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -84,6 +89,7 @@ app.include_router(auth_router, prefix="/v1")
 app.include_router(user_router, prefix="/v1")
 app.include_router(address_router, prefix="/v1/addresses", tags=["addresses"])
 app.include_router(admin_router, prefix="/v1")
+app.include_router(wishlist_router, prefix="/v1")
 # -------------------------
 # Root endpoint
 # -------------------------

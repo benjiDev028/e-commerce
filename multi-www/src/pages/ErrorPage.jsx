@@ -44,7 +44,7 @@ export default function ErrorPage() {
         </Link>
       </div>
 
-      {import.meta.env.DEV && error?.message && (
+      {process.env.NODE_ENV === "development" && error?.message && (
         <pre className="mt-8 text-left text-[11px] text-stone-400 bg-stone-100 border border-stone-200 px-4 py-3 rounded max-w-lg overflow-x-auto">
           {error.message}
           {error.stack && `\n\n${error.stack}`}

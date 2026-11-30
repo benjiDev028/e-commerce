@@ -1,0 +1,23 @@
+{{> layout_start}}
+                  <tr>
+                    <td class="z-pad" style="padding:36px 40px 18px;">
+<div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#B45309;font-weight:600;margin:0 0 10px;">À traiter</div>
+<h1 class="z-h1" style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:500;color:#1C1917;">{{title}}</h1>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;">{{intro}}</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:4px 40px 22px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #EAE4DC;">{{#rows}}<tr><td style="padding:10px 18px;font-size:14px;color:#78716C;border-bottom:1px solid #F3EFE9;">{{label}}</td><td align="right" style="padding:10px 18px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;">{{value}}</td></tr>{{/rows}}</table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:6px 40px 22px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#1C1917" style="background:#1C1917;"><a href="{{site_url}}{{admin_path}}" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">{{action_label}}</a></td></tr></table>
+                    </td>
+                  </tr>
+{{> layout_end}}

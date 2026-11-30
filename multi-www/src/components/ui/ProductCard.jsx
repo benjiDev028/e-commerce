@@ -5,12 +5,16 @@ import { toast } from "sonner";
 import { cn } from "../../utils/cn";
 import { ROUTES } from "../../constants/routes";
 import { formatPrice } from "../../utils/formatPrice";
+import { clientPrice } from "../../utils/clientPrice";
 import { thumbnailProps } from "../../utils/resolveImageUrl";
 import { useInView } from "../../hooks/useInView";
 import { useAddToCart } from "../../hooks/useCart";
 import { useQuickViewStore } from "../../store/quickViewStore";
 import WishlistButton from "./WishlistButton";
 import RatingStars from "./RatingStars";
+
+// Badge « Top vente » : à partir de 10 unités commandées (commandes non annulées)
+const TOP_SELLER_MIN_SALES = 10;
 
 export default function ProductCard({ product, isNew = false, index = 0, animate = true }) {
   const [ref, inView] = useInView();
@@ -23,7 +27,7 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
   const isLowStock  = product.stock > 0 && product.stock <= 5;
   const isOutOfStock = product.stock === 0;
   const hasVariants = product.attributes?.length > 0;
-  const isTopSeller = !isOutOfStock && (product.review_count ?? 0) >= 3;
+  const isTopSeller = !isOutOfStock && (product.sold_count ?? 0) >= TOP_SELLER_MIN_SALES;
 
   // Second image for hover cross-fade
   const images = product.images ?? [];
@@ -174,10 +178,10 @@ export default function ProductCard({ product, isNew = false, index = 0, animate
           </p>
         )}
         {product.review_count > 0 && (
-          <RatingStars rating={product.rating ?? 0} count={product.review_count} className="pt-0.5" />
+          <RatingStars rating={Number(product.rating ?? 0)} count={product.review_count} className="pt-0.5" />
         )}
         <p className="text-sm font-semibold text-stone-900 pt-1.5 tracking-wide">
-          {formatPrice(product.price, product.currency)}
+          {formatPrice(clientPrice(product), product.currency)}
         </p>
       </div>
     </div>

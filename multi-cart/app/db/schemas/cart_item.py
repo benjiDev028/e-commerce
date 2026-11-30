@@ -45,3 +45,6 @@ class CartItemAddResponse(BaseModel):
     currency: str
     qty: int
     subtotal: float
+    # Prix affichés au client (frais de service inclus)
+    client_unit_price: float = 0
+    client_subtotal: float = 0

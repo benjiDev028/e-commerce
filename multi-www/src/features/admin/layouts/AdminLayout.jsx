@@ -1,21 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useNavigate, useLocation, Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { Toaster } from "sonner";
 import {
   LayoutDashboard, Users, Store, Package, ShoppingBag,
   Wallet, Bell, User, LogOut, ChevronRight, ChevronDown, Search, X, Menu, ArrowLeft, FileText,
 } from "lucide-react";
-import { adminApplicationApi } from "../../../lib/api/admin.api";
 import { SidebarBrand } from "../../../components/common/Brand";
 import { authApi } from "../../../lib/api/auth.api";
 import { useAuthStore } from "../../../store/authStore";
-import { useAdminNotificationStore } from "../../../store/adminNotificationStore";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import SessionExpiredModal from "../../../components/ui/SessionExpiredModal";
 import { useInactivityTimer } from "../../../hooks/useInactivityTimer";
-import NotificationDropdown from "../../../components/common/NotificationDropdown";
+import TodoDropdown from "../../../components/common/TodoDropdown";
+import NavBadge from "../../../components/common/NavBadge";
+import { useAdminAttention } from "../../../hooks/useAttention";
 
 // ─── Breadcrumb map ───────────────────────────────────────────────────────────
 
@@ -39,14 +37,6 @@ const CRUMB_MAP = {
 
 // ─── Sidebar badge ────────────────────────────────────────────────────────────
 
-function NavBadge({ count }) {
-  if (!count) return null;
-  return (
-    <span className="ml-auto min-w-[18px] h-[18px] bg-red-500 text-white text-[9px] font-bold flex items-center justify-center rounded-full px-1">
-      {count > 99 ? "99+" : count}
-    </span>
-  );
-}
 
 // ─── Layout ───────────────────────────────────────────────────────────────────
 
@@ -94,20 +84,15 @@ export default function AdminLayout() {
   // Déconnexion après 20 min d'inactivité
   useInactivityTimer(20);
 
-  // Application stats pour badge "Demandes"
-  const { data: applicationStats } = useQuery({
-    queryKey: ["admin-application-stats"],
-    queryFn: adminApplicationApi.getStats,
-    staleTime: 2 * 60 * 1000,
-  });
-
-  const pendingApplications = applicationStats?.pending ?? 0;
+  // Compteurs « à traiter » (pastilles du menu + cloche)
+  const attention = useAdminAttention();
+  const badges = attention.badges;
 
   const NAV_ITEMS = [
     { label: "Vue d'ensemble", to: ROUTES.ADMIN,               icon: LayoutDashboard, end: true },
     { label: "Utilisateurs",   to: ROUTES.ADMIN_USERS,         icon: Users },
     { label: "Boutiques",      to: ROUTES.ADMIN_TENANTS,       icon: Store },
-    { label: "Demandes",       to: ROUTES.ADMIN_APPLICATIONS,  icon: FileText, badge: pendingApplications },
+    { label: "Demandes",       to: ROUTES.ADMIN_APPLICATIONS,  icon: FileText, badge: badges[ROUTES.ADMIN_APPLICATIONS] },
     {
       label: "Catalogue",
       icon: Package,
@@ -117,14 +102,14 @@ export default function AdminLayout() {
         { label: "Produits",   to: ROUTES.ADMIN_PRODUCTS },
       ],
     },
-    { label: "Commandes",      to: ROUTES.ADMIN_ORDERS,        icon: ShoppingBag },
+    { label: "Commandes",      to: ROUTES.ADMIN_ORDERS,        icon: ShoppingBag, badge: badges[ROUTES.ADMIN_ORDERS] },
     {
       label: "Finances",
       icon: Wallet,
       sectionKey: "finances",
       children: [
-        { label: "Tableau de bord",  to: ROUTES.ADMIN_FINANCES },
-        { label: "Remboursements",   to: ROUTES.ADMIN_REFUNDS },
+        { label: "Tableau de bord",  to: ROUTES.ADMIN_FINANCES, badge: badges[ROUTES.ADMIN_FINANCES] },
+        { label: "Remboursements",   to: ROUTES.ADMIN_REFUNDS,  badge: badges[ROUTES.ADMIN_REFUNDS] },
       ],
     },
     { label: "Notifications",  to: ROUTES.ADMIN_NOTIFICATIONS, icon: Bell },
@@ -166,9 +151,8 @@ export default function AdminLayout() {
   useEffect(() => { mainRef.current?.scrollTo(0, 0); }, [location.pathname]);
 
   return (
-    <div className="flex h-screen overflow-hidden" style={{ background: "#F4F4F5" }}>
+    <div className="flex h-[calc(100vh_-_var(--qa-h))] overflow-hidden" style={{ background: "#F4F4F5" }}>
       <SessionExpiredModal />
-      <Toaster position="top-right" richColors closeButton />
 
       {/* ── Overlay mobile ───────────────────────────────────────────── */}
       {sidebarOpen && (
@@ -180,7 +164,7 @@ export default function AdminLayout() {
 
       {/* ── Sidebar claire ───────────────────────────────────────────── */}
       <aside className={cn(
-        "fixed lg:static inset-y-0 left-0 z-50 w-60 flex flex-col h-full shrink-0 bg-white border-r border-stone-100 transition-transform duration-200",
+        "fixed lg:static top-[var(--qa-h)] bottom-0 left-0 z-50 w-60 flex flex-col h-full shrink-0 bg-white border-r border-stone-100 transition-transform duration-200",
         sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
       )}>
         {/* Logo + badge admin + retour site */}
@@ -226,11 +210,13 @@ export default function AdminLayout() {
                   >
                     <Icon size={15} strokeWidth={1.5} />
                     {label}
+                    {!isOpen && <NavBadge count={children.reduce((s, c) => s + (c.badge ?? 0), 0)} />}
                     <ChevronDown
                       size={12}
                       strokeWidth={1.5}
                       className={cn(
-                        "ml-auto transition-transform duration-200",
+                        "transition-transform duration-200",
+                        isOpen && "ml-auto",
                         isOpen && "rotate-180"
                       )}
                     />
@@ -257,6 +243,7 @@ export default function AdminLayout() {
                       >
                         <span className="w-1 h-1 rounded-full bg-current opacity-60 shrink-0" />
                         {child.label}
+                        <NavBadge count={child.badge} />
                       </NavLink>
                     ))}
                   </div>
@@ -374,12 +361,7 @@ export default function AdminLayout() {
           </div>
 
           {/* Bell */}
-          <NotificationDropdown
-            useStore={useAdminNotificationStore}
-            allNotificationsRoute={ROUTES.ADMIN_NOTIFICATIONS}
-            title="Notifications admin"
-            emptyMessage="Aucune notification admin"
-          />
+          <TodoDropdown attention={attention} />
         </header>
 
         {/* Page content */}

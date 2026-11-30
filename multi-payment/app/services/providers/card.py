@@ -30,15 +30,17 @@ from decimal import Decimal
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.services.maishapay_client import MaishaPayClient, MaishaPayHTTPError
-from app.services.providers.base import FAILED, PAID, PENDING, PaymentProvider, ProviderResult
+from app.services.providers.base import FAILED, PAID, PENDING, PaymentProvider, ProviderResult, format_amount, lookup_amount
 
 logger = get_logger("card_collector")
 
 # type de carte saisi au checkout (ou défaut) → provider MaishaPay v3
 _CARD_TYPE_MAP = {
-    "visa":       "VISA",
-    "mastercard": "MASTERCARD",
-    "maestro":    "MASTERCARD",
+    "visa":             "VISA",
+    "mastercard":       "MASTERCARD",
+    "maestro":          "MASTERCARD",
+    "amex":             "AMERICAN EXPRESS",   # doc : [VISA|MASTERCARD|AMERICAN EXPRESS]
+    "american express": "AMERICAN EXPRESS",
 }
 
 
@@ -62,14 +64,13 @@ class CardCollector(PaymentProvider):
         customer_city: str = "",
         customer_phone_number: str = "",
         customer_email: str = "",
-        return_url: str | None = None,
     ) -> ProviderResult:
         provider = _CARD_TYPE_MAP.get((card_type or "visa").lower(), "VISA")
 
         payload = {
             "transactionReference": transaction_reference,
             "order": {
-                "amount":               str(float(amount)),
+                "amount":               format_amount(amount, currency),
                 "currency":             currency.upper(),
                 "customerFirstname":    customer_firstname or "Client",
                 "customerLastname":     customer_lastname or "",
@@ -84,13 +85,11 @@ class CardCollector(PaymentProvider):
                 "callbackUrl": settings.PAYMENT_LINK_BASE_URL + "/v1/payments/callback/card",
             },
         }
-        if return_url:
-            payload["returnUrl"] = return_url
 
         resp = await self.client.post("/collect/v3/store/card", payload)
         data = self.client.unwrap(resp)
 
-        status          = (data.get("transactionStatus") or data.get("statusDescription") or "").upper()
+        status          = str(data.get("transactionStatus") or data.get("statusDescription") or "").strip().upper()
         tx_id           = data.get("transactionId") or data.get("transactionRefId")
         payment_page    = data.get("paymentPage") or data.get("redirectUrl")
         description_msg = data.get("message") or data.get("transactionDescription") or ""
@@ -123,7 +122,7 @@ class CardCollector(PaymentProvider):
         """Transaction Lookup — pour décider PAID depuis un callback GET non fiable."""
         payload = await self.client.lookup(transaction_reference)
         data = self.client.unwrap(payload)
-        status = (data.get("transactionStatus") or data.get("status") or "").upper()
+        status = str(data.get("transactionStatus") or data.get("status") or "").strip().upper()
 
         if status == "ERROR":
             # Sentinel du client : le lookup lui-même a échoué (réseau, chemin 404…).
@@ -142,8 +141,11 @@ class CardCollector(PaymentProvider):
             result_status = FAILED
         else:
             result_status = PENDING
+        amount, currency = lookup_amount(data)
         return ProviderResult(
             status=result_status,
             provider_reference=str(data.get("transactionId") or data.get("transactionRefId") or ""),
             description=str(data.get("message") or ""),
+            amount=amount,
+            currency=currency,
         )

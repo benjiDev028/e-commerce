@@ -78,14 +78,23 @@ def test_resolve_refuses_path_traversal(private_dir):
 
 # ─── Schémas ─────────────────────────────────────────────────────────────────
 
-def test_company_requires_rccm(monkeypatch):
+def test_rccm_optional_even_for_company(monkeypatch):
     monkeypatch.setattr("app.db.schemas.shop_application.SHOP_CATEGORIES", ["mode"])
-    with pytest.raises(ValidationError):
-        ShopApplicationCreate.model_validate(_payload(categories=["mode"], business_type="company"))
+    no_rccm = ShopApplicationCreate.model_validate(
+        _payload(categories=["mode"], business_type="company", rccm_number="  ")
+    )
+    assert no_rccm.rccm_number is None
     ok = ShopApplicationCreate.model_validate(
         _payload(categories=["mode"], business_type="company", rccm_number=" CD/KIN/RCCM/24-B-1 ")
     )
     assert ok.rccm_number == "CD/KIN/RCCM/24-B-1"
+
+
+def test_motivation_no_longer_required(monkeypatch):
+    monkeypatch.setattr("app.db.schemas.shop_application.SHOP_CATEGORIES", ["mode"])
+    payload = _payload(categories=["mode"])
+    payload.pop("motivation", None)
+    assert ShopApplicationCreate.model_validate(payload).motivation == ""
 
 
 def test_read_never_exposes_storage_keys():
@@ -123,7 +132,8 @@ def _submit_service(email_verified=True, contact=True, pending=None):
     svc.repo.create = AsyncMock(side_effect=_persist)
     svc.tenant_repo = MagicMock()
     svc.tenant_repo.get_active_by_user_id = AsyncMock(return_value=None)
-    svc.notifications = MagicMock(send_application_received=AsyncMock())
+    svc.tenant_repo.name_taken = AsyncMock(return_value=False)
+    svc.notifications = MagicMock(send_application_received=AsyncMock(), send_admin_new_application=AsyncMock())
     return svc
 
 
@@ -191,7 +201,7 @@ def _admin_service(application, existing_tenant=None):
     svc.app_repo.get_by_id = AsyncMock(return_value=application)
     svc.app_repo.update = AsyncMock(side_effect=lambda a: a)
     svc.app_repo.db = MagicMock(add=MagicMock(), flush=AsyncMock())
-    svc.repo = MagicMock(get_active_by_user_id=AsyncMock(return_value=existing_tenant))
+    svc.repo = MagicMock(get_active_by_user_id=AsyncMock(return_value=existing_tenant), name_taken=AsyncMock(return_value=False), get_closed_by_user_id=AsyncMock(return_value=None))
     svc.users = MagicMock(get_user_contact=AsyncMock(return_value=None), promote_to_owner=AsyncMock())
     svc.notifications = MagicMock(send_application_approved=AsyncMock(), send_application_rejected=AsyncMock())
     return svc
@@ -260,9 +270,9 @@ async def test_reject_purges_documents(private_dir):
     svc.users.promote_to_owner.assert_not_awaited()
 
 
-# ─── Téléphone de contact : mobile RDC ───────────────────────────────────────
+# ─── Téléphone de contact : mobile RDC ou international ───────────────────────
 
-def test_application_phone_normalized_to_drc_mobile():
+def test_application_phone_normalized():
     import pytest
     from pydantic import ValidationError
     from app.db.schemas.shop_application import ShopApplicationCreate
@@ -271,5 +281,36 @@ def test_application_phone_normalized_to_drc_mobile():
             "motivation": "x" * 40, "id_document_type": "national_id"}
     assert ShopApplicationCreate(**base, phone="0991234567").phone == "+243991234567"
     assert ShopApplicationCreate(**base).phone is None
+    assert ShopApplicationCreate(**base, phone="+33 6 12 34 56 78").phone == "+33612345678"
     with pytest.raises(ValidationError):
-        ShopApplicationCreate(**base, phone="+33612345678")
+        ShopApplicationCreate(**base, phone="0612345678")   # national non RDC, sans indicatif
+
+
+@pytest.mark.asyncio
+async def test_approve_with_taken_name_gives_clear_409():
+    """Bug QA 2026-11-16 : nom déjà pris → erreur 500 « service indisponible »."""
+    app = _application()
+    svc = _admin_service(app)
+    svc.repo.name_taken = AsyncMock(return_value=True)
+    with pytest.raises(HTTPException) as exc:
+        await svc.review_shop_application(
+            7, ShopApplicationReview(status="approved", identity_verified=True), ADMIN
+        )
+    assert exc.value.status_code == 409 and "déjà pris" in exc.value.detail
+
+
+@pytest.mark.asyncio
+async def test_approve_reopens_closed_shop(monkeypatch):
+    """Ancienne boutique fermée : rouverte (même id), articles masqués, pas de nouvelle boutique."""
+    from app.core import catalog_client
+
+    deactivate = AsyncMock(return_value=3)
+    monkeypatch.setattr(catalog_client, "deactivate_products", deactivate)
+    closed = SimpleNamespace(id=42, name="Ancien nom", description=None, categories=[], status="deleted")
+    app = _application()
+    svc = _admin_service(app)
+    svc.repo.get_closed_by_user_id = AsyncMock(return_value=closed)
+    await svc.review_shop_application(7, ShopApplicationReview(status="approved", identity_verified=True), ADMIN)
+    deactivate.assert_awaited_once_with(42)
+    assert closed.status == "active" and closed.name == app.shop_name and app.tenant_id == 42
+    svc.app_repo.db.add.assert_not_called()

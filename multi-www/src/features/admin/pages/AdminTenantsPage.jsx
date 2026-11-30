@@ -14,11 +14,13 @@ import { cn } from "../../../utils/cn";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import { TableSkeleton } from "../../../components/ui/Skeleton";
 import Modal from "../../../components/ui/Modal";
+import { apiErrorMessage } from "../../../utils/apiErrors";
+import { useShopClosureCheck, ShopClosureBlockers } from "../components/ShopClosureCheck";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const STATUS_LABEL = {
-  active: "Active", pending: "En attente", suspended: "Suspendue", deleted: "Supprimée",
+  active: "Active", pending: "En attente", suspended: "Suspendue", deleted: "Fermée",
 };
 
 function fmtDate(iso) {
@@ -82,11 +84,16 @@ function ActionMenu({ tenant, onAction }) {
               <RefreshCw size={12} strokeWidth={1.5} /> Réactiver
             </button>
           )}
+          {tenant.status === "deleted" && (
+            <button role="menuitem" onClick={() => act("reopen")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-green-700 hover:bg-green-50">
+              <RefreshCw size={12} strokeWidth={1.5} /> Rouvrir
+            </button>
+          )}
           {tenant.status !== "deleted" && (
             <>
               <div className="border-t border-stone-100 my-1" />
               <button role="menuitem" onClick={() => act("delete")} className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50">
-                <Trash2 size={12} strokeWidth={1.5} /> Supprimer
+                <Trash2 size={12} strokeWidth={1.5} /> Fermer
               </button>
             </>
           )}
@@ -102,16 +109,21 @@ function ConfirmModal({ action, tenant, onConfirm, onCancel, isPending }) {
   const cfg = {
     reject:  { title: "Rejeter la boutique",    body: `Rejeter "${tenant?.name}" ? Elle sera suspendue.`,                btn: "Rejeter",    cls: "bg-red-600 hover:bg-red-700" },
     suspend: { title: "Suspendre la boutique",  body: `Suspendre "${tenant?.name}" ? Les ventes seront bloquées.`,      btn: "Suspendre",  cls: "bg-amber-600 hover:bg-amber-700" },
-    delete:  { title: "Supprimer la boutique",  body: `Supprimer définitivement "${tenant?.name}" ? Action irréversible.`, btn: "Supprimer",  cls: "bg-red-600 hover:bg-red-700" },
+    delete:  { title: "Fermer la boutique",     body: `Fermer "${tenant?.name}" ? Ses produits ne seront plus visibles. Les commandes, paiements et l'historique sont conservés.`, btn: "Fermer",  cls: "bg-red-600 hover:bg-red-700" },
+    reopen:  { title: "Rouvrir la boutique",    body: `Rouvrir "${tenant?.name}" ? Elle retrouve ses avis et son historique. Ses articles restent masqués : le vendeur les remet en ligne après avoir vérifié prix et stock.`, btn: "Rouvrir", cls: "bg-green-700 hover:bg-green-800" },
   };
+  const isClosing = action === "delete";
+  const check = useShopClosureCheck(tenant?.user_id, isClosing);
+  const blocked = isClosing && (check.isLoading || check.isError || !check.data?.can_close);
   const c = cfg[action]; if (!c) return null;
   return (
     <Modal title={c.title} onClose={onCancel} size="sm">
       <div className="p-6">
         <h3 className="text-sm font-semibold text-stone-900">{c.title}</h3>
         <p className="text-xs text-stone-500 mt-2 leading-relaxed">{c.body}</p>
+        {isClosing && <ShopClosureBlockers check={check} />}
         <div className="flex items-center gap-3 mt-5">
-          <button onClick={onConfirm} disabled={isPending} className={cn("text-white text-xs px-4 py-2 transition-colors disabled:opacity-50", c.cls)}>
+          <button onClick={onConfirm} disabled={isPending || blocked} className={cn("text-white text-xs px-4 py-2 transition-colors disabled:opacity-50", c.cls)}>
             {isPending ? "En cours…" : c.btn}
           </button>
           <button onClick={onCancel} className="text-xs text-stone-400 hover:text-stone-900 transition-colors">Annuler</button>
@@ -131,15 +143,21 @@ export default function AdminTenantsPage() {
   const pageNum = Number(page);
   const [searchInput, setSearchInput]   = useState(search);
   const debouncedSearch = useDebounce(searchInput);
-  useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
+  const searchMounted = useRef(false);
+  useEffect(() => {
+    setSearch(debouncedSearch);
+    if (searchMounted.current) setPage("1");
+    searchMounted.current = true;
+  }, [debouncedSearch, setSearch, setPage]);
   const [modal, setModal] = useState(null); // { type, tenant }
   const LIMIT = 20;
 
   // ✅ Vraie API
   const { data: rawData, isLoading, isError } = useQuery({
-    queryKey: ["admin-tenants", { status: statusFilter !== "all" ? statusFilter : undefined, page: pageNum }],
+    queryKey: ["admin-tenants", { status: statusFilter !== "all" ? statusFilter : undefined, q: search || undefined, page: pageNum }],
     queryFn: () => adminTenantApi.getAll({
       status: statusFilter !== "all" ? statusFilter : undefined,
+      q:      search || undefined,
       page:   pageNum,
       limit:  LIMIT,
     }),
@@ -161,13 +179,13 @@ export default function AdminTenantsPage() {
   const statusMutation = useMutation({
     mutationFn: ({ userId, status }) => adminTenantApi.updateStatus(userId, status),
     onSuccess: (_, vars) => {
-      const labels = { active: "activée", suspended: "suspendue", deleted: "supprimée" };
+      const labels = { active: "activée", suspended: "suspendue", deleted: "fermée" };
       toast.success(`Boutique ${labels[vars.status] ?? "mise à jour"}`);
       qc.invalidateQueries({ queryKey: ["admin-tenants"] });
       qc.invalidateQueries({ queryKey: ["admin-tenant-stats"] });
       setModal(null);
     },
-    onError: () => { toast.error("Échec de la mise à jour"); setModal(null); },
+    onError: (err) => { toast.error(apiErrorMessage(err, "Échec de la mise à jour")); setModal(null); },
   });
 
   const handleAction = (tenant, action) => {
@@ -175,21 +193,14 @@ export default function AdminTenantsPage() {
     if (action === "reject")   return setModal({ type: "reject",  tenant });
     if (action === "suspend")  return setModal({ type: "suspend", tenant });
     if (action === "delete")   return setModal({ type: "delete",  tenant });
+    if (action === "reopen")   return setModal({ type: "reopen",  tenant });
   };
 
   const handleConfirm = () => {
     const { type, tenant } = modal;
-    const statusMap = { reject: "suspended", suspend: "suspended", delete: "deleted" };
+    const statusMap = { reject: "suspended", suspend: "suspended", delete: "deleted", reopen: "active" };
     statusMutation.mutate({ userId: tenant.user_id, status: statusMap[type] });
   };
-
-  // Filtre client-side : recherche + statut (double sécurité si mock ou API sans filtre)
-  const filtered = tenants.filter((t) => {
-    const q = searchInput.toLowerCase();
-    const matchSearch = !q || t.name.toLowerCase().includes(q) || (t.description ?? "").toLowerCase().includes(q);
-    const matchStatus = statusFilter === "all" || t.status === statusFilter;
-    return matchSearch && matchStatus;
-  });
 
   const pendingCount = stats?.pending ?? tenants.filter((t) => t.status === "pending").length;
 
@@ -261,7 +272,7 @@ export default function AdminTenantsPage() {
 
       {/* Table */}
       <div className="bg-white border border-stone-100 overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="table-cards w-full text-sm">
           <thead>
             <tr className="border-b border-stone-100 bg-stone-50">
               <th className="text-left text-xs font-medium text-stone-500 px-5 py-3">Boutique</th>
@@ -274,9 +285,9 @@ export default function AdminTenantsPage() {
           <tbody className="divide-y divide-stone-50">
             {isLoading ? (
               <TableSkeleton rows={5} cols={5} />
-            ) : filtered.length === 0 ? (
+            ) : tenants.length === 0 ? (
               <tr><td colSpan={5} className="px-5 py-12 text-center text-sm text-stone-400">Aucune boutique trouvée</td></tr>
-            ) : filtered.map((t) => (
+            ) : tenants.map((t) => (
               <tr key={t.id} className={cn("hover:bg-stone-50 transition-colors", t.status === "deleted" && "opacity-40")}>
                 <td className="px-5 py-3.5">
                   <div className="flex items-center gap-3">

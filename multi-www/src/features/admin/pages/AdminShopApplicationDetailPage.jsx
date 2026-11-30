@@ -6,6 +6,7 @@ import { ArrowLeft, CheckCircle, XCircle, User, Building2, Globe, Phone, ShieldC
 import { adminApplicationApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 function fmtDate(iso) {
   if (!iso) return "—";
@@ -165,7 +166,7 @@ export default function AdminShopApplicationDetailPage() {
       setShowRejectModal(false);
     },
     onError: (err) => {
-      toast.error(err.response?.data?.detail ?? "Une erreur est survenue");
+      toast.error(apiErrorMessage(err, "Une erreur est survenue"));
     },
   });
 
@@ -269,10 +270,12 @@ export default function AdminShopApplicationDetailPage() {
               ))}
             </div>
           </div>
-          <div className="flex items-start gap-4 py-3 border-b border-stone-50">
-            <span className="text-xs text-stone-400 w-36 shrink-0 pt-0.5">Motivation</span>
-            <p className="text-sm text-stone-800 flex-1 leading-relaxed">{app.motivation}</p>
-          </div>
+          {app.motivation && (
+            <div className="flex items-start gap-4 py-3 border-b border-stone-50">
+              <span className="text-xs text-stone-400 w-36 shrink-0 pt-0.5">Motivation</span>
+              <p className="text-sm text-stone-800 flex-1 leading-relaxed">{app.motivation}</p>
+            </div>
+          )}
           {app.phone && (
             <div className="flex items-start gap-4 py-3 border-b border-stone-50">
               <span className="text-xs text-stone-400 w-36 shrink-0 pt-0.5">Téléphone</span>

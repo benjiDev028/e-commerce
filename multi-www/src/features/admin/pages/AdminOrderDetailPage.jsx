@@ -7,9 +7,11 @@ import { adminOrderApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import InvoiceButton from "../../../components/ui/InvoiceButton";
 import { formatPrice } from "../../../utils/formatPrice";
+import OrderFeeRows from "../../../components/common/OrderFeeRows";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
 import StatusBadge from "../../../components/ui/StatusBadge";
+import { apiErrorMessage } from "../../../utils/apiErrors";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -37,7 +39,7 @@ function AddressBlock({ snapshot }) {
   if (addr.number || addr.street) {
     return (
       <span className="text-sm text-stone-900">
-        {addr.number} {addr.street}, {addr.postal_code} {addr.city}{addr.province ? `, ${addr.province}` : ""}
+        {addr.number} {addr.street}, {addr.commune ? `${addr.commune}, ` : ""}{addr.postal_code} {addr.city}{addr.province ? `, ${addr.province}` : ""}
       </span>
     );
   }
@@ -166,7 +168,7 @@ export default function AdminOrderDetailPage() {
       setShowForce(false);
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.detail ?? "Erreur lors de la mise à jour");
+      toast.error(apiErrorMessage(err, "Erreur lors de la mise à jour"));
     },
   });
 
@@ -179,7 +181,7 @@ export default function AdminOrderDetailPage() {
       setShowCancel(false);
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.detail ?? "Erreur lors de l'annulation");
+      toast.error(apiErrorMessage(err, "Erreur lors de l'annulation"));
     },
   });
 
@@ -270,6 +272,22 @@ export default function AdminOrderDetailPage() {
         </div>
       </div>
 
+      {order.status === "CANCELLED" && order.payment_status === "PAID" && (
+        <div className="bg-red-50 border border-red-100 px-4 py-3">
+          <p className="text-xs font-medium text-red-800">Remboursement requis</p>
+          <p className="text-[11px] text-red-700 mt-0.5 leading-relaxed">
+            Cette commande est annulée mais le paiement a été encaissé. Le remboursement est
+            dans la liste « À rembourser » : remboursez le client puis marquez-le remboursé.
+          </p>
+          <Link
+            to={`${ROUTES.ADMIN_REFUNDS}?status=APPROVED`}
+            className="inline-block mt-1.5 text-[11px] font-medium text-red-800 underline underline-offset-2"
+          >
+            Voir les remboursements à faire
+          </Link>
+        </div>
+      )}
+
       {/* Infos admin — Boutique + Customer */}
       <div className="grid grid-cols-2 gap-4">
         <div className="bg-white border border-stone-100 p-4 flex flex-col gap-2">
@@ -285,16 +303,31 @@ export default function AdminOrderDetailPage() {
           <div className="flex items-center gap-1.5 text-[10px] text-stone-400 uppercase tracking-wide mb-1">
             <User size={11} strokeWidth={1.5} /> Customer
           </div>
-          {order.user_id ? (
-            <>
-              <Link to={ROUTES.ADMIN_USER_DETAIL(order.user_id)} className="text-sm font-medium text-stone-900 hover:underline font-mono">
-                {order.user_id.slice(-8).toUpperCase()}
-              </Link>
-              <span className="text-xs text-stone-400">ID : {order.user_id}</span>
-            </>
-          ) : (
-            <span className="text-xs text-stone-400 italic">Utilisateur invité</span>
-          )}
+          {(() => {
+            const c = order.customer_snapshot || {};
+            const name = [c.first_name, c.last_name].filter(Boolean).join(" ");
+            return (
+              <>
+                {order.user_id ? (
+                  <Link to={ROUTES.ADMIN_USER_DETAIL(order.user_id)} className="text-sm font-medium text-stone-900 hover:underline">
+                    {name || order.user_id.slice(-8).toUpperCase()}
+                  </Link>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-stone-900">{name || "—"}</span>
+                    <span className="text-[10px] font-medium text-stone-600 bg-stone-100 px-1.5 py-0.5">Sans compte</span>
+                  </div>
+                )}
+                {c.email && (
+                  <a href={`mailto:${c.email}`} className="text-xs text-accent-500 hover:text-accent-600 break-all">
+                    {c.email}
+                  </a>
+                )}
+                {c.phone && <span className="text-xs text-stone-500">{c.phone}</span>}
+                {order.user_id && <span className="text-xs text-stone-400">ID : {order.user_id}</span>}
+              </>
+            );
+          })()}
         </div>
       </div>
 
@@ -303,7 +336,7 @@ export default function AdminOrderDetailPage() {
         <div className="px-6 py-4 border-b border-stone-100">
           <h2 className="text-sm font-medium text-stone-900">Articles commandés</h2>
         </div>
-        <table className="w-full">
+        <table className="table-cards w-full">
           <thead>
             <tr className="border-b border-stone-50">
               {["", "Produit", "Qté", "Prix unitaire", "Sous-total"].map((h) => (
@@ -339,6 +372,7 @@ export default function AdminOrderDetailPage() {
                 {formatPrice(order.total, order.currency)}
               </td>
             </tr>
+            <OrderFeeRows order={order} colSpan={4} showSplit />
           </tfoot>
         </table>
       </div>

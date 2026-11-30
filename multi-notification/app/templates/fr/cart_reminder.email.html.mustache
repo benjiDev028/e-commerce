@@ -1,0 +1,38 @@
+{{> layout_start}}
+                  <tr>
+                    <td style="padding:0;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F5F1EB;font-size:1px;line-height:1px;">Vos articles sont toujours dans votre panier.</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:36px 40px 18px;">
+<div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#C26840;font-weight:600;margin:0 0 10px;">Votre panier</div>
+<h1 class="z-h1" style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:500;color:#1C1917;">{{first_name}}, vos articles vous attendent</h1>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #EAE4DC;">
+{{#items}}
+<tr>
+<td width="64" style="padding:12px 0 12px 14px;border-bottom:1px solid #F3EFE9;">{{#image}}<img src="{{image}}" width="52" height="64" alt="" style="display:block;width:52px;height:64px;object-fit:cover;border:0;">{{/image}}</td>
+<td style="padding:12px 14px;font-size:14px;color:#1C1917;border-bottom:1px solid #F3EFE9;">{{title}}<div style="font-size:12px;color:#78716C;margin-top:2px;">Quantité : {{qty}}</div></td>
+<td align="right" style="padding:12px 14px;font-size:14px;color:#1C1917;font-weight:500;border-bottom:1px solid #F3EFE9;white-space:nowrap;">{{price}}</td>
+</tr>
+{{/items}}
+</table>
+{{#more_items}}<p style="margin:10px 0 0;font-size:13px;color:#78716C;">… et {{more_items}} autre(s) article(s).</p>{{/more_items}}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:6px 40px 22px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#C26840" style="background:#C26840;"><a href="{{site_url}}/cart" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Reprendre mon panier</a></td></tr></table>
+<p style="margin:14px 0 0;font-size:13px;line-height:1.6;color:#78716C;">Les stocks des boutiques sont limités : votre panier n'est pas une réservation.</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 22px;">
+<p style="margin:0;font-size:12px;color:#A8A29E;">Vous ne voulez plus recevoir ces rappels ? <a href="{{site_url}}{{unsubscribe_path}}" style="color:#78716C;">Se désinscrire</a></p>
+                    </td>
+                  </tr>
+{{> layout_end}}

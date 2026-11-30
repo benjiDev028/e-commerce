@@ -1,0 +1,549 @@
+# ⚠️ FICHIER GÉNÉRÉ par scripts/gen_qa_compose.py depuis docker-compose.prod.yml — ne pas modifier à la main.
+# Environnement de test (QA) : https://qa.zariha.com (aussi http://217.77.6.90:9105) — dossier serveur /opt/e-commerce-qa
+name: multi-qa
+
+services:
+  
+  postgres_user:
+    image: postgres:16-alpine
+    container_name: multi_qa_postgres_user
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi
+      POSTGRES_DB: multi_user
+    volumes:
+      - pg_user_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_postgres_user
+
+
+
+  # RabbitMQ Message Broker
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: multi_qa_rabbitmq
+    ports:
+      - "127.0.0.1:15684:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      # Chaque vérification lance un petit programme Erlang (pic de CPU) : toutes les 30 s
+      test: rabbitmq-diagnostics -q ping
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - rabbitmq
+
+  # User Service API
+  user_api:
+    image: ghcr.io/benjidev028/multi-user:qa
+    container_name: multi_qa_user_api
+    env_file:
+      - .env.user
+    environment:
+      # QA
+      UVICORN_WORKERS: "1"
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
+      # Override reload for production
+      UVICORN_RELOAD: "0"
+      RUN_MIGRATIONS: "1"
+      DB_WAIT_SECONDS: "60"
+      RABBIT_WAIT_SECONDS: "60"
+      REDIS_URL: "redis://multi_redis:6379/0"
+      ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'
+    entrypoint: ["sh", "/app/entrypoint.sh"]
+    ports:
+      - "9100:9000"
+    depends_on:
+      postgres_user:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_user_api
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: multi_qa_redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_redis
+
+  # PostgreSQL for Catalog Service
+  postgres_catalog:
+    image: postgres:16-alpine
+    container_name: multi_qa_postgres_catalog
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi
+      POSTGRES_DB: multi_catalog
+    volumes:
+      - pg_catalog_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_catalog"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_postgres_catalog
+
+  # Catalog Service API
+  catalog_api:
+    image: ghcr.io/benjidev028/multi-catalog:qa
+    container_name: multi_qa_catalog_api
+    env_file:
+      - .env.catalog
+    environment:
+      # QA
+      UVICORN_WORKERS: "1"
+      SEO_INDEXABLE: "false"
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
+      UVICORN_RELOAD: "0"
+      RUN_MIGRATIONS: "1"
+      DB_WAIT_SECONDS: "60"
+      RABBIT_WAIT_SECONDS: "60"
+      ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'
+      # SEO : adresse publique du site (à passer sur le domaine en https le moment venu)
+      PUBLIC_SITE_URL: https://qa.zariha.com
+      WWW_INDEX_URL: http://multi_www/index.html
+    entrypoint: ["sh", "/app/entrypoint.sh"]
+    ports:
+      - "9102:9002"
+    depends_on:
+      postgres_catalog:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9002/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - catalog_uploads:/app/uploads
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_catalog_api
+
+  # PostgreSQL for Tenant Service
+  postgres_tenant:
+    image: postgres:16-alpine
+    container_name: multi_qa_postgres_tenant
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi
+      POSTGRES_DB: multi_tenant
+    volumes:
+      - pg_tenant_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_tenant"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_postgres_tenant
+
+  # Tenant Service API
+  tenant_api:
+    image: ghcr.io/benjidev028/multi-tenant:qa
+    container_name: multi_qa_tenant_api
+    env_file:
+      - .env.tenant
+    environment:
+      # QA
+      UVICORN_WORKERS: "1"
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
+      UVICORN_RELOAD: "0"
+      RUN_MIGRATIONS: "1"
+      DB_WAIT_SECONDS: "60"
+      RABBIT_WAIT_SECONDS: "60"
+      ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'
+    entrypoint: ["sh", "/app/entrypoint.sh"]
+    ports:
+      - "9101:9001"
+    depends_on:
+      postgres_tenant:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9001/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - tenant_uploads:/app/uploads
+      # Pièces d'identité vendeurs : jamais servies publiquement
+      - tenant_private_uploads:/app/private_uploads
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_tenant_api
+
+  # PostgreSQL for Cart Service
+  postgres_cart:
+    image: postgres:16-alpine
+    container_name: multi_qa_postgres_cart
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi
+      POSTGRES_DB: multi_cart
+    volumes:
+      - pg_cart_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_cart"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_postgres_cart
+
+  # Cart Service API
+  cart_api:
+    image: ghcr.io/benjidev028/multi-cart:qa
+    container_name: multi_qa_cart_api
+    env_file:
+      - .env.cart
+    environment:
+      # QA
+      UVICORN_WORKERS: "1"
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
+      UVICORN_RELOAD: "0"
+      RUN_MIGRATIONS: "1"
+      DB_WAIT_SECONDS: "60"
+      RABBIT_WAIT_SECONDS: "60"
+      ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'
+    entrypoint: ["sh", "/app/entrypoint.sh"]
+    ports:
+      - "9103:9003"
+    depends_on:
+      postgres_cart:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_cart_api
+
+  # PostgreSQL for Order Service
+  postgres_order:
+    image: postgres:16-alpine
+    container_name: multi_qa_postgres_order
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi
+      POSTGRES_DB: multi_order
+    volumes:
+      - pg_order_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_order"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_postgres_order
+
+  # Order Service API
+  order_api:
+    image: ghcr.io/benjidev028/multi-order:qa
+    container_name: multi_qa_order_api
+    env_file:
+      - .env.order
+    environment:
+      # QA
+      UVICORN_WORKERS: "1"
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
+      UVICORN_RELOAD: "0"
+      RUN_MIGRATIONS: "1"
+      DB_WAIT_SECONDS: "60"
+      RABBIT_WAIT_SECONDS: "60"
+      ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'
+      # Factures : lien et QR code de vérification (à passer en https://<domaine>)
+      SITE_URL: https://qa.zariha.com
+    volumes:
+      # Photos des réclamations (privées, lues via l'API)
+      - order_private_uploads:/app/private_uploads
+    entrypoint: ["sh", "/app/entrypoint.sh"]
+    ports:
+      - "9104:9004"
+    depends_on:
+      postgres_order:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      cart_api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_order_api
+
+  # Payment Service DB
+  postgres_payment:
+    image: postgres:16-alpine
+    container_name: multi_qa_postgres_payment
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-multi_password}
+      POSTGRES_DB: multi_payment
+    volumes:
+      - pg_payment_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_payment"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_postgres_payment
+
+  # Payment Service API
+  payment_api:
+    image: ghcr.io/benjidev028/multi-payment:qa
+    container_name: multi_qa_payment_api
+    env_file:
+      - .env.payment
+    environment:
+      # QA
+      UVICORN_WORKERS: "1"
+      # Jetons fermés avant expiration (déconnexion, mot de passe changé…)
+      REDIS_URL: "redis://multi_redis:6379/0"
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
+      UVICORN_RELOAD: "0"
+      RUN_MIGRATIONS: "1"
+      DB_WAIT_SECONDS: "60"
+      RABBIT_WAIT_SECONDS: "60"
+      ALLOWED_ORIGINS: '["https://qa.zariha.com","http://217.77.6.90:9105"]'
+      # Service boutique (nom du service compose + préfixe /v1) : sans lui, la
+      # page Finances des boutiques et l'email « lien de paiement » échouent.
+      TENANT_URL: http://tenant_api:9001/v1
+      # Adresse publique du service : base des callbacks MaishaPay (sinon
+      # localhost, injoignable).
+      PAYMENT_LINK_BASE_URL: https://qa.zariha.com/api/payment
+    entrypoint: ["sh", "/app/entrypoint.sh"]
+    ports:
+      - "9106:9006"
+    depends_on:
+      postgres_payment:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      order_api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9006/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_payment_api
+
+  # PostgreSQL for Notification Service
+  postgres_notification:
+    image: postgres:16-alpine
+    container_name: multi_qa_postgres_notification
+    environment:
+      POSTGRES_USER: multi
+      POSTGRES_PASSWORD: multi
+      POSTGRES_DB: multi_notification
+    volumes:
+      - pg_notification_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multi -d multi_notification"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_postgres_notification
+
+  # Notification Service
+  multi_notification:
+    image: ghcr.io/benjidev028/multi-notification:qa
+    container_name: multi_qa_notification
+    env_file:
+      - .env.notification
+    environment:
+      # QA
+      SMS_PROVIDER: log
+      # Non-root : HOME hors /root (asyncpg y cherche ~/.postgresql)
+      HOME: /tmp
+      SERVICE_MODE: "all"
+      UVICORN_RELOAD: "0"
+      RUN_MIGRATIONS: "1"
+      DB_WAIT_SECONDS: "60"
+      RABBIT_WAIT_SECONDS: "60"
+      # Emails : nom d'expéditeur et liens des boutons (à passer en https://<domaine>)
+      SMTP_FROM_NAME: Zariha
+      SITE_URL: https://qa.zariha.com
+    entrypoint: ["sh", "/app/entrypoint.sh"]
+    ports:
+      - "127.0.0.1:9017:9005"
+    depends_on:
+      postgres_notification:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9005/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_notification
+
+  # Frontend
+  multi_www:
+    image: ghcr.io/benjidev028/multi-www:qa
+    container_name: multi_qa_www
+    ports:
+      - "9105:80"
+    volumes:
+      # Photos produit servies directement par nginx (lecture seule)
+      - catalog_uploads:/var/www/uploads:ro
+      # Vidéos tutoriel du dashboard vendeur (dossier tutorials/ à côté de ce fichier)
+      - ./tutorials:/var/www/tutorials:ro
+    depends_on:
+      - user_api
+      - catalog_api
+      - tenant_api
+      - cart_api
+      - order_api
+      - payment_api
+    restart: unless-stopped
+    networks:
+      multi_network:
+        aliases:
+          - multi_www
+
+
+volumes:
+  order_private_uploads:
+    driver: local
+  pg_user_data:
+    driver: local
+  pg_tenant_data:
+    driver: local
+  tenant_uploads:
+    driver: local
+  tenant_private_uploads:
+    driver: local
+  catalog_uploads:
+    driver: local
+  pg_catalog_data:
+    driver: local
+  pg_cart_data:
+    driver: local
+  pg_order_data:
+    driver: local
+  pg_payment_data:
+    driver: local
+  pg_notification_data:
+    driver: local
+
+
+networks:
+  multi_network:
+    driver: bridge

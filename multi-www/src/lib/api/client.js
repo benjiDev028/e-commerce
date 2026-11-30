@@ -1,20 +1,10 @@
 import axios from "axios";
 import { useAuthStore } from "../../store/authStore";
+import { apiErrorMessage } from "../../utils/apiErrors";
 
-// ─── Messages d'erreur lisibles ───────────────────────────────────────────────
+// ─── Messages d'erreur lisibles (voir utils/apiErrors) ────────────────────────
 export function getErrorMessage(error) {
-  if (!navigator.onLine) return "Pas de connexion internet. Vérifiez votre réseau.";
-  const status = error?.response?.status;
-  const detail = error?.response?.data?.detail;
-  if (status === 400) return typeof detail === "string" ? detail : "Données invalides. Vérifiez vos informations.";
-  if (status === 401) return "Votre session a expiré. Reconnectez-vous.";
-  if (status === 403) return "Vous n'avez pas l'autorisation d'effectuer cette action.";
-  if (status === 404) return "Ressource introuvable.";
-  if (status === 409) return typeof detail === "string" ? detail : "Conflit : cette ressource existe déjà.";
-  if (status === 422) return "Données invalides. Vérifiez les champs du formulaire.";
-  if (status >= 500) return "Erreur serveur. Réessayez dans quelques instants.";
-  if (typeof detail === "string") return detail;
-  return "Une erreur inattendue s'est produite. Réessayez.";
+  return apiErrorMessage(error, "Une erreur inattendue s'est produite. Réessayez.");
 }
 
 
@@ -33,71 +23,74 @@ client.interceptors.request.use((config) => {
   return config;
 });
 
-// Gestion des 401 : silent refresh, puis logout si échec
-let isRefreshing = false;
-let pendingRequests = [];
+// ─── Gestion des 401 : renouvellement silencieux, puis déconnexion si échec ────
+// Un seul renouvellement à la fois pour tous les clients API (user, panier,
+// commandes, boutique) : le backend fait tourner le refresh token, un second
+// appel avec l'ancien échouerait et déconnecterait l'utilisateur à tort.
+let refreshPromise = null;
 
-client.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const original = error.config;
-    const isAuthEndpoint =
-      original?.url?.includes("/auth/login") ||
-      original?.url?.includes("/auth/refresh");
+function refreshSession() {
+  if (refreshPromise) return refreshPromise;
 
-    if (error.response?.status === 401 && !isAuthEndpoint && !original._retry) {
-      original._retry = true;
-
-      const refreshToken = localStorage.getItem("refresh_token");
-
-      if (!refreshToken) {
-        triggerSessionExpired();
-        return Promise.reject(error);
-      }
-
-      if (isRefreshing) {
-        // File d'attente pendant le refresh en cours
-        return new Promise((resolve, reject) => {
-          pendingRequests.push({ resolve, reject });
-        })
-          .then((token) => {
-            original.headers.Authorization = `Bearer ${token}`;
-            return client(original);
-          })
-          .catch(() => Promise.reject(error));
-      }
-
-      isRefreshing = true;
-
-      try {
-        const res = await client.post("/v1/auth/refresh", {
-          refresh_token: refreshToken,
-        });
+  const usedRefresh = localStorage.getItem("refresh_token");
+  refreshPromise = (async () => {
+    if (!usedRefresh) {
+      triggerSessionExpired();
+      throw new Error("Aucun refresh token");
+    }
+    try {
+      const res = await client.post("/v1/auth/refresh", { refresh_token: usedRefresh });
+      // Connexion faite entre-temps : la session la plus récente l'emporte
+      if (localStorage.getItem("refresh_token") === usedRefresh) {
         const { access_token, refresh_token } = res.data;
-
         localStorage.setItem("access_token", access_token);
         localStorage.setItem("refresh_token", refresh_token);
-
-        client.defaults.headers.common.Authorization = `Bearer ${access_token}`;
-
-        pendingRequests.forEach((p) => p.resolve(access_token));
-        pendingRequests = [];
-
-        original.headers.Authorization = `Bearer ${access_token}`;
-        return client(original);
-      } catch {
-        pendingRequests.forEach((p) => p.reject());
-        pendingRequests = [];
+      }
+    } catch (err) {
+      // On ne déconnecte que si la session qui a échoué est toujours la session courante
+      if (localStorage.getItem("refresh_token") === usedRefresh) {
         triggerSessionExpired();
-        return Promise.reject(error);
-      } finally {
-        isRefreshing = false;
+        throw err;
       }
     }
+    return localStorage.getItem("access_token");
+  })().finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
+}
 
-    return Promise.reject(error);
-  }
-);
+const isAuthEndpoint = (config) =>
+  /\/auth\/(login|refresh)/.test(config?.url ?? "");
+
+/** Intercepteur 401 → renouvellement → nouvel essai, pour n'importe quel client Axios. */
+export function applyRefreshInterceptor(axiosInstance) {
+  axiosInstance.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+      const original = error.config;
+      if (error.response?.status !== 401 || !original || original._retry || isAuthEndpoint(original)) {
+        return Promise.reject(error);
+      }
+      original._retry = true;
+
+      // Requête partie avec un token déjà remplacé (connexion, renouvellement) :
+      // on la rejoue avec le token courant, sans renouveler
+      const sent = original.headers?.Authorization?.replace(/^Bearer /, "") ?? null;
+      const current = localStorage.getItem("access_token");
+      if (current && current !== sent) return axiosInstance(original);
+
+      try {
+        await refreshSession();
+      } catch {
+        return Promise.reject(error);
+      }
+      return axiosInstance(original);   // l'intercepteur de requête pose le nouveau token
+    }
+  );
+}
+
+applyRefreshInterceptor(client);
 
 function triggerSessionExpired() {
   localStorage.removeItem("access_token");
@@ -106,41 +99,6 @@ function triggerSessionExpired() {
   const { logout, setSessionExpired } = useAuthStore.getState();
   logout();
   setSessionExpired(true);
-}
-
-/**
- * Applique un intercepteur 401→refresh sur n'importe quel client Axios.
- * Utilise le client user (port 9000) pour le refresh token.
- */
-export function applyRefreshInterceptor(axiosInstance) {
-  axiosInstance.interceptors.response.use(
-    (response) => response,
-    async (error) => {
-      const original = error.config;
-      if (error.response?.status === 401 && !original._retry) {
-        original._retry = true;
-        const refreshToken = localStorage.getItem("refresh_token");
-        if (!refreshToken) {
-          triggerSessionExpired();
-          return Promise.reject(error);
-        }
-        try {
-          const res = await client.post("/v1/auth/refresh", {
-            refresh_token: refreshToken,
-          });
-          const { access_token, refresh_token } = res.data;
-          localStorage.setItem("access_token", access_token);
-          localStorage.setItem("refresh_token", refresh_token);
-          original.headers.Authorization = `Bearer ${access_token}`;
-          return axiosInstance(original);
-        } catch {
-          triggerSessionExpired();
-          return Promise.reject(error);
-        }
-      }
-      return Promise.reject(error);
-    }
-  );
 }
 
 export default client;

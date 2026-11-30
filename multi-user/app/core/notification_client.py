@@ -91,6 +91,44 @@ class NotificationClient:
             critical=True,
         )
 
+    async def send_email_change_code(self, *, user: User, new_email: str, code: str, verification_id: UUID) -> None:
+        """Code envoyé à la NOUVELLE adresse (pas encore celle du compte)."""
+        await self._send(
+            {
+                "event_id": f"user-email-change-{user.id}-{verification_id}",
+                "event_type": "user.email_change_requested",
+                "template_key": "user_email_change_code",
+                "locale": settings.NOTIFICATION_LOCALE,
+                "channels": [NotificationChannel.EMAIL.value],
+                "recipients": {NotificationChannel.EMAIL.value: [new_email]},
+                "variables": _user_variables(user) | {
+                    "code": code,
+                    "expires_in_minutes": 10,
+                    "new_email": new_email,
+                },
+                "metadata": {"source": settings.PROJECT_NAME, "user_id": str(user.id)},
+            },
+            critical=True,
+        )
+
+    async def send_email_changed_alert(self, *, user: User, old_email: str, new_email: str) -> None:
+        """Alerte de sécurité envoyée à l'ANCIENNE adresse une fois le changement effectué."""
+        await self._send(
+            {
+                "event_id": f"user-email-changed-{user.id}",
+                "event_type": "user.email_changed",
+                "template_key": "user_email_changed",
+                "locale": settings.NOTIFICATION_LOCALE,
+                "channels": [NotificationChannel.EMAIL.value],
+                "recipients": {NotificationChannel.EMAIL.value: [old_email]},
+                "variables": _user_variables(user) | {
+                    "old_email": old_email,
+                    "new_email": new_email,
+                },
+                "metadata": {"source": settings.PROJECT_NAME, "user_id": str(user.id)},
+            }
+        )
+
     async def _send(self, payload: dict, critical: bool = False) -> None:
         if not self.enabled:
             logger.info("notification skipped because NOTIFICATION_ENABLED=false")

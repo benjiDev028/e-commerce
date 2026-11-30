@@ -18,10 +18,22 @@ from app.core.logging import get_logger
 
 logger = get_logger("product_repository")
 
+# Recherche : seuil de ressemblance (pg_trgm) pour proposer des articles proches
+# quand rien ne correspond exactement (faute de frappe : « ifone » → « iphone »).
+FUZZY_THRESHOLD = 0.3
+_SEARCH_MAX_WORDS = 6
+
+
+def _search_words(q: str) -> list[str]:
+    """Mots de la recherche, sans les jokers SQL (% _) ni la ponctuation."""
+    cleaned = "".join(ch if ch.isalnum() else " " for ch in q.lower())
+    return [w for w in cleaned.split() if w][:_SEARCH_MAX_WORDS]
+
 _SORT_MAP = {
     "price_asc": asc(Product.price),
     "price_desc": desc(Product.price),
     "newest": desc(Product.created_at),
+    "popular": desc(Product.sold_count),
 }
 
 
@@ -62,7 +74,7 @@ class ProductRepository:
         except IntegrityError as e:
             await self.db.rollback()
             logger.warning(f"Conflict création product: {e}")
-            raise ValueError("Product creation conflict") from e
+            raise ValueError("Ce produit n'a pas pu être créé : réessayez.") from e
         except SQLAlchemyError as e:
             await self.db.rollback()
             logger.error(f"Erreur create product: {e}")
@@ -120,8 +132,12 @@ class ProductRepository:
                     Product.price,
                     Product.currency,
                     Product.stock,
+                    Product.sold_count,
+                    Product.rating_avg,
+                    Product.review_count,
                     Product.status,
                     Product.attributes,
+                    Product.low_stock_threshold,
                     Product.created_at,
                     Category.name.label("category_name"),
                 )
@@ -228,7 +244,7 @@ class ProductRepository:
         except IntegrityError as e:
             await self.db.rollback()
             logger.warning(f"Conflict bulk insert images: {e}")
-            raise ValueError("sort_order conflict on images") from e
+            raise ValueError("Deux photos ont la même position : réorganisez-les puis réessayez.") from e
         except SQLAlchemyError as e:
             await self.db.rollback()
             logger.error(f"Erreur bulk_insert_images: {e}")
@@ -396,13 +412,17 @@ class ProductRepository:
             logger.error(f"Erreur count_products_by_tenant_ids: {e}")
             raise RuntimeError("Database error while counting products") from e
 
-    async def decrement_stock_batch(self, items: list[dict]) -> None:
+    async def decrement_stock_batch(self, items: list[dict]) -> list[dict]:
         """Décrémente le stock de façon atomique.
         items: list of {product_id: UUID, qty: int, variant_id?: UUID}
         - variant_id présent → décrémente product_variants.stock
         - variant_id absent  → décrémente products.stock
         Lève ValueError si le stock est insuffisant pour l'un des items.
+        Retourne les alertes stock bas / rupture à notifier au vendeur (best-effort,
+        à envoyer après commit) : [{"type": "low_stock"|"out_of_stock", "product_id",
+        "title", "tenant_id", "stock", "threshold"}].
         """
+        alerts: list[dict] = []
         try:
             async with self.db.begin_nested():
                 for item in items:
@@ -423,11 +443,11 @@ class ProductRepository:
                             raise ValueError(
                                 f"Stock insuffisant pour la variante {variant_id}"
                             )
-                        # Synchronise le stock agrégé du produit parent
+                        # Synchronise le stock agrégé du produit parent (+ compteur de ventes)
                         await self.db.execute(
                             update(Product)
                             .where(Product.id == item["product_id"])
-                            .values(stock=Product.stock - qty)
+                            .values(stock=Product.stock - qty, sold_count=Product.sold_count + qty)
                             .execution_options(synchronize_session="fetch")
                         )
                     else:
@@ -435,7 +455,7 @@ class ProductRepository:
                             update(Product)
                             .where(Product.id == item["product_id"])
                             .where(Product.stock >= qty)
-                            .values(stock=Product.stock - qty)
+                            .values(stock=Product.stock - qty, sold_count=Product.sold_count + qty)
                             .execution_options(synchronize_session="fetch")
                         )
                         result = await self.db.execute(stmt)
@@ -443,6 +463,25 @@ class ProductRepository:
                             raise ValueError(
                                 f"Stock insuffisant pour le produit {item['product_id']}"
                             )
+
+                # Un même produit ne déclenche qu'une alerte par appel, même décrémenté
+                # plusieurs fois dans le lot (plusieurs variantes d'un même produit).
+                for product_id in {item["product_id"] for item in items}:
+                    product = (await self.db.execute(
+                        select(Product).where(Product.id == product_id)
+                    )).scalar_one_or_none()
+                    if product is None:
+                        continue
+                    alert_type = self._apply_stock_alert_flags(product)
+                    if alert_type:
+                        alerts.append({
+                            "type": alert_type,
+                            "product_id": str(product.id),
+                            "title": product.title,
+                            "tenant_id": product.tenant_id,
+                            "stock": product.stock,
+                            "threshold": product.low_stock_threshold,
+                        })
             await self.db.commit()
         except ValueError:
             await self.db.rollback()
@@ -451,16 +490,45 @@ class ProductRepository:
             await self.db.rollback()
             logger.error(f"Erreur decrement_stock_batch: {e}")
             raise RuntimeError("Database error during stock decrement") from e
+        return alerts
+
+    @staticmethod
+    def _apply_stock_alert_flags(product: Product) -> str | None:
+        """Met à jour les flags anti-spam selon le stock courant ; renvoie le type
+        d'alerte à envoyer s'il y en a une ("low_stock" / "out_of_stock" / None).
+        Ne fait rien si le vendeur n'a pas configuré de seuil (low_stock_threshold NULL)."""
+        if product.low_stock_threshold is None:
+            return None
+        if product.stock <= 0:
+            if product.out_of_stock_alert_sent:
+                return None
+            product.out_of_stock_alert_sent = True
+            return "out_of_stock"
+        product.out_of_stock_alert_sent = False
+        if product.stock <= product.low_stock_threshold:
+            if product.low_stock_alert_sent:
+                return None
+            product.low_stock_alert_sent = True
+            return "low_stock"
+        product.low_stock_alert_sent = False
+        return None
 
     async def restore_stock_batch(self, items: list[dict]) -> None:
         """Réincrémente le stock après annulation de commande.
         items: list of {product_id: UUID, qty: int, variant_id?: UUID}
+        Le compteur de ventes est décrémenté même si la variante a été retirée.
         """
         try:
             async with self.db.begin_nested():
                 for item in items:
                     qty = item["qty"]
                     variant_id = item.get("variant_id")
+                    await self.db.execute(
+                        update(Product)
+                        .where(Product.id == item["product_id"])
+                        .values(sold_count=func.greatest(Product.sold_count - qty, 0))
+                        .execution_options(synchronize_session="fetch")
+                    )
                     if variant_id:
                         # Restaure la variante (si elle est toujours proposée)
                         restored = await self.db.execute(
@@ -487,6 +555,14 @@ class ProductRepository:
                             .values(stock=Product.stock + qty)
                             .execution_options(synchronize_session="fetch")
                         )
+
+                # Stock remonté : réarme les alertes pour un prochain passage sous le seuil.
+                for product_id in {item["product_id"] for item in items}:
+                    product = (await self.db.execute(
+                        select(Product).where(Product.id == product_id)
+                    )).scalar_one_or_none()
+                    if product is not None:
+                        self._apply_stock_alert_flags(product)
             await self.db.commit()
         except SQLAlchemyError as e:
             await self.db.rollback()
@@ -645,11 +721,24 @@ class ProductRepository:
             conditions.append(Product.tenant_id == tenant_id)
         if category_id is not None:
             conditions.append(Product.category_id.in_(_subtree_ids(Category.id == category_id)))
-        if q:
-            pattern = f"%{q}%"
-            conditions.append(
-                or_(Product.title.ilike(pattern), Product.description.ilike(pattern))
+        # Recherche : 1) tous les mots présents (accents et majuscules ignorés) dans le
+        # titre, la description ou la catégorie ; 2) sinon, articles proches (fautes de frappe).
+        words = _search_words(q) if q else []
+        relevance = None
+        approximate = False
+        if q and not words:
+            return [], 0, False
+        if words:
+            category_name = (
+                select(Category.name).where(Category.id == Product.category_id).correlate(Product).scalar_subquery()
             )
+            haystack = func.f_unaccent(func.lower(
+                func.concat_ws(" ", Product.title, Product.description, category_name)
+            ))
+            title_cat = func.f_unaccent(func.lower(func.concat_ws(" ", Product.title, category_name)))
+            needle = func.f_unaccent(" ".join(words))
+            relevance = func.word_similarity(needle, title_cat)
+            search_cond = and_(*[haystack.like(func.concat("%", func.f_unaccent(w), "%")) for w in words])
         if min_price is not None:
             conditions.append(Product.price >= min_price)
         if max_price is not None:
@@ -658,14 +747,25 @@ class ProductRepository:
             conditions.append(Product.currency == currency)
 
         try:
-            count_stmt = (
-                select(func.count())
-                .select_from(Product)
-                .where(*conditions)
-            )
-            total: int = (await self.db.execute(count_stmt)).scalar_one()
+            async def _count(conds) -> int:
+                return (await self.db.execute(
+                    select(func.count()).select_from(Product).where(*conds)
+                )).scalar_one()
 
-            order_col = _SORT_MAP.get(sort, desc(Product.created_at))
+            if words:
+                total: int = await _count([*conditions, search_cond])
+                if total == 0:
+                    search_cond = relevance >= FUZZY_THRESHOLD
+                    total = await _count([*conditions, search_cond])
+                    approximate = total > 0
+                conditions.append(search_cond)
+            else:
+                total = await _count(conditions)
+
+            if relevance is not None and (sort == "relevance" or approximate):
+                order_col = desc(relevance)
+            else:
+                order_col = _SORT_MAP.get(sort, desc(Product.created_at))
 
             min_variant_price_sq = (
                 select(func.min(ProductVariant.price))
@@ -686,6 +786,9 @@ class ProductRepository:
                     Product.price,
                     Product.currency,
                     Product.stock,
+                    Product.sold_count,
+                    Product.rating_avg,
+                    Product.review_count,
                     Product.attributes,
                     Product.created_at,
                     Category.name.label("category_name"),
@@ -698,13 +801,13 @@ class ProductRepository:
                     and_(pi.product_id == Product.id, pi.sort_order == 1),
                 )
                 .where(*conditions)
-                .order_by(order_col)
+                .order_by(order_col, desc(Product.created_at), Product.id)
                 .limit(limit)
                 .offset((page - 1) * limit)
             )
 
             rows = (await self.db.execute(stmt)).mappings().all()
-            return [dict(r) for r in rows], total
+            return [dict(r) for r in rows], total, approximate
 
         except SQLAlchemyError as e:
             logger.error(f"Erreur get_listing: {e}")

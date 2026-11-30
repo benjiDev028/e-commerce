@@ -10,6 +10,7 @@ import LoginLayout from "../layouts/LoginLayout";
 
 import HomePage from "../pages/HomePage";
 import SearchPage from "../pages/SearchPage";
+import NewArrivalsPage from "../pages/NewArrivalsPage";
 import CategoryPage from "../pages/CategoryPage";
 import AllCategoriesPage from "../pages/AllCategoriesPage";
 import ShopsPage from "../features/shops/pages/ShopsPage";
@@ -37,6 +38,8 @@ const PaymentReturnPage = lazy(() => import("../features/checkout/pages/PaymentR
 const OrdersPage = lazy(() => import("../features/orders/pages/OrdersPage"));
 const OrderDetailPage = lazy(() => import("../features/orders/pages/OrderDetailPage"));
 const GuestOrderTrackingPage = lazy(() => import("../features/orders/pages/GuestOrderTrackingPage"));
+const UnsubscribePage = lazy(() => import("../pages/UnsubscribePage"));
+const LegalPage = lazy(() => import("../pages/legal/LegalPage"));
 const ProfilePage = lazy(() => import("../features/account/pages/ProfilePage"));
 const AddressesPage = lazy(() => import("../features/account/pages/AddressesPage"));
 const CustomerRegisterPage = lazy(() => import("../features/auth/pages/CustomerRegisterPage"));
@@ -53,6 +56,7 @@ const DashboardStatsPage = lazy(() => import("../features/dashboard/pages/Dashbo
 const DashboardRefundsPage = lazy(() => import("../features/dashboard/pages/DashboardRefundsPage"));
 const DashboardNotificationsPage = lazy(() => import("../features/dashboard/pages/DashboardNotificationsPage"));
 const DashboardProfilePage = lazy(() => import("../features/dashboard/pages/DashboardProfilePage"));
+const DashboardHelpPage = lazy(() => import("../features/dashboard/pages/DashboardHelpPage"));
 const AdminLayout = lazy(() => import("../features/admin/layouts/AdminLayout"));
 const AdminOverviewPage = lazy(() => import("../features/admin/pages/AdminOverviewPage"));
 const AdminUsersPage = lazy(() => import("../features/admin/pages/AdminUsersPage"));
@@ -190,6 +194,7 @@ export const router = createBrowserRouter([
       { path: "finances/refunds",                   element: page(<DashboardRefundsPage />) },
       { path: "notifications",                      element: page(<DashboardNotificationsPage />) },
       { path: "profile",                            element: page(<DashboardProfilePage />) },
+      { path: "help",                               element: page(<DashboardHelpPage />) },
       { path: "*",                                  element: priv(<NotFoundPage />) },
     ],
   },
@@ -241,14 +246,20 @@ export const router = createBrowserRouter([
         )),
       },
       { path: "/search", element: <SearchPage /> },
+      { path: "/nouveautes", element: <NewArrivalsPage /> },
       { path: "/shops", element: <ShopsPage /> },
       { path: "/categories", element: <AllCategoriesPage /> },
       { path: "/categories/:slug", element: <CategoryPage /> },
       { path: "/shops/:shopSlug", element: <ShopPage /> },
       { path: "/shops/:shopSlug/:productId", element: <ProductPage /> },
       { path: "/cart", element: priv(<CartPage />) },
+      // Pages légales
+      ...["/mentions-legales", "/conditions-utilisation", "/conditions-vendeur", "/politique-confidentialite"]
+        .map((path) => ({ path, element: page(<LegalPage />) })),
       // Suivi de commande guest (F7) — accessible sans compte
       { path: "/orders/track", element: priv(page(<GuestOrderTrackingPage />)) },
+      // Désinscription des relances (lien signé des emails) — sans compte
+      { path: "/unsubscribe", element: priv(page(<UnsubscribePage />)) },
       // Retour de MaishaPay après paiement carte — client connecté ou invité
       { path: "/paiement/retour/:paymentId", element: priv(page(<PaymentReturnPage />)) },
       {

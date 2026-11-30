@@ -3,7 +3,7 @@
 from uuid import uuid4, UUID
 from datetime import datetime, timezone
 from fastapi import HTTPException, status
-from app.db.schemas.user import UserCreate, UserRead, UserAdminUpdate, UserSelfUpdate, UserChangePassword
+from app.db.schemas.user import UserCreate, UserRead, UserAdminUpdate, UserSelfUpdate, UserChangePassword, CURRENT_TERMS_VERSION
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.user import User, UserRole
@@ -13,6 +13,8 @@ from app.repositories.user_identity_repository import UserIdentityRepository
 from app.core.security import hash_password_async, verify_password_async
 from app.core.logging import get_logger
 from app.core.notification_client import NotificationClient, notification_event_id
+from app.core.redis_client import revoke_user_access_tokens
+from app.repositories.refresh_token_repository import RefreshTokenRepository
 
 logger = get_logger("user_service")
 
@@ -22,6 +24,12 @@ class UserService:
         self.repo = UserRepository(db)
         self.identities = UserIdentityRepository(db)
         self.notifications = NotificationClient()
+        self.refresh_tokens = RefreshTokenRepository(db)
+
+    async def _end_all_sessions(self, user_id) -> None:
+        """Ferme toutes les sessions du compte, sur tous les services."""
+        await self.refresh_tokens.revoke_all_for_user(user_id)
+        await revoke_user_access_tokens(user_id)
 
     async def create_user(self, user_data: UserCreate) -> User:
         """
@@ -39,14 +47,14 @@ class UserService:
             logger.warning(f"Email déjà utilisé: {masked}")
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Email already exists"
+                detail="Un compte existe déjà avec cette adresse e-mail."
             )
 
         # 🔐 validation password minimale
         if len(user_data.password) < 8:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Password must be at least 8 characters"
+                detail="Le mot de passe doit contenir au moins 8 caractères."
             )
 
         now = datetime.now(timezone.utc)
@@ -61,6 +69,8 @@ class UserService:
             first_name=user_data.first_name,
             last_name=user_data.last_name,
             phone_number=user_data.phone_number,
+            terms_accepted_at=now,
+            terms_version=CURRENT_TERMS_VERSION,
             created_at=now,
             updated_at=now,
         )
@@ -73,7 +83,7 @@ class UserService:
                 logger.warning("Email déjà utilisé")
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
-                    detail="Email already exists"
+                    detail="Un compte existe déjà avec cette adresse e-mail."
                 )
             raise
 
@@ -130,32 +140,49 @@ class UserService:
             "pages": total_pages,
         }
 
-    async def change_password(self, user_id: UUID, data: UserChangePassword) -> None:
-        """Changement de mot de passe — vérifie l'ancien avant d'enregistrer le nouveau."""
+    async def change_password(self, user_id: UUID, data: UserChangePassword) -> dict:
+        """Changement de mot de passe — vérifie l'ancien avant d'enregistrer le nouveau.
+
+        Toutes les sessions sont fermées (un voleur de compte est déconnecté) ;
+        de nouveaux jetons sont rendus pour garder connecté l'appareil courant."""
         user = await self.repo.get_by_id(user_id)
         if not user:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
         if not user.password_hash:
-            # Compte créé via Google : pas d'ancien mot de passe à vérifier.
+            # Compte sans mot de passe (ancien compte Google) : rien à vérifier.
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Ce compte se connecte avec Google : utilisez « Mot de passe oublié » pour définir un mot de passe.",
+                detail="Ce compte n'a pas de mot de passe : utilisez « Mot de passe oublié » pour définir un mot de passe.",
             )
         if not await verify_password_async(data.current_password, user.password_hash):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mot de passe actuel incorrect")
         user.password_hash = await hash_password_async(data.new_password)
         await self.repo.update(user)
-        logger.info(f"Mot de passe changé user_id={user_id}")
+        await self._end_all_sessions(user.id)
+        logger.info(f"AUDIT Mot de passe changé, sessions fermées user_id={user_id}")
+
+        from app.services.auth_service import AuthService
+        return await AuthService(self.repo.db)._issue_tokens(user)
 
     async def delete_user(self, user_id: UUID) -> None:
-        """Suppression définitive d'un utilisateur (admin seulement)."""
+        """Suppression d'un compte (admin) : données personnelles effacées, compte gardé.
+
+        Les commandes, paiements et factures restent rattachés à ce compte
+        (pièces comptables : 10 ans, OHADA). L'e-mail est libéré : la personne peut
+        recréer un compte neuf. Refusé tant que sa boutique est ouverte."""
+        from app.core.account_deletion import anonymize, ensure_no_open_shop
+
         user = await self.repo.get_by_id(user_id)
         if not user:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
-        deleted = await self.repo.delete(user_id)
-        if not deleted:
-            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Suppression échouée")
-        logger.info(f"Utilisateur supprimé id={user_id}")
+        if user.deleted_at:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ce compte est déjà supprimé")
+        if user.role == UserRole.admin:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Un compte admin ne peut pas être supprimé ici")
+        await ensure_no_open_shop(user_id)
+        await anonymize(self.repo.db, user)
+        await revoke_user_access_tokens(user_id)
+        logger.info(f"AUDIT compte supprimé (anonymisé) id={user_id}")
 
     async def get_admin_stats(self) -> dict:
         """Statistiques globales utilisateurs pour le dashboard admin."""
@@ -165,15 +192,25 @@ class UserService:
         """Mise à jour du profil par l'utilisateur lui-même (champs safe uniquement)."""
         user = await self.repo.get_by_id(user_id)
         if not user:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Compte introuvable.")
         if data.first_name is not None:
             user.first_name = data.first_name
         if data.last_name is not None:
             user.last_name = data.last_name
         if data.phone_number is not None:
             user.phone_number = data.phone_number
+        if data.marketing_emails is not None:
+            user.marketing_emails = data.marketing_emails
         logger.info(f"Self update user_id={user_id}")
         return await self.repo.update(user)
+
+    async def set_marketing_emails(self, user_id: UUID, enabled: bool) -> None:
+        """Consentement aux relances (désinscription par lien : utilisateur inconnu ignoré)."""
+        user = await self.repo.get_by_id(user_id)
+        if user and user.marketing_emails != enabled:
+            user.marketing_emails = enabled
+            await self.repo.update(user)
+            logger.info(f"marketing_emails={enabled} user_id={user_id}")
 
     async def update_user_info(self, user_id: UUID, data: UserAdminUpdate) -> User:
         """
@@ -200,6 +237,14 @@ class UserService:
             user.role = UserRole(data.role.value)
         logger.info(f"Admin update user id={user_id}")
         updated = await self.repo.update(user)
+
+        # Compte désactivé : plus aucune session. Rôle changé : les jetons en
+        # cours portent l'ancien rôle, ils sont refusés et le prochain
+        # renouvellement relit le rôle en base.
+        if previous_is_active and not updated.is_active:
+            await self._end_all_sessions(updated.id)
+        elif data.role is not None and previous_role != _role_value(updated.role):
+            await revoke_user_access_tokens(updated.id)
 
         if data.is_active is not None and previous_is_active != updated.is_active:
             await self.notifications.send_email(

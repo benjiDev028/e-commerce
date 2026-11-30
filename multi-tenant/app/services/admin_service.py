@@ -17,6 +17,7 @@ from app.enums.application_status import ApplicationStatus
 from app.db.models.tenant import Tenant
 from app.core.notification_client import NotificationClient
 from app.core.user_client import UserClient
+from app.core import catalog_client, closure_client
 from app.core.storage.private import delete_document, resolve_document
 from app.repositories.admin_repository import AdminRepository
 from app.repositories.shop_application_repository import ShopApplicationRepository
@@ -38,9 +39,10 @@ class AdminService:
         user_id: Optional[UUID],
         page: int,
         limit: int,
+        search: Optional[str] = None,
     ) -> TenantListResponse:
-        logger.info(f"get_all_tenants status={status} user_id={user_id} page={page} limit={limit}")
-        tenants, total = await self.repo.get_all_paginated(status, user_id, page, limit)
+        logger.info(f"get_all_tenants status={status} user_id={user_id} search={search} page={page} limit={limit}")
+        tenants, total = await self.repo.get_all_paginated(status, user_id, page, limit, search=search)
         return TenantListResponse(
             data=[TenantRead.model_validate(t) for t in tenants],
             total=total,
@@ -59,9 +61,24 @@ class AdminService:
         if not tenant:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Tenant not found"
+                detail="Boutique introuvable."
             )
         return TenantRead.model_validate(tenant)
+
+    async def get_closure_check(self, user_id: UUID) -> dict:
+        """Ce qui empêche de fermer la boutique (affiché avant de confirmer)."""
+        tenant = await self.repo.get_tenant_by_user_id(user_id)
+        if not tenant:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Boutique introuvable.")
+        blockers = await closure_client.closure_blockers(tenant.id)
+        return {"can_close": not blockers, "blockers": blockers}
+
+    async def get_shop_status(self, user_id: UUID) -> dict:
+        tenant = await self.repo.get_tenant_by_user_id(user_id)
+        if not tenant:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Boutique introuvable.")
+        shop_status = tenant.status.value if hasattr(tenant.status, "value") else str(tenant.status)
+        return {"tenant_id": tenant.id, "status": shop_status}
 
     async def update_tenant_status_by_admin(self, user_id: UUID, tenant_data: TenantUpdateStatus) -> TenantRead:
         logger.info(f"Update tenant status user_id={user_id} status={tenant_data.status}")
@@ -71,9 +88,28 @@ class AdminService:
         if not tenant :
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Tenant not found"
+                detail="Boutique introuvable."
             )
         previous_status = tenant.status.value if hasattr(tenant.status, "value") else str(tenant.status)
+        # Fermeture : refusée tant que de l'argent est dû ou qu'une commande est en cours
+        # (le vendeur n'aurait plus accès à sa boutique pour être payé ou servir ses clients).
+        if tenant_data.status == AccountStatus.deleted and previous_status != AccountStatus.deleted.value:
+            blockers = await closure_client.closure_blockers(tenant.id)
+            if blockers:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Fermeture impossible : " + " ; ".join(blockers) + ".",
+                )
+        reopening = previous_status == AccountStatus.deleted.value and tenant_data.status != AccountStatus.deleted
+        if reopening:
+            owner = await self.users.get_user_contact(tenant.user_id)
+            if not owner or not getattr(owner, "is_active", True):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Réouverture impossible : compte du vendeur introuvable, supprimé ou désactivé.",
+                )
+            await catalog_client.deactivate_products(tenant.id)
+            await self.users.promote_to_owner(tenant.user_id)
         tenant.status = tenant_data.status
 
         updated = await self.repo.update(tenant)
@@ -117,14 +153,14 @@ class AdminService:
         logger.info(f"get_shop_application_by_id app_id={app_id}")
         application = await self.app_repo.get_by_id(app_id)
         if not application:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Candidature introuvable.")
         return ShopApplicationRead.model_validate(application)
 
     async def get_identity_document(self, app_id: int, side: str, admin_user: dict):
         """Chemin + media type d'une face de la pièce d'identité (admin seulement)."""
         application = await self.app_repo.get_by_id(app_id)
         if not application:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Candidature introuvable.")
         key = application.id_document_front if side == "front" else application.id_document_back
         if not key:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document introuvable")
@@ -141,7 +177,7 @@ class AdminService:
 
         application = await self.app_repo.get_by_id(app_id)
         if not application:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Candidature introuvable.")
 
         if application.status != ApplicationStatus.pending:
             raise HTTPException(
@@ -168,6 +204,15 @@ class AdminService:
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail="Confirmez avoir vérifié la pièce d'identité avant d'approuver",
                 )
+            # Son propre ancien nom (boutique fermée rouverte) reste permis
+            if await self.repo.name_taken(application.shop_name, exclude_user_id=application.user_id):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"Le nom « {application.shop_name} » est déjà pris par une autre boutique : "
+                        "refusez la demande pour que le candidat en choisisse un autre."
+                    ),
+                )
             if await self.repo.get_active_by_user_id(application.user_id):
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
@@ -188,15 +233,25 @@ class AdminService:
         )
 
         if review_data.status == ApplicationStatus.approved:
-            # Créer le tenant
-            tenant = Tenant(
-                user_id=application.user_id,
-                name=application.shop_name,
-                description=application.description,
-                categories=application.categories,
-                status=AccountStatus.active,
-            )
-            self.app_repo.db.add(tenant)
+            # Ancienne boutique fermée : rouverte (avis, historique, articles masqués)
+            # plutôt qu'une boutique neuve qui repartirait de zéro.
+            tenant = await self.repo.get_closed_by_user_id(application.user_id)
+            if tenant:
+                await catalog_client.deactivate_products(tenant.id)
+                tenant.name = application.shop_name
+                tenant.description = application.description
+                tenant.categories = application.categories
+                tenant.status = AccountStatus.active
+                logger.info(f"Boutique rouverte tenant_id={tenant.id} user_id={application.user_id}")
+            else:
+                tenant = Tenant(
+                    user_id=application.user_id,
+                    name=application.shop_name,
+                    description=application.description,
+                    categories=application.categories,
+                    status=AccountStatus.active,
+                )
+                self.app_repo.db.add(tenant)
             await self.app_repo.db.flush()
             application.tenant_id = tenant.id
 

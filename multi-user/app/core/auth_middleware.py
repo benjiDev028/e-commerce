@@ -3,7 +3,7 @@ from starlette.requests import Request
 import time
 
 from app.core.security import decode_token
-from app.core.redis_client import is_token_blacklisted
+from app.core.redis_client import is_payload_revoked
 from app.core.logging import get_logger
 
 logger = get_logger("auth_middleware")
@@ -36,8 +36,8 @@ class AuthLoggingMiddleware(BaseHTTPMiddleware):
 
                 jti = payload.get("jti")
 
-                if jti and await is_token_blacklisted(jti):
-                    logger.warning("SECURITY blacklisted_token_rejected")
+                if await is_payload_revoked(payload):
+                    logger.warning("SECURITY revoked_token_rejected")
                 else:
                     user_id = payload.get("sub")
                     request.state.user = {

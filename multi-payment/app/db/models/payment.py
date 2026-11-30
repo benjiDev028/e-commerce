@@ -16,7 +16,8 @@ class Payment(Base):
     __tablename__ = "payments"
     __table_args__ = (
         CheckConstraint(
-            "payment_method IN ('MOBILE_MONEY','CARD')",
+            # UNDECIDED : paiement à la livraison, mode choisi sur le lien au moment de payer
+            "payment_method IN ('MOBILE_MONEY','CARD','UNDECIDED')",
             name="ck_payments_payment_method",
         ),
         CheckConstraint(

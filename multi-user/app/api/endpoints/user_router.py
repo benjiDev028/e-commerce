@@ -3,11 +3,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 from typing import Dict, Any
 
+from pydantic import BaseModel, Field
+
 from app.core.rate_limit import limiter
+from app.core.unsubscribe import is_valid_unsubscribe_token
 
 from app.db.database import get_db
-from app.db.schemas.user import MeRead, UserCreate, UserListResponse, UserRead, UserSelfUpdate, UserChangePassword
+from app.db.schemas.user import (
+    MeRead, UserCreate, UserListResponse, UserRead, UserSelfUpdate, UserChangePassword,
+    EmailChangeRequest, EmailChangeConfirm,
+)
 from app.services.user_service import UserService
+from app.services.auth_service import AuthService, EmailChangeError
 
 from app.core.dependencies.auth import get_current_user, admin_only
 from app.core.logging import get_logger
@@ -59,7 +66,7 @@ async def me(
         logger.warning(f"User not found user_id={user_id}")
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found"
+            detail="Compte introuvable."
         )
 
     return result
@@ -82,13 +89,53 @@ async def update_me(
 # =========================
 # 🔑 CHANGE PASSWORD (self)
 # =========================
-@router.patch("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.patch("/me/password")
 async def change_password(
     data: UserChangePassword,
     user: Dict[str, Any] = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await UserService(db).change_password(user["user_id"], data)
+    """Rend de nouveaux jetons : les anciennes sessions sont toutes fermées."""
+    return await UserService(db).change_password(user["user_id"], data)
+
+
+# =========================
+# ✉️ CHANGE EMAIL (self) — étape 1 : demande de code
+# =========================
+@router.post("/me/email/request")
+@limiter.limit("5/hour")
+async def request_email_change(
+    request: Request,
+    data: EmailChangeRequest,
+    user: Dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    service = AuthService(db)
+    try:
+        return await service.request_email_change(
+            user_id=user["user_id"],
+            new_email=data.new_email,
+        )
+    except EmailChangeError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+# =========================
+# ✉️ CHANGE EMAIL (self) — étape 2 : confirmation du code
+# =========================
+@router.post("/me/email/confirm", response_model=UserRead)
+@limiter.limit("10/hour")
+async def confirm_email_change(
+    request: Request,
+    data: EmailChangeConfirm,
+    user: Dict[str, Any] = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    service = AuthService(db)
+    try:
+        return await service.confirm_email_change(user_id=user["user_id"], code=data.code)
+    except EmailChangeError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
 # =========================
@@ -111,3 +158,20 @@ async def admin_panel(
     logger.debug(f"Admin fetched {result['total']} users page={page}")
 
     return result
+
+class UnsubscribeRequest(BaseModel):
+    uid: UUID
+    token: str = Field(min_length=1, max_length=64)
+
+
+@router.post("/unsubscribe", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("10/minute")
+async def unsubscribe_marketing(
+    request: Request,
+    data: UnsubscribeRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Désinscription des relances en 1 clic (lien signé reçu par email, sans connexion)."""
+    if not is_valid_unsubscribe_token(data.uid, data.token):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Lien de désinscription invalide")
+    await UserService(db).set_marketing_emails(data.uid, False)

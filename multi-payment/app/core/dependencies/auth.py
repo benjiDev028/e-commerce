@@ -17,7 +17,7 @@ def get_current_user(request: Request) -> Dict[str, Any]:
         logger.warning("SECURITY unauthorized_access no_user_context")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated",
+            detail="Connectez-vous pour continuer.",
         )
 
     user_id_raw = user.get("user_id")
@@ -25,7 +25,7 @@ def get_current_user(request: Request) -> Dict[str, Any]:
         logger.error("SECURITY missing_user_id_in_context")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication context",
+            detail="Votre session n'est plus valide. Reconnectez-vous.",
         )
 
     try:
@@ -34,7 +34,7 @@ def get_current_user(request: Request) -> Dict[str, Any]:
         logger.error(f"SECURITY invalid_user_id_format value={user_id_raw}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token",
+            detail="Votre session n'est plus valide. Reconnectez-vous.",
         )
 
     return {
@@ -70,7 +70,7 @@ def require_roles(*allowed_roles):
             )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions",
+                detail="Vous n'avez pas l'autorisation d'effectuer cette action.",
             )
         return user
 
@@ -145,11 +145,11 @@ def require_owner_tenant():
         # Extraire tenant_id des query params au runtime
         tenant_id_str = request.query_params.get("tenant_id")
         if not tenant_id_str:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="tenant_id required")
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Boutique non précisée.")
         try:
             tenant_id = int(tenant_id_str)
         except ValueError:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="tenant_id invalide")
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Boutique invalide.")
 
         if user["role"] == "admin":
             return tenant_id
@@ -157,7 +157,7 @@ def require_owner_tenant():
         if user["role"] != "owner":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions",
+                detail="Vous n'avez pas l'autorisation d'effectuer cette action.",
             )
 
         owned_tenant_id = await resolve_owner_tenant_id(user)

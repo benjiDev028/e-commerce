@@ -10,9 +10,10 @@ import { adminUserApi, adminTenantApi, adminOrderApi } from "../../../lib/api/ad
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import Modal from "../../../components/ui/Modal";
-import DrcPhoneInput from "../../../components/ui/DrcPhoneInput";
+import PhoneInput from "../../../components/ui/PhoneInput";
 import { authErrorMessage } from "../../../utils/authErrors";
-import { DRC_PHONE_ERROR, formatInPlace, isValidDrcMobile, normalizeDrcMobile, titleName, titleNameLive } from "../../../utils/identity";
+import { apiErrorMessage } from "../../../utils/apiErrors";
+import { PHONE_ERROR, formatInPlace, isValidPhone, normalizePhone, titleName, titleNameLive } from "../../../utils/identity";
 
 const ROLE_STYLE   = { admin: "bg-red-50 text-red-700", owner: "bg-indigo-50 text-indigo-700", customer: "bg-stone-100 text-stone-600" };
 const ROLE_LABEL   = { admin: "Admin", owner: "Vendeur", customer: "Client" };
@@ -40,7 +41,7 @@ function getUserFromCache(qc, id) {
 function ConfirmModal({ action, user, onConfirm, onCancel, isPending }) {
   const name = user?.first_name ?? user?.email ?? "cet utilisateur";
   const cfg = {
-    delete:          { title: "Supprimer l'utilisateur",   body: `Supprimer définitivement ${name} ? Action irréversible.`, btn: "Supprimer",  cls: "bg-red-600 hover:bg-red-700" },
+    delete:          { title: "Supprimer le compte",   body: `Supprimer le compte de ${name} ? Ses informations personnelles (nom, e-mail, téléphone, adresses) sont effacées et il ne pourra plus se connecter. Ses commandes et factures sont conservées. Refusé si sa boutique est encore ouverte.`, btn: "Supprimer",  cls: "bg-red-600 hover:bg-red-700" },
     ban:             { title: "Bannir l'utilisateur",      body: `Bannir ${name} ? Le compte sera désactivé.`,              btn: "Bannir",     cls: "bg-red-600 hover:bg-red-700" },
     suspend:         { title: "Suspendre l'utilisateur",   body: `Suspendre temporairement ${name} ?`,                     btn: "Suspendre",  cls: "bg-amber-600 hover:bg-amber-700" },
     reactivate:      { title: "Réactiver l'utilisateur",   body: `Réactiver le compte de ${name} ?`,                       btn: "Réactiver",  cls: "bg-green-600 hover:bg-green-700" },
@@ -73,7 +74,7 @@ function EditForm({ user, onSave, onCancel, isSaving }) {
   });
 
   const setName = (k) => (e) => { const v = formatInPlace(e, titleNameLive); setForm((f) => ({ ...f, [k]: v })); };
-  const phoneInvalid = !!form.phone_number && !isValidDrcMobile(form.phone_number);
+  const phoneInvalid = !!form.phone_number && !isValidPhone(form.phone_number);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -81,7 +82,7 @@ function EditForm({ user, onSave, onCancel, isSaving }) {
     onSave({
       first_name:   titleName(form.first_name)   || null,
       last_name:    titleName(form.last_name)    || null,
-      phone_number: normalizeDrcMobile(form.phone_number),
+      phone_number: normalizePhone(form.phone_number),
     });
   };
 
@@ -115,13 +116,13 @@ function EditForm({ user, onSave, onCancel, isSaving }) {
         </div>
         <div className="sm:col-span-2">
           <label className="block text-xs font-medium text-stone-600 mb-1">Téléphone</label>
-          <DrcPhoneInput
+          <PhoneInput
             value={form.phone_number}
             onChange={(v) => setForm((f) => ({ ...f, phone_number: v }))}
             invalid={phoneInvalid}
             showOperator
           />
-          {phoneInvalid && <p className="text-xs text-red-500 mt-1">{DRC_PHONE_ERROR}</p>}
+          {phoneInvalid && <p className="text-xs text-red-500 mt-1">{PHONE_ERROR}</p>}
         </div>
       </div>
 
@@ -208,7 +209,12 @@ export default function AdminUserDetailPage() {
   });
 
   const handleConfirm = () => {
-    if (modal === "delete")        { adminUserApi.delete(id).catch(() => toast.error("Suppression non disponible")); setModal(null); }
+    if (modal === "delete") {
+      adminUserApi.delete(id)
+        .then(() => { toast.success("Compte supprimé"); invalidate(); })
+        .catch((err) => toast.error(apiErrorMessage(err, "Échec de la suppression")));
+      setModal(null);
+    }
     if (modal === "ban")           { statusMutation.mutate(false); }
     if (modal === "suspend")       { statusMutation.mutate(false); }
     if (modal === "reactivate")    { statusMutation.mutate(true); }
@@ -244,11 +250,11 @@ export default function AdminUserDetailPage() {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-base font-semibold text-stone-900">
-                {u.first_name || u.last_name ? `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() : u.email}
+                {u.deleted_at ? "Utilisateur supprimé" : u.first_name || u.last_name ? `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() : u.email}
               </h1>
               <span className={cn("text-[10px] font-medium px-2 py-0.5", ROLE_STYLE[u.role])}>{ROLE_LABEL[u.role] ?? u.role}</span>
               <span className={cn("text-[10px] font-medium px-2 py-0.5", u.is_active ? "bg-green-50 text-green-700" : "bg-stone-100 text-stone-500")}>
-                {u.is_active ? "Actif" : "Inactif"}
+                {u.deleted_at ? "Supprimé" : u.is_active ? "Actif" : "Inactif"}
               </span>
               {u.email_verified === false && (
                 <span className="text-[10px] font-medium px-2 py-0.5 bg-amber-50 text-amber-700">Email non vérifié</span>
@@ -261,8 +267,8 @@ export default function AdminUserDetailPage() {
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Actions — aucune sur un compte supprimé */}
+          <div className={cn("flex flex-wrap items-center gap-2 shrink-0", u.deleted_at && "hidden")}>
             <button
               onClick={() => setEditing((v) => !v)}
               className={cn(

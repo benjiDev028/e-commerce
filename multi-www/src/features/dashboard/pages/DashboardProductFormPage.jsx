@@ -11,16 +11,24 @@ import { categoryApi } from "../../../lib/api/category.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import VariantBuilder from "../components/VariantBuilder";
+import { apiErrorMessage } from "../../../utils/apiErrors";
+import PricePreview from "../components/PricePreview";
 
 // ─── Validation ───────────────────────────────────────────────────────────────
+
+const lowStockThresholdSchema = z
+  .string()
+  .optional()
+  .refine((v) => !v || /^\d+$/.test(v), "Doit être un entier ≥ 0");
 
 const createSchema = z.object({
   title: z.string().min(1, "Requis").max(200, "200 caractères max"),
   description: z.string().max(2000, "2000 caractères max").optional().or(z.literal("")),
   category_id: z.string().min(1, "Veuillez sélectionner une catégorie"),
   price: z.coerce.number({ invalid_type_error: "Prix invalide" }).positive("Doit être > 0"),
-  currency: z.enum(["EUR", "USD", "GBP", "MAD", "CAD", "CHF"]),
+  currency: z.literal("USD"),
   stock: z.coerce.number({ invalid_type_error: "Stock invalide" }).int("Entier requis").min(0, "≥ 0"),
+  low_stock_threshold: lowStockThresholdSchema,
 });
 
 const editSchema = z.object({
@@ -28,9 +36,10 @@ const editSchema = z.object({
   price: z.coerce.number({ invalid_type_error: "Prix invalide" }).positive("Doit être > 0"),
   stock: z.coerce.number({ invalid_type_error: "Stock invalide" }).int("Entier requis").min(0, "≥ 0"),
   status: z.enum(["ACTIVE", "INACTIVE"]),
+  low_stock_threshold: lowStockThresholdSchema,
 });
 
-const CURRENCIES = ["USD", "EUR", "GBP", "MAD", "CHF"];
+// Tous les prix sont en dollars (une seule devise par commande et par solde)
 
 // ─── Composants ───────────────────────────────────────────────────────────────
 
@@ -50,6 +59,8 @@ function Field({ label, id, error, hint, required, children }) {
 
 // Zone d'upload — upload direct vers le backend (local storage → S3 en prod)
 const MAX_IMAGES = 12;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
 // Menu « Photo de : Commune / Bleu / Rose… » sous chaque photo
 function OptionSelect({ value, options, onChange }) {
@@ -81,9 +92,23 @@ function ImageZone({ existingImages = [], onDeleteExisting, onFilesChange, color
   const handleFiles = (files) => {
     const slots = MAX_IMAGES - previews.length - existingImages.length;
     if (slots <= 0) return;
-    const valid = Array.from(files)
-      .filter((f) => ["image/jpeg", "image/png", "image/webp"].includes(f.type))
-      .slice(0, slots);
+    const all = Array.from(files);
+    // Refus toujours expliqué : un fichier écarté en silence passe pour un bug
+    const badType = all.filter((f) => !IMAGE_TYPES.includes(f.type));
+    const tooBig = all.filter((f) => IMAGE_TYPES.includes(f.type) && f.size > MAX_IMAGE_BYTES);
+    if (badType.length) {
+      toast.error(`Format non pris en charge : ${badType.map((f) => f.name).join(", ")}`, {
+        description: "Formats acceptés : JPG, PNG, WEBP, AVIF.",
+      });
+    }
+    if (tooBig.length) {
+      toast.error(`Image trop lourde : ${tooBig.map((f) => f.name).join(", ")}`, { description: "15 Mo maximum par photo." });
+    }
+    const accepted = all.filter((f) => IMAGE_TYPES.includes(f.type) && f.size <= MAX_IMAGE_BYTES);
+    if (accepted.length > slots) {
+      toast.error(`${MAX_IMAGES} photos maximum : ${accepted.length - slots} photo(s) non ajoutée(s).`);
+    }
+    const valid = accepted.slice(0, slots);
 
     valid.forEach((file) => {
       const reader = new FileReader();
@@ -136,12 +161,12 @@ function ImageZone({ existingImages = [], onDeleteExisting, onFilesChange, color
             Déposez vos images ici ou <span className="underline">cliquez</span>
           </p>
           <p className="text-xs text-stone-400 mt-1">
-            JPG, PNG, WEBP · Max 15 Mo · {left} emplacement{left > 1 ? "s" : ""} restant{left > 1 ? "s" : ""}
+            JPG, PNG, WEBP, AVIF · Max 15 Mo · {left} emplacement{left > 1 ? "s" : ""} restant{left > 1 ? "s" : ""}
           </p>
           <input
             ref={inputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={IMAGE_TYPES.join(",")}
             multiple
             className="hidden"
             onChange={(e) => handleFiles(e.target.files)}
@@ -291,12 +316,14 @@ export default function DashboardProductFormPage() {
         price:       Number(product.price),
         stock:       product.stock,
         status:      product.status,
+        low_stock_threshold: product.low_stock_threshold != null ? String(product.low_stock_threshold) : "",
       });
     }
   }, [isEdit, product]); // eslint-disable-line
 
   const descValue       = watch("description") ?? "";
   const selectedCatId   = watch("category_id");
+  const priceValue      = watch("price");
 
   // Options de la catégorie (valeurs permises) — création ET modification
   const optionsCategoryId = isEdit ? product?.category?.id : selectedCatId;
@@ -342,7 +369,7 @@ export default function DashboardProductFormPage() {
       setExistingImages((prev) => prev.map((i) => (i.id === imageId ? { ...i, option_value: updated.option_value } : i)));
       queryClient.invalidateQueries({ queryKey: ["product", id] });
     } catch (err) {
-      toast.error(err.response?.data?.detail ?? "Impossible de modifier la photo");
+      toast.error(apiErrorMessage(err, "Impossible de modifier la photo"));
     }
   };
 
@@ -380,8 +407,8 @@ export default function DashboardProductFormPage() {
       queryClient.invalidateQueries({ queryKey: ["shop-products"] });
       navigate(ROUTES.DASHBOARD_PRODUCTS);
     },
-    onError: () => {
-      toast.error("Erreur lors de l'upload des images");
+    onError: (err) => {
+      toast.error("Le produit est enregistré, mais l'envoi des images a échoué", { description: apiErrorMessage(err, "Ajoutez-les à nouveau depuis la fiche produit.") });
       navigate(ROUTES.DASHBOARD_PRODUCTS);
     },
   });
@@ -399,7 +426,7 @@ export default function DashboardProductFormPage() {
       }
     },
     onError: (err) => {
-      toast.error(err.response?.data?.detail ?? "Erreur lors de la création");
+      toast.error(apiErrorMessage(err, "Erreur lors de la création"));
     },
   });
 
@@ -416,7 +443,7 @@ export default function DashboardProductFormPage() {
       }
     },
     onError: (err) => {
-      toast.error(err.response?.data?.detail ?? "Erreur lors de la mise à jour");
+      toast.error(apiErrorMessage(err, "Erreur lors de la mise à jour"));
     },
   });
 
@@ -440,6 +467,7 @@ export default function DashboardProductFormPage() {
     const totalStock = hasVariants
       ? variantData.variants.reduce((acc, v) => acc + (v.stock || 0), 0)
       : data.stock;
+    const lowStockThreshold = data.low_stock_threshold?.trim() ? Number(data.low_stock_threshold) : null;
 
     if (isEdit) {
       updateProduct({
@@ -447,6 +475,7 @@ export default function DashboardProductFormPage() {
         price:       data.price,
         stock:       totalStock,
         status:      data.status,
+        low_stock_threshold: lowStockThreshold,
         // N'envoyer attributes/variants que s'il y a des variantes
         // (sinon le backend met stock=0 et force INACTIVE)
         ...(hasVariants && {
@@ -463,6 +492,7 @@ export default function DashboardProductFormPage() {
         currency:    data.currency,
         stock:       totalStock,
         status:      "ACTIVE",
+        low_stock_threshold: lowStockThreshold,
         attributes:  variantData.attributes,
         variants:    payloadVariants(variantData.variants),
       });
@@ -633,23 +663,15 @@ export default function DashboardProductFormPage() {
                   />
                 </Field>
 
-                <Field label="Devise" id="currency" error={errors.currency?.message} required={!isEdit}>
-                  {isEdit ? (
-                    <div className="w-full border border-stone-100 bg-stone-50 px-4 py-3 text-sm text-stone-500">
-                      {product?.currency}
-                    </div>
-                  ) : (
-                    <select
-                      id="currency"
-                      className="w-full border border-stone-200 px-4 py-3 text-sm text-stone-900 bg-white focus:outline-none focus:border-stone-500 transition-colors appearance-none"
-                      {...register("currency")}
-                    >
-                      {CURRENCIES.map((c) => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
-                  )}
+                <Field label="Devise" id="currency" error={errors.currency?.message}>
+                  <div className="w-full border border-stone-100 bg-stone-50 px-4 py-3 text-sm text-stone-500">
+                    {isEdit && product?.currency && product.currency !== "USD"
+                      ? `${product.currency} — plus vendable, recréez le produit en USD`
+                      : "USD — dollar"}
+                  </div>
+                  {!isEdit && <input type="hidden" value="USD" {...register("currency")} />}
                 </Field>
+                <PricePreview price={priceValue} />
               </div>
 
               {variantData.variants.length === 0 && (
@@ -668,6 +690,26 @@ export default function DashboardProductFormPage() {
                   />
                 </Field>
               )}
+
+              <Field
+                label="Seuil d'alerte stock bas"
+                id="low_stock_threshold"
+                error={errors.low_stock_threshold?.message}
+                hint="Un email vous est envoyé quand le stock descend à ce niveau, puis à 0. Laissez vide pour désactiver."
+              >
+                <input
+                  id="low_stock_threshold"
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="Désactivé"
+                  className={cn(
+                    "w-full border px-4 py-3 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-500 transition-colors",
+                    errors.low_stock_threshold ? "border-red-400" : "border-stone-200"
+                  )}
+                  {...register("low_stock_threshold")}
+                />
+              </Field>
             </div>
             {/* Variantes */}
             <div className="bg-white border border-stone-100 p-6 flex flex-col gap-5">

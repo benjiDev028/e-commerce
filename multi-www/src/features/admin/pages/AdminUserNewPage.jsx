@@ -10,9 +10,9 @@ import { adminUserApi } from "../../../lib/api/admin.api";
 import { ROUTES } from "../../../constants/routes";
 import { cn } from "../../../utils/cn";
 import { authErrorMessage } from "../../../utils/authErrors";
-import DrcPhoneInput from "../../../components/ui/DrcPhoneInput";
+import PhoneInput from "../../../components/ui/PhoneInput";
 import {
-  DRC_PHONE_ERROR, isValidDrcMobile, liveFormat, normalizeDrcMobile, normalizeEmail, titleName, titleNameLive,
+  PHONE_ERROR, isValidPhone, liveFormat, normalizePhone, normalizeEmail, titleName, titleNameLive,
 } from "../../../utils/identity";
 
 const schema = z.object({
@@ -20,7 +20,7 @@ const schema = z.object({
   last_name:    z.string().transform(titleName).pipe(z.string().max(50, "50 caractères maximum").refine((v) => !v || v.length >= 2, "Minimum 2 caractères")),
   email:        z.string().transform(normalizeEmail).pipe(z.string().email("Email invalide")),
   password:     z.string().min(8, "Minimum 8 caractères"),
-  phone_number: z.string().optional().refine((v) => !v || isValidDrcMobile(v), DRC_PHONE_ERROR).transform(normalizeDrcMobile),
+  phone_number: z.string().optional().refine((v) => !v || isValidPhone(v), PHONE_ERROR).transform(normalizePhone),
   role:         z.enum(["customer", "owner", "admin"]).default("customer"),
 });
 
@@ -98,8 +98,8 @@ export default function AdminUserNewPage() {
             <input {...liveFormat(register("email"), (v) => v.toLowerCase())} type="email" placeholder="marie@exemple.com" className={inputCls(errors.email)} />
           </Field>
 
-          <Field label="Téléphone" optional error={errors.phone_number?.message} hint="Mobile RDC, ex. 0812345678">
-            <DrcPhoneInput
+          <Field label="Téléphone" optional error={errors.phone_number?.message} hint="Choisissez le pays, puis le numéro">
+            <PhoneInput
               value={watch("phone_number")}
               onChange={(v) => setValue("phone_number", v, { shouldValidate: !!errors.phone_number })}
               invalid={!!errors.phone_number}

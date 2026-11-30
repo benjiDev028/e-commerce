@@ -1,0 +1,24 @@
+{{> layout_start}}
+                  <tr>
+                    <td style="padding:0;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F5F1EB;font-size:1px;line-height:1px;">{{product_name}} est en rupture de stock.</div>
+
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:36px 40px 18px;">
+<div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#C26840;font-weight:600;margin:0 0 10px;">Rupture de stock</div>
+<h1 class="z-h1" style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:500;color:#1C1917;">{{product_name}}</h1>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 16px;">
+<p style="margin:0;font-size:15px;line-height:1.7;color:#44403C;">Bonjour {{owner_name}}, ce produit{{#tenant_name}} de <strong>{{tenant_name}}</strong>{{/tenant_name}} est à 0 en stock. Il a été automatiquement désactivé et n'est plus visible par les clients.</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 22px;">
+<div style="padding:14px 16px;background:#FDF6E9;border:1px solid #F1DDB5;font-size:13px;line-height:1.6;color:#8A5A12;">Réapprovisionnez puis réactivez le produit pour qu'il redevienne visible.</div>
+                    </td>
+                  </tr>
+{{> layout_end}}

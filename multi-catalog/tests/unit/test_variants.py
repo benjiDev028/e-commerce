@@ -47,3 +47,18 @@ def test_image_option_must_belong_to_product():
     assert check_image_option(ATTRS, "") is None
     with pytest.raises(HTTPException):
         check_image_option(ATTRS, "Vert")
+
+
+# ─── Devise : USD uniquement ─────────────────────────────────────────────────
+
+@pytest.mark.parametrize("currency, ok", [("USD", True), ("CDF", False), ("EUR", False), ("GBP", False)])
+def test_product_currency_must_be_payable(currency, ok):
+    import uuid
+    from pydantic import ValidationError
+    from app.db.schemas.product import ProductCreate
+    data = {"category_id": uuid.uuid4(), "title": "Robe", "price": "10.00", "currency": currency}
+    if ok:
+        assert ProductCreate(**data).currency.value == currency
+    else:
+        with pytest.raises(ValidationError, match="USD"):
+            ProductCreate(**data)

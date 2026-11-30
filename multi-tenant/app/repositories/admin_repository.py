@@ -1,7 +1,7 @@
 from uuid import UUID
 from typing import Optional
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +35,13 @@ class AdminRepository:
             logger.error(f"Erreur get_by_id: {e}")
             raise RuntimeError("Database error while fetching tenant by id") from e
 
+    async def name_taken(self, name: str, exclude_user_id: UUID | None = None) -> bool:
+        """Nom déjà porté par une boutique (même fermée), sans tenir compte de la casse."""
+        stmt = select(Tenant.id).where(func.lower(func.trim(Tenant.name)) == name.strip().lower())
+        if exclude_user_id is not None:
+            stmt = stmt.where(Tenant.user_id != exclude_user_id)
+        return (await self.db.execute(stmt.limit(1))).first() is not None
+
     async def get_active_by_user_id(self, user_id: UUID) -> Tenant | None:
         try:
             stmt = select(Tenant).where(
@@ -51,15 +58,30 @@ class AdminRepository:
 
     async def get_tenant_by_user_id(self,user_id) ->Tenant | None :
         try:
-            stmt = select(Tenant).where(
-                Tenant.user_id  ==user_id
+            # Plusieurs boutiques possibles pour un compte (anciennes recréations) :
+            # la boutique ouverte d'abord, sinon la plus récente.
+            stmt = (
+                select(Tenant)
+                .where(Tenant.user_id == user_id)
+                .order_by(Tenant.status == AccountStatus.deleted, Tenant.id.desc())
+                .limit(1)
             )
             result = await self.db.execute(stmt)
-            return result.scalar_one_or_none()
+            return result.scalars().first()
         except SQLAlchemyError as e:
             logger.error(f"Erreu get tnant by user id {e}")
             raise
 
+
+    async def get_closed_by_user_id(self, user_id) -> Tenant | None:
+        """Ancienne boutique fermée du compte (la plus récente), à rouvrir."""
+        stmt = (
+            select(Tenant)
+            .where(Tenant.user_id == user_id, Tenant.status == AccountStatus.deleted)
+            .order_by(Tenant.id.desc())
+            .limit(1)
+        )
+        return (await self.db.execute(stmt)).scalars().first()
 
     async def get_stats(self) -> dict[str, int]:
         try:
@@ -88,6 +110,7 @@ class AdminRepository:
         user_id: Optional[UUID],
         page: int,
         limit: int,
+        search: Optional[str] = None,
     ) -> tuple[list[Tenant], int]:
         try:
             stmt = select(Tenant)
@@ -95,6 +118,11 @@ class AdminRepository:
                 stmt = stmt.where(Tenant.status == status)
             if user_id is not None:
                 stmt = stmt.where(Tenant.user_id == user_id)
+            if search:
+                pattern = f"%{search.strip()}%"
+                stmt = stmt.where(
+                    or_(Tenant.name.ilike(pattern), Tenant.description.ilike(pattern))
+                )
 
             count_stmt = select(func.count()).select_from(stmt.subquery())
             total_result = await self.db.execute(count_stmt)
@@ -104,7 +132,7 @@ class AdminRepository:
             result = await self.db.execute(stmt)
             tenants = list(result.scalars().all())
 
-            logger.debug(f"get_all_paginated status={status} user_id={user_id} page={page} limit={limit} total={total}")
+            logger.debug(f"get_all_paginated status={status} user_id={user_id} search={search} page={page} limit={limit} total={total}")
             return tenants, total
 
         except SQLAlchemyError as e:

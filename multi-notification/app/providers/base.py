@@ -11,6 +11,7 @@ class DeliveryMessage:
     subject: str | None
     text: str
     html: str | None = None
+    reply_to: str | None = None   # où arrivent les réponses (support@, vendeurs@…)
 
 
 @dataclass(frozen=True)

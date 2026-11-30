@@ -43,10 +43,25 @@ class Settings(BaseSettings):
     TENANT_SERVICE_URL: str = "http://tenant_api:9001"
 
     # ----------------------
+    # Order service (vérification « achat livré » avant un avis)
+    # ----------------------
+    ORDER_SERVICE_URL: str = "http://multi_order_api:9004"
+
+    # ----------------------
     # Secret partagé pour les endpoints /internal (service-to-service)
     # Comparé en constant-time ; obligatoire en production.
     # ----------------------
     INTERNAL_API_KEY: str = ""
+
+    # ----------------------
+    # Notifications (alertes stock bas / rupture aux boutiquaires)
+    # ----------------------
+    PROJECT_NAME: str = "multi-catalog"
+    NOTIFICATION_URL: str = "http://multi_notification:9005/v1"
+    NOTIFICATION_ENABLED: bool = True
+    NOTIFICATION_TIMEOUT_SECONDS: float = 5.0
+    NOTIFICATION_LOCALE: str = "fr"
+    NOTIFICATION_API_KEY: str = ""
 
     # ----------------------
     # URL publique du service catalog (pour construire les URLs d'images locales)
@@ -60,6 +75,8 @@ class Settings(BaseSettings):
     # ----------------------
     PUBLIC_SITE_URL: str = "http://localhost:9005"
     WWW_INDEX_URL: str = "http://multi_www/index.html"
+    # False en environnement de test (QA) : aucune page n'est référencée par Google
+    SEO_INDEXABLE: bool = True
 
     # ----------------------
     # Stockage local (dev) → S3 en prod

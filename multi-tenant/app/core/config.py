@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     # JWT
     # ----------------------
     JWT_SECRET: str  # utilisé pour JWT
+    # Redis partagé : jetons fermés avant expiration (app/core/token_revocation.py)
+    REDIS_URL: Optional[str] = None
     ALGORITHM: str = "HS256"
     JWT_ISSUER: str = "multi-tenant-service"
     JWT_AUDIENCE: str = "identity-service-tenants"
@@ -53,7 +55,13 @@ class Settings(BaseSettings):
     NOTIFICATION_TIMEOUT_SECONDS: float = 5.0
     NOTIFICATION_LOCALE: str = "fr"
     NOTIFICATION_API_KEY: str = ""
+    # Alertes internes (nouvelle candidature…) : adresse admin@ (alias vers l'équipe)
+    ADMIN_ALERT_EMAILS: list[str] = ["admin@zariha.com"]
     USER_URL: str = "http://multi_user:9000/v1"
+    # Vérifications avant de fermer une boutique (argent dû, commandes en cours)
+    ORDER_URL: str = "http://order_api:9004"
+    PAYMENT_URL: str = "http://payment_api:9006"
+    CATALOG_URL: str = "http://catalog_api:9002"
     USER_SERVICE_JWT_ISSUER: str = "identity-service"
     USER_SERVICE_JWT_AUDIENCE: str = "identity-service-users"
 

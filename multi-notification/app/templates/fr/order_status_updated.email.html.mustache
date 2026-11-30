@@ -26,4 +26,11 @@
 <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 6px;"><tr><td bgcolor="#C26840" style="background:#C26840;"><a href="{{site_url}}/orders/track?code={{order_number}}{{#customer_email_url}}&amp;email={{customer_email_url}}{{/customer_email_url}}" style="display:inline-block;padding:15px 30px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">Suivre ma commande</a></td></tr></table>
                     </td>
                   </tr>
+{{#can_review}}
+                  <tr>
+                    <td class="z-pad" style="padding:0 40px 22px;">
+<div style="padding:16px 18px;background:#FDF7F3;border:1px solid #F0DDD1;font-size:14px;line-height:1.6;color:#44403C;">Votre avis aide les autres clients et la boutique. <a href="{{site_url}}/account/orders/{{order_id}}" style="color:#A55330;font-weight:600;">Donner mon avis</a></div>
+                    </td>
+                  </tr>
+{{/can_review}}
 {{> layout_end}}

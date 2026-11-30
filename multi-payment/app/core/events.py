@@ -19,6 +19,7 @@ logger = get_logger("events")
 
 _consumer_task: asyncio.Task | None = None
 _finance_consumer_task: asyncio.Task | None = None
+_reconcile_task: asyncio.Task | None = None
 _publisher_connection = None
 
 
@@ -198,6 +199,7 @@ async def _consume_payment_completed_events() -> None:
                                         tenant_id=payment.tenant_id,
                                         gross_amount=payment.amount,
                                         currency=payment.currency,
+                                        fees=(payment.metadata_ or {}).get("fees"),
                                     )
                             except Exception as exc:
                                 logger.error(
@@ -215,15 +217,18 @@ async def _consume_payment_completed_events() -> None:
 # ─── Lifecycle ───────────────────────────────────────────────────────────────
 
 def start_consumer() -> None:
-    global _consumer_task, _finance_consumer_task
+    from app.services.reconcile_worker import reconcile_loop
+
+    global _consumer_task, _finance_consumer_task, _reconcile_task
     _consumer_task = asyncio.create_task(_settlement_loop())
     _finance_consumer_task = asyncio.create_task(_consume_payment_completed_events())
-    logger.info("Règlement + consumer finance démarrés")
+    _reconcile_task = asyncio.create_task(reconcile_loop())
+    logger.info("Règlement + consumer finance + réconciliation démarrés")
 
 
 async def stop_consumer() -> None:
-    global _consumer_task, _finance_consumer_task
-    for task in (_consumer_task, _finance_consumer_task):
+    global _consumer_task, _finance_consumer_task, _reconcile_task
+    for task in (_consumer_task, _finance_consumer_task, _reconcile_task):
         if task and not task.done():
             task.cancel()
             try:

@@ -1,266 +1,204 @@
 import { useState } from "react";
-import { useNavigate, useParams, Link } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, Copy, Check, FileText, Wallet } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
 import { ROUTES } from "../../../constants/routes";
 import { formatPrice } from "../../../utils/formatPrice";
-import { cn } from "../../../utils/cn";
+import { apiErrorMessage } from "../../../utils/apiErrors";
+import StatusBadge from "../../../components/ui/StatusBadge";
+import { refundApi } from "../../../lib/api/refund.api";
+import RefundPhotos from "../../orders/components/RefundPhotos";
 
-// ─── Constants ────────────────────────────────────────────────────────────────
+const fmt = (iso) => (iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" }) : "—");
 
-const STATUS_CONFIG = {
-  PENDING:   { label: "En attente",  bg: "#FAEEDA", color: "#633806" },
-  APPROVED:  { label: "Approuvé",    bg: "#E6F1FB", color: "#0C447C" },
-  REJECTED:  { label: "Refusé",      bg: "#FCEBEB", color: "#791F1F" },
-  COMPLETED: { label: "Complété",    bg: "#EAF3DE", color: "#27500A" },
-};
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function formatFullDate(iso) {
-  return new Date(iso).toLocaleString("fr-FR", {
-    day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit",
-  });
-}
-
-function StatusPill({ status }) {
-  const cfg = STATUS_CONFIG[status];
-  if (!cfg) return null;
+function Row({ label, children }) {
   return (
-    <span className="text-[10px] font-medium px-2 py-0.5" style={{ backgroundColor: cfg.bg, color: cfg.color }}>
-      {cfg.label}
-    </span>
+    <div className="flex justify-between gap-4 py-2 border-b border-stone-50 last:border-0">
+      <span className="text-xs text-stone-500">{label}</span>
+      <span className="text-xs text-stone-900 text-right">{children}</span>
+    </div>
   );
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+const inputCls = "w-full border border-stone-200 px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-400";
 
 export default function AdminRefundDetailPage() {
-  useParams();
+  const { id } = useParams();
   const navigate = useNavigate();
-  const [refund]   = useState(null);
-  const [copied, setCopied]   = useState(false);
-  const [decision, setDecision] = useState("APPROVED");
-  const [adminNote, setAdminNote] = useState("");
+  const queryClient = useQueryClient();
+  const queryKey = ["admin-refund", id];
 
-  const mutation = useMutation({
-    mutationFn: async () => { throw new Error("Endpoint non disponible"); },
-    onError: () => toast.error("Fonctionnalité non disponible"),
+  const { data: r, isLoading, isError } = useQuery({ queryKey, queryFn: () => refundApi.getAdmin(id) });
+
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [reference, setReference] = useState("");
+
+  const onDone = (msg) => (updated) => {
+    queryClient.setQueryData(queryKey, updated);
+    queryClient.invalidateQueries({ queryKey: ["admin-refunds"] });
+    setNote("");
+    toast.success(msg);
+  };
+  const onFail = (err) => toast.error(apiErrorMessage(err, "Action impossible."));
+
+  const decide = useMutation({
+    mutationFn: (body) => refundApi.decide(id, body),
+    onSuccess: (updated) => onDone(updated.status === "APPROVED" ? "Remboursement accordé" : "Demande refusée")(updated),
+    onError: onFail,
+  });
+  const complete = useMutation({
+    mutationFn: () => refundApi.complete(id, { reference: reference.trim(), note: note.trim() || null }),
+    onSuccess: onDone("Remboursement enregistré, le client est prévenu"),
+    onError: onFail,
   });
 
-  if (!refund) {
-    return (
-      <div className="flex flex-col items-center justify-center h-64 text-center">
-        <p className="text-sm font-medium text-stone-900 mb-1">Remboursement introuvable</p>
-        <button
-          onClick={() => navigate(ROUTES.ADMIN_REFUNDS)}
-          className="text-xs text-stone-400 hover:text-stone-900 mt-2 transition-colors"
-        >
-          ← Retour aux remboursements
-        </button>
-      </div>
-    );
-  }
+  if (isLoading) return <div className="py-20 text-center text-sm text-stone-400">Chargement…</div>;
+  if (isError || !r) return <div className="py-20 text-center text-sm text-red-600">Demande introuvable.</div>;
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(refund.id);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleSubmit = () => {
-    if (decision === "REJECTED" && !adminNote.trim()) return;
-    mutation.mutate({ id: refund.id, decision, note: adminNote });
-  };
-
-  const walletAfter = refund.wallet_balance - refund.amount;
-  const walletInsufficient = refund.settlement_done && walletAfter < 0;
+  const total = Number(r.order_total);
+  const amountValue = amount === "" ? total : Number(amount);
+  const amountValid = amountValue > 0 && amountValue <= total;
 
   return (
-    <div className="flex flex-col gap-6 max-w-2xl">
-
-      {/* Header */}
+    <div className="space-y-6 max-w-3xl">
       <div className="flex items-start gap-4">
-        <button
-          onClick={() => navigate(ROUTES.ADMIN_REFUNDS)}
-          className="text-stone-400 hover:text-stone-900 transition-colors mt-1"
-        >
+        <button onClick={() => navigate(-1)} className="text-stone-400 hover:text-stone-900 mt-1" aria-label="Retour">
           <ArrowLeft size={18} strokeWidth={1.5} />
         </button>
         <div className="flex-1">
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-xl font-light text-stone-900 font-mono tracking-wider">
-              #{refund.id.slice(-8).toUpperCase()}
+            <h1 className="text-lg font-semibold text-stone-900">
+              Réclamation — commande #{r.order_code ?? r.order_id.slice(-8).toUpperCase()}
             </h1>
-            <button onClick={handleCopy} className="text-stone-400 hover:text-stone-900 transition-colors">
-              {copied ? <Check size={14} strokeWidth={2} className="text-green-500" /> : <Copy size={14} strokeWidth={1.5} />}
+            <StatusBadge type="refund" status={r.status} />
+          </div>
+          <p className="text-xs text-stone-400 mt-1">Ouverte le {fmt(r.created_at)}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bg-white border border-stone-100 p-5">
+          <h2 className="text-sm font-medium text-stone-900 mb-2">Commande</h2>
+          <Row label="Commande">
+            <Link to={ROUTES.ADMIN_ORDER_DETAIL(r.order_id)} className="font-mono hover:underline">
+              #{r.order_code ?? r.order_id.slice(-8).toUpperCase()}
+            </Link>
+          </Row>
+          <Row label="Boutique">{r.tenant_name ?? `#${r.tenant_id}`}</Row>
+          <Row label="Client">{r.customer_name ?? "—"}{r.customer_email ? ` · ${r.customer_email}` : ""}</Row>
+          <Row label="Total payé">{formatPrice(total, r.currency)}</Row>
+          <Row label="Paiement">En ligne (MaishaPay)</Row>
+          <Row label="Statut commande">{r.order_status ? <StatusBadge type="order" status={r.order_status} /> : "—"}</Row>
+        </div>
+
+        <div className="bg-white border border-stone-100 p-5">
+          <h2 className="text-sm font-medium text-stone-900 mb-2">Demande</h2>
+          <Row label="Origine">{r.source === "system" ? "Automatique (payée puis annulée)" : "Client"}</Row>
+          <Row label="Motif">{r.reason_label}</Row>
+          {r.amount_approved != null && <Row label="Montant accordé">{formatPrice(Number(r.amount_approved), r.currency)}</Row>}
+          {r.decided_at && <Row label="Décision">{fmt(r.decided_at)}</Row>}
+          {r.decided_by && <Row label="Traité par">#{r.decided_by.slice(-8).toUpperCase()}</Row>}
+          {r.refund_reference && <Row label="Référence">{r.refund_reference}</Row>}
+          {r.completed_at && <Row label="Remboursé le">{fmt(r.completed_at)}</Row>}
+          {r.admin_note && <Row label="Note au client">{r.admin_note}</Row>}
+        </div>
+      </div>
+
+      {r.message && (
+        <div className="bg-white border border-stone-100 p-5">
+          <h2 className="text-sm font-medium text-stone-900 mb-2">
+            {r.source === "system" ? "Motif d'annulation" : "Message du client"}
+          </h2>
+          <p className="text-sm text-stone-700 whitespace-pre-line">{r.message}</p>
+        </div>
+      )}
+
+      {r.source === "customer" && (
+        <div className="bg-white border border-stone-100 p-5">
+          <h2 className="text-sm font-medium text-stone-900 mb-3">Photos</h2>
+          <RefundPhotos refundId={r.id} count={r.photo_count} />
+        </div>
+      )}
+
+      <div className="bg-white border border-stone-100 p-5">
+        <h2 className="text-sm font-medium text-stone-900 mb-2">Avis de la boutique</h2>
+        <p className="text-sm text-stone-700 whitespace-pre-line">
+          {r.seller_comment || <span className="text-stone-400">La boutique n'a pas encore répondu.</span>}
+        </p>
+      </div>
+
+      {r.status === "PENDING" && (
+        <div className="bg-white border border-stone-200 p-5 space-y-4">
+          <h2 className="text-sm font-medium text-stone-900">Décision</h2>
+          <div>
+            <label htmlFor="refund-amount" className="block text-xs font-medium text-stone-700 mb-1">
+              Montant à rembourser ({r.currency}) — total par défaut
+            </label>
+            <input
+              id="refund-amount"
+              type="number"
+              min="0.01"
+              step="0.01"
+              max={total}
+              value={amount}
+              placeholder={String(total)}
+              onChange={(e) => setAmount(e.target.value)}
+              className={`${inputCls} max-w-[180px]`}
+            />
+            {!amountValid && <p className="text-[11px] text-red-600 mt-1">Entre 0 et {total} {r.currency}.</p>}
+          </div>
+          <div>
+            <label htmlFor="refund-note" className="block text-xs font-medium text-stone-700 mb-1">
+              Message au client (obligatoire en cas de refus)
+            </label>
+            <textarea id="refund-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} className={`${inputCls} resize-none`} />
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            <button
+              onClick={() => decide.mutate({ decision: "APPROVE", amount: amount === "" ? null : amountValue, note: note.trim() || null })}
+              disabled={!amountValid || decide.isPending}
+              className="text-xs text-white bg-stone-900 px-4 py-2 hover:bg-stone-800 disabled:opacity-40"
+            >
+              Accorder {formatPrice(amountValue || 0, r.currency)}
             </button>
-            <StatusPill status={refund.status} />
+            <button
+              onClick={() => decide.mutate({ decision: "REJECT", note: note.trim() })}
+              disabled={!note.trim() || decide.isPending}
+              className="text-xs text-red-600 border border-red-200 px-4 py-2 hover:bg-red-50 disabled:opacity-40"
+            >
+              Refuser
+            </button>
           </div>
-          <p className="text-xs text-stone-400 mt-1.5">Demandé le {formatFullDate(refund.date)}</p>
-        </div>
-      </div>
-
-      {/* Infos de la demande */}
-      <div className="bg-white border border-stone-100">
-        <div className="px-6 py-4 border-b border-stone-100 flex items-center gap-2">
-          <FileText size={14} strokeWidth={1.5} className="text-stone-400" />
-          <h2 className="text-sm font-medium text-stone-900">Informations de la demande</h2>
-        </div>
-        <div className="px-6 py-5 grid grid-cols-2 gap-x-8 gap-y-4">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">Commande</span>
-            <Link to={ROUTES.ADMIN_ORDER_DETAIL(refund.order_id)} className="text-sm font-mono text-stone-700 hover:underline">
-              #{refund.order_id.slice(-8).toUpperCase()}
-            </Link>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">Montant total commande</span>
-            <span className="text-sm text-stone-900">{formatPrice(refund.order_total, refund.currency)}</span>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">Boutique</span>
-            <Link to={ROUTES.ADMIN_TENANT_DETAIL(refund.tenant_id)} className="text-sm text-stone-700 hover:underline">
-              {refund.tenant_name}
-            </Link>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">Customer</span>
-            <Link to={ROUTES.ADMIN_USER_DETAIL(refund.customer_id)} className="text-sm text-stone-700 hover:underline">
-              {refund.customer_name}
-            </Link>
-            <span className="text-xs text-stone-400">{refund.customer_email}</span>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">Montant demandé</span>
-            <span className="text-lg font-medium text-stone-900">{formatPrice(refund.amount, refund.currency)}</span>
-            <span className="text-xs text-stone-400">Remboursement {refund.type}</span>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">Motif</span>
-            <span className="text-sm text-stone-900">{refund.reason}</span>
-          </div>
-          <div className="flex flex-col gap-0.5 col-span-2">
-            <span className="text-[10px] text-stone-400 uppercase tracking-wide">Note</span>
-            <p className="text-sm text-stone-700 leading-relaxed">{refund.note}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* État du wallet tenant */}
-      {refund.settlement_done && (
-        <div className={cn(
-          "bg-white border p-5 flex flex-col gap-3",
-          walletInsufficient ? "border-amber-200" : "border-stone-100"
-        )}>
-          <div className="flex items-center gap-2">
-            <Wallet size={14} strokeWidth={1.5} className="text-stone-400" />
-            <h2 className="text-sm font-medium text-stone-900">Wallet de la boutique</h2>
-          </div>
-          <div className="grid grid-cols-3 gap-4 text-xs">
-            <div>
-              <p className="text-stone-400 mb-0.5">Solde actuel</p>
-              <p className="font-medium text-stone-900">{formatPrice(refund.wallet_balance, refund.currency)}</p>
-            </div>
-            <div>
-              <p className="text-stone-400 mb-0.5">Montant remboursement</p>
-              <p className="font-medium text-red-600">−{formatPrice(refund.amount, refund.currency)}</p>
-            </div>
-            <div>
-              <p className="text-stone-400 mb-0.5">Solde après</p>
-              <p className={cn("font-medium", walletAfter < 0 ? "text-amber-700" : "text-stone-900")}>
-                {formatPrice(walletAfter, refund.currency)}
-              </p>
-            </div>
-          </div>
-          {walletInsufficient && (
-            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 px-3 py-2">
-              ⚠ Solde insuffisant — une dette de {formatPrice(Math.abs(walletAfter), refund.currency)} sera déduite du prochain versement.
-            </p>
-          )}
+          <p className="text-[11px] text-stone-400">
+            Accorder retire à la boutique une part proportionnelle au montant remboursé.
+            Refuser débloque ses fonds normalement.
+          </p>
         </div>
       )}
 
-      {/* Note admin (si déjà traité) */}
-      {refund.admin_note && refund.status !== "PENDING" && (
-        <div className="bg-stone-50 border border-stone-100 px-5 py-4">
-          <p className="text-[10px] text-stone-400 uppercase tracking-wide mb-1">Note admin</p>
-          <p className="text-sm text-stone-700">{refund.admin_note}</p>
-        </div>
-      )}
-
-      {/* Formulaire de décision */}
-      {refund.status === "PENDING" && (
-        <div className="bg-white border border-stone-100">
-          <div className="px-6 py-4 border-b border-stone-100">
-            <h2 className="text-sm font-medium text-stone-900">Décision</h2>
+      {r.status === "APPROVED" && (
+        <div className="bg-white border border-blue-200 p-5 space-y-4">
+          <h2 className="text-sm font-medium text-stone-900">Rembourser le client</h2>
+          <p className="text-xs text-stone-600 leading-relaxed">
+            {`Envoyez ${formatPrice(Number(r.amount_approved), r.currency)} au client depuis votre espace MaishaPay (ou par Mobile Money), puis notez la référence de l'opération.`}
+          </p>
+          <div>
+            <label htmlFor="refund-ref" className="block text-xs font-medium text-stone-700 mb-1">Référence du remboursement</label>
+            <input id="refund-ref" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={255} className={inputCls} />
           </div>
-          <div className="px-6 py-5 flex flex-col gap-5">
-            {/* Radio décision */}
-            <div className="flex gap-4">
-              {[
-                { value: "APPROVED", label: "Approuver",  cls: "border-green-300 text-green-700 bg-green-50" },
-                { value: "REJECTED", label: "Refuser",    cls: "border-red-300 text-red-600 bg-red-50" },
-              ].map((opt) => (
-                <label
-                  key={opt.value}
-                  className={cn(
-                    "flex items-center gap-2 border px-4 py-2.5 cursor-pointer transition-colors text-xs font-medium",
-                    decision === opt.value ? opt.cls : "border-stone-200 text-stone-500 bg-white hover:bg-stone-50"
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="decision"
-                    value={opt.value}
-                    checked={decision === opt.value}
-                    onChange={() => setDecision(opt.value)}
-                    className="sr-only"
-                  />
-                  {opt.label}
-                </label>
-              ))}
-            </div>
-
-            {/* Note admin */}
-            <div>
-              <label className="text-xs font-medium text-stone-600 mb-1.5 block">
-                Note admin{" "}
-                <span className="text-stone-400 font-normal">
-                  {decision === "REJECTED" ? "(obligatoire)" : "(optionnel)"}
-                </span>
-              </label>
-              <textarea
-                value={adminNote}
-                onChange={(e) => setAdminNote(e.target.value)}
-                rows={3}
-                maxLength={500}
-                placeholder={
-                  decision === "REJECTED"
-                    ? "Expliquer le motif du refus au customer…"
-                    : "Ajouter une note interne (optionnel)…"
-                }
-                className="w-full border border-stone-200 px-3 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-stone-400 resize-none"
-              />
-              <p className="text-[10px] text-stone-400 mt-1 text-right">{adminNote.length}/500</p>
-            </div>
-
-            <div className="flex items-center gap-3 pt-1">
-              <button
-                onClick={handleSubmit}
-                disabled={mutation.isPending || (decision === "REJECTED" && !adminNote.trim())}
-                className={cn(
-                  "text-xs px-5 py-2.5 font-medium transition-colors disabled:opacity-40",
-                  decision === "REJECTED"
-                    ? "bg-red-600 text-white hover:bg-red-700"
-                    : "bg-stone-900 text-white hover:bg-stone-800"
-                )}
-              >
-                {mutation.isPending ? "En cours…" : decision === "REJECTED" ? "Refuser le remboursement" : "Approuver le remboursement"}
-              </button>
-            </div>
+          <div>
+            <label htmlFor="refund-note2" className="block text-xs font-medium text-stone-700 mb-1">Message au client (facultatif)</label>
+            <textarea id="refund-note2" rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={`${inputCls} resize-none`} />
           </div>
+          <button
+            onClick={() => complete.mutate()}
+            disabled={!reference.trim() || complete.isPending}
+            className="text-xs text-white bg-stone-900 px-4 py-2 hover:bg-stone-800 disabled:opacity-40"
+          >
+            Marquer remboursé
+          </button>
         </div>
       )}
     </div>

@@ -5,11 +5,32 @@ from decimal import Decimal
 from typing import Any, Optional
 import uuid
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, computed_field, field_validator
 
-from app.enums.currency import Currency
+from app.core import fee_rates
+from app.services.pricing import client_unit_price
+
+from app.enums.currency import SELLABLE_CURRENCIES, Currency
 from app.enums.product_status import ProductStatus
 
+
+
+# ─── Prix client (frais de service inclus) ───────────────────────────────────
+# `price` reste le prix fixé par le vendeur ; `client_price` est le prix affiché
+# au client partout sur le site (règle : app/services/pricing.py).
+
+def client_price_of(price: Optional[Decimal]) -> Optional[Decimal]:
+    if price is None:
+        return None
+    rates = fee_rates.current()
+    return client_unit_price(price, rates.maishapay_pct, rates.zariha_pct)
+
+
+class ClientPriceMixin(BaseModel):
+    @computed_field
+    @property
+    def client_price(self) -> Optional[Decimal]:
+        return client_price_of(getattr(self, "price", None))
 
 # ─── Variantes ────────────────────────────────────────────────────────────────
 
@@ -56,7 +77,7 @@ class ProductVariantIn(BaseModel):
         return (v or "").strip() or None
 
 
-class ProductVariantRead(BaseModel):
+class ProductVariantRead(ClientPriceMixin):
     id: uuid.UUID
     attrs: dict[str, Any]
     stock: int
@@ -78,6 +99,16 @@ class ProductCreate(BaseModel):
     status: ProductStatus = ProductStatus.active
     attributes: list[AttributeSchema] = Field(default_factory=list)
     variants: list[ProductVariantIn] = Field(default_factory=list)
+    # Seuil sous lequel un email d'alerte stock bas est envoyé au vendeur (NULL = désactivé)
+    low_stock_threshold: Optional[int] = Field(None, ge=0)
+
+    @field_validator("currency")
+    @classmethod
+    def payable_currency(cls, v: Currency) -> Currency:
+        # Tous les prix sont en dollars (une seule devise par commande et par solde)
+        if v not in SELLABLE_CURRENCIES:
+            raise ValueError("Les prix sont en dollars (USD) uniquement.")
+        return v
 
 
 class ProductDeleteResponse(BaseModel):
@@ -94,9 +125,10 @@ class ProductUpdate(BaseModel):
     status: Optional[ProductStatus] = None
     attributes: Optional[list[AttributeSchema]] = None
     variants: Optional[list[ProductVariantIn]] = None
+    low_stock_threshold: Optional[int] = Field(None, ge=0)
 
 
-class ProductRead(BaseModel):
+class ProductRead(ClientPriceMixin):
     id: uuid.UUID
     tenant_id: int
     category_id: uuid.UUID
@@ -105,6 +137,7 @@ class ProductRead(BaseModel):
     currency: Currency
     stock: int
     status: ProductStatus
+    low_stock_threshold: Optional[int] = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -129,7 +162,7 @@ class ProductImageRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class ProductDetail(BaseModel):
+class ProductDetail(ClientPriceMixin):
     id: uuid.UUID
     tenant_id: int
     tenant_name: str
@@ -140,12 +173,16 @@ class ProductDetail(BaseModel):
     currency: Currency
     stock: int
     status: ProductStatus
+    low_stock_threshold: Optional[int] = None
     main_image: Optional[str] = None
     images: list[ProductImageRead]
     attributes: list[Any] = []
     variants: list[ProductVariantRead] = []
     # Guide des tailles de la catégorie (ou de sa catégorie parente)
     size_guide: Optional[dict] = None
+    sold_count: int = 0
+    rating: Decimal = Decimal("0")
+    review_count: int = 0
     created_at: datetime
 
 
@@ -160,7 +197,7 @@ class ProductAdminUpdate(BaseModel):
     category_id: Optional[uuid.UUID] = None
 
 
-class ProductAdminDetail(BaseModel):
+class ProductAdminDetail(ClientPriceMixin):
     id: uuid.UUID
     tenant_id: int
     category_id: uuid.UUID
@@ -175,7 +212,7 @@ class ProductAdminDetail(BaseModel):
     created_at: datetime
 
 
-class ProductAdminItem(BaseModel):
+class ProductAdminItem(ClientPriceMixin):
     id: uuid.UUID
     tenant_id: int
     category: CategoryRef
@@ -198,7 +235,7 @@ class ProductAdminListResponse(BaseModel):
 
 # --- Dashboard owner (GET /products/me) ---
 
-class ProductOwnerItem(BaseModel):
+class ProductOwnerItem(ClientPriceMixin):
     id: uuid.UUID
     category: CategoryRef
     title: str
@@ -220,7 +257,7 @@ class ProductOwnerListResponse(BaseModel):
 
 # --- Listing public (GET /products) ---
 
-class ProductListItem(BaseModel):
+class ProductListItem(ClientPriceMixin):
     id: uuid.UUID
     tenant_id: int
     tenant_name: str
@@ -233,12 +270,22 @@ class ProductListItem(BaseModel):
     attributes: list[Any] = []
     min_variant_price: Optional[Decimal] = None
 
+    @computed_field
+    @property
+    def client_min_variant_price(self) -> Optional[Decimal]:
+        return client_price_of(self.min_variant_price)
+    sold_count: int = 0
+    rating: Decimal = Decimal("0")
+    review_count: int = 0
+
 
 class ProductListResponse(BaseModel):
     data: list[ProductListItem]
     total: int
     page: int
     limit: int
+    # Recherche : aucun résultat exact, ce sont des articles proches (faute de frappe)
+    approximate: bool = False
 
 
 class TenantProductCount(BaseModel):
@@ -256,7 +303,7 @@ class ImageInput(BaseModel):
     @classmethod
     def url_must_be_https(cls, v: str) -> str:
         if not v.startswith("https://"):
-            raise ValueError("Image URL must start with https://")
+            raise ValueError("L'adresse de l'image doit commencer par https://")
         return v
 
 
@@ -275,7 +322,7 @@ class PresignRequest(BaseModel):
     def must_be_image(cls, v: str) -> str:
         # Liste fermée : image/svg+xml (scriptable) et autres types refusés.
         if v not in ("image/jpeg", "image/png", "image/webp"):
-            raise ValueError("content_type must be image/jpeg, image/png or image/webp")
+            raise ValueError("Format de photo non pris en charge : JPEG, PNG ou WebP.")
         return v
 
 

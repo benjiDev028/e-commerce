@@ -14,8 +14,9 @@ import SearchSuggestions from "./SearchSuggestions";
 import { NavbarBrand } from "./Brand";
 
 const ANNOUNCEMENTS = [
-  "Livraison gratuite dès 75\u00a0$",
-  "Retours gratuits sous 30\u00a0jours",
+  "Livraison à Kinshasa",
+  "Retours sous 30\u00a0jours",
+  "Paiement Mobile Money ou à la livraison",
   "Boutiques indépendantes soigneusement sélectionnées",
 ];
 
@@ -23,7 +24,7 @@ const ANNOUNCEMENTS = [
 
 function navClass(variant) {
   const base =
-    "fixed top-0 left-0 right-0 z-50 w-full transition-all duration-300";
+    "fixed top-[var(--qa-h)] left-0 right-0 z-50 w-full transition-all duration-300";
   if (variant === "transparent")
     return `${base} bg-transparent border-transparent`;
   return `${base} bg-white/80 backdrop-blur-xl backdrop-saturate-150 border-b border-stone-100/70`;
@@ -179,7 +180,7 @@ export function Navbar({ variant = "default", className }) {
 
   // ── Liens nav centraux ───────────────────────────────────────────────────────
   const navLinks = [
-    { label: "Nouveautés",  to: ROUTES.SHOPS },
+    { label: "Nouveautés",  to: ROUTES.NEW_ARRIVALS },
     { label: "Boutiques",   to: ROUTES.SHOPS },
   ];
 
@@ -485,7 +486,7 @@ export function Navbar({ variant = "default", className }) {
       {/* Panel drawer */}
       <div
         className={cn(
-          "fixed top-0 left-0 z-50 h-full w-[300px] bg-white flex flex-col transition-transform duration-300 md:hidden",
+          "fixed top-[var(--qa-h)] bottom-0 left-0 z-50 w-[300px] bg-white flex flex-col transition-transform duration-300 md:hidden",
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -525,7 +526,7 @@ export function Navbar({ variant = "default", className }) {
         {/* Liens et catégories */}
         <nav className="flex-1 overflow-y-auto px-5 py-4">
           <Link
-            to={ROUTES.SHOPS}
+            to={ROUTES.NEW_ARRIVALS}
             className="block py-3 text-xs tracking-[0.15em] uppercase text-stone-700 border-b border-stone-100"
           >
             Nouveautés

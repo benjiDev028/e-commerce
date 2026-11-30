@@ -9,12 +9,24 @@
   padding: 0;
 }
 
+// Hauteur du bandeau « environnement de test » : 0 en prod, posée par App.js en QA.
+// Tout ce qui est fixé en haut (navbar, tiroirs, layouts plein écran) s'en décale.
+:root {
+  --qa-h: 0px;
+}
+
+html.qa {
+  --qa-h: 20px;
+}
+
 html {
   font-size: 16px;
   scroll-behavior: smooth;
 }
 
 body {
+  overflow-x: clip; // un élément trop large ne doit jamais rendre la page « glissante »
+  padding-top: var(--qa-h);
   font-family: $font-family-body;
   font-size: $font-size-base;
   color: $color-gray-900;
@@ -76,6 +88,16 @@ textarea,
 select {
   font-family: inherit;
   font-size: inherit;
+}
+
+// iOS Safari zoome sur tout champ < 16px au focus et ne dézoome pas :
+// 16px minimum sur mobile, quelle que soit la classe utilitaire (text-sm…).
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 // ─── Listes ───────────────────────────────────────────────────────────────────

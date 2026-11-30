@@ -21,7 +21,7 @@ def _check_access(user_id: UUID, current_user: dict) -> None:
             f"SECURITY address_access_denied user_id={current_user['user_id']} "
             f"target_user_id={user_id}"
         )
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Vous n'avez pas l'autorisation d'effectuer cette action.")
 
 
 @router.post("/{user_id}", response_model=AddressResponse, status_code=status.HTTP_201_CREATED)

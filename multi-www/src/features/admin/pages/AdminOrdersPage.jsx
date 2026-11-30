@@ -21,7 +21,13 @@ const STATUS_LABELS = {
   CANCELLED: "Annulée",
 };
 
-const STATUSES = ["ALL", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
+const STATUSES = ["ALL", "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED", "UNPAID", "REFUND"];
+const SPECIAL_FILTERS = { REFUND: "Remboursement requis", UNPAID: "Livrée non payée" };
+
+// Commande annulée alors que le paiement a été encaissé → à rembourser.
+const needsRefund = (o) => o.status === "CANCELLED" && o.payment_status === "PAID";
+// Livrée mais le client n'a pas encore utilisé son lien de paiement.
+const unpaidDelivered = (o) => o.status === "DELIVERED" && ["UNPAID", "PENDING"].includes(o.payment_status);
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -45,7 +51,9 @@ export default function AdminOrdersPage() {
   useEffect(() => { setSearch(debouncedSearch); }, [debouncedSearch, setSearch]);
 
   const params = {
-    status: statusFilter !== "ALL" ? statusFilter : undefined,
+    status: statusFilter !== "ALL" && !SPECIAL_FILTERS[statusFilter] ? statusFilter : undefined,
+    refund_required: statusFilter === "REFUND" ? true : undefined,
+    unpaid_delivered: statusFilter === "UNPAID" ? true : undefined,
     tenant_id: tenantInput ? parseInt(tenantInput, 10) : undefined,
     page: parseInt(page, 10) || 1,
     limit: 20,
@@ -86,7 +94,7 @@ export default function AdminOrdersPage() {
                 : "bg-white text-stone-500 border-stone-200 hover:border-stone-400"
             )}
           >
-            {s === "ALL" ? "Toutes" : STATUS_LABELS[s]}
+            {s === "ALL" ? "Toutes" : SPECIAL_FILTERS[s] ?? STATUS_LABELS[s]}
           </button>
         ))}
       </div>
@@ -124,7 +132,7 @@ export default function AdminOrdersPage() {
             <p className="text-xs text-stone-400">Modifiez les filtres.</p>
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="table-cards w-full text-sm">
             <thead>
               <tr className="border-b border-stone-100 bg-stone-50">
                 {["ID", "Boutique", "Utilisateur", "Montant", "Statut", "Date", ""].map((h) => (
@@ -152,14 +160,40 @@ export default function AdminOrdersPage() {
                       {o.tenant_name ?? `#${o.tenant_id}`}
                     </Link>
                   </td>
-                  <td className="px-5 py-3.5 text-xs text-stone-500 font-mono">
-                    {o.user_id ? o.user_id.slice(-8).toUpperCase() : "—"}
+                  <td className="px-5 py-3.5 text-xs">
+                    {(() => {
+                      const c = o.customer_snapshot || {};
+                      const name = [c.first_name, c.last_name].filter(Boolean).join(" ");
+                      return (
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <span className="text-stone-900 font-medium">
+                            {name || (o.user_id ? o.user_id.slice(-8).toUpperCase() : "—")}
+                            {!o.user_id && (
+                              <span className="ml-1.5 text-[10px] font-normal text-stone-500">· sans compte</span>
+                            )}
+                          </span>
+                          {c.email && <span className="text-stone-400 truncate">{c.email}</span>}
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="px-5 py-3.5 text-xs font-medium text-stone-900">
                     {formatPrice(o.total, o.currency)}
                   </td>
                   <td className="px-5 py-3.5">
-                    <StatusBadge type="order" status={o.status} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge type="order" status={o.status} />
+                      {needsRefund(o) && (
+                        <span className="text-[10px] font-medium text-red-700 bg-red-50 border border-red-100 px-1.5 py-0.5">
+                          Payée · à rembourser
+                        </span>
+                      )}
+                      {unpaidDelivered(o) && (
+                        <span className="text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5">
+                          Livrée · non payée
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td
                     className="px-5 py-3.5 text-xs text-stone-400"

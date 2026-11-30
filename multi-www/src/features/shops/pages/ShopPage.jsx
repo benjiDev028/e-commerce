@@ -1,108 +1,18 @@
 import { useEffect } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Store, Package, ShoppingBag } from "lucide-react";
-import { toast } from "sonner";
+import { Store, Package } from "lucide-react";
 import { shopApi } from "../../../lib/api/shop.api";
 import { ROUTES } from "../../../constants/routes";
 import { parseShopId, shopSegment, toSlug } from "../../../utils/toSlug";
-import { formatPrice } from "../../../utils/formatPrice";
-import { resolveTenantImageUrl, thumbnailProps } from "../../../utils/resolveImageUrl";
-import { useAddToCart } from "../../../hooks/useCart";
-import WishlistButton from "../../../components/ui/WishlistButton";
+import { resolveTenantImageUrl } from "../../../utils/resolveImageUrl";
 import Seo from "../../../components/common/Seo";
+import ShareButton from "../../../components/ui/ShareButton";
+import ProductCard from "../../../components/ui/ProductCard";
+import { SortSelect, LoadMoreButton } from "../../../components/ui/ListingControls";
+import { useProductListing } from "../../../hooks/useProductListing";
 
 // ─── Product card ──────────────────────────────────────────────────────────────
-
-function ProductCard({ product }) {
-  const navigate = useNavigate();
-  const addToCart = useAddToCart();
-  const productUrl = ROUTES.PRODUCT(product);
-  const isLowStock = product.stock > 0 && product.stock <= 5;
-  const isNew = product.created_at
-    ? (Date.now() - new Date(product.created_at).getTime()) < 30 * 24 * 60 * 60 * 1000
-    : false;
-  const hasVariants = product.attributes?.length > 0;
-
-  const handleQuickAdd = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (hasVariants) { navigate(productUrl); return; }
-    addToCart.mutate({ product_id: product.id, qty: 1 }, {
-      onSuccess: () => {
-        toast.success(`${product.title} ajouté au panier`, {
-          action: { label: "Voir le panier", onClick: () => navigate(ROUTES.CART) },
-        });
-      },
-    });
-  };
-
-  return (
-    <div className="group">
-      {/* Image */}
-      <div className="relative aspect-[3/4] bg-stone-100 overflow-hidden mb-3">
-        <Link to={productUrl} className="block w-full h-full">
-          {product.main_image ? (
-            <img
-              {...thumbnailProps(product.main_image)}
-              alt={product.title}
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center">
-              <Package size={20} strokeWidth={1} className="text-stone-300" />
-            </div>
-          )}
-        </Link>
-
-        {/* Badges */}
-        <div className="absolute top-2 left-2 flex flex-col gap-1 pointer-events-none">
-          {isNew && (
-            <span className="bg-accent-500 text-white text-[9px] tracking-[0.2em] uppercase px-2 py-0.5 font-semibold">
-              Nouveau
-            </span>
-          )}
-          {isLowStock && (
-            <span className="bg-stone-900 text-white text-[9px] tracking-[0.15em] uppercase px-2 py-0.5 font-semibold">
-              Dernières pièces
-            </span>
-          )}
-        </div>
-
-        {/* Wishlist */}
-        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-          <WishlistButton product={product} />
-        </div>
-
-        {/* Quick-add — slide du bas */}
-        <div className="absolute inset-x-0 bottom-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out">
-          <button
-            onClick={handleQuickAdd}
-            className="w-full flex items-center justify-center gap-2 bg-white/95 backdrop-blur-sm py-3 text-[10px] tracking-[0.2em] uppercase font-semibold text-stone-900 hover:bg-stone-900 hover:text-white transition-colors duration-200"
-          >
-            <ShoppingBag size={12} strokeWidth={1.5} />
-            {hasVariants ? "Choisir les options" : "Ajouter au panier"}
-          </button>
-        </div>
-      </div>
-
-      {/* Infos */}
-      <p className="text-[10px] text-accent-500 uppercase tracking-widest mb-1">
-        {product.category?.name}
-      </p>
-      <Link to={productUrl} className="block">
-        <p className="text-sm font-medium text-stone-900 truncate hover:underline underline-offset-2">
-          {product.title}
-        </p>
-      </Link>
-      <p className="text-sm text-stone-500 mt-0.5">
-        {formatPrice(parseFloat(product.price), product.currency ?? "USD")}
-      </p>
-    </div>
-  );
-}
 
 function ProductSkeleton() {
   return (
@@ -139,16 +49,8 @@ export default function ShopPage() {
     retry: 1,
   });
 
-  const { data: productsData, isLoading: productsLoading } = useQuery({
-    queryKey: ["shop-products", tenantId],
-    queryFn: () => shopApi.getProducts(tenantId, { limit: 50 }),
-    enabled: tenantId != null,
-    retry: 1,
-  });
-
-  const products = Array.isArray(productsData)
-    ? productsData
-    : productsData?.data ?? [];
+  const listing = useProductListing({ tenant_id: tenantId }, { enabled: tenantId != null });
+  const { products, total, isLoading: productsLoading } = listing;
 
   const shopName = shop?.name ?? shop?.tenant_name ?? shopSlug;
 
@@ -225,17 +127,31 @@ export default function ShopPage() {
             )}
           </div>
 
-          {/* Compteur */}
-          {!productsLoading && (
-            <p className="text-xs text-stone-400 shrink-0 pb-1">
-              {products.length} produit{products.length !== 1 ? "s" : ""}
-            </p>
-          )}
+          {/* Compteur + partage */}
+          <div className="flex flex-col items-end gap-2 shrink-0 pb-1">
+            {shop?.id && (
+              <ShareButton
+                path={ROUTES.SHOP({ id: shop.id, name: shopName })}
+                title={shopName}
+                text={`Découvrez la boutique ${shopName} sur Zariha`}
+              />
+            )}
+            {!productsLoading && (
+              <p className="text-xs text-stone-400">
+                {total} produit{total !== 1 ? "s" : ""}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
       {/* ── Grille produits ──────────────────────────────────────────────── */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        {products.length > 1 && (
+          <div className="flex justify-end mb-6 sm:mb-8">
+            <SortSelect value={listing.sort} onChange={listing.setSort} />
+          </div>
+        )}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-3 sm:gap-x-5 gap-y-8 sm:gap-y-10">
           {productsLoading
             ? Array.from({ length: 8 }).map((_, i) => <ProductSkeleton key={i} />)
@@ -252,6 +168,16 @@ export default function ShopPage() {
             ))
           }
         </div>
+
+        {!productsLoading && (
+          <LoadMoreButton
+            shown={products.length}
+            total={total}
+            hasMore={listing.hasMore}
+            isLoading={listing.isLoadingMore}
+            onClick={listing.loadMore}
+          />
+        )}
       </div>
     </div>
   );

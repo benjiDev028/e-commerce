@@ -35,7 +35,7 @@ class TenantService:
             logger.warning(f"Aucun tenant trouvé pour user_id={user_id}")
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Tenant not found"
+                detail="Boutique introuvable."
             )
 
         return TenantRead.model_validate(tenant_existing)
@@ -46,7 +46,7 @@ class TenantService:
         if not tenant:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Tenant not found"
+                detail="Boutique introuvable."
             )
         return TenantPublicRead.model_validate(tenant)
 
@@ -56,7 +56,7 @@ class TenantService:
         if not tenant or tenant.status == AccountStatus.deleted:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Tenant not found"
+                detail="Boutique introuvable."
             )
         user = await self.user_client.get_user_contact(tenant.user_id)
         return TenantNotificationContact(
@@ -76,7 +76,7 @@ class TenantService:
 
         tenant = await self.repo.get_by_id(tenant_id)
         if not tenant or tenant.status == AccountStatus.deleted:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Boutique introuvable.")
         application = (await self.repo.db.execute(
             select(ShopApplication)
             .where(ShopApplication.tenant_id == tenant_id, ShopApplication.status == ApplicationStatus.approved)
@@ -117,9 +117,16 @@ class TenantService:
         if not tenant : 
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Tenant not found"
+                detail="Boutique introuvable."
             )
         if tenant_data.name is not None:
+            if tenant_data.name.strip().lower() != tenant.name.strip().lower() and await self.repo.name_taken(
+                tenant_data.name, exclude_user_id=user_id
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ce nom de boutique est déjà utilisé, choisissez-en un autre.",
+                )
             tenant.name = tenant_data.name
         if tenant_data.description is not None:
             tenant.description = tenant_data.description
@@ -133,7 +140,7 @@ class TenantService:
         logger.info(f"upload_logo user_id={user_id}")
         tenant = await self.repo.get_tenant_by_user_id(user_id)
         if not tenant:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Boutique introuvable.")
 
         if tenant.logo_url:
             delete_file(tenant.logo_url)
@@ -146,7 +153,7 @@ class TenantService:
         logger.info(f"upload_banner user_id={user_id}")
         tenant = await self.repo.get_tenant_by_user_id(user_id)
         if not tenant:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Boutique introuvable.")
 
         if tenant.banner_url:
             delete_file(tenant.banner_url)
