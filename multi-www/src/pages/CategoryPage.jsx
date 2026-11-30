@@ -19,6 +19,7 @@ import Seo from "../components/common/Seo";
 import ProductCard from "../components/ui/ProductCard";
 import { SortSelect, LoadMoreButton } from "../components/ui/ListingControls";
 import { useProductListing } from "../hooks/useProductListing";
+import { CATEGORY_INTROS, categoryTitle, categoryDescription } from "../constants/seoTexts";
 
 const CATEGORY_IMAGES = {
   mode: imgMode, maison: imgMaison, electronique: imgElec,
@@ -79,8 +80,8 @@ export default function CategoryPage() {
     <div className="min-h-screen bg-white">
       {apiCat && (
         <Seo
-          title={parentCat ? `${apiCat.name} — ${parentCat.name}` : apiCat.name}
-          description={`${apiCat.name} : découvrez les articles des boutiques indépendantes sur Zariha. Paiement Mobile Money ou à la livraison.`}
+          title={categoryTitle(apiCat.name, parentCat?.name)}
+          description={categoryDescription(apiCat.name)}
           path={ROUTES.CATEGORY(slug)}
         />
       )}
@@ -130,6 +131,13 @@ export default function CategoryPage() {
           </div>
         </div>
       </div>
+
+      {/* Présentation de la catégorie (aussi lue par Google) */}
+      {CATEGORY_INTROS[slug] && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
+          <p className="max-w-2xl text-sm text-stone-500 leading-relaxed">{CATEGORY_INTROS[slug]}</p>
+        </div>
+      )}
 
       {/* ── Onglets sous-catégories (filtre client-side) ─────────────────── */}
       {showTabs && (

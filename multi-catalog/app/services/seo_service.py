@@ -34,11 +34,38 @@ from app.services.product_service import ProductService
 logger = get_logger("seo_service")
 
 SITE_NAME = "Zariha"
-DEFAULT_TITLE = "Zariha — La marketplace des boutiques indépendantes"
+# Textes visés par la recherche Google (achat en ligne à Kinshasa / en RDC).
+# ⚠️ Identiques côté front : multi-www/src/constants/seoTexts.js
+DEFAULT_TITLE = "Zariha — Achat en ligne à Kinshasa et en RDC"
 DEFAULT_DESCRIPTION = (
-    "Zariha — La marketplace des boutiques indépendantes au Congo. "
-    "Des milliers de vendeurs, une seule plateforme."
+    "Achetez en ligne à Kinshasa et en RDC : mode, beauté, électronique, maison… "
+    "auprès de boutiques congolaises. Paiement Mobile Money ou carte."
 )
+# Présentation des catégories principales (texte visible de la page catégorie)
+CATEGORY_INTROS = {
+    "alimentation": "Épicerie, boissons, produits frais et produits locaux comme le fufu ou la chikwangue : "
+                    "faites vos courses en ligne auprès des commerçants de Kinshasa et de RDC.",
+    "beaute": "Soins du visage et du corps, maquillage, parfums, mèches et perruques : les produits de beauté "
+              "des boutiques de Kinshasa et de RDC, à commander en ligne.",
+    "electronique": "Téléphones, tablettes, ordinateurs, TV, accessoires et énergie solaire : l'électronique "
+                    "des boutiques de Kinshasa et de RDC, à commander en ligne.",
+    "maison": "Cuisine, vaisselle, décoration et équipement : tout pour la maison, vendu par des boutiques "
+              "de Kinshasa et de RDC.",
+    "mode": "Vêtements, pagne et wax, chaussures et accessoires pour femme, homme et enfant : la mode des "
+            "créateurs et boutiques de Kinshasa et de RDC.",
+    "sport": "Vêtements, chaussures et équipements de sport, vendus par des boutiques de Kinshasa et de RDC.",
+}
+
+
+def category_title(name: str, parent: str | None) -> str:
+    return f"{name} ({parent}) en ligne à Kinshasa" if parent else f"{name} en ligne à Kinshasa et en RDC"
+
+
+def category_description(name: str) -> str:
+    return (f"{name} : achetez en ligne auprès de boutiques de Kinshasa et de RDC sur Zariha. "
+            "Paiement Mobile Money ou carte, livraison à domicile.")
+
+
 LIST_LIMIT = 24                 # produits listés dans le contenu d'une catégorie / boutique
 SITEMAP_PAGE_SIZE = 5000        # produits par fichier sitemap
 SITEMAP_CACHE_TTL = 3600
@@ -354,8 +381,8 @@ class SeoService:
         )
         return SeoPage(
             title=_page_title("Toutes les catégories"),
-            description="Mode, beauté, électronique, maison, alimentation, sport : parcourez toutes les "
-                        "catégories des boutiques indépendantes de Zariha.",
+            description="Mode, beauté, électronique, maison, alimentation, sport : toutes les catégories "
+                        "des boutiques de Kinshasa et de RDC, à commander en ligne sur Zariha.",
             path="/categories", body=f"<h1>Toutes les catégories</h1><ul>{lines}</ul>",
         )
 
@@ -372,14 +399,15 @@ class SeoService:
         crumbs = [("Accueil", "/")] + [(c.name, f"/categories/{to_slug(c.name)}") for c in chain]
         body = (
             "<nav>" + " › ".join(f'<a href="{_e(p)}">{_e(n)}</a>' for n, p in crumbs) + "</nav>"
-            + f"<h1>{_e(cat.name)}</h1><p>{total} article{'s' if total > 1 else ''}</p>"
+            + f"<h1>{_e(cat.name)}</h1>"
+            + (f"<p>{_e(CATEGORY_INTROS[to_slug(cat.name)])}</p>" if to_slug(cat.name) in CATEGORY_INTROS else "")
+            + f"<p>{total} article{'s' if total > 1 else ''}</p>"
             + ("<ul>" + "".join(f'<li><a href="/categories/{_e(to_slug(c.name))}">{_e(c.name)}</a></li>' for c in children) + "</ul>" if children else "")
             + self._product_list_html(products)
         )
         return SeoPage(
-            title=_page_title(f"{cat.name} — {parent.name}" if parent else cat.name),
-            description=_clip(f"{cat.name} : découvrez les articles des boutiques indépendantes sur Zariha. "
-                              "Paiement Mobile Money ou à la livraison.", 160),
+            title=_page_title(category_title(cat.name, parent.name if parent else None)),
+            description=_clip(category_description(cat.name), 160),
             path=path, body=body,
             json_ld=[self._breadcrumb(crumbs)] + ([self._item_list(products)] if products else []),
         )
@@ -388,9 +416,9 @@ class SeoService:
         shops = await list_public_tenants()
         lines = "".join(f'<li><a href="{_e(shop_path(s["id"], s["name"]))}">{_e(s["name"])}</a></li>' for s in shops)
         return SeoPage(
-            title=_page_title("Les boutiques"),
-            description="Toutes les boutiques indépendantes de Zariha : créateurs, commerçants et artisans du Congo "
-                        "réunis sur une seule plateforme.",
+            title=_page_title("Boutiques en ligne de Kinshasa et de RDC"),
+            description="Toutes les boutiques de Zariha : créateurs, commerçants et artisans de Kinshasa et de RDC "
+                        "réunis sur une seule plateforme. Paiement Mobile Money ou carte.",
             path="/shops", body=f"<h1>Les boutiques</h1><ul>{lines}</ul>",
         )
 

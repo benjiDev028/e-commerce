@@ -190,3 +190,14 @@ async def test_qa_is_never_indexed(monkeypatch):
     assert await _svc().robots_txt() == "User-agent: *\nDisallow: /\n"
     out = _svc().inject(INDEX, SeoPage(title="Robe", path="/p"))
     assert 'content="noindex, nofollow"' in out and "canonical" not in out
+
+
+def test_category_texts_target_local_searches():
+    from app.services.seo_service import CATEGORY_INTROS, DEFAULT_DESCRIPTION, DEFAULT_TITLE, \
+        category_description, category_title, to_slug
+    assert "Kinshasa" in DEFAULT_TITLE and len(DEFAULT_TITLE) <= 60 and len(DEFAULT_DESCRIPTION) <= 160
+    assert category_title("Mode", None) == "Mode en ligne à Kinshasa et en RDC"
+    assert category_title("Perruques", "Cheveux") == "Perruques (Cheveux) en ligne à Kinshasa"
+    assert len(category_description("Chapeaux, casquettes et foulards")) <= 160
+    # Les 6 catégories principales ont leur présentation (même slug que le front)
+    assert all(to_slug(n) in CATEGORY_INTROS for n in ("Alimentation", "Beauté", "Electronique", "Maison", "Mode", "Sport"))
